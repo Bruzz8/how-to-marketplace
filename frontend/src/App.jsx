@@ -14,7 +14,7 @@ import CreatorTutorials from './pages/CreatorTutorials';
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
 const supportEmail = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
-const validSupportEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(supportEmail) ? supportEmail : '';
+const validSupportEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail) ? supportEmail : '';
 
 function trustedSocialUrl(value, allowedHosts) {
   try {
