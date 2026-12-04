@@ -1,6 +1,6 @@
 const express = require('express');
 const { pool } = require('../config/database');
-const { authenticate, requireRole } = require('../middleware/authenticate');
+const { authenticate, requireRole, requirePermission } = require('../middleware/authenticate');
 
 const router = express.Router();
 const adminRoles = [
@@ -13,6 +13,109 @@ const adminRoles = [
 ];
 
 router.use(authenticate, requireRole(...adminRoles));
+
+// Creator application review is restricted to administrators with the
+// explicit creators.review permission. Every decision is recorded in audit_logs.
+router.get('/creators/applications', requirePermission('creators.review'), async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT
+         cp.id, cp.public_name, cp.country_code, cp.preferred_language,
+         cp.timezone, cp.biography, cp.status, cp.created_at,
+         u.email, u.display_name
+       FROM creator_profiles cp
+       JOIN app_users u ON u.id = cp.user_id
+       WHERE cp.status IN ('pending', 'approved', 'rejected', 'suspended')
+       ORDER BY
+         CASE cp.status WHEN 'pending' THEN 0 ELSE 1 END,
+         cp.created_at ASC
+       LIMIT 100`
+    );
+
+    return res.json({ success: true, applications: result.rows });
+  } catch (error) {
+    console.error('Creator applications could not be loaded:', error.message);
+    return res.status(503).json({
+      success: false,
+      message: 'Creator applications are temporarily unavailable.',
+    });
+  }
+});
+
+router.patch('/creators/applications/:creatorId/review', requirePermission('creators.review'), async (req, res) => {
+  const { creatorId } = req.params;
+  const decision = typeof req.body.decision === 'string' ? req.body.decision.trim() : '';
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(creatorId)) {
+    return res.status(400).json({ success: false, message: 'A valid creator application ID is required.' });
+  }
+  if (!['approved', 'rejected'].includes(decision)) {
+    return res.status(400).json({ success: false, message: 'Choose either approve or reject.' });
+  }
+  if (decision === 'rejected' && (reason.length < 5 || reason.length > 2000)) {
+    return res.status(400).json({ success: false, message: 'Provide a rejection reason between 5 and 2,000 characters.' });
+  }
+  if (decision === 'approved' && reason.length > 2000) {
+    return res.status(400).json({ success: false, message: 'Review notes must not exceed 2,000 characters.' });
+  }
+
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const current = await client.query(
+      'SELECT id, status FROM creator_profiles WHERE id = $1 FOR UPDATE',
+      [creatorId]
+    );
+
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Creator application not found.' });
+    }
+    if (current.rows[0].status !== 'pending') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({
+        success: false,
+        message: 'This application has already been reviewed or is not awaiting review.',
+      });
+    }
+
+    const updated = await client.query(
+      `UPDATE creator_profiles
+       SET status = $2, reviewed_by = $3, reviewed_at = NOW(),
+           rejection_reason = $4, updated_at = NOW()
+       WHERE id = $1
+       RETURNING id, public_name, status, reviewed_at`,
+      [creatorId, decision, req.user.id, decision === 'rejected' ? reason : null]
+    );
+
+    await client.query(
+      `INSERT INTO audit_logs
+         (actor_user_id, actor_type, action, entity_type, entity_id, description)
+       VALUES ($1, 'user', $2, 'creator_profile', $3, $4)`,
+      [
+        req.user.id,
+        decision === 'approved' ? 'creator.application_approved' : 'creator.application_rejected',
+        creatorId,
+        decision === 'approved'
+          ? 'Creator application approved'
+          : `Creator application rejected: ${reason}`,
+      ]
+    );
+
+    await client.query('COMMIT');
+    return res.json({ success: true, application: updated.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK');
+    console.error('Creator application review failed:', error.message);
+    return res.status(503).json({
+      success: false,
+      message: 'The creator application review could not be completed.',
+    });
+  } finally {
+    client.release();
+  }
+});
 
 router.get('/overview', async (req, res) => {
   try {
