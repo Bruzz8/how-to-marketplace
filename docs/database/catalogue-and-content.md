@@ -68,10 +68,13 @@ Publication states:
 - archived
 
 Moderation states:
-- pending
+- draft — saved by its owner and not yet submitted for review
+- pending — submitted and awaiting moderator review
 - approved
 - rejected
 - suspended
+
+A saved creator draft must not enter the moderation queue until the creator explicitly submits it. Approval does not publish the product; publication is a separate controlled action.
 
 ## 3. PRODUCT_VERSIONS
 
