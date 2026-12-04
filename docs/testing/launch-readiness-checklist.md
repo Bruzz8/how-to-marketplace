@@ -59,6 +59,9 @@ Do not start feature testing until the account connection is stable.
 - [ ] Sign in with a separately provisioned administrator account.
 - [ ] Confirm a normal creator cannot access /api/admin/*.
 - [ ] Confirm an administrator without creators.review cannot review applications.
+- [ ] Confirm a content moderator sees content metrics and review tools but not finance or customer payment details.
+- [ ] Confirm an analytics viewer sees permitted aggregate metrics but not order/customer detail records or finance data.
+- [ ] Confirm customer-support staff see support/order tools but not creator moderation or finance data.
 - [ ] Load the application queue and verify the records match the database.
 - [ ] Approve a pending application and confirm the status, reviewer and review timestamp.
 - [ ] Reject a different pending application with a valid reason.
