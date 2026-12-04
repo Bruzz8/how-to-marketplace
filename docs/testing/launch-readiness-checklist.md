@@ -123,6 +123,7 @@ Test on a small Android phone, a larger phone, tablet and desktop.
 - [ ] No horizontal page overflow at narrow widths.
 - [ ] Navigation opens, closes and remains keyboard accessible.
 - [ ] Every form field has a visible, associated label.
+- [ ] Sign-in, sign-up and password-reset visibility toggles work and announce their state accessibly.
 - [ ] Validation and API errors are announced to assistive technology.
 - [ ] Keyboard focus is visible and logical.
 - [ ] Buttons have clear accessible names and touch-friendly dimensions.
