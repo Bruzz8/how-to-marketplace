@@ -14,17 +14,28 @@ export async function apiRequest(path, options = {}) {
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE_URL}${path}`, {
+  const requestUrl = `${API_BASE_URL}${path}`;
+  const response = await fetch(requestUrl, {
     ...options,
     headers,
     credentials: 'include',
   });
 
-  const payload = await response.json().catch(() => ({}));
+  const responseText = await response.text();
+  let payload = {};
+  try {
+    payload = responseText ? JSON.parse(responseText) : {};
+  } catch {
+    payload = {};
+  }
 
   if (!response.ok) {
-    const error = new Error(payload.message || 'The request could not be completed.');
+    const error = new Error(payload.message || `HTTP ${response.status}`);
     error.status = response.status;
+    error.requestUrl = requestUrl;
+    error.responseUrl = response.url;
+    error.contentType = response.headers.get('content-type') || 'unknown';
+    error.responsePreview = responseText.slice(0, 500);
     throw error;
   }
 
