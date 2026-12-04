@@ -7,6 +7,102 @@ import { authClient } from '../lib/auth';
 const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
 const count = rows => (rows || []).reduce((sum, row) => sum + Number(row.count || 0), 0);
 
+
+const money = (minor, currency) => {
+  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+  const amount = Number(minor || 0) / (10 ** digits);
+  return new Intl.NumberFormat(undefined, {
+    style: 'currency',
+    currency,
+    minimumFractionDigits: digits,
+    maximumFractionDigits: digits,
+  }).format(amount);
+};
+
+function FinancialAnalytics({ financial, payouts }) {
+  const sales = financial?.paidSales || [];
+  const shares = financial?.revenueShares || [];
+  const refunds = financial?.refunds || [];
+  const balances = financial?.ledgerBalances || [];
+  const currencies = [...new Set([
+    ...sales.map(row => row.currency_code),
+    ...shares.map(row => row.currency_code),
+    ...refunds.map(row => row.currency_code),
+    ...balances.map(row => row.currency_code),
+  ])].sort();
+
+  const byCurrency = currency => ({
+    sale: sales.find(row => row.currency_code === currency) || {},
+    share: shares.find(row => row.currency_code === currency) || {},
+    refund: refunds.find(row => row.currency_code === currency) || {},
+    accounts: balances.filter(row => row.currency_code === currency),
+  });
+
+  const purposeLabels = {
+    creator_pending: 'Creator pending',
+    creator_available: 'Creator available',
+    creator_reserved: 'Creator reserved',
+    creator_paid: 'Creator paid',
+    platform_commission: 'Platform commission',
+    payment_clearing: 'Payment clearing',
+    platform_cash: 'Platform cash',
+    refunds: 'Refund liability',
+    payout_clearing: 'Payout clearing',
+  };
+  const trend = financial?.dailyPaidOrders || [];
+  const peak = Math.max(1, ...trend.map(row => Number(row.paid_orders || 0)));
+
+  return <section className="workspace-panel workspace-finance" id="financials">
+    <div className="workspace-panel-heading">
+      <div><span className="workspace-kicker">FINANCE & RECONCILIATION</span><h2>Platform money overview</h2></div>
+      <span className="workspace-finance-period">Lifetime totals · grouped by currency</span>
+    </div>
+    <p className="workspace-finance-intro">Amounts are shown in their original transaction currencies. Different currencies are never added together or converted using an assumed exchange rate.</p>
+    {currencies.length ? <div className="workspace-table-wrap">
+      <table className="workspace-finance-table">
+        <thead><tr><th>Currency</th><th>Paid orders</th><th>Customer paid</th><th>Creator share</th><th>Platform share</th><th>Processing fees</th><th>Refunded</th></tr></thead>
+        <tbody>{currencies.map(currency => {
+          const row = byCurrency(currency);
+          return <tr key={currency}>
+            <th scope="row">{currency}</th>
+            <td>{Number(row.sale.paid_order_count || 0).toLocaleString()}</td>
+            <td>{money(row.sale.customer_paid_minor, currency)}</td>
+            <td>{money(row.share.creator_share_minor, currency)}</td>
+            <td>{money(row.share.platform_share_minor, currency)}</td>
+            <td>{money(row.sale.processing_fees_minor, currency)}</td>
+            <td>{money(row.refund.refunded_minor, currency)}</td>
+          </tr>;
+        })}</tbody>
+      </table>
+    </div> : <p className="workspace-empty">No paid sales or financial activity have been recorded yet.</p>}
+    <div className="workspace-finance-lower">
+      <div>
+        <h3>Ledger balances</h3>
+        {balances.length ? balances.map(row => <div className="workspace-data-row" key={row.currency_code + row.account_purpose}>
+          <span>{purposeLabels[row.account_purpose] || label(row.account_purpose)}<small>{row.currency_code}</small></span>
+          <strong>{money(row.balance_minor, row.currency_code)}</strong>
+        </div>) : <p className="workspace-empty">No posted ledger balances are available.</p>}
+      </div>
+      <div>
+        <h3>Payout commitments</h3>
+        {(payouts || []).length ? payouts.map((row, index) => <div className="workspace-data-row" key={row.status + row.currency_code + index}>
+          <span>{label(row.status)}<small>{row.count} payout(s) · {row.currency_code}</small></span>
+          <strong>{money(row.amount_minor, row.currency_code)}</strong>
+        </div>) : <p className="workspace-empty">No payout records are available.</p>}
+      </div>
+    </div>
+    <div className="workspace-finance-trend">
+      <div><h3>Paid orders · last 30 days</h3><p>Daily completed order count, independent of currency.</p></div>
+      {trend.length ? <div className="workspace-trend-bars" role="img" aria-label={trend.map(row => `${row.day}: ${row.paid_orders} paid orders`).join('; ')}>
+        {trend.map(row => <div className="workspace-trend-day" key={row.day} title={`${row.day}: ${row.paid_orders} paid orders`}>
+          <span style={{ height: `${Math.max(4, (Number(row.paid_orders || 0) / peak) * 100)}%` }} />
+        </div>)}
+      </div> : <p className="workspace-empty">No daily paid-order data is available.</p>}
+    </div>
+    <p className="workspace-finance-note">Sales are based on paid orders; creator/platform shares come from order-item snapshots; refunds include successful refunds only; balances are derived from posted, active ledger accounts.</p>
+  </section>;
+}
+
 function Metric({ icon: Icon, title, value, detail }) {
   return <article className="workspace-metric"><span className="workspace-metric-icon"><Icon size={19}/></span><div><span>{title}</span><strong>{value}</strong><small>{detail}</small></div></article>;
 }
@@ -76,12 +172,13 @@ export default function AdminDashboard() {
 
   const metrics = data.metrics || {};
   const permissions = data.permissions || [];
-  const canSeeFinance = permissions.includes('finance.read') || permissions.includes('payments.read');
+  const canSeeFinance = permissions.includes('finance.read');
+  const canSeePayments = permissions.includes('payments.read') || canSeeFinance;
   const canSeeSupport = permissions.includes('support.manage');
   const canSeeAudit = permissions.includes('audit.read');
 
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#products"><BookOpen size={17}/> Content review</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#products"><BookOpen size={17}/> Content review</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="overview">
       <header className="workspace-topbar"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Live operational data from the HOW TO? database.</p></div><span className="workspace-live">Database-backed</span></header>
       <section className="workspace-metrics">
@@ -90,6 +187,7 @@ export default function AdminDashboard() {
         <Metric icon={CreditCard} title="Orders" value={count(metrics.orders)} detail="Across all order statuses"/>
         {canSeeSupport && <Metric icon={Headset} title="Support tickets" value={count(metrics.supportTickets)} detail="Across all ticket statuses"/>}
       </section>
+      {canSeeFinance && <FinancialAnalytics financial={metrics.financial} payouts={metrics.payouts} />}
       <section className="workspace-grid">
         <article className="workspace-panel" id="creators"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR OPERATIONS</span><h2>Creator applications</h2></div></div>{(metrics.creators || []).length ? metrics.creators.map(row => <div className="workspace-data-row" key={row.status}><span>{label(row.status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No creator records yet.</p>}</article>
         {permissions.includes('creators.review') && <article className="workspace-panel" id="creator-review">
@@ -109,8 +207,8 @@ export default function AdminDashboard() {
             </div>)}
         </article>}
         <article className="workspace-panel" id="products"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CATALOGUE HEALTH</span><h2>Content moderation</h2></div></div>{(metrics.products || []).length ? metrics.products.map((row,i) => <div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No products have been submitted yet.</p>}</article>
-        {canSeeFinance && <article className="workspace-panel"><div className="workspace-panel-heading"><div><span className="workspace-kicker">FINANCIAL OPERATIONS</span><h2>Payment activity</h2></div></div>{(metrics.payments || []).length ? metrics.payments.map((row,i) => <div className="workspace-data-row" key={row.status + row.currency_code + i}><span>{label(row.status)} · {row.currency_code}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No payment records yet.</p>}</article>}
-        {canSeeFinance && <article className="workspace-panel"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR FINANCES</span><h2>Payout queue</h2></div></div>{(metrics.payouts || []).length ? metrics.payouts.map((row,i) => <div className="workspace-data-row" key={row.status + row.currency_code + i}><span>{label(row.status)} · {row.currency_code}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No payout records yet.</p>}</article>}
+        {canSeePayments && <article className="workspace-panel"><div className="workspace-panel-heading"><div><span className="workspace-kicker">PAYMENT OPERATIONS</span><h2>Payment activity</h2></div></div>{(metrics.payments || []).length ? metrics.payments.map((row,i) => <div className="workspace-data-row" key={row.status + row.currency_code + i}><span>{label(row.status)} · {row.currency_code}</span><strong>{row.count} · {money(row.amount_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No payment records yet.</p>}</article>}
+        
         {canSeeSupport && <article className="workspace-panel" id="support"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CUSTOMER CARE</span><h2>Support workload</h2></div></div>{(metrics.supportTickets || []).length ? metrics.supportTickets.map((row,i) => <div className="workspace-data-row" key={row.status + row.priority + i}><span>{label(row.status)} · {label(row.priority)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No support tickets yet.</p>}</article>}
         {permissions.includes('orders.read') && <article className="workspace-panel" id="orders"><div className="workspace-panel-heading"><div><span className="workspace-kicker">COMMERCE</span><h2>Recent orders</h2></div></div>{(data.recentOrders || []).length ? data.recentOrders.map(order => <div className="workspace-data-row" key={order.id}><span><strong>{order.order_reference}</strong><small>{order.customer_email} · {label(order.status)}</small></span><strong>{order.currency_code} {(Number(order.total_minor)/100).toFixed(2)}</strong></div>) : <p className="workspace-empty">No orders have been placed yet.</p>}</article>}
         {canSeeAudit && <article className="workspace-panel" id="audit"><div className="workspace-panel-heading"><div><span className="workspace-kicker">GOVERNANCE</span><h2>Recent audit activity</h2></div></div>{(data.recentAuditEvents || []).length ? data.recentAuditEvents.map(event => <div className="workspace-data-row" key={event.id}><span><strong>{label(event.action)}</strong><small>{event.actor_name || 'System'} · {event.entity_type}</small></span><small>{new Date(event.created_at).toLocaleString()}</small></div>) : <p className="workspace-empty">No audit events recorded yet.</p>}</article>}
