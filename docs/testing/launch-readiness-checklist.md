@@ -105,6 +105,7 @@ Use an approved creator account for the positive tests.
 - [ ] Confirm users without `finance.read` cannot retrieve the financial analytics payload.
 - [ ] Confirm sales subtotal, processing fees and customer-paid total reconcile for each currency.
 - [ ] Confirm creator and platform shares match paid order-item snapshots.
+- [ ] Confirm partially and fully refunded orders remain in gross sales, with successful refunds shown separately.
 - [ ] Confirm successful refunds only are included in refunded totals.
 - [ ] Reconcile ledger balances against posted ledger entries using the account's normal debit/credit balance.
 - [ ] Confirm payout amounts are grouped by status and currency, and failed payouts remain visible.
