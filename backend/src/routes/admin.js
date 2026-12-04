@@ -119,19 +119,21 @@ router.patch('/creators/applications/:creatorId/review', requirePermission('crea
 
 router.get('/overview', async (req, res) => {
   try {
+    const canReadFinance = req.user.permissions.includes('finance.read');
     const [
       creators, products, orders, payments, tickets, payouts, audit, recentOrders,
+      financialSales, financialShares, financialRefunds, ledgerBalances, dailyPaidOrders,
     ] = await Promise.all([
       pool.query(`SELECT status, COUNT(*)::int AS count FROM creator_profiles GROUP BY status`),
       pool.query(`SELECT moderation_status, publication_status, COUNT(*)::int AS count FROM products GROUP BY moderation_status, publication_status`),
       pool.query(`SELECT status, COUNT(*)::int AS count FROM orders GROUP BY status`),
-      req.user.permissions.includes('payments.read') || req.user.permissions.includes('finance.read')
+      req.user.permissions.includes('payments.read') || canReadFinance
         ? pool.query(`SELECT status, currency_code, COUNT(*)::int AS count, COALESCE(SUM(amount_minor), 0)::text AS amount_minor FROM payments GROUP BY status, currency_code ORDER BY currency_code, status`)
         : Promise.resolve({ rows: [] }),
       req.user.permissions.includes('support.manage')
         ? pool.query(`SELECT status, priority, COUNT(*)::int AS count FROM support_tickets GROUP BY status, priority`)
         : Promise.resolve({ rows: [] }),
-      req.user.permissions.includes('payouts.manage') || req.user.permissions.includes('finance.read')
+      req.user.permissions.includes('payouts.manage') || canReadFinance
         ? pool.query(`SELECT status, currency_code, COUNT(*)::int AS count, COALESCE(SUM(amount_minor), 0)::text AS amount_minor FROM payouts GROUP BY status, currency_code ORDER BY currency_code, status`)
         : Promise.resolve({ rows: [] }),
       req.user.permissions.includes('audit.read')
@@ -139,6 +141,67 @@ router.get('/overview', async (req, res) => {
         : Promise.resolve({ rows: [] }),
       req.user.permissions.includes('orders.read')
         ? pool.query(`SELECT id, order_reference, customer_email, currency_code, total_minor, status, created_at FROM orders ORDER BY created_at DESC LIMIT 8`)
+        : Promise.resolve({ rows: [] }),
+      canReadFinance
+        ? pool.query(`
+            SELECT currency_code, COUNT(*)::int AS paid_order_count,
+                   COALESCE(SUM(subtotal_minor), 0)::text AS gross_sales_minor,
+                   COALESCE(SUM(processing_fee_minor), 0)::text AS processing_fees_minor,
+                   COALESCE(SUM(total_minor), 0)::text AS customer_paid_minor
+            FROM orders
+            WHERE status = 'paid'
+            GROUP BY currency_code
+            ORDER BY currency_code
+          `)
+        : Promise.resolve({ rows: [] }),
+      canReadFinance
+        ? pool.query(`
+            SELECT oi.currency_code,
+                   COALESCE(SUM(oi.creator_share_minor) FILTER (WHERE oi.owner_type_snapshot = 'creator'), 0)::text AS creator_share_minor,
+                   COALESCE(SUM(oi.platform_share_minor), 0)::text AS platform_share_minor
+            FROM order_items oi
+            JOIN orders o ON o.id = oi.order_id
+            WHERE o.status = 'paid'
+            GROUP BY oi.currency_code
+            ORDER BY oi.currency_code
+          `)
+        : Promise.resolve({ rows: [] }),
+      canReadFinance
+        ? pool.query(`
+            SELECT currency_code, COUNT(*)::int AS successful_refund_count,
+                   COALESCE(SUM(amount_minor), 0)::text AS refunded_minor
+            FROM refunds
+            WHERE status = 'successful'
+            GROUP BY currency_code
+            ORDER BY currency_code
+          `)
+        : Promise.resolve({ rows: [] }),
+      canReadFinance
+        ? pool.query(`
+            SELECT fa.currency_code, fa.account_purpose,
+                   COALESCE(SUM(
+                     CASE
+                       WHEN fa.account_type IN ('asset', 'expense')
+                         THEN CASE WHEN le.entry_type = 'debit' THEN le.amount_minor ELSE -le.amount_minor END
+                       ELSE CASE WHEN le.entry_type = 'credit' THEN le.amount_minor ELSE -le.amount_minor END
+                     END
+                   ), 0)::text AS balance_minor
+            FROM financial_accounts fa
+            JOIN ledger_entries le ON le.account_id = fa.id
+            JOIN ledger_transactions lt ON lt.id = le.transaction_id
+            WHERE fa.is_active = TRUE AND lt.transaction_status = 'posted'
+            GROUP BY fa.currency_code, fa.account_purpose
+            ORDER BY fa.currency_code, fa.account_purpose
+          `)
+        : Promise.resolve({ rows: [] }),
+      canReadFinance
+        ? pool.query(`
+            SELECT DATE(created_at) AS day, COUNT(*)::int AS paid_orders
+            FROM orders
+            WHERE status = 'paid' AND created_at >= NOW() - INTERVAL '30 days'
+            GROUP BY DATE(created_at)
+            ORDER BY day
+          `)
         : Promise.resolve({ rows: [] }),
     ]);
 
@@ -153,6 +216,13 @@ router.get('/overview', async (req, res) => {
         payments: payments.rows,
         supportTickets: tickets.rows,
         payouts: payouts.rows,
+        financial: canReadFinance ? {
+          paidSales: financialSales.rows,
+          revenueShares: financialShares.rows,
+          refunds: financialRefunds.rows,
+          ledgerBalances: ledgerBalances.rows,
+          dailyPaidOrders: dailyPaidOrders.rows,
+        } : null,
       },
       recentAuditEvents: audit.rows,
       recentOrders: recentOrders.rows,
