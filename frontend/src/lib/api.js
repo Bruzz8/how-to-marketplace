@@ -18,7 +18,6 @@ export async function apiRequest(path, options = {}) {
   const response = await fetch(requestUrl, {
     ...options,
     headers,
-    credentials: 'include',
   });
 
   const responseText = await response.text();
