@@ -232,14 +232,19 @@ router.patch('/products/:productId/review', requirePermission('products.moderate
 
 router.get('/overview', async (req, res) => {
   try {
-    const canReadFinance = req.user.permissions.includes('finance.read');
+    const permissions = req.user.permissions;
+    const canReadPlatformAnalytics = permissions.includes('analytics.platform.read');
+    const canReadCreators = permissions.includes('creators.review') || canReadPlatformAnalytics;
+    const canReadProducts = permissions.includes('products.moderate') || canReadPlatformAnalytics;
+    const canReadOrders = permissions.includes('orders.read') || canReadPlatformAnalytics;
+    const canReadFinance = permissions.includes('finance.read');
     const [
       creators, products, orders, payments, tickets, payouts, audit, recentOrders,
       financialSales, financialShares, financialRefunds, ledgerBalances, dailyPaidOrders,
     ] = await Promise.all([
-      pool.query(`SELECT status, COUNT(*)::int AS count FROM creator_profiles GROUP BY status`),
-      pool.query(`SELECT moderation_status, publication_status, COUNT(*)::int AS count FROM products GROUP BY moderation_status, publication_status`),
-      pool.query(`SELECT status, COUNT(*)::int AS count FROM orders GROUP BY status`),
+      canReadCreators ? pool.query(`SELECT status, COUNT(*)::int AS count FROM creator_profiles GROUP BY status`) : Promise.resolve({ rows: [] }),
+      canReadProducts ? pool.query(`SELECT moderation_status, publication_status, COUNT(*)::int AS count FROM products GROUP BY moderation_status, publication_status`) : Promise.resolve({ rows: [] }),
+      canReadOrders ? pool.query(`SELECT status, COUNT(*)::int AS count FROM orders GROUP BY status`) : Promise.resolve({ rows: [] }),
       req.user.permissions.includes('payments.read') || canReadFinance
         ? pool.query(`SELECT status, currency_code, COUNT(*)::int AS count, COALESCE(SUM(amount_minor), 0)::text AS amount_minor FROM payments GROUP BY status, currency_code ORDER BY currency_code, status`)
         : Promise.resolve({ rows: [] }),
