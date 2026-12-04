@@ -12,9 +12,15 @@ export const authClient = authConfigured
 export async function getAccessToken() {
   if (!authClient) return null;
 
-  // Neon Auth exposes the signed API JWT through getJWTToken().
-  // authClient.token() is not the browser client's token API.
-  const token = await authClient.getJWTToken();
+  // Use Neon Auth's supported token() API. getJWTToken() is not a
+  // public method on the managed browser client and can fail before
+  // the request ever reaches our backend.
+  const result = await authClient.token();
 
+  if (result?.error) {
+    throw result.error;
+  }
+
+  const token = result?.data?.token;
   return typeof token === 'string' && token.length > 0 ? token : null;
 }
