@@ -4,6 +4,7 @@ const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
 
 const router = express.Router();
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function slugify(value) {
   return value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
@@ -94,7 +95,7 @@ router.post('/', async (req, res) => {
   if (shortDescription.length > 500 || description.length > 20000 || languageCode.length < 2 || languageCode.length > 12) {
     return res.status(400).json({ success: false, message: 'Check the description and language fields.' });
   }
-  if (categoryId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(categoryId)) {
+  if (categoryId && !UUID_PATTERN.test(categoryId)) {
     return res.status(400).json({ success: false, message: 'Choose a valid category.' });
   }
 
@@ -154,6 +155,9 @@ router.post('/', async (req, res) => {
 
 router.post('/:productId/lessons', async (req, res) => {
   const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) {
+    return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
+  }
   const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
   const introduction = typeof req.body.introduction === 'string' ? req.body.introduction.trim() : '';
   const content = typeof req.body.content === 'string' ? req.body.content : '';
@@ -189,6 +193,9 @@ router.post('/:productId/lessons', async (req, res) => {
 
 router.patch('/:productId/lessons/:lessonId', async (req, res) => {
   const { productId, lessonId } = req.params;
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(lessonId)) {
+    return res.status(400).json({ success: false, message: 'Valid tutorial and lesson IDs are required.' });
+  }
   const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
   const introduction = typeof req.body.introduction === 'string' ? req.body.introduction.trim() : '';
   const content = typeof req.body.content === 'string' ? req.body.content : '';
@@ -214,6 +221,9 @@ router.patch('/:productId/lessons/:lessonId', async (req, res) => {
 });
 
 router.get('/:productId/lessons', async (req, res) => {
+  if (!UUID_PATTERN.test(req.params.productId)) {
+    return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
+  }
   try {
     const result = await pool.query(
       `SELECT l.id, l.title, l.introduction, l.content, l.display_order,
