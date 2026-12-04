@@ -233,7 +233,6 @@ function SignUpPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
-  const [showPassword, setShowPassword] = useState(false);
 
   if (!authConfigured) return <AuthLayout eyebrow="CREATE YOUR ACCOUNT" title="Apply as a creator." description="Create your creator sign-in and apply to publish practical learning resources."><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
 
@@ -262,7 +261,7 @@ function SignUpPage() {
       <label htmlFor="signup-name">Your name</label><input id="signup-name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="How should we address you?" maxLength={160} required />
       <label htmlFor="signup-email">Email address</label><input id="signup-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
       <label htmlFor="signup-password">Create password</label><div className="password-field"><input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
-      <label htmlFor="signup-confirm">Confirm password</label><input id="signup-confirm" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Enter your password again" required />
+      <label htmlFor="signup-confirm">Confirm password</label><div className="password-field"><input id="signup-confirm" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Enter your password again" required /><button type="button" className="password-toggle" aria-label={showConfirm ? 'Hide confirmation password' : 'Show confirmation password'} aria-pressed={showConfirm} onClick={() => setShowConfirm(!showConfirm)}>{showConfirm ? 'Hide' : 'Show'}</button></div>
       <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Creating your account…' : 'Create account'} <ArrowRight size={17} /></button>
       <p className="form-hint">Use at least 8 characters. Never reuse a password from another service.</p>
     </form>
@@ -346,6 +345,8 @@ function ResetPasswordPage() {
   const token = searchParams.get('token');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
