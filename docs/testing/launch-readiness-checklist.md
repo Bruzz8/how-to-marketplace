@@ -8,8 +8,8 @@ This checklist separates what is already present in the repository from what sti
 
 The following items have been reported as completed in the development environment:
 
-- [x] Twelve database migrations passed the migration preflight.
-- [x] All twelve migrations were applied to the development Neon database.
+- [x] The original twelve database migrations passed preflight and were applied to the development Neon database.
+- [ ] Apply migration 013 (`013_product_draft_moderation_state.sql`) to the development database before testing the updated draft/moderation lifecycle.
 - [x] Backend syntax check passed after the creator application review work.
 - [x] Frontend production build passed before the latest repository review.
 - [x] Neon Auth sign-in and account session retrieval were observed working.
@@ -73,7 +73,7 @@ Use an approved creator account for the positive tests.
 
 - [ ] Load active categories.
 - [ ] Create a tutorial draft with a valid category.
-- [ ] Confirm the product starts as unpublished and pending moderation.
+- [ ] Confirm the product starts as an unpublished draft and does not enter the moderation queue before submission.
 - [ ] Confirm its initial version is 1.0.0 and remains a draft.
 - [ ] Add a text lesson and verify the saved content.
 - [ ] Edit the lesson and verify the updated content.
