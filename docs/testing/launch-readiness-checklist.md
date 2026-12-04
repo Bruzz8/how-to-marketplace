@@ -122,7 +122,18 @@ Test on a small Android phone, a larger phone, tablet and desktop.
 - [ ] Long creator names, biographies and tutorial titles do not break layouts.
 - [ ] Loading, empty, success and error states are visually consistent.
 
-## 8. Security and resilience
+## 8. Public contact channels and customer support
+
+- [ ] Configure only company-controlled Telegram, Instagram and Facebook profile URLs.
+- [ ] Confirm each footer link opens the intended official profile over HTTPS.
+- [ ] Confirm empty or invalid social URL settings do not render broken or misleading links.
+- [ ] Configure and test the monitored support email address.
+- [ ] Confirm social links are usable on small mobile screens and with keyboard navigation.
+- [ ] Make clear that social links open external platforms and do not create an in-platform support ticket.
+- [ ] Never request passwords, one-time codes, CVVs or full card numbers through social messages.
+- [ ] Verify any purchase/payment claim against the platform order and payment records before acting.
+
+## 9. Security and resilience
 
 - [ ] Verify every protected API rejects requests without a valid bearer token.
 - [ ] Verify role and permission checks on every admin and creator operation.
@@ -136,7 +147,7 @@ Test on a small Android phone, a larger phone, tablet and desktop.
 - [ ] Review dependency vulnerabilities and production logging.
 - [ ] Confirm migrations are not rerun destructively and checksum mismatches stop deployment.
 
-## 9. Important launch blockers — features not yet implemented in the current application
+## 10. Important launch blockers — features not yet implemented in the current application
 
 The database architecture describes these capabilities, but the current repository does not yet contain the complete application workflows. They must not be treated as launch-ready merely because tables or design documents exist.
 
@@ -158,7 +169,7 @@ The database architecture describes these capabilities, but the current reposito
 - [ ] Public legal pages, privacy disclosures, terms, cookie choices and creator agreements.
 - [ ] Production monitoring, encrypted backups, restoration drills and deployment rollback.
 
-## 10. Deployment gate
+## 11. Deployment gate
 
 Production deployment is blocked until:
 
