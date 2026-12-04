@@ -87,7 +87,7 @@ Financial workflows require particularly strong testing.
 Verify:
 
 - Integer-based monetary calculations.
-- Correct 80/20 revenue allocation.
+- Correct creator/platform revenue allocation under the approved global USD-equivalent value-tier and cap policy; never assume a universal fixed percentage.
 - Customer processing fee disclosure.
 - Currency consistency.
 - Duplicate webhook handling.
