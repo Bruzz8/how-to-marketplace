@@ -62,7 +62,7 @@ function unauthorized(res, message = 'Authentication is required.') {
 
 async function authenticate(req, res, next) {
   const authorization = req.get('authorization') || '';
-  const match = authorization.match(/^Bearer\\s+([^\\s]+)$/i);
+  const match = authorization.match(/^Bearer\s+([^\s]+)$/i);
 
   if (!match) {
     return unauthorized(res);
