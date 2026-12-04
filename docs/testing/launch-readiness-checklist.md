@@ -78,6 +78,12 @@ Use an approved creator account for the positive tests.
 - [ ] Add a text lesson and verify the saved content.
 - [ ] Edit the lesson and verify the updated content.
 - [ ] Confirm the tutorial list shows the correct lesson count and version.
+- [ ] Confirm an empty tutorial or empty lesson cannot be submitted for moderation.
+- [ ] Submit a tutorial containing real lesson content and confirm its version enters the submitted state.
+- [ ] Confirm submitted content becomes read-only to the creator while under review.
+- [ ] Confirm rejection returns the version to editable draft state and displays reviewer feedback.
+- [ ] Resubmit corrected content and confirm it re-enters the moderation queue.
+- [ ] Confirm approval records the reviewer and audit event but does not publish the tutorial automatically.
 - [ ] Try invalid titles, descriptions, category IDs and lesson lengths.
 - [ ] Confirm a creator cannot read or edit another creator's tutorial or lesson.
 - [ ] Confirm a creator cannot edit a published product through draft endpoints.
