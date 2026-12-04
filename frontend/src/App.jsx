@@ -1,0 +1,264 @@
+import { useEffect, useState } from 'react';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import {
+  ArrowRight, BookOpen, CheckCircle2, ChevronRight, CircleHelp,
+  GraduationCap, Library, LockKeyhole, LogOut, Menu, ShieldCheck,
+  Sparkles, X
+} from 'lucide-react';
+import { apiRequest } from './lib/api';
+import { authClient, authConfigured } from './lib/auth';
+
+function Brand({ light = false }) {
+  return (
+    <Link className={`brand ${light ? 'brand-light' : ''}`} to="/" aria-label="HOW TO? home">
+      <span className="brand-mark">H</span>
+      <span className="brand-word">HOW TO<span>?</span></span>
+    </Link>
+  );
+}
+
+function Header() {
+  const [menuOpen, setMenuOpen] = useState(false);
+  const session = authClient?.useSession();
+  const signedIn = Boolean(session?.data?.user);
+
+  return (
+    <header className="site-header">
+      <div className="header-inner">
+        <Brand />
+        <button className="mobile-menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+          {menuOpen ? <X size={21} /> : <Menu size={21} />}
+        </button>
+        <nav className={`main-nav ${menuOpen ? 'nav-open' : ''}`} aria-label="Main navigation">
+          <a href="/#discover" onClick={() => setMenuOpen(false)}>Discover</a>
+          <a href="/#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
+          <a href="/#creators" onClick={() => setMenuOpen(false)}>For creators</a>
+          {signedIn ? (
+            <Link className="nav-primary" to="/account" onClick={() => setMenuOpen(false)}>My account <ArrowRight size={16} /></Link>
+          ) : (
+            <>
+              <Link className="nav-login" to="/sign-in" onClick={() => setMenuOpen(false)}>Sign in</Link>
+              <Link className="nav-primary" to="/sign-up" onClick={() => setMenuOpen(false)}>Get started <ArrowRight size={16} /></Link>
+            </>
+          )}
+        </nav>
+      </div>
+    </header>
+  );
+}
+
+function Footer() {
+  return (
+    <footer className="site-footer">
+      <div className="footer-main">
+        <div><Brand light /><p>Practical knowledge. Clear guidance.<br />Skills that move you forward.</p></div>
+        <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Create an account</Link><Link to="/sign-in">Sign in</Link></div>
+        <div className="footer-links"><span>Support</span><a href="mailto:support@ybtechcompany.com">Contact support</a><a href="/#how-it-works">How it works</a></div>
+      </div>
+      <div className="footer-bottom"><span>© {new Date().getFullYear()} YB TECH COMPANY. All rights reserved.</span><span>Built for curious minds, everywhere.</span></div>
+    </footer>
+  );
+}
+
+function HomePage() {
+  return (
+    <>
+      <Header />
+      <main>
+        <section className="hero-section">
+          <div className="hero-copy">
+            <div className="eyebrow"><Sparkles size={14} /> KNOWLEDGE THAT MOVES YOU</div>
+            <h1>Learn something<br /><span>that changes</span> everything.</h1>
+            <p className="hero-description">Practical tutorials and expert-led guides that help you build real skills, solve problems and take your next step with confidence.</p>
+            <div className="hero-actions"><Link className="button button-primary" to="/sign-up">Start learning <ArrowRight size={17} /></Link><a className="button button-secondary" href="#how-it-works">See how it works</a></div>
+            <div className="hero-proof"><span><CheckCircle2 size={16} /> Learn at your own pace</span><span><ShieldCheck size={16} /> Secure access to your purchases</span></div>
+          </div>
+          <div className="hero-visual" aria-label="Learning journey illustration">
+            <div className="visual-orbit orbit-one"></div><div className="visual-orbit orbit-two"></div>
+            <div className="visual-core"><div className="core-icon"><BookOpen size={43} strokeWidth={1.5} /></div><span>KNOWLEDGE, UNLOCKED</span><strong>Your next skill<br />starts here.</strong></div>
+            <div className="floating-card card-top"><span className="float-icon"><GraduationCap size={19} /></span><div><strong>Learn with purpose</strong><small>Step-by-step guidance</small></div></div>
+            <div className="floating-card card-bottom"><span className="float-icon float-icon-blue"><Library size={19} /></span><div><strong>Your learning library</strong><small>Access what you own</small></div></div>
+            <div className="visual-dot dot-one"></div><div className="visual-dot dot-two"></div>
+          </div>
+        </section>
+
+        <section className="value-strip" id="discover">
+          <div><span className="value-number">01</span><div><strong>Practical by design</strong><small>Learn skills you can put to work.</small></div></div>
+          <div><span className="value-number">02</span><div><strong>Clear and structured</strong><small>Follow focused, step-by-step lessons.</small></div></div>
+          <div><span className="value-number">03</span><div><strong>Yours to revisit</strong><small>Lifetime access to versions you purchase.</small></div></div>
+        </section>
+
+        <section className="section-how" id="how-it-works">
+          <div className="section-heading"><div className="eyebrow">A BETTER WAY TO LEARN</div><h2>Knowledge should take you<br /><span>somewhere.</span></h2><p>From the first question to a new capability, every step should feel clear.</p></div>
+          <div className="steps-grid">
+            <article className="step-card"><span className="step-index">01</span><div className="step-icon"><CircleHelp size={23} /></div><h3>Find your next answer</h3><p>Explore practical learning resources built around real questions, useful skills and meaningful outcomes.</p></article>
+            <article className="step-card"><span className="step-index">02</span><div className="step-icon"><LockKeyhole size={23} /></div><h3>Get secure access</h3><p>Choose the resource and version that fits your needs. Your purchase is securely recorded.</p></article>
+            <article className="step-card"><span className="step-index">03</span><div className="step-icon"><GraduationCap size={23} /></div><h3>Learn at your pace</h3><p>Return to the version you purchased and continue learning whenever you are ready.</p></article>
+          </div>
+        </section>
+
+        <section className="creator-band" id="creators"><div><div className="eyebrow eyebrow-light">SHARE WHAT YOU KNOW</div><h2>Good knowledge<br />deserves a wider reach.</h2><p>Have practical expertise worth sharing? Our creator programme is being prepared. Build something valuable with HOW TO?</p></div><div className="creator-side"><span className="creator-symbol"><GraduationCap size={35} /></span><strong>For educators, specialists<br />and independent creators.</strong><span className="coming-soon">CREATOR PROGRAMME · COMING SOON</span></div></section>
+      </main>
+      <Footer />
+    </>
+  );
+}
+
+function AuthLayout({ eyebrow, title, description, children, alternate }) {
+  return (
+    <main className="auth-shell">
+      <div className="auth-aside"><Brand light /><div className="auth-aside-content"><div className="eyebrow eyebrow-light">MAKE ROOM TO GROW</div><h1>Every skill<br />starts with<br /><span>a question.</span></h1><p>Find the guidance to turn curiosity into capability.</p><div className="auth-aside-note"><ShieldCheck size={18} /> Secure sign-in powered by Neon Auth</div></div><span className="aside-foot">HOW TO? · YB TECH COMPANY</span></div>
+      <section className="auth-main"><div className="auth-form-wrap"><Link to="/" className="back-link"><ChevronRight size={15} className="back-chevron" /> Back to home</Link><div className="auth-heading"><div className="eyebrow">{eyebrow}</div><h2>{title}</h2><p>{description}</p></div>{children}<div className="auth-alternate">{alternate}</div><p className="auth-legal">By continuing, you agree to use HOW TO? responsibly and in accordance with our terms and privacy practices.</p></div></section>
+    </main>
+  );
+}
+
+function AuthNotice({ type = 'error', children }) {
+  if (!children) return null;
+  return <div className={`form-notice notice-${type}`} role={type === 'error' ? 'alert' : 'status'}>{type === 'success' && <CheckCircle2 size={17} />}{children}</div>;
+}
+
+function SignInPage() {
+  const navigate = useNavigate();
+  const location = useLocation();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  if (!authConfigured) return <AuthLayout eyebrow="ACCOUNT ACCESS" title="Sign in" description="Access your HOW TO? account."><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
+
+  async function handleSubmit(event) {
+    event.preventDefault(); setError(''); setBusy(true);
+    try {
+      const result = await authClient.signIn.email({ email: email.trim(), password });
+      if (result?.error) throw new Error(result.error.message || 'We could not sign you in.');
+      navigate(location.state?.from || '/account', { replace: true });
+    } catch (err) { setError(err.message || 'Sign-in failed. Please try again.'); }
+    finally { setBusy(false); }
+  }
+
+  return <AuthLayout eyebrow="WELCOME BACK" title="Good to see you." description="Sign in to continue your learning journey." alternate={<>New to HOW TO? <Link to="/sign-up">Create an account <ArrowRight size={14} /></Link></>}>
+    <form className="auth-form" onSubmit={handleSubmit}>
+      <AuthNotice>{error}</AuthNotice>
+      <label htmlFor="signin-email">Email address</label><input id="signin-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
+      <div className="label-row"><label htmlFor="signin-password">Password</label><Link to="/forgot-password">Forgot password?</Link></div>
+      <div className="password-field"><input id="signin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" required /><button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
+      <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Signing you in…' : 'Sign in'} <ArrowRight size={17} /></button>
+    </form>
+    <div className="secure-caption"><LockKeyhole size={14} /> Your credentials are handled securely by Neon Auth.</div>
+  </AuthLayout>;
+}
+
+function SignUpPage() {
+  const navigate = useNavigate();
+  const [name, setName] = useState('');
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+
+  if (!authConfigured) return <AuthLayout eyebrow="CREATE YOUR ACCOUNT" title="Start learning." description="Create an account to keep your learning journey connected."><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
+
+  async function handleSubmit(event) {
+    event.preventDefault(); setError(''); setSuccess('');
+    if (password.length < 8) { setError('Use a password with at least 8 characters.'); return; }
+    if (password !== confirm) { setError('Your passwords do not match.'); return; }
+    setBusy(true);
+    try {
+      const result = await authClient.signUp.email({ name: name.trim(), email: email.trim(), password });
+      if (result?.error) throw new Error(result.error.message || 'We could not create your account.');
+      setSuccess('Your account has been created. Follow any email verification instructions sent by Neon Auth, then sign in.');
+      setTimeout(() => navigate('/sign-in', { replace: true }), 1800);
+    } catch (err) { setError(err.message || 'Registration failed. Please try again.'); }
+    finally { setBusy(false); }
+  }
+
+  return <AuthLayout eyebrow="YOUR NEXT CHAPTER" title="Create your account." description="A few details are all it takes to get started." alternate={<>Already have an account? <Link to="/sign-in">Sign in <ArrowRight size={14} /></Link></>}>
+    <form className="auth-form" onSubmit={handleSubmit}>
+      <AuthNotice>{error}</AuthNotice><AuthNotice type="success">{success}</AuthNotice>
+      <label htmlFor="signup-name">Your name</label><input id="signup-name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="How should we address you?" maxLength={160} required />
+      <label htmlFor="signup-email">Email address</label><input id="signup-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
+      <label htmlFor="signup-password">Create password</label><div className="password-field"><input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required /><button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
+      <label htmlFor="signup-confirm">Confirm password</label><input id="signup-confirm" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Enter your password again" required />
+      <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Creating your account…' : 'Create account'} <ArrowRight size={17} /></button>
+      <p className="form-hint">Use at least 8 characters. Never reuse a password from another service.</p>
+    </form>
+    <div className="secure-caption"><ShieldCheck size={14} /> Your account is protected by Neon Auth.</div>
+  </AuthLayout>;
+}
+
+function ForgotPasswordPage() {
+  const [email, setEmail] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  async function handleSubmit(event) {
+    event.preventDefault(); setError(''); setSuccess(''); setBusy(true);
+    try {
+      const result = await authClient.requestPasswordReset({ email: email.trim(), redirectTo: `${window.location.origin}/reset-password` });
+      if (result?.error) throw new Error(result.error.message || 'We could not send a reset email.');
+      setSuccess('If an account exists for this email, password reset instructions will be sent.');
+    } catch (err) { setError(err.message || 'We could not process that request.'); }
+    finally { setBusy(false); }
+  }
+
+  return <AuthLayout eyebrow="ACCOUNT RECOVERY" title="Let's get you back in." description="Enter the email address associated with your account." alternate={<>Remembered your password? <Link to="/sign-in">Back to sign in <ArrowRight size={14} /></Link></>}>
+    <form className="auth-form" onSubmit={handleSubmit}><AuthNotice>{error}</AuthNotice><AuthNotice type="success">{success}</AuthNotice><label htmlFor="reset-email">Email address</label><input id="reset-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required /><button className="button button-primary button-full" disabled={busy || !authConfigured}>{busy ? 'Sending…' : 'Send reset instructions'} <ArrowRight size={17} /></button></form>
+  </AuthLayout>;
+}
+
+function AccountPage() {
+  const session = authClient?.useSession();
+  const [profile, setProfile] = useState(null);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    async function load() {
+      if (session?.isPending) return;
+      if (!session?.data?.user) { if (active) setStatus('signed-out'); return; }
+      try {
+        const result = await apiRequest('/api/auth/me');
+        if (active) { setProfile(result.user); setStatus('ready'); }
+      } catch (err) {
+        if (active) { setError(err.message); setStatus('error'); }
+      }
+    }
+    load();
+    return () => { active = false; };
+  }, [session?.isPending, session?.data?.user?.id]);
+
+  if (!authConfigured) return <Navigate to="/sign-in" replace />;
+  if (session?.isPending || status === 'loading') return <div className="loading-screen"><div className="loader"></div><p>Preparing your account…</p></div>;
+  if (!session?.data?.user) return <Navigate to="/sign-in" replace />;
+  const authUser = session.data.user;
+
+  async function signOut() {
+    await authClient.signOut();
+    window.location.assign('/');
+  }
+
+  return <div className="account-page"><header className="account-header"><Brand /><button className="button button-secondary signout-button" onClick={signOut}><LogOut size={16} /> Sign out</button></header><main className="account-content"><div className="eyebrow">YOUR HOW TO? ACCOUNT</div><h1>Welcome{profile?.displayName || authUser.name ? `, ${profile?.displayName || authUser.name}` : ''}.</h1><p className="account-lead">Your learning journey starts here.</p>{status === 'error' ? <AuthNotice>{error} The backend account connection needs attention before we can load your account profile.</AuthNotice> : status === 'ready' ? <section className="account-card"><div className="account-card-icon"><CheckCircle2 size={23} /></div><div><h2>Account connected</h2><p>{profile?.email || authUser.email}</p><div className="account-meta"><span>Account status: {profile?.accountStatus || 'Active'}</span><span>Access roles: {(profile?.roles || []).join(', ') || 'Not assigned'}</span></div></div></section> : null}<section className="empty-library"><div className="empty-library-icon"><Library size={25} /></div><h2>Your learning library is being prepared.</h2><p>Once the catalogue and purchase services are connected, your purchased tutorials and exact purchased versions will appear here.</p><span className="coming-soon">LEARNING LIBRARY · IN DEVELOPMENT</span></section></main></div>;
+}
+
+function NotFound() {
+  return <div className="not-found"><Brand /><span className="eyebrow">404 · PAGE NOT FOUND</span><h1>This page isn't here.</h1><p>The page may have moved, or the address may be incorrect.</p><Link className="button button-primary" to="/">Return home <ArrowRight size={16} /></Link></div>;
+}
+
+export default function App() {
+  return <Routes>
+    <Route path="/" element={<HomePage />} />
+    <Route path="/sign-in" element={<SignInPage />} />
+    <Route path="/sign-up" element={<SignUpPage />} />
+    <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+    <Route path="/account" element={<AccountPage />} />
+    <Route path="*" element={<NotFound />} />
+  </Routes>;
+}
