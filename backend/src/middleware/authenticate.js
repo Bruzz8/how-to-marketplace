@@ -133,18 +133,9 @@ async function authenticate(req, res, next) {
       });
     }
 
-    // New users receive only the customer role. Elevated roles must be
-    // granted through trusted administrative workflows.
-    await pool.query(
-      `INSERT INTO user_role_assignments (user_id, role_id)
-       SELECT $1, r.id
-       FROM roles r
-       WHERE r.code = 'customer'
-       ON CONFLICT (user_id, role_id)
-       WHERE revoked_at IS NULL
-       DO NOTHING`,
-      [user.id]
-    );
+    // No role is assigned automatically. Creator access is granted only
+    // after the authenticated creator-onboarding workflow; admin roles are
+    // provisioned separately by trusted operators.
 
     const accessResult = await pool.query(
       `SELECT
