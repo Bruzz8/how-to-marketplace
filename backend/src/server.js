@@ -62,12 +62,31 @@ app.use((req, res) => {
 });
 
 app.use((error, req, res, next) => {
-  console.error('Unhandled application error:', error);
+  if (res.headersSent) {
+    return next(error);
+  }
 
-  res.status(500).json({
-    success: false,
-    message: 'An unexpected server error occurred.',
-  });
+  const status = error?.type === 'entity.parse.failed'
+    ? 400
+    : error?.type === 'entity.too.large'
+      ? 413
+      : Number.isInteger(error?.status) && error.status >= 400 && error.status < 500
+        ? error.status
+        : 500;
+
+  const message = status === 400
+    ? 'Request body contains invalid JSON.'
+    : status === 413
+      ? 'Request body is too large.'
+      : 'An unexpected server error occurred.';
+
+  if (status >= 500) {
+    console.error('Unhandled application error:', error.message);
+  } else {
+    console.warn('Rejected request:', error.message);
+  }
+
+  return res.status(status).json({ success: false, message });
 });
 
 let server;
