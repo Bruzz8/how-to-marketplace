@@ -218,7 +218,7 @@ Confirmed business preference:
 
 Rules:
 - Display the fee separately before checkout.
-- Do not silently deduct it from the creator's 80% share.
+- Disclose payment-processing fees clearly to the customer. Do not silently deduct them from creator earnings; apply the approved commission and fee-allocation policy.
 - Preserve the fee amount as a separate order component.
 - Confirm the provider's fee-passing capabilities and applicable rules
   before implementing the final checkout calculation.
