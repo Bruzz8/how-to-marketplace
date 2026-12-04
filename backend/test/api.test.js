@@ -53,6 +53,27 @@ test('creator tutorial API is mounted and protected by authentication', async ()
   assert.equal(body.message, 'Authentication is required.');
 });
 
+
+test('creator tutorial submission endpoint is mounted and protected', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/submit`, {
+    method: 'POST',
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+  assert.equal(body.message, 'Authentication is required.');
+});
+
+test('admin product moderation queue is mounted and protected', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/products/queue`);
+  const body = await response.json();
+
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+  assert.equal(body.message, 'Authentication is required.');
+});
+
 test('unknown API paths return the documented JSON 404 response', async () => {
   const response = await fetch(`${baseUrl}/api/route-that-does-not-exist`);
   const body = await response.json();
