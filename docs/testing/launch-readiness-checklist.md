@@ -17,6 +17,7 @@ The following items have been reported as completed in the development environme
 - [x] Creator tutorial draft and text-lesson endpoints and UI were implemented.
 - [x] Re-run the current backend test suite and frontend build after the latest commits.
 - [x] Confirm the latest GitHub Actions workflow run succeeds.
+- [ ] Synchronize backend/package-lock.json: a clean npm ci currently fails because the lockfile omits jose; CI temporarily uses npm install.
 
 Latest automated verification: [GitHub Actions run 47442113584](https://github.com/Bruzz8/how-to-marketplace/actions/runs/47442113584) passed on commit 89dafcc. Backend syntax checks, all 12 migration preflight checks, six API contract tests, and the frontend production build succeeded.
 
