@@ -327,6 +327,7 @@ function ResetPasswordPage() {
     event.preventDefault();
     setError('');
     setSuccess('');
+    if (!authConfigured || !authClient) { setError('Authentication is not configured. Please try again later.'); return; }
     if (!token) { setError('This password reset link is missing its token. Request a new reset email.'); return; }
     if (password.length < 8) { setError('Use a password with at least 8 characters.'); return; }
     if (password !== confirm) { setError('Your passwords do not match.'); return; }
