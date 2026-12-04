@@ -207,7 +207,7 @@ router.post('/:productId/submit', async (req, res) => {
     await client.query(
       `UPDATE products
        SET moderation_status = 'pending', reviewed_by = NULL, reviewed_at = NULL,
-           updated_at = NOW()
+           moderation_notes = NULL, updated_at = NOW()
        WHERE id = $1`,
       [productId]
     );
