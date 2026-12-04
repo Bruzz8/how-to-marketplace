@@ -74,6 +74,27 @@ export default function CreatorTutorials() {
     finally { setBusy(false); }
   }
 
+
+  async function submitForReview() {
+    if (!selectedId || !lessons.length) {
+      setError('Add at least one lesson before submitting this tutorial.');
+      return;
+    }
+    setError(''); setNotice(''); setBusy(true);
+    try {
+      const result = await apiRequest(`/api/creators/tutorials/${selectedId}/submit`, { method: 'POST' });
+      setProducts(current => current.map(product => product.id === selectedId
+        ? { ...product, moderation_status: result.product.moderationStatus, version_status: result.product.versionStatus }
+        : product
+      ));
+      setNotice('Your tutorial has been submitted for review. You can follow its status here.');
+    } catch (err) {
+      setError(err.message || 'The tutorial could not be submitted for review.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
   async function saveLesson(event) {
     event.preventDefault();
     if (!selectedId) return;
@@ -100,6 +121,9 @@ export default function CreatorTutorials() {
     setLessonContent(lesson.content || '');
     document.getElementById('lesson-editor')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
   }
+
+  const selectedProduct = products.find(product => product.id === selectedId);
+  const canEditSelected = selectedProduct?.version_status === 'draft';
 
   if (loading) return <div className="workspace-loading">Loading your tutorial studio…</div>;
 
@@ -139,20 +163,22 @@ export default function CreatorTutorials() {
         {products.length ? <div className="tutorial-list">
           {products.map(product => <button type="button" key={product.id} className={selectedId === product.id ? 'tutorial-list-item selected' : 'tutorial-list-item'} onClick={() => setSelectedId(product.id)}>
             <span><strong>{product.title}</strong><small>{product.lesson_count || 0} lessons · v{product.major_version || 1}.{product.minor_version || 0}.{product.patch_version || 0}</small></span>
-            <span className="tutorial-state">{String(product.publication_status || 'draft').replaceAll('_', ' ')} · {String(product.moderation_status || 'pending').replaceAll('_', ' ')}</span>
+            <span className="tutorial-state">{String(product.version_status || 'draft').replaceAll('_', ' ')} · {String(product.moderation_status || 'pending').replaceAll('_', ' ')}</span>
           </button>)}
         </div> : <p className="workspace-empty">You have not created a tutorial yet. Start with a draft above.</p>}
       </section>
       {selectedId && <section className="workspace-panel tutorial-editor-panel" id="lesson-editor">
         <span className="workspace-kicker">LESSON BUILDER</span><h2>{editingLesson ? 'Edit lesson' : 'Add a lesson'}</h2>
-        <form className="tutorial-form" onSubmit={saveLesson}>
+        {selectedProduct?.moderation_status === 'rejected' && selectedProduct.moderation_notes && <div className="workspace-feedback error" role="note"><strong>Reviewer feedback:</strong> {selectedProduct.moderation_notes}</div>}
+        {canEditSelected ? <form className="tutorial-form" onSubmit={saveLesson}>
           <label htmlFor="lesson-title">Lesson title</label><input id="lesson-title" value={lessonTitle} onChange={e => setLessonTitle(e.target.value)} minLength={2} maxLength={220} required placeholder="e.g. Understanding the basics"/>
           <label htmlFor="lesson-intro">Introduction (optional)</label><textarea id="lesson-intro" value={lessonIntroduction} onChange={e => setLessonIntroduction(e.target.value)} rows={2} maxLength={5000} placeholder="Briefly introduce this lesson."/>
           <label htmlFor="lesson-content">Lesson content</label><textarea id="lesson-content" value={lessonContent} onChange={e => setLessonContent(e.target.value)} rows={9} maxLength={50000} placeholder="Write the lesson content here. Rich media and video uploads will be added in a later workflow."/>
           <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={busy}><Save size={16}/>{busy ? 'Saving…' : editingLesson ? 'Save changes' : 'Add lesson'}</button>{editingLesson && <button className="button button-secondary" type="button" onClick={() => { setEditingLesson(''); setLessonTitle(''); setLessonIntroduction(''); setLessonContent(''); }}>Cancel edit</button>}</div>
-        </form>
+        </form> : <div className="workspace-notice" role="status"><ShieldCheck size={18}/><div><strong>{selectedProduct?.version_status === 'submitted' ? 'Under review' : 'This version is approved.'}</strong><p>{selectedProduct?.version_status === 'submitted' ? 'Your tutorial is locked while the moderation team reviews it.' : 'This approved version is read-only. A new version workflow will be available separately.'}</p></div></div>}
         <div className="lesson-list"><h3>Lessons in this tutorial</h3>
-          {lessons.length ? lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}><span className="lesson-number">{index + 1}</span><div><strong>{lesson.title}</strong><p>{lesson.introduction || 'No introduction added.'}</p></div>{lesson.version_status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editLesson(lesson)}>Edit</button>}</article>) : <p className="workspace-empty">No lessons yet. Add the first lesson using the editor above.</p>}
+          {lessons.length ? lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}><span className="lesson-number">{index + 1}</span><div><strong>{lesson.title}</strong><p>{lesson.introduction || 'No introduction added.'}</p></div>{canEditSelected && lesson.version_status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editLesson(lesson)}>Edit</button>}</article>) : <p className="workspace-empty">No lessons yet. Add the first lesson using the editor above.</p>}
+          {canEditSelected && <button className="button button-primary" type="button" onClick={submitForReview} disabled={busy || lessons.length === 0}>{busy ? 'Submitting…' : 'Submit tutorial for review'}</button>}
         </div>
       </section>}
     </main>
