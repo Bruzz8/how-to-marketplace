@@ -81,7 +81,8 @@ router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) 
         `SELECT oi.currency_code, COUNT(*)::int AS items_sold,
                 COALESCE(SUM(oi.creator_share_minor) FILTER (WHERE o.status = 'paid'), 0)::text AS creator_share_minor
          FROM order_items oi JOIN orders o ON o.id = oi.order_id
-         WHERE oi.creator_id_snapshot = $1 GROUP BY oi.currency_code ORDER BY oi.currency_code`,
+         WHERE oi.creator_id_snapshot = $1 AND o.status = 'paid'
+         GROUP BY oi.currency_code ORDER BY oi.currency_code`,
         [creator.id]
       ),
       pool.query(
