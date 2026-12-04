@@ -2,8 +2,8 @@
 
 ## 1. CONFIRMED COMMERCIAL RULES
 
-- Creator share: 80%.
-- Platform share: 20%.
+- Commission policy: globally fair, configurable value tiers and caps using USD-equivalent thresholds.
+- Creator earnings are calculated from the applicable approved policy; no universal fixed percentage is assumed.
 - Creator payouts: weekly.
 - Payment processing fees are intended to be paid separately by customers.
 - The internal financial ledger is the source of truth.
