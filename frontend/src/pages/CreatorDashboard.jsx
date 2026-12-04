@@ -1,0 +1,47 @@
+import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
+import { Activity, BookOpen, CircleDollarSign, Clock3, LogOut, ShieldCheck } from 'lucide-react';
+import { apiRequest } from '../lib/api';
+import { authClient } from '../lib/auth';
+
+const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+export default function CreatorDashboard() {
+  const [data, setData] = useState(null);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/api/creators/dashboard')
+      .then(result => { if (active) { setData(result); setStatus('ready'); } })
+      .catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } });
+    return () => { active = false; };
+  }, []);
+
+  async function signOut() {
+    await authClient?.signOut();
+    window.location.assign('/');
+  }
+
+  if (status === 'loading') return <div className="workspace-loading">Preparing your creator workspace…</div>;
+  if (status === 'forbidden') return <main className="workspace-message"><ShieldCheck size={32}/><h1>Creator access required</h1><p>Sign in with an approved creator account or submit a creator application first.</p><Link to="/creator/onboarding">Apply to become a creator</Link></main>;
+  if (status === 'error') return <main className="workspace-message"><h1>Creator workspace unavailable</h1><p>{error}</p><button className="button button-primary" onClick={() => window.location.reload()}>Try again</button></main>;
+
+  const creator = data.creator;
+  const metrics = data.metrics || {};
+  return <div className="workspace-shell">
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">CREATOR STUDIO</span><nav><a className="active" href="#overview"><Activity size={17}/> Overview</a><a href="#products"><BookOpen size={17}/> My tutorials</a><a href="#earnings"><CircleDollarSign size={17}/> Earnings</a><a href="#payouts"><Clock3 size={17}/> Payout history</a></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <main className="workspace-main" id="overview">
+      <header className="workspace-topbar"><div><span className="workspace-kicker">CREATOR STUDIO</span><h1>Welcome, {creator.public_name}</h1><p>Your content, performance and creator finances in one place.</p></div><span className={'workspace-status status-' + creator.status}>{label(creator.status)}</span></header>
+      {creator.status !== 'approved' && <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Your creator application is {label(creator.status).toLowerCase()}.</strong><p>Content publishing and monetization features unlock after the required review is complete.</p></div></div>}
+      <section className="workspace-grid">
+        <article className="workspace-panel" id="products"><span className="workspace-kicker">YOUR CATALOGUE</span><h2>Tutorials</h2>{(metrics.products || []).length ? metrics.products.map((row,i)=><div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">Your tutorial workspace is ready. Product creation will appear here once the content submission workflow is connected.</p>}</article>
+        <article className="workspace-panel" id="earnings"><span className="workspace-kicker">SALES PERFORMANCE</span><h2>Creator sales</h2>{(metrics.sales || []).length ? metrics.sales.map(row=><div className="workspace-data-row" key={row.currency_code}><span>{row.items_sold} paid item sales · {row.currency_code}</span><strong>{row.currency_code} {(Number(row.creator_share_minor)/100).toFixed(2)}</strong></div>) : <p className="workspace-empty">No paid sales have been recorded yet.</p>}</article>
+        <article className="workspace-panel"><span className="workspace-kicker">LEDGER BALANCES</span><h2>Earnings by currency</h2>{(metrics.balances || []).length ? metrics.balances.map(row=><div className="workspace-data-row" key={row.currency_code + row.account_purpose}><span>{label(row.account_purpose)} · {row.currency_code}</span><strong>{row.currency_code} {(Number(row.balance_minor)/100).toFixed(2)}</strong></div>) : <p className="workspace-empty">Balances will appear when verified sales are posted to your financial ledger.</p>}</article>
+        <article className="workspace-panel" id="payouts"><span className="workspace-kicker">PAYOUT HISTORY</span><h2>Withdrawals and weekly payouts</h2>{(metrics.payouts || []).length ? metrics.payouts.map((row,i)=><div className="workspace-data-row" key={row.currency_code + row.status + row.request_type + i}><span>{label(row.request_type)} · {label(row.status)} · {row.currency_code}</span><strong>{row.count} · {(Number(row.amount_minor)/100).toFixed(2)}</strong></div>) : <p className="workspace-empty">No payout requests yet. Available earnings and minimum payout rules will be checked by the server when withdrawals are enabled.</p>}</article>
+      </section>
+      <p className="workspace-footnote">Sales, balances and payout summaries are loaded from platform records. Currency totals are kept separate and are never combined into misleading cross-currency figures.</p>
+    </main>
+  </div>;
+}
