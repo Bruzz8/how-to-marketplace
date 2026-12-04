@@ -215,7 +215,7 @@ function SignInPage() {
       <AuthNotice>{error}</AuthNotice>
       <label htmlFor="signin-email">Email address</label><input id="signin-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
       <div className="label-row"><label htmlFor="signin-password">Password</label><Link to="/forgot-password">Forgot password?</Link></div>
-      <div className="password-field"><input id="signin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" required /><button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
+      <div className="password-field"><input id="signin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" required /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
       <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Signing you in…' : 'Sign in'} <ArrowRight size={17} /></button>
     </form>
     <div className="secure-caption"><LockKeyhole size={14} /> Your credentials are handled securely by Neon Auth.</div>
@@ -228,6 +228,8 @@ function SignUpPage() {
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [confirm, setConfirm] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [showConfirm, setShowConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
@@ -259,7 +261,7 @@ function SignUpPage() {
       <AuthNotice>{error}</AuthNotice><AuthNotice type="success">{success}</AuthNotice>
       <label htmlFor="signup-name">Your name</label><input id="signup-name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="How should we address you?" maxLength={160} required />
       <label htmlFor="signup-email">Email address</label><input id="signup-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
-      <label htmlFor="signup-password">Create password</label><div className="password-field"><input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required /><button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
+      <label htmlFor="signup-password">Create password</label><div className="password-field"><input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
       <label htmlFor="signup-confirm">Confirm password</label><input id="signup-confirm" type="password" autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Enter your password again" required />
       <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Creating your account…' : 'Create account'} <ArrowRight size={17} /></button>
       <p className="form-hint">Use at least 8 characters. Never reuse a password from another service.</p>
@@ -373,9 +375,9 @@ function ResetPasswordPage() {
       <AuthNotice>{error}</AuthNotice>
       <AuthNotice type="success">{success}</AuthNotice>
       <label htmlFor="new-password">New password</label>
-      <input id="new-password" type="password" autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} required />
+      <div className="password-field"><input id="new-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} required /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide new password' : 'Show new password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
       <label htmlFor="confirm-new-password">Confirm new password</label>
-      <input id="confirm-new-password" type="password" autoComplete="new-password" minLength={8} value={confirm} onChange={e => setConfirm(e.target.value)} required />
+      <div className="password-field"><input id="confirm-new-password" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={confirm} onChange={e => setConfirm(e.target.value)} required /><button type="button" className="password-toggle" aria-label={showConfirm ? 'Hide confirmation password' : 'Show confirmation password'} aria-pressed={showConfirm} onClick={() => setShowConfirm(!showConfirm)}>{showConfirm ? 'Hide' : 'Show'}</button></div>
       <button className="button button-primary button-full" type="submit" disabled={busy || !authConfigured || Boolean(success)}>{busy ? 'Updating password…' : 'Update password'} <ArrowRight size={17} /></button>
       {success && <Link className="button button-secondary button-full" to="/sign-in">Continue to sign in</Link>}
     </form>
