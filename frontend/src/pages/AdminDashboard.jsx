@@ -15,14 +15,55 @@ export default function AdminDashboard() {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
+  const [applications, setApplications] = useState([]);
+  const [reviewNotes, setReviewNotes] = useState({});
+  const [reviewBusy, setReviewBusy] = useState('');
+  const [reviewError, setReviewError] = useState('');
 
   useEffect(() => {
     let active = true;
     apiRequest('/api/admin/overview')
-      .then(result => { if (active) { setData(result); setStatus('ready'); } })
+      .then(async result => {
+        if (!active) return;
+        setData(result);
+        setStatus('ready');
+        if (result.permissions?.includes('creators.review')) {
+          try {
+            const queue = await apiRequest('/api/admin/creators/applications');
+            if (active) setApplications(queue.applications || []);
+          } catch (err) {
+            if (active) setReviewError(err.message || 'Creator applications could not be loaded.');
+          }
+        }
+      })
       .catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } });
     return () => { active = false; };
   }, []);
+
+  async function reviewApplication(applicationId, decision) {
+    const reason = (reviewNotes[applicationId] || '').trim();
+    if (decision === 'rejected' && reason.length < 5) {
+      setReviewError('Add a clear rejection reason of at least 5 characters before rejecting.');
+      return;
+    }
+
+    setReviewError('');
+    setReviewBusy(applicationId);
+    try {
+      const result = await apiRequest(`/api/admin/creators/applications/${applicationId}/review`, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision, reason }),
+      });
+      setApplications(current => current.map(item =>
+        item.id === applicationId ? { ...item, status: result.application.status } : item
+      ));
+      setReviewNotes(current => ({ ...current, [applicationId]: '' }));
+    } catch (err) {
+      setReviewError(err.message || 'The application could not be reviewed.');
+    } finally {
+      setReviewBusy('');
+    }
+  }
 
   async function signOut() {
     await authClient?.signOut();
@@ -51,6 +92,22 @@ export default function AdminDashboard() {
       </section>
       <section className="workspace-grid">
         <article className="workspace-panel" id="creators"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR OPERATIONS</span><h2>Creator applications</h2></div></div>{(metrics.creators || []).length ? metrics.creators.map(row => <div className="workspace-data-row" key={row.status}><span>{label(row.status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No creator records yet.</p>}</article>
+        {permissions.includes('creators.review') && <article className="workspace-panel" id="creator-review">
+          <div className="workspace-panel-heading"><div><span className="workspace-kicker">REVIEW WORKFLOW</span><h2>Applications awaiting review</h2></div><strong>{applications.filter(item => item.status === 'pending').length} pending</strong></div>
+          {reviewError && <p className="workspace-empty" role="alert">{reviewError}</p>}
+          {applications.filter(item => item.status === 'pending').length === 0
+            ? <p className="workspace-empty">There are no creator applications awaiting review.</p>
+            : applications.filter(item => item.status === 'pending').map(application => <div className="workspace-application" key={application.id}>
+              <div className="workspace-data-row"><span><strong>{application.public_name}</strong><small>{application.email} · {application.country_code || 'Country not provided'}</small></span><small>{new Date(application.created_at).toLocaleDateString()}</small></div>
+              {application.biography && <p>{application.biography}</p>}
+              <label className="workspace-kicker" htmlFor={`review-note-${application.id}`}>Review note / rejection reason</label>
+              <textarea id={`review-note-${application.id}`} rows="2" maxLength="2000" value={reviewNotes[application.id] || ''} onChange={event => setReviewNotes(current => ({ ...current, [application.id]: event.target.value }))} placeholder="Required when rejecting an application." />
+              <div className="workspace-review-actions">
+                <button className="button button-primary" disabled={Boolean(reviewBusy)} onClick={() => reviewApplication(application.id, 'approved')}>{reviewBusy === application.id ? 'Saving…' : 'Approve creator'}</button>
+                <button className="button button-secondary" disabled={Boolean(reviewBusy)} onClick={() => reviewApplication(application.id, 'rejected')}>Reject application</button>
+              </div>
+            </div>)}
+        </article>}
         <article className="workspace-panel" id="products"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CATALOGUE HEALTH</span><h2>Content moderation</h2></div></div>{(metrics.products || []).length ? metrics.products.map((row,i) => <div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No products have been submitted yet.</p>}</article>
         {canSeeFinance && <article className="workspace-panel"><div className="workspace-panel-heading"><div><span className="workspace-kicker">FINANCIAL OPERATIONS</span><h2>Payment activity</h2></div></div>{(metrics.payments || []).length ? metrics.payments.map((row,i) => <div className="workspace-data-row" key={row.status + row.currency_code + i}><span>{label(row.status)} · {row.currency_code}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No payment records yet.</p>}</article>}
         {canSeeFinance && <article className="workspace-panel"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR FINANCES</span><h2>Payout queue</h2></div></div>{(metrics.payouts || []).length ? metrics.payouts.map((row,i) => <div className="workspace-data-row" key={row.status + row.currency_code + i}><span>{label(row.status)} · {row.currency_code}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No payout records yet.</p>}</article>}
