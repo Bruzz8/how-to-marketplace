@@ -19,7 +19,7 @@ The following items have been reported as completed in the development environme
 - [x] Confirm the latest GitHub Actions workflow run succeeds.
 - [ ] Synchronize `backend/package-lock.json` with `backend/package.json`: a clean `npm ci` currently fails because the lockfile omits `jose`; CI temporarily uses `npm install`.
 
-Latest automated verification: [GitHub Actions run 47442113584](https://github.com/Bruzz8/how-to-marketplace/actions/runs/47442113584) passed on commit 89dafcc. Backend syntax checks, all 12 migration preflight checks, six API contract tests, and the frontend production build succeeded.
+Latest automated verification: [GitHub Actions run 47445313980](https://github.com/Bruzz8/how-to-marketplace/actions/runs/47445313980) passed on commit b9ce545. Backend syntax checks, all 12 migration preflight checks, six API contract tests, and the frontend production build succeeded. This run includes the administrator financial matrix and currency-safe display changes.
 
 ## 2. First priority — account connection and authentication
 
