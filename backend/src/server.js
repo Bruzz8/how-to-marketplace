@@ -70,21 +70,27 @@ app.use((error, req, res, next) => {
   });
 });
 
-const server = app.listen(PORT, () => {
-  console.log(`HOW TO? API running on port ${PORT}`);
-});
+let server;
 
-async function shutdown() {
-  console.log('Shutting down HOW TO? API...');
-
-  server.close(async () => {
-    if (pool) {
-      await pool.end();
-    }
-
-    process.exit(0);
+if (require.main === module) {
+  server = app.listen(PORT, () => {
+    console.log(`HOW TO? API running on port ${server.address().port}`);
   });
+
+  async function shutdown() {
+    console.log('Shutting down HOW TO? API...');
+
+    server.close(async () => {
+      if (pool) {
+        await pool.end();
+      }
+
+      process.exit(0);
+    });
+  }
+
+  process.on('SIGTERM', shutdown);
+  process.on('SIGINT', shutdown);
 }
 
-process.on('SIGTERM', shutdown);
-process.on('SIGINT', shutdown);
+module.exports = { app };
