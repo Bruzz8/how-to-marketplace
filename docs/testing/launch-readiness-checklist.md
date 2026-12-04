@@ -97,6 +97,7 @@ Use an approved creator account for the positive tests.
 - [ ] Reconcile creator balances against ledger entries.
 - [ ] Reconcile payout counts and amounts against payout records.
 - [ ] Confirm an empty account shows honest empty states rather than sample metrics.
+- [ ] Confirm creator dashboard manual refresh updates the timestamp and database-backed figures.
 - [ ] Confirm a creator cannot access another creator's financial records.
 
 ### Administrator financial matrix
@@ -113,6 +114,7 @@ Use an approved creator account for the positive tests.
 - [ ] Confirm no dashboard calculation adds unlike currencies or assumes an exchange rate.
 - [ ] Test large monetary amounts and currencies with zero, two and three minor-unit decimal places.
 - [ ] Confirm finance data is not shown to roles without the explicit finance permission.
+- [ ] Confirm administrator dashboard manual refresh updates the timestamp and financial figures.
 
 ## 7. Responsive design and accessibility
 
