@@ -12,7 +12,7 @@ The following items have been reported as completed in the development environme
 - [ ] Apply migration 013 (`013_product_draft_moderation_state.sql`) to the development database before testing the updated draft/moderation lifecycle.
 - [x] Backend syntax checks and API contract suite passed after the latest code changes.
 - [x] Frontend production build passed after the latest code changes.
-- [x] Neon Auth sign-in and account session retrieval were observed working; the deployed /account-to-backend connection still needs confirmation.
+- [x] Neon Auth sign-in and account session retrieval were observed working; the /account to /api/auth/me profile connection still needs confirmation.
 - [x] Creator application review endpoints and UI are implemented.
 - [x] Creator tutorial draft, lesson authoring, submission and admin moderation workflow are implemented.
 - [x] Currency-aware admin financial matrix and permission-scoped analytics are implemented.
