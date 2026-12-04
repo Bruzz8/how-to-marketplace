@@ -1,109 +1,68 @@
-const crypto = require('node:crypto');
+const { createRemoteJWKSet, jwtVerify } = require('jose');
 const { pool } = require('../config/database');
 
-const JWKS_CACHE_TTL_MS = 5 * 60 * 1000;
-let jwksCache = null;
-let jwksFetchedAt = 0;
+let remoteJwks;
+let configuredJwksUrl;
+let configuredIssuer;
+
+function getAuthConfiguration() {
+  const baseUrlValue = process.env.NEON_AUTH_BASE_URL;
+  const jwksUrlValue = process.env.NEON_AUTH_JWKS_URL;
+
+  if (!baseUrlValue || !jwksUrlValue) {
+    throw new Error('NEON_AUTH_BASE_URL and NEON_AUTH_JWKS_URL must be configured.');
+  }
+
+  const baseUrl = new URL(baseUrlValue);
+  const jwksUrl = new URL(jwksUrlValue);
+
+  if (baseUrl.protocol !== 'https:' || jwksUrl.protocol !== 'https:') {
+    throw new Error('Neon Auth URLs must use HTTPS.');
+  }
+
+  // Managed Neon Auth documents the issuer as the origin of its base URL.
+  const issuer = baseUrl.origin;
+
+  if (
+    configuredJwksUrl !== jwksUrl.href ||
+    configuredIssuer !== issuer ||
+    !remoteJwks
+  ) {
+    remoteJwks = createRemoteJWKSet(jwksUrl);
+    configuredJwksUrl = jwksUrl.href;
+    configuredIssuer = issuer;
+  }
+
+  return { jwks: remoteJwks, issuer };
+}
+
+async function verifyAccessToken(token) {
+  const { jwks, issuer } = getAuthConfiguration();
+
+  const { payload } = await jwtVerify(token, jwks, {
+    algorithms: ['EdDSA'],
+    issuer,
+    clockTolerance: 5,
+  });
+
+  if (
+    typeof payload.sub !== 'string' ||
+    payload.sub.length === 0 ||
+    typeof payload.exp !== 'number'
+  ) {
+    throw new Error('JWT is missing required identity or expiry claims.');
+  }
+
+  return payload;
+}
 
 function unauthorized(res, message = 'Authentication is required.') {
   return res.status(401).json({ success: false, message });
 }
 
-function getJwksUrl() {
-  const value = process.env.NEON_AUTH_JWKS_URL;
-
-  if (!value) {
-    throw new Error('NEON_AUTH_JWKS_URL is not configured.');
-  }
-
-  const url = new URL(value);
-
-  if (url.protocol !== 'https:') {
-    throw new Error('NEON_AUTH_JWKS_URL must use HTTPS.');
-  }
-
-  return url;
-}
-
-async function getJwks() {
-  if (jwksCache && Date.now() - jwksFetchedAt < JWKS_CACHE_TTL_MS) {
-    return jwksCache;
-  }
-
-  const response = await fetch(getJwksUrl(), {
-    headers: { accept: 'application/json' },
-    signal: AbortSignal.timeout(5000),
-  });
-
-  if (!response.ok) {
-    throw new Error(`Neon Auth JWKS request failed: ${response.status}`);
-  }
-
-  const body = await response.json();
-
-  if (!Array.isArray(body.keys) || body.keys.length === 0) {
-    throw new Error('Neon Auth returned an invalid JWKS document.');
-  }
-
-  jwksCache = body.keys;
-  jwksFetchedAt = Date.now();
-
-  return jwksCache;
-}
-
-function decodeJwtPart(value) {
-  return JSON.parse(Buffer.from(value, 'base64url').toString('utf8'));
-}
-
-async function verifyAccessToken(token) {
-  const parts = token.split('.');
-
-  if (parts.length !== 3) {
-    throw new Error('Malformed bearer token.');
-  }
-
-  const [encodedHeader, encodedPayload, encodedSignature] = parts;
-  const header = decodeJwtPart(encodedHeader);
-  const claims = decodeJwtPart(encodedPayload);
-
-  if (header.alg !== 'EdDSA' || typeof header.kid !== 'string') {
-    throw new Error('Unsupported JWT signing algorithm or key identifier.');
-  }
-
-  const keys = await getJwks();
-  const jwk = keys.find(key => key.kid === header.kid && key.kty === 'OKP' && key.crv === 'Ed25519');
-
-  if (!jwk) {
-    jwksCache = null;
-    throw new Error('The JWT signing key was not found.');
-  }
-
-  const publicKey = crypto.createPublicKey({ key: jwk, format: 'jwk' });
-  const signingInput = Buffer.from(`${encodedHeader}.${encodedPayload}`);
-  const signature = Buffer.from(encodedSignature, 'base64url');
-
-  if (!crypto.verify(null, signingInput, publicKey, signature)) {
-    throw new Error('Invalid JWT signature.');
-  }
-
-  const now = Math.floor(Date.now() / 1000);
-
-  if (
-    typeof claims.sub !== 'string' ||
-    !claims.sub ||
-    typeof claims.exp !== 'number' ||
-    claims.exp <= now ||
-    (typeof claims.nbf === 'number' && claims.nbf > now)
-  ) {
-    throw new Error('JWT claims are invalid or expired.');
-  }
-
-  return claims;
-}
-
 async function authenticate(req, res, next) {
   const authorization = req.get('authorization') || '';
-  const match = authorization.match(/^Bearer\s+(.+)$/i);
+  const match = authorization.match(/^Bearer\\s+([^\\s]+)$/i);
 
   if (!match) {
     return unauthorized(res);
@@ -112,16 +71,22 @@ async function authenticate(req, res, next) {
   if (!pool) {
     return res.status(503).json({
       success: false,
-      message: 'Authentication service is not configured.',
+      message: 'Authentication database is not configured.',
     });
   }
 
-  try {
-    const claims = await verifyAccessToken(match[1]);
+  let claims;
 
-    // Neon Managed Auth is the identity source. Read the user record
-    // from its schema so email verification is not inferred from
-    // unverified client input or an optional JWT claim.
+  try {
+    claims = await verifyAccessToken(match[1]);
+  } catch (error) {
+    console.warn('Access token verification rejected:', error.message);
+    return unauthorized(res, 'The access token is invalid or expired.');
+  }
+
+  try {
+    // Neon Managed Auth is the identity source. Email verification is
+    // checked against Neon Auth's own user record, not client input.
     const identityResult = await pool.query(
       `SELECT id, email, name, "emailVerified"
        FROM neon_auth."user"
@@ -130,7 +95,10 @@ async function authenticate(req, res, next) {
       [claims.sub]
     );
 
-    if (identityResult.rowCount !== 1 || identityResult.rows[0].emailVerified !== true) {
+    if (
+      identityResult.rowCount !== 1 ||
+      identityResult.rows[0].emailVerified !== true
+    ) {
       return unauthorized(res, 'A verified Neon Auth account is required.');
     }
 
@@ -166,20 +134,16 @@ async function authenticate(req, res, next) {
       });
     }
 
-    // Every new account starts as a customer. Elevated roles are granted
-    // only by trusted administrative workflows, never by JWT/client data.
+    // New users receive only the customer role. Elevated roles must be
+    // granted through trusted administrative workflows.
     await pool.query(
       `INSERT INTO user_role_assignments (user_id, role_id)
        SELECT $1, r.id
        FROM roles r
        WHERE r.code = 'customer'
-         AND NOT EXISTS (
-           SELECT 1
-           FROM user_role_assignments ura
-           WHERE ura.user_id = $1
-             AND ura.role_id = r.id
-             AND ura.revoked_at IS NULL
-         )`,
+       ON CONFLICT (user_id, role_id)
+       WHERE revoked_at IS NULL
+       DO NOTHING`,
       [user.id]
     );
 
@@ -213,8 +177,18 @@ async function authenticate(req, res, next) {
     req.auth = { subject: claims.sub };
     return next();
   } catch (error) {
-    console.error('Authentication failed:', error.message);
-    return unauthorized(res, 'The access token is invalid or could not be verified.');
+    if (error.code === '23505') {
+      return res.status(409).json({
+        success: false,
+        message: 'This email is already linked to another account. Contact support.',
+      });
+    }
+
+    console.error('Authentication database operation failed:', error.message);
+    return res.status(503).json({
+      success: false,
+      message: 'Authentication is temporarily unavailable. Please try again.',
+    });
   }
 }
 
