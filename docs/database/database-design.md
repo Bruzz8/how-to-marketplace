@@ -6,7 +6,7 @@
 2. Financial records must be auditable.
 3. Payment processing must be idempotent.
 4. Customer purchases create lifetime entitlements.
-5. Creators receive 80% and the platform receives 20%.
+5. Creator earnings and platform commission follow a globally fair, configurable policy using USD-equivalent value tiers and caps; no universal fixed percentage is assumed.
 6. Weekly payouts use an internal financial ledger.
 7. Products, lessons and versions must support content updates.
 8. All important relationships use foreign keys.
@@ -69,8 +69,8 @@
 
 ## Financial Rules
 
-- Creator share: 80%.
-- Platform share: 20%.
+- Commission rates are determined by the approved value-tier and cap policy.
+- The creator share is calculated from the applicable policy and recorded transparently in the ledger.
 - Payout frequency: weekly.
 - Only eligible funds can be paid out.
 - Refunds and chargebacks must be represented in financial records.
