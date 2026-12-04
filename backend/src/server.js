@@ -1,0 +1,81 @@
+require('dotenv').config();
+
+const express = require('express');
+const helmet = require('helmet');
+const cors = require('cors');
+
+const { pool, checkDatabase } = require('./config/database');
+
+const app = express();
+const PORT = Number(process.env.PORT) || 5000;
+
+app.use(helmet());
+
+app.use(cors({
+  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+}));
+
+app.use(express.json({ limit: '1mb' }));
+
+app.get('/api/health', (req, res) => {
+  res.status(200).json({
+    success: true,
+    message: 'HOW TO? API is running.',
+    timestamp: new Date().toISOString(),
+  });
+});
+
+app.get('/api/health/database', async (req, res) => {
+  try {
+    const database = await checkDatabase();
+
+    res.status(200).json({
+      success: true,
+      message: 'Database connection successful.',
+      database: database.database,
+      serverTime: database.server_time,
+    });
+  } catch (error) {
+    console.error('Database health check failed:', error.message);
+
+    res.status(503).json({
+      success: false,
+      message: 'Database connection is not ready.',
+    });
+  }
+});
+
+app.use((req, res) => {
+  res.status(404).json({
+    success: false,
+    message: 'API endpoint not found.',
+  });
+});
+
+app.use((error, req, res, next) => {
+  console.error('Unhandled application error:', error);
+
+  res.status(500).json({
+    success: false,
+    message: 'An unexpected server error occurred.',
+  });
+});
+
+const server = app.listen(PORT, () => {
+  console.log(`HOW TO? API running on port ${PORT}`);
+});
+
+async function shutdown() {
+  console.log('Shutting down HOW TO? API...');
+
+  server.close(async () => {
+    if (pool) {
+      await pool.end();
+    }
+
+    process.exit(0);
+  });
+}
+
+process.on('SIGTERM', shutdown);
+process.on('SIGINT', shutdown);

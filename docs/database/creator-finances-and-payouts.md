@@ -1,0 +1,316 @@
+# HOW TO? — Creator Finances and Payout Architecture
+
+## 1. CONFIRMED COMMERCIAL RULES
+
+- Creator share: 80%.
+- Platform share: 20%.
+- Creator payouts: weekly.
+- Payment processing fees are intended to be paid separately by customers.
+- The internal financial ledger is the source of truth.
+- All monetary calculations use integer minor units.
+- Each currency must be accounted for separately.
+
+The 80/20 split applies to eligible creator-owned product sales.
+
+Company-owned products do not generate third-party creator commissions.
+
+## 2. FINANCIAL ACCOUNTS
+
+Purpose: Represent the financial accounts used by the internal ledger.
+
+Proposed columns:
+- id UUID PRIMARY KEY
+- account_code TEXT UNIQUE NOT NULL
+- account_name TEXT NOT NULL
+- account_type TEXT NOT NULL
+- owner_creator_id UUID REFERENCES creator_profiles(id)
+- currency_code CHAR(3) NOT NULL
+- created_at TIMESTAMPTZ
+
+Account types:
+- asset
+- liability
+- revenue
+- expense
+- clearing
+
+Examples:
+- Payment processor clearing account.
+- Creator pending payable account.
+- Creator available payable account.
+- Creator payout clearing account.
+- Platform commission revenue account.
+- Customer processing-fee clearing account.
+
+Rules:
+- Accounts must have defined currencies.
+- Balances must be derived from ledger entries.
+- Different currencies must never be added together without a recorded conversion.
+- Account definitions and ownership must be controlled by trusted backend processes.
+
+## 3. LEDGER_TRANSACTIONS
+
+Purpose: Group related financial movements.
+
+Proposed columns:
+- id UUID PRIMARY KEY
+- transaction_reference TEXT UNIQUE NOT NULL
+- transaction_type TEXT NOT NULL
+- source_type TEXT NOT NULL
+- source_id UUID
+- description TEXT
+- idempotency_key TEXT UNIQUE NOT NULL
+- created_at TIMESTAMPTZ
+- created_by UUID REFERENCES users(id)
+
+Transaction types:
+- sale
+- commission
+- settlement
+- payout
+- refund
+- chargeback
+- adjustment
+- reversal
+- fee
+
+Rules:
+- Transactions must be created through trusted backend services.
+- Duplicate source events must not create duplicate postings.
+- Posted transactions must be immutable.
+- Corrections require explicit reversal or adjustment transactions.
+
+## 4. LEDGER_ENTRIES
+
+Purpose: Record individual debit and credit movements.
+
+Proposed columns:
+- id UUID PRIMARY KEY
+- transaction_id UUID REFERENCES ledger_transactions(id)
+- account_id UUID REFERENCES financial_accounts(id)
+- entry_type TEXT NOT NULL
+- amount_minor BIGINT NOT NULL
+- currency_code CHAR(3) NOT NULL
+- created_at TIMESTAMPTZ
+
+Entry types:
+- debit
+- credit
+
+Rules:
+- Every entry must have a positive amount.
+- Every transaction must balance: total debits equal total credits
+  for each currency.
+- Ledger entries must never be silently edited or deleted.
+- Enforce account and entry currency consistency.
+- Financial posting must happen inside database transactions.
+- A transaction cannot be posted with incomplete entries.
+
+## 5. CREATOR EARNINGS LIFECYCLE
+
+Earnings should be divided into meaningful balance states.
+
+### Pending
+Money allocated to a creator but not yet eligible for payout.
+
+Examples:
+- Newly verified sales.
+- Funds within a settlement or risk-review period.
+
+### Available
+Settled earnings that have passed the applicable eligibility checks.
+
+### Reserved
+Available funds temporarily held for a legitimate reason.
+
+Examples:
+- Refund investigation.
+- Chargeback exposure.
+- Compliance review.
+
+### Paid
+Funds successfully transferred to the creator.
+
+Rules:
+- Balances are calculated from ledger entries.
+- Dashboard balances must never be manually fabricated.
+- Failed payouts must not be counted as successfully paid.
+- Holds and releases must be traceable.
+
+## 6. PAYOUT_BATCHES
+
+Purpose: Group creator payouts into scheduled weekly batches.
+
+Proposed columns:
+- id UUID PRIMARY KEY
+- batch_reference TEXT UNIQUE NOT NULL
+- scheduled_for TIMESTAMPTZ NOT NULL
+- period_start TIMESTAMPTZ
+- period_end TIMESTAMPTZ
+- batch_status TEXT NOT NULL
+- created_at TIMESTAMPTZ
+- completed_at TIMESTAMPTZ
+
+Batch states:
+- draft
+- reviewing
+- approved
+- processing
+- completed
+- partially_completed
+- failed
+- cancelled
+
+Rules:
+- A batch groups eligible payouts.
+- A batch must have a defined reporting period.
+- Approval and execution must be controlled.
+- Batch totals must reconcile with individual payouts.
+- Retrying a batch must not duplicate successful transfers.
+
+## 7. PAYOUTS
+
+Purpose: Represent the amount owed and transferred to an individual creator.
+
+Proposed columns:
+- id UUID PRIMARY KEY
+- payout_batch_id UUID REFERENCES payout_batches(id)
+- creator_profile_id UUID REFERENCES creator_profiles(id)
+- amount_minor BIGINT NOT NULL
+- currency_code CHAR(3) NOT NULL
+- payout_status TEXT NOT NULL
+- destination_reference TEXT
+- provider_reference TEXT
+- requested_at TIMESTAMPTZ
+- completed_at TIMESTAMPTZ
+- created_at TIMESTAMPTZ
+
+Payout states:
+- pending
+- approved
+- processing
+- paid
+- failed
+- cancelled
+
+Rules:
+- Each payout belongs to one creator.
+- Amount must be positive.
+- Currency must match the payout obligation.
+- Payout destination details must be protected.
+- A failed transfer remains traceable.
+- Only confirmed successful transfers are recorded as paid.
+- Payouts must reconcile with ledger movements.
+
+## 8. PAYOUT_ATTEMPTS
+
+Purpose: Preserve individual attempts to execute a payout.
+
+Proposed columns:
+- id UUID PRIMARY KEY
+- payout_id UUID REFERENCES payouts(id)
+- provider TEXT NOT NULL
+- provider_reference TEXT
+- attempt_number INTEGER NOT NULL
+- attempt_status TEXT NOT NULL
+- response_summary JSONB
+- attempted_at TIMESTAMPTZ
+- completed_at TIMESTAMPTZ
+
+Rules:
+- Retain every attempt.
+- Use idempotency protections.
+- Never assume a timeout means a transfer failed.
+- Verify ambiguous outcomes with the provider.
+- Avoid duplicate transfers when retrying.
+
+## 9. WEEKLY PAYOUT WORKFLOW
+
+1. Identify creators with eligible available balances.
+2. Check account and payout eligibility.
+3. Apply legitimate holds and adjustments.
+4. Calculate payout amounts by currency.
+5. Generate a draft payout batch.
+6. Reconcile the batch against ledger balances.
+7. Authorize the batch.
+8. Execute provider transfers.
+9. Verify each transfer outcome.
+10. Post completed payouts to the ledger.
+11. Update creator payout history.
+12. Notify creators of results.
+
+## 10. REFUNDS AND CHARGEBACKS
+
+- Original sale entries must remain intact.
+- Refunds require corresponding reversal or adjustment entries.
+- Partial refunds must be supported.
+- Creator and platform allocations must be reconciled.
+- Negative creator balances must be handled through an explicit,
+  documented recovery policy.
+- Chargebacks must be represented independently from ordinary refunds.
+- Never erase financial history to correct an error.
+
+## 11. FINANCIAL ANALYTICS
+
+Creator dashboards should calculate:
+- Gross product sales.
+- Creator commissions earned.
+- Pending earnings.
+- Available earnings.
+- Reserved earnings.
+- Total successfully paid.
+- Refund adjustments.
+- Payout history.
+- Sales trends.
+
+Admin dashboards should calculate:
+- Total platform sales.
+- Platform commission revenue.
+- Creator liabilities.
+- Pending and available creator balances.
+- Total payouts.
+- Failed payouts.
+- Refunds and chargebacks.
+- Payment reconciliation differences.
+
+Every metric must originate from real records.
+
+## 12. SECURITY AND RECONCILIATION
+
+- Only authorized backend services can post financial entries.
+- Financial posting must use database transactions.
+- Use locking or equivalent concurrency controls when reserving balances.
+- Enforce idempotency for payment and payout operations.
+- Reconcile provider balances and transfers.
+- Protect payout destination information.
+- Record administrative financial actions.
+- Never allow frontend requests to directly change earnings.
+
+## 13. IMPLEMENTATION STATUS
+
+Logical financial architecture documented.
+
+No production financial ledger or payout integration
+has been implemented.
+
+Detailed accounting mappings, transaction constraints,
+settlement rules, payout provider eligibility and migration
+tests must be finalized before implementation.
+
+## 14. CONFIRMED CREATOR WITHDRAWAL POLICY
+
+Decision: Weekly scheduled payouts AND creator-initiated withdrawals.
+
+- Weekly payout processing remains the normal payout schedule.
+- Creators may request early withdrawals at any time.
+- Early withdrawals require sufficient available earnings.
+- Pending earnings cannot be withdrawn.
+- Reserved earnings cannot be withdrawn.
+- A configurable minimum withdrawal threshold applies.
+- Every withdrawal must be recorded in the financial ledger.
+- Withdrawal requests must use concurrency-safe balance reservation.
+- Failed transfers remain traceable and recoverable.
+- A failed payout must not be counted as successfully paid.
+- Creators must see withdrawal status and transaction history.
+
+This is a confirmed business requirement.
