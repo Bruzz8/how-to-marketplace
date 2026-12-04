@@ -3,39 +3,13 @@ import { Link } from 'react-router-dom';
 import { Activity, BookOpen, CreditCard, Headset, LayoutDashboard, LogOut, ShieldCheck, Users } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { authClient } from '../lib/auth';
+import { formatMinorAmount } from '../lib/money';
 
 const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
 const count = rows => (rows || []).reduce((sum, row) => sum + Number(row.count || 0), 0);
 
 
-const money = (minor, currency) => {
-  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
-  let amount;
-  try {
-    amount = BigInt(minor || 0);
-  } catch {
-    return '—';
-  }
-
-  const negative = amount < 0n;
-  const absolute = negative ? -amount : amount;
-  const scale = 10n ** BigInt(digits);
-  const whole = absolute / scale;
-  const fraction = (absolute % scale).toString().padStart(digits, '0');
-  const formatter = new Intl.NumberFormat(undefined, {
-    style: 'currency',
-    currency,
-    minimumFractionDigits: 0,
-    maximumFractionDigits: 0,
-  });
-  const parts = formatter.formatToParts(whole);
-  if (digits > 0) {
-    const lastInteger = parts.map(part => part.type).lastIndexOf('integer');
-    const decimal = new Intl.NumberFormat().formatToParts(1.1).find(part => part.type === 'decimal')?.value || '.';
-    parts.splice(lastInteger + 1, 0, { type: 'decimal', value: decimal }, { type: 'fraction', value: fraction });
-  }
-  return `${negative ? '-' : ''}${parts.map(part => part.value).join('')}`;
-};
+const money = formatMinorAmount;
 
 function FinancialAnalytics({ financial, payouts }) {
   const sales = financial?.paidSales || [];
