@@ -118,7 +118,7 @@ router.post('/', async (req, res) => {
     const productResult = await client.query(
       `INSERT INTO products
        (owner_type, creator_id, created_by, title, slug, short_description, description, language_code, moderation_status, publication_status)
-       VALUES ('creator', $1, $2, $3, $4, $5, $6, $7, 'pending', 'draft')
+       VALUES ('creator', $1, $2, $3, $4, $5, $6, $7, 'draft', 'draft')
        RETURNING id, title, slug, moderation_status, publication_status, created_at`,
       [creator.creator.id, req.user.id, title, slug, shortDescription || null, description || null, languageCode]
     );
