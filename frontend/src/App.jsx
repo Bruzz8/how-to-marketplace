@@ -1,5 +1,5 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
+import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, BookOpen, CheckCircle2, ChevronRight, CircleHelp,
   GraduationCap, Library, LockKeyhole, LogOut, Menu, ShieldCheck,
@@ -259,8 +259,51 @@ function ForgotPasswordPage() {
   </AuthLayout>;
 }
 
+
+function ResetPasswordPage() {
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token');
+  const [password, setPassword] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [success, setSuccess] = useState('');
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setError('');
+    setSuccess('');
+    if (!token) { setError('This password reset link is missing its token. Request a new reset email.'); return; }
+    if (password.length < 8) { setError('Use a password with at least 8 characters.'); return; }
+    if (password !== confirm) { setError('Your passwords do not match.'); return; }
+
+    setBusy(true);
+    try {
+      await authClient.resetPassword({ newPassword: password, token });
+      setSuccess('Your password has been updated. You can now sign in with your new password.');
+    } catch (err) {
+      setError(err.message || 'This reset link may have expired. Request a new one and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <AuthLayout eyebrow="SECURE ACCOUNT RECOVERY" title="Choose a new password." description="Create a strong password you have not used on another service." alternate={<>Need another reset link? <Link to="/forgot-password">Request a new one <ArrowRight size={14} /></Link></>}>
+    <form className="auth-form" onSubmit={handleSubmit}>
+      <AuthNotice>{error}</AuthNotice>
+      <AuthNotice type="success">{success}</AuthNotice>
+      <label htmlFor="new-password">New password</label>
+      <input id="new-password" type="password" autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} required />
+      <label htmlFor="confirm-new-password">Confirm new password</label>
+      <input id="confirm-new-password" type="password" autoComplete="new-password" minLength={8} value={confirm} onChange={e => setConfirm(e.target.value)} required />
+      <button className="button button-primary button-full" type="submit" disabled={busy || !authConfigured || Boolean(success)}>{busy ? 'Updating password…' : 'Update password'} <ArrowRight size={17} /></button>
+      {success && <Link className="button button-secondary button-full" to="/sign-in">Continue to sign in</Link>}
+    </form>
+  </AuthLayout>;
+}
+
 function AccountPage() {
-  const { session, isPending } = useContext(AuthContext);
+  const { session, isPending, refreshSession } = useContext(AuthContext);
   const [profile, setProfile] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -305,6 +348,7 @@ export default function App() {
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/sign-up" element={<SignUpPage />} />
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
+    <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/account" element={<AccountPage />} />
     <Route path="*" element={<NotFound />} />
   </Routes></AuthProvider>;
