@@ -67,8 +67,8 @@ Authentication:
 
 - Customers receive lifetime access to purchased tutorials.
 - Customer registration is not mandatory for purchasing.
-- Creator commission: 80%.
-- Platform commission: 20%.
+- Commission rates must follow an approved, globally fair policy using USD-equivalent value tiers and caps.
+- Do not assume a universal fixed percentage; creator earnings are calculated from the applicable approved policy.
 - Creator payouts are scheduled weekly.
 - The first tutorial submitted by a creator requires administrator approval.
 - Payment confirmation must happen on the backend.
