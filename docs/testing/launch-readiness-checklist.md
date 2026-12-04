@@ -93,6 +93,20 @@ Use an approved creator account for the positive tests.
 - [ ] Confirm an empty account shows honest empty states rather than sample metrics.
 - [ ] Confirm a creator cannot access another creator's financial records.
 
+### Administrator financial matrix
+
+- [ ] Sign in as a super administrator or finance administrator with `finance.read`.
+- [ ] Confirm users without `finance.read` cannot retrieve the financial analytics payload.
+- [ ] Confirm sales subtotal, processing fees and customer-paid total reconcile for each currency.
+- [ ] Confirm creator and platform shares match paid order-item snapshots.
+- [ ] Confirm successful refunds only are included in refunded totals.
+- [ ] Reconcile ledger balances against posted ledger entries using the account's normal debit/credit balance.
+- [ ] Confirm payout amounts are grouped by status and currency, and failed payouts remain visible.
+- [ ] Confirm the 30-day paid-order chart includes zero-order days.
+- [ ] Confirm no dashboard calculation adds unlike currencies or assumes an exchange rate.
+- [ ] Test large monetary amounts and currencies with zero, two and three minor-unit decimal places.
+- [ ] Confirm finance data is not shown to roles without the explicit finance permission.
+
 ## 7. Responsive design and accessibility
 
 Test on a small Android phone, a larger phone, tablet and desktop.
