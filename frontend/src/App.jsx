@@ -216,7 +216,12 @@ function SignUpPage() {
     if (password !== confirm) { setError('Your passwords do not match.'); return; }
     setBusy(true);
     try {
-      const result = await authClient.signUp.email({ name: name.trim(), email: email.trim(), password });
+      const result = await authClient.signUp.email({
+        name: name.trim(),
+        email: email.trim(),
+        password,
+        callbackURL: `${window.location.origin}/verify-email`,
+      });
       if (result?.error) throw new Error(result.error.message || 'We could not create your account.');
       setSuccess('Your account has been created. Follow any email verification instructions sent by Neon Auth, then sign in.');
       setTimeout(() => navigate('/sign-in', { replace: true }), 1800);
@@ -259,6 +264,55 @@ function ForgotPasswordPage() {
   </AuthLayout>;
 }
 
+
+
+function VerifyEmailPage() {
+  const [searchParams] = useSearchParams();
+  const token = searchParams.get('token');
+  const [status, setStatus] = useState('verifying');
+  const [message, setMessage] = useState('Verifying your email address securely…');
+
+  useEffect(() => {
+    let active = true;
+    async function verify() {
+      if (!authConfigured) {
+        setStatus('error');
+        setMessage('Email verification is not configured. Please try again later.');
+        return;
+      }
+      if (!token) {
+        setStatus('error');
+        setMessage('This verification link is incomplete or has expired. Sign in or request a new verification email.');
+        return;
+      }
+      try {
+        await authClient.verifyEmail({
+          query: {
+            token,
+            callbackURL: `${window.location.origin}/account`,
+          },
+        });
+        if (active) {
+          setStatus('success');
+          setMessage('Your email address has been verified. You can now continue to your account.');
+        }
+      } catch (error) {
+        if (active) {
+          setStatus('error');
+          setMessage(error.message || 'We could not verify this email address. The link may have expired.');
+        }
+      }
+    }
+    verify();
+    return () => { active = false; };
+  }, [token]);
+
+  return <AuthLayout eyebrow="EMAIL VERIFICATION" title={status === 'success' ? 'You are verified.' : 'Confirming your email.'} description={message} alternate={<><Link to="/sign-in">Continue to sign in <ArrowRight size={14} /></Link></>}>
+    {status === 'verifying' && <div className="secure-caption"><span className="loader" /> Please keep this page open.</div>}
+    {status === 'success' && <AuthNotice type="success">{message}</AuthNotice>}
+    {status === 'error' && <AuthNotice>{message}</AuthNotice>}
+  </AuthLayout>;
+}
 
 function ResetPasswordPage() {
   const [searchParams] = useSearchParams();
@@ -347,6 +401,7 @@ export default function App() {
     <Route path="/" element={<HomePage />} />
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/sign-up" element={<SignUpPage />} />
+    <Route path="/verify-email" element={<VerifyEmailPage />} />
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/account" element={<AccountPage />} />
