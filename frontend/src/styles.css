@@ -101,7 +101,7 @@
 /* Dashboard data refresh controls */
 .workspace-topbar-actions{display:flex;align-items:center;gap:10px;flex-wrap:wrap;justify-content:flex-end}
 .workspace-updated{display:block;margin-top:8px;color:#8491a3;font-size:10px}
-.workspace-refresh{min-height:36px;padding:0 12px;border:1px solid #d8e1ee;border-radius:8px;background:#fff;color:#29466e;font:600 11px inherit;cursor:pointer}
+.workspace-refresh{min-height:36px;padding:0 12px;border:1px solid #d8e1ee;border-radius:8px;background:#fff;color:#29466e;font-family:inherit;font-size:11px;font-weight:600;cursor:pointer}
 .workspace-refresh:hover{background:#f4f7fc;border-color:#b9cbe3}
 .workspace-refresh:disabled{opacity:.6;cursor:wait}
 @media(max-width:720px){.workspace-topbar-actions{justify-content:flex-start;margin-top:12px}.workspace-topbar-actions .workspace-live{margin-top:0}}
