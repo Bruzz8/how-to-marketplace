@@ -63,3 +63,33 @@ test('unknown API paths return the documented JSON 404 response', async () => {
     message: 'API endpoint not found.',
   });
 });
+
+test('malformed JSON receives a safe 400 response', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/onboarding`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: '{"invalid":',
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 400);
+  assert.deepEqual(body, {
+    success: false,
+    message: 'Request body contains invalid JSON.',
+  });
+});
+
+test('oversized JSON receives a safe 413 response', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/onboarding`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: 'x'.repeat(1024 * 1024 + 1),
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 413);
+  assert.deepEqual(body, {
+    success: false,
+    message: 'Request body is too large.',
+  });
+});
