@@ -182,7 +182,7 @@ router.patch('/products/:productId/review', requirePermission('products.moderate
          LIMIT 1
        ) pv ON TRUE
        WHERE p.id = $1 AND p.owner_type = 'creator' AND p.moderation_status = 'pending'
-       FOR UPDATE OF p, pv`,
+       FOR UPDATE OF p`,
       [productId]
     );
 
