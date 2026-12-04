@@ -10,16 +10,19 @@ The following items have been reported as completed in the development environme
 
 - [x] The original twelve database migrations passed preflight and were applied to the development Neon database.
 - [ ] Apply migration 013 (`013_product_draft_moderation_state.sql`) to the development database before testing the updated draft/moderation lifecycle.
-- [x] Backend syntax check passed after the creator application review work.
-- [x] Frontend production build passed before the latest repository review.
-- [x] Neon Auth sign-in and account session retrieval were observed working.
-- [x] Creator application review endpoints and UI were implemented.
-- [x] Creator tutorial draft and text-lesson endpoints and UI were implemented.
-- [x] Re-run the current backend test suite and frontend build after the latest commits.
-- [x] Confirm the latest GitHub Actions workflow run succeeds.
+- [x] Backend syntax checks and API contract suite passed after the latest code changes.
+- [x] Frontend production build passed after the latest code changes.
+- [x] Neon Auth sign-in and account session retrieval were observed working; the deployed /account-to-backend connection still needs confirmation.
+- [x] Creator application review endpoints and UI are implemented.
+- [x] Creator tutorial draft, lesson authoring, submission and admin moderation workflow are implemented.
+- [x] Currency-aware admin financial matrix and permission-scoped analytics are implemented.
+- [x] Creator/admin dashboards show data refresh controls and last-updated timestamps.
+- [x] Public footer supports configurable official Telegram, Instagram, Facebook and support email links.
+- [x] Re-run the backend test suite and frontend build after the latest code changes.
+- [x] Confirm the latest code verification workflow passed.
 - [ ] Synchronize `backend/package-lock.json` with `backend/package.json`: a clean `npm ci` currently fails because the lockfile omits `jose`; CI temporarily uses `npm install`.
 
-Latest automated verification: [GitHub Actions run 47445313980](https://github.com/Bruzz8/how-to-marketplace/actions/runs/47445313980) passed on commit b9ce545. Backend syntax checks, all 12 migration preflight checks, six API contract tests, and the frontend production build succeeded. This run includes the administrator financial matrix and currency-safe display changes.
+Latest full code verification: [GitHub Actions run 47447358559](https://github.com/Bruzz8/how-to-marketplace/actions/runs/47447358559) passed on commit d04f8fd. The workflow validated all 13 migration files, passed all eight API contract tests, and completed the frontend production build. This verifies syntax, migration preflight and protected-route contracts; it does not replace live database workflow, browser, payment or mobile testing.
 
 ## 2. First priority — account connection and authentication
 
