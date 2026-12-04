@@ -17,10 +17,8 @@ function getMigrations() {
     .filter(file => /^\d{3}_.+\.sql$/.test(file))
     .sort();
 
-  if (files.length !== 10) {
-    throw new Error(
-      `Expected 10 migration files, found ${files.length}.`
-    );
+  if (files.length === 0) {
+    throw new Error('No migration files were found.');
   }
 
   return files.map((filename, index) => {
