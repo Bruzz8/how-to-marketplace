@@ -9,6 +9,7 @@ import { apiRequest } from './lib/api';
 import { authClient, authConfigured } from './lib/auth';
 import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
+import CreatorTutorials from './pages/CreatorTutorials';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
@@ -448,6 +449,7 @@ export default function App() {
     <Route path="/account" element={<AccountPage />} />
     <Route path="/creator/onboarding" element={<CreatorOnboardingPage />} />
     <Route path="/creator/dashboard" element={<CreatorDashboard />} />
+    <Route path="/creator/tutorials" element={<CreatorTutorials />} />
     <Route path="/admin" element={<AdminDashboard />} />
     <Route path="*" element={<NotFound />} />
   </Routes></AuthProvider>;
