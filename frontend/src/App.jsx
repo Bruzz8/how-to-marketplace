@@ -83,7 +83,7 @@ function Header() {
           ) : (
             <>
               <Link className="nav-login" to="/sign-in" onClick={() => setMenuOpen(false)}>Sign in</Link>
-              <Link className="nav-primary" to="/sign-up" onClick={() => setMenuOpen(false)}>Get started <ArrowRight size={16} /></Link>
+              <Link className="nav-primary" to="/sign-up" onClick={() => setMenuOpen(false)}>Creator sign up <ArrowRight size={16} /></Link>
             </>
           )}
         </nav>
@@ -97,7 +97,7 @@ function Footer() {
     <footer className="site-footer">
       <div className="footer-main">
         <div><Brand light /><p>Practical knowledge. Clear guidance.<br />Skills that move you forward.</p></div>
-        <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Create an account</Link><Link to="/sign-in">Sign in</Link></div>
+        <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Apply as a creator</Link><Link to="/sign-in">Sign in</Link></div>
         <div className="footer-links"><span>Support</span><a href="mailto:support@ybtechcompany.com">Contact support</a><a href="/#how-it-works">How it works</a></div>
       </div>
       <div className="footer-bottom"><span>© {new Date().getFullYear()} YB TECH COMPANY. All rights reserved.</span><span>Built for curious minds, everywhere.</span></div>
@@ -115,7 +115,7 @@ function HomePage() {
             <div className="eyebrow"><Sparkles size={14} /> KNOWLEDGE THAT MOVES YOU</div>
             <h1>Learn something<br /><span>that changes</span> everything.</h1>
             <p className="hero-description">Practical tutorials and expert-led guides that help you build real skills, solve problems and take your next step with confidence.</p>
-            <div className="hero-actions"><Link className="button button-primary" to="/sign-up">Start learning <ArrowRight size={17} /></Link><a className="button button-secondary" href="#how-it-works">See how it works</a></div>
+            <div className="hero-actions"><Link className="button button-primary" to="/sign-up">Become a creator <ArrowRight size={17} /></Link><a className="button button-secondary" href="#how-it-works">See how it works</a></div>
             <div className="hero-proof"><span><CheckCircle2 size={16} /> Learn at your own pace</span><span><ShieldCheck size={16} /> Secure access to your purchases</span></div>
           </div>
           <div className="hero-visual" aria-label="Learning journey illustration">
@@ -142,7 +142,7 @@ function HomePage() {
           </div>
         </section>
 
-        <section className="creator-band" id="creators"><div><div className="eyebrow eyebrow-light">SHARE WHAT YOU KNOW</div><h2>Good knowledge<br />deserves a wider reach.</h2><p>Have practical expertise worth sharing? Our creator programme is being prepared. Build something valuable with HOW TO?</p></div><div className="creator-side"><span className="creator-symbol"><GraduationCap size={35} /></span><strong>For educators, specialists<br />and independent creators.</strong><span className="coming-soon">CREATOR PROGRAMME · COMING SOON</span></div></section>
+        <section className="creator-band" id="creators"><div><div className="eyebrow eyebrow-light">SHARE WHAT YOU KNOW</div><h2>Good knowledge<br />deserves a wider reach.</h2><p>Have practical expertise worth sharing? Apply to become a HOW TO? creator. Approved creators can publish practical learning resources and earn from their work.</p></div><div className="creator-side"><span className="creator-symbol"><GraduationCap size={35} /></span><strong>For educators, specialists<br />and independent creators.</strong><span className="coming-soon">CREATOR APPLICATIONS · REVIEW REQUIRED</span></div></section>
       </main>
       <Footer />
     </>
