@@ -95,6 +95,7 @@ router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) 
         `SELECT fa.currency_code, fa.account_purpose,
                 COALESCE(SUM(
                   CASE
+                    WHEN lt.id IS NULL THEN 0
                     WHEN fa.account_type IN ('asset', 'expense')
                       THEN CASE WHEN le.entry_type = 'debit' THEN le.amount_minor ELSE -le.amount_minor END
                     ELSE CASE WHEN le.entry_type = 'credit' THEN le.amount_minor ELSE -le.amount_minor END
