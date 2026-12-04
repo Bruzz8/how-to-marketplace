@@ -266,7 +266,7 @@ router.get('/overview', async (req, res) => {
                    COALESCE(SUM(processing_fee_minor), 0)::text AS processing_fees_minor,
                    COALESCE(SUM(total_minor), 0)::text AS customer_paid_minor
             FROM orders
-            WHERE status = 'paid'
+            WHERE status IN ('paid', 'partially_refunded', 'refunded')
             GROUP BY currency_code
             ORDER BY currency_code
           `)
@@ -278,7 +278,7 @@ router.get('/overview', async (req, res) => {
                    COALESCE(SUM(oi.platform_share_minor), 0)::text AS platform_share_minor
             FROM order_items oi
             JOIN orders o ON o.id = oi.order_id
-            WHERE o.status = 'paid'
+            WHERE o.status IN ('paid', 'partially_refunded', 'refunded')
             GROUP BY oi.currency_code
             ORDER BY oi.currency_code
           `)
@@ -320,7 +320,7 @@ router.get('/overview', async (req, res) => {
               INTERVAL '1 day'
             ) AS days(day)
             LEFT JOIN orders o
-              ON o.status = 'paid'
+              ON o.status IN ('paid', 'partially_refunded', 'refunded')
              AND o.created_at >= days.day
              AND o.created_at < days.day + INTERVAL '1 day'
             GROUP BY days.day
