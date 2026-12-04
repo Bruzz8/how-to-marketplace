@@ -29,8 +29,8 @@ to publish and sell their own educational content.
 
 ## Business model
 
-- Platform commission: 20%
-- Creator share: 80%
+- Commission policy: globally fair, configurable value tiers and caps using USD-equivalent thresholds
+- Creator earnings: calculated from the approved commission policy; no universal fixed percentage is assumed
 - Creator payout schedule: Weekly
 - Customer access: Lifetime after successful purchase
 
