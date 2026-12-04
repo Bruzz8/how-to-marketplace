@@ -93,10 +93,20 @@ router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) 
       ),
       pool.query(
         `SELECT fa.currency_code, fa.account_purpose,
-                COALESCE(SUM(CASE WHEN le.entry_type = 'credit' THEN le.amount_minor ELSE -le.amount_minor END), 0)::text AS balance_minor
+                COALESCE(SUM(
+                  CASE
+                    WHEN fa.account_type IN ('asset', 'expense')
+                      THEN CASE WHEN le.entry_type = 'debit' THEN le.amount_minor ELSE -le.amount_minor END
+                    ELSE CASE WHEN le.entry_type = 'credit' THEN le.amount_minor ELSE -le.amount_minor END
+                  END
+                ), 0)::text AS balance_minor
          FROM financial_accounts fa
          LEFT JOIN ledger_entries le ON le.account_id = fa.id
+         LEFT JOIN ledger_transactions lt
+           ON lt.id = le.transaction_id
+          AND lt.transaction_status = 'posted'
          WHERE fa.creator_id = $1
+           AND fa.is_active = TRUE
            AND fa.account_purpose IN ('creator_pending','creator_available','creator_reserved','creator_paid')
          GROUP BY fa.currency_code, fa.account_purpose ORDER BY fa.currency_code, fa.account_purpose`,
         [creator.id]
