@@ -11,14 +11,18 @@ export default function CreatorDashboard() {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     let active = true;
+    if (refreshKey > 0) setRefreshing(true);
     apiRequest('/api/creators/dashboard')
       .then(result => { if (active) { setData(result); setStatus('ready'); } })
-      .catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } });
+      .catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } })
+      .finally(() => { if (active) setRefreshing(false); });
     return () => { active = false; };
-  }, []);
+  }, [refreshKey]);
 
   async function signOut() {
     await authClient?.signOut();
@@ -34,7 +38,7 @@ export default function CreatorDashboard() {
   return <div className="workspace-shell">
     <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">CREATOR STUDIO</span><nav><a className="active" href="#overview"><Activity size={17}/> Overview</a><a href="#products"><BookOpen size={17}/> My tutorials</a><a href="#earnings"><CircleDollarSign size={17}/> Earnings</a><a href="#payouts"><Clock3 size={17}/> Payout history</a></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="overview">
-      <header className="workspace-topbar"><div><span className="workspace-kicker">CREATOR STUDIO</span><h1>Welcome, {creator.public_name}</h1><p>Your content, performance and creator finances in one place.</p></div><span className={'workspace-status status-' + creator.status}>{label(creator.status)}</span></header>
+      <header className="workspace-topbar"><div><span className="workspace-kicker">CREATOR STUDIO</span><h1>Welcome, {creator.public_name}</h1><p>Your content, performance and creator finances in one place.</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className={'workspace-status status-' + creator.status}>{label(creator.status)}</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       {creator.status !== 'approved' && <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Your creator application is {label(creator.status).toLowerCase()}.</strong><p>Content publishing and monetization features unlock after the required review is complete.</p></div></div>}
       <section className="workspace-grid">
         <article className="workspace-panel" id="products"><span className="workspace-kicker">YOUR CATALOGUE</span><h2>Tutorials</h2>{(metrics.products || []).length ? metrics.products.map((row,i)=><div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">Create tutorials, organise lessons and prepare your learning content.</p>}{creator.status === 'approved' ? <Link className="button button-primary" to="/creator/tutorials">Open tutorial workspace</Link> : <p className="workspace-empty">The tutorial workspace will unlock after your creator application is approved.</p>}</article>
