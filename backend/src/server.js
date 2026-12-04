@@ -7,6 +7,7 @@ const cors = require('cors');
 const { pool, checkDatabase } = require('./config/database');
 const authRoutes = require('./routes/auth');
 const creatorRoutes = require('./routes/creators');
+const creatorTutorialRoutes = require('./routes/creatorTutorials');
 const adminRoutes = require('./routes/admin');
 
 const app = express();
@@ -22,6 +23,7 @@ app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/creators', creatorRoutes);
+app.use('/api/creators/tutorials', creatorTutorialRoutes);
 app.use('/api/admin', adminRoutes);
 
 app.get('/api/health', (req, res) => {
