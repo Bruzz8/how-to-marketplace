@@ -52,7 +52,7 @@ function FinancialAnalytics({ financial, payouts }) {
     <p className="workspace-finance-intro">Amounts are shown in their original transaction currencies. Different currencies are never added together or converted using an assumed exchange rate.</p>
     {currencies.length ? <div className="workspace-table-wrap">
       <table className="workspace-finance-table">
-        <thead><tr><th>Currency</th><th>Paid orders</th><th>Sales subtotal</th><th>Customer paid</th><th>Gross creator share</th><th>Gross platform share</th><th>Processing fees</th><th>Refunded</th></tr></thead>
+        <thead><tr><th>Currency</th><th>Orders paid (incl. refunded)</th><th>Sales subtotal</th><th>Customer paid</th><th>Gross creator share</th><th>Gross platform share</th><th>Processing fees</th><th>Refunded</th></tr></thead>
         <tbody>{currencies.map(currency => {
           const row = byCurrency(currency);
           return <tr key={currency}>
@@ -92,7 +92,7 @@ function FinancialAnalytics({ financial, payouts }) {
         </div>)}
       </div> : <p className="workspace-empty">No daily paid-order data is available.</p>}
     </div>
-    <p className="workspace-finance-note">Sales are based on paid orders; creator/platform shares come from order-item snapshots; refunds include successful refunds only; balances are derived from posted, active ledger accounts.</p>
+    <p className="workspace-finance-note">Gross sales include orders that were paid and later partially or fully refunded; successful refunds are shown separately. Creator/platform shares come from order-item snapshots; balances are derived from posted, active ledger accounts.</p>
   </section>;
 }
 
