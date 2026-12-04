@@ -13,6 +13,28 @@ import CreatorTutorials from './pages/CreatorTutorials';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
+const supportEmail = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
+const validSupportEmail = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(supportEmail) ? supportEmail : '';
+
+function trustedSocialUrl(value, allowedHosts) {
+  try {
+    const url = new URL(String(value || '').trim());
+    if (url.protocol !== 'https:' || !allowedHosts.includes(url.hostname.toLowerCase()) || url.username || url.password) {
+      return '';
+    }
+    return url.href;
+  } catch {
+    return '';
+  }
+}
+
+const socialContacts = [
+  { label: 'Telegram', url: trustedSocialUrl(import.meta.env.VITE_TELEGRAM_URL, ['t.me', 'telegram.me']) },
+  { label: 'Instagram', url: trustedSocialUrl(import.meta.env.VITE_INSTAGRAM_URL, ['instagram.com', 'www.instagram.com']) },
+  { label: 'Facebook', url: trustedSocialUrl(import.meta.env.VITE_FACEBOOK_URL, ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.me']) },
+].filter(contact => contact.url);
+
+
 function AuthProvider({ children }) {
   const [session, setSession] = useState(null);
   const [isPending, setIsPending] = useState(Boolean(authConfigured));
@@ -99,7 +121,7 @@ function Footer() {
       <div className="footer-main">
         <div><Brand light /><p>Practical knowledge. Clear guidance.<br />Skills that move you forward.</p></div>
         <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Apply as a creator</Link><Link to="/sign-in">Sign in</Link></div>
-        <div className="footer-links"><span>Support</span><a href="mailto:support@ybtechcompany.com">Contact support</a><a href="/#how-it-works">How it works</a></div>
+        <div className="footer-links footer-contact"><span>Talk to our team</span>{validSupportEmail && <a href={`mailto:${validSupportEmail}`}>Email support</a>}{socialContacts.map(contact => <a key={contact.label} href={contact.url} target="_blank" rel="noopener noreferrer">{contact.label}</a>)}<a href="/#how-it-works">How it works</a>{!validSupportEmail && socialContacts.length === 0 && <small>Our contact channels will appear here soon.</small>}</div>
       </div>
       <div className="footer-bottom"><span>© {new Date().getFullYear()} YB TECH COMPANY. All rights reserved.</span><span>Built for curious minds, everywhere.</span></div>
     </footer>
