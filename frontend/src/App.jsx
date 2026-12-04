@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate } from 'react-router-dom';
 import {
   ArrowRight, BookOpen, CheckCircle2, ChevronRight, CircleHelp,
@@ -7,6 +7,49 @@ import {
 } from 'lucide-react';
 import { apiRequest } from './lib/api';
 import { authClient, authConfigured } from './lib/auth';
+
+const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
+
+function AuthProvider({ children }) {
+  const [session, setSession] = useState(null);
+  const [isPending, setIsPending] = useState(Boolean(authConfigured));
+
+  useEffect(() => {
+    let active = true;
+    if (!authClient) {
+      setIsPending(false);
+      return () => { active = false; };
+    }
+
+    authClient.getSession()
+      .then(result => {
+        if (!active) return;
+        setSession(result?.data?.user ? result.data : null);
+      })
+      .catch(() => {
+        if (active) setSession(null);
+      })
+      .finally(() => {
+        if (active) setIsPending(false);
+      });
+
+    return () => { active = false; };
+  }, []);
+
+  async function refreshSession() {
+    if (!authClient) return null;
+    const result = await authClient.getSession();
+    const nextSession = result?.data?.user ? result.data : null;
+    setSession(nextSession);
+    return nextSession;
+  }
+
+  return (
+    <AuthContext.Provider value={{ session, isPending, refreshSession }}>
+      {children}
+    </AuthContext.Provider>
+  );
+}
 
 function Brand({ light = false }) {
   return (
@@ -19,8 +62,8 @@ function Brand({ light = false }) {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
-  const session = authClient?.useSession();
-  const signedIn = Boolean(session?.data?.user);
+  const { session } = useContext(AuthContext);
+  const signedIn = Boolean(session?.user);
 
   return (
     <header className="site-header">
@@ -121,6 +164,7 @@ function AuthNotice({ type = 'error', children }) {
 function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
+  const { refreshSession } = useContext(AuthContext);
   const [email, setEmail] = useState('');
   const [password, setPassword] = useState('');
   const [busy, setBusy] = useState(false);
@@ -134,6 +178,8 @@ function SignInPage() {
     try {
       const result = await authClient.signIn.email({ email: email.trim(), password });
       if (result?.error) throw new Error(result.error.message || 'We could not sign you in.');
+      await refreshSession();
+      if (result?.data?.redirect) return;
       navigate(location.state?.from || '/account', { replace: true });
     } catch (err) { setError(err.message || 'Sign-in failed. Please try again.'); }
     finally { setBusy(false); }
@@ -214,7 +260,7 @@ function ForgotPasswordPage() {
 }
 
 function AccountPage() {
-  const session = authClient?.useSession();
+  const { session, isPending } = useContext(AuthContext);
   const [profile, setProfile] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -222,8 +268,8 @@ function AccountPage() {
   useEffect(() => {
     let active = true;
     async function load() {
-      if (session?.isPending) return;
-      if (!session?.data?.user) { if (active) setStatus('signed-out'); return; }
+      if (isPending) return;
+      if (!session?.user) { if (active) setStatus('signed-out'); return; }
       try {
         const result = await apiRequest('/api/auth/me');
         if (active) { setProfile(result.user); setStatus('ready'); }
@@ -233,15 +279,16 @@ function AccountPage() {
     }
     load();
     return () => { active = false; };
-  }, [session?.isPending, session?.data?.user?.id]);
+  }, [isPending, session?.user?.id]);
 
   if (!authConfigured) return <Navigate to="/sign-in" replace />;
-  if (session?.isPending || status === 'loading') return <div className="loading-screen"><div className="loader"></div><p>Preparing your account…</p></div>;
-  if (!session?.data?.user) return <Navigate to="/sign-in" replace />;
-  const authUser = session.data.user;
+  if (isPending || status === 'loading') return <div className="loading-screen"><div className="loader"></div><p>Preparing your account…</p></div>;
+  if (!session?.user) return <Navigate to="/sign-in" replace />;
+  const authUser = session.user;
 
   async function signOut() {
     await authClient.signOut();
+    await refreshSession();
     window.location.assign('/');
   }
 
@@ -253,12 +300,12 @@ function NotFound() {
 }
 
 export default function App() {
-  return <Routes>
+  return <AuthProvider><Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/sign-up" element={<SignUpPage />} />
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/account" element={<AccountPage />} />
     <Route path="*" element={<NotFound />} />
-  </Routes>;
+  </Routes></AuthProvider>;
 }
