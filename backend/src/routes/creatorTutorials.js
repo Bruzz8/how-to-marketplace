@@ -184,12 +184,18 @@ router.post('/:productId/submit', async (req, res) => {
     }
 
     const lessonCount = await client.query(
-      'SELECT COUNT(*)::int AS count FROM lessons WHERE product_version_id = $1',
+      `SELECT COUNT(*)::int AS count
+       FROM lessons
+       WHERE product_version_id = $1
+         AND (
+           NULLIF(BTRIM(content), '') IS NOT NULL
+           OR NULLIF(BTRIM(introduction), '') IS NOT NULL
+         )`,
       [draft.rows[0].version_id]
     );
     if (lessonCount.rows[0].count < 1) {
       await client.query('ROLLBACK');
-      return res.status(400).json({ success: false, message: 'Add at least one lesson before submitting your tutorial for review.' });
+      return res.status(400).json({ success: false, message: 'Add at least one lesson with an introduction or lesson content before submitting.' });
     }
 
     await client.query(
