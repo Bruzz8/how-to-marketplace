@@ -7,6 +7,8 @@ import {
 } from 'lucide-react';
 import { apiRequest } from './lib/api';
 import { authClient, authConfigured } from './lib/auth';
+import AdminDashboard from './pages/AdminDashboard';
+import CreatorDashboard from './pages/CreatorDashboard';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
@@ -185,7 +187,7 @@ function SignInPage() {
     finally { setBusy(false); }
   }
 
-  return <AuthLayout eyebrow="WELCOME BACK" title="Good to see you." description="Sign in to continue your learning journey." alternate={<>New to HOW TO? <Link to="/sign-up">Create an account <ArrowRight size={14} /></Link></>}>
+  return <AuthLayout eyebrow="WELCOME BACK" title="Good to see you." description="Sign in to continue your learning journey." alternate={<>New to HOW TO? <Link to="/sign-up">Apply as a creator <ArrowRight size={14} /></Link></>}>
     <form className="auth-form" onSubmit={handleSubmit}>
       <AuthNotice>{error}</AuthNotice>
       <label htmlFor="signin-email">Email address</label><input id="signin-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
@@ -208,7 +210,7 @@ function SignUpPage() {
   const [success, setSuccess] = useState('');
   const [showPassword, setShowPassword] = useState(false);
 
-  if (!authConfigured) return <AuthLayout eyebrow="CREATE YOUR ACCOUNT" title="Start learning." description="Create an account to keep your learning journey connected."><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
+  if (!authConfigured) return <AuthLayout eyebrow="CREATE YOUR ACCOUNT" title="Apply as a creator." description="Create your creator sign-in and apply to publish practical learning resources."><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
 
   async function handleSubmit(event) {
     event.preventDefault(); setError(''); setSuccess('');
@@ -229,7 +231,7 @@ function SignUpPage() {
     finally { setBusy(false); }
   }
 
-  return <AuthLayout eyebrow="YOUR NEXT CHAPTER" title="Create your account." description="A few details are all it takes to get started." alternate={<>Already have an account? <Link to="/sign-in">Sign in <ArrowRight size={14} /></Link></>}>
+  return <AuthLayout eyebrow="YOUR NEXT CHAPTER" title="Create your creator account." description="Set up secure creator access, verify your email and submit your application." alternate={<>Already have a creator account? <Link to="/sign-in">Sign in <ArrowRight size={14} /></Link></>}>
     <form className="auth-form" onSubmit={handleSubmit}>
       <AuthNotice>{error}</AuthNotice><AuthNotice type="success">{success}</AuthNotice>
       <label htmlFor="signup-name">Your name</label><input id="signup-name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="How should we address you?" maxLength={160} required />
@@ -357,6 +359,38 @@ function ResetPasswordPage() {
   </AuthLayout>;
 }
 
+function CreatorOnboardingPage() {
+  const { session, isPending } = useContext(AuthContext);
+  const navigate = useNavigate();
+  const [publicName, setPublicName] = useState(session?.user?.name || '');
+  const [countryCode, setCountryCode] = useState('');
+  const [language, setLanguage] = useState('en');
+  const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
+  const [biography, setBiography] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  if (isPending) return <div className="loading-screen"><div className="loader"/><p>Checking your sign-in…</p></div>;
+  if (!session?.user) return <Navigate to="/sign-in" replace />;
+  async function submit(event) {
+    event.preventDefault(); setError(''); setBusy(true);
+    try {
+      await apiRequest('/api/creators/onboarding', { method: 'POST', body: JSON.stringify({ publicName, countryCode: countryCode || null, preferredLanguage: language, timezone: timezone || null, biography }) });
+      navigate('/creator/dashboard', { replace: true });
+    } catch (err) { setError(err.message || 'We could not submit your creator application.'); }
+    finally { setBusy(false); }
+  }
+  return <AuthLayout eyebrow="CREATOR APPLICATION" title="Share what you know." description="Tell us about your creator profile. Your application will be reviewed before publishing and monetization are enabled." alternate={<>Already applied? <Link to="/creator/dashboard">Open Creator Studio <ArrowRight size={14}/></Link></>}>
+    <form className="auth-form" onSubmit={submit}><AuthNotice>{error}</AuthNotice>
+      <label htmlFor="creator-public-name">Public creator name</label><input id="creator-public-name" value={publicName} onChange={e => setPublicName(e.target.value)} minLength={2} maxLength={160} required placeholder="Name shown to learners"/>
+      <label htmlFor="creator-country">Country code (optional)</label><input id="creator-country" value={countryCode} onChange={e => setCountryCode(e.target.value.toUpperCase())} maxLength={2} placeholder="e.g. KE, GB, US"/>
+      <label htmlFor="creator-language">Preferred language</label><input id="creator-language" value={language} onChange={e => setLanguage(e.target.value)} maxLength={12} required placeholder="en"/>
+      <label htmlFor="creator-timezone">Time zone</label><input id="creator-timezone" value={timezone} onChange={e => setTimezone(e.target.value)} maxLength={80} placeholder="e.g. Africa/Nairobi"/>
+      <label htmlFor="creator-bio">Short biography (optional)</label><textarea id="creator-bio" value={biography} onChange={e => setBiography(e.target.value)} maxLength={5000} rows={4} placeholder="Describe your experience and the knowledge you want to share."/>
+      <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Submitting application…' : 'Submit creator application'} <ArrowRight size={17}/></button>
+    </form>
+  </AuthLayout>;
+}
+
 function AccountPage() {
   const { session, isPending, refreshSession } = useContext(AuthContext);
   const [profile, setProfile] = useState(null);
@@ -383,6 +417,12 @@ function AccountPage() {
   if (isPending || status === 'loading') return <div className="loading-screen"><div className="loader"></div><p>Preparing your account…</p></div>;
   if (!session?.user) return <Navigate to="/sign-in" replace />;
   const authUser = session.user;
+  if (status === 'ready') {
+    const roles = profile?.roles || [];
+    if (['super_admin','platform_admin','content_moderator','customer_support','finance_admin','analytics_viewer'].some(role => roles.includes(role))) return <Navigate to="/admin" replace />;
+    if (roles.includes('creator')) return <Navigate to="/creator/dashboard" replace />;
+    return <Navigate to="/creator/onboarding" replace />;
+  }
 
   async function signOut() {
     await authClient.signOut();
@@ -406,6 +446,9 @@ export default function App() {
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/account" element={<AccountPage />} />
+    <Route path="/creator/onboarding" element={<CreatorOnboardingPage />} />
+    <Route path="/creator/dashboard" element={<CreatorDashboard />} />
+    <Route path="/admin" element={<AdminDashboard />} />
     <Route path="*" element={<NotFound />} />
   </Routes></AuthProvider>;
 }
