@@ -174,14 +174,10 @@ router.patch('/products/:productId/review', requirePermission('products.moderate
     const submitted = await client.query(
       `SELECT p.id, p.title, pv.id AS version_id
        FROM products p
-       JOIN LATERAL (
-         SELECT id
-         FROM product_versions
-         WHERE product_id = p.id AND status = 'submitted'
-         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
-         LIMIT 1
-       ) pv ON TRUE
+       JOIN product_versions pv ON pv.product_id = p.id AND pv.status = 'submitted'
        WHERE p.id = $1 AND p.owner_type = 'creator' AND p.moderation_status = 'pending'
+       ORDER BY pv.major_version DESC, pv.minor_version DESC, pv.patch_version DESC
+       LIMIT 1
        FOR UPDATE OF p`,
       [productId]
     );
