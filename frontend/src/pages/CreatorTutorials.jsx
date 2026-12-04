@@ -152,7 +152,7 @@ export default function CreatorTutorials() {
           <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={busy}><Save size={16}/>{busy ? 'Saving…' : editingLesson ? 'Save changes' : 'Add lesson'}</button>{editingLesson && <button className="button button-secondary" type="button" onClick={() => { setEditingLesson(''); setLessonTitle(''); setLessonIntroduction(''); setLessonContent(''); }}>Cancel edit</button>}</div>
         </form>
         <div className="lesson-list"><h3>Lessons in this tutorial</h3>
-          {lessons.length ? lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}><span className="lesson-number">{index + 1}</span><div><strong>{lesson.title}</strong><p>{lesson.introduction || 'No introduction added.'}</p></div><button className="button button-secondary" type="button" onClick={() => editLesson(lesson)}>Edit</button></article>) : <p className="workspace-empty">No lessons yet. Add the first lesson using the editor above.</p>}
+          {lessons.length ? lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}><span className="lesson-number">{index + 1}</span><div><strong>{lesson.title}</strong><p>{lesson.introduction || 'No introduction added.'}</p></div>{lesson.version_status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editLesson(lesson)}>Edit</button>}</article>) : <p className="workspace-empty">No lessons yet. Add the first lesson using the editor above.</p>}
         </div>
       </section>}
     </main>
