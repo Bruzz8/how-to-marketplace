@@ -94,12 +94,16 @@ router.post('/', async (req, res) => {
   if (shortDescription.length > 500 || description.length > 20000 || languageCode.length < 2 || languageCode.length > 12) {
     return res.status(400).json({ success: false, message: 'Check the description and language fields.' });
   }
+  if (categoryId && !/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(categoryId)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid category.' });
+  }
 
   const creator = await getApprovedCreator(req.user.id);
   if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
 
-  const client = await pool.connect();
+  let client;
   try {
+    client = await pool.connect();
     await client.query('BEGIN');
     if (categoryId) {
       const category = await client.query('SELECT id FROM categories WHERE id = $1 AND is_active = TRUE', [categoryId]);
@@ -136,11 +140,15 @@ router.post('/', async (req, res) => {
     await client.query('COMMIT');
     res.status(201).json({ success: true, product, version: versionResult.rows[0] });
   } catch (error) {
-    await client.query('ROLLBACK');
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Creator tutorial rollback failed:', rollbackError.message);
+      }
+    }
     console.error('Creator tutorial creation failed:', error.message);
     res.status(503).json({ success: false, message: 'The tutorial draft could not be created. Please try again.' });
   } finally {
-    client.release();
+    if (client) client.release();
   }
 });
 
