@@ -205,6 +205,9 @@ export default function AdminDashboard() {
 
   const metrics = data.metrics || {};
   const permissions = data.permissions || [];
+  const canSeeCreatorMetrics = permissions.includes('creators.review') || permissions.includes('analytics.platform.read');
+  const canSeeProductMetrics = permissions.includes('products.moderate') || permissions.includes('analytics.platform.read');
+  const canSeeOrders = permissions.includes('orders.read') || permissions.includes('analytics.platform.read');
   const canSeeFinance = permissions.includes('finance.read');
   const canSeePayments = permissions.includes('payments.read') || canSeeFinance;
   const canSeeSupport = permissions.includes('support.manage');
@@ -215,14 +218,14 @@ export default function AdminDashboard() {
     <main className="workspace-main" id="overview">
       <header className="workspace-topbar"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
-        <Metric icon={Users} title="Creator accounts" value={count(metrics.creators)} detail="Across all application statuses"/>
-        <Metric icon={BookOpen} title="Tutorial products" value={count(metrics.products)} detail="Across moderation and publishing"/>
-        <Metric icon={CreditCard} title="Orders" value={count(metrics.orders)} detail="Across all order statuses"/>
+        {canSeeCreatorMetrics && <Metric icon={Users} title="Creator accounts" value={count(metrics.creators)} detail="Across all application statuses"/>}
+        {canSeeProductMetrics && <Metric icon={BookOpen} title="Tutorial products" value={count(metrics.products)} detail="Across moderation and publishing"/>}
+        {canSeeOrders && <Metric icon={CreditCard} title="Orders" value={count(metrics.orders)} detail="Across all order statuses"/>}
         {canSeeSupport && <Metric icon={Headset} title="Support tickets" value={count(metrics.supportTickets)} detail="Across all ticket statuses"/>}
       </section>
       {canSeeFinance && <FinancialAnalytics financial={metrics.financial} payouts={metrics.payouts} />}
       <section className="workspace-grid">
-        <article className="workspace-panel" id="creators"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR OPERATIONS</span><h2>Creator applications</h2></div></div>{(metrics.creators || []).length ? metrics.creators.map(row => <div className="workspace-data-row" key={row.status}><span>{label(row.status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No creator records yet.</p>}</article>
+        {canSeeCreatorMetrics &&         <article className="workspace-panel" id="creators"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR OPERATIONS</span><h2>Creator applications</h2></div></div>{(metrics.creators || []).length ? metrics.creators.map(row => <div className="workspace-data-row" key={row.status}><span>{label(row.status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No creator records yet.</p>}</article>}
         {permissions.includes('creators.review') && <article className="workspace-panel" id="creator-review">
           <div className="workspace-panel-heading"><div><span className="workspace-kicker">REVIEW WORKFLOW</span><h2>Applications awaiting review</h2></div><strong>{applications.filter(item => item.status === 'pending').length} pending</strong></div>
           {reviewError && <p className="workspace-empty" role="alert">{reviewError}</p>}
@@ -255,7 +258,7 @@ export default function AdminDashboard() {
             </div>
           </div>) : <p className="workspace-empty">No tutorials are currently awaiting moderation.</p>}
         </article>}
-                <article className="workspace-panel" id="products"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CATALOGUE HEALTH</span><h2>Content moderation</h2></div></div>{(metrics.products || []).length ? metrics.products.map((row,i) => <div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No products have been submitted yet.</p>}</article>
+        {canSeeProductMetrics && <article className="workspace-panel" id="products"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CATALOGUE HEALTH</span><h2>Content moderation</h2></div></div>{(metrics.products || []).length ? metrics.products.map((row,i) => <div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No products have been submitted yet.</p>}</article>}
         {canSeePayments && <article className="workspace-panel"><div className="workspace-panel-heading"><div><span className="workspace-kicker">PAYMENT OPERATIONS</span><h2>Payment activity</h2></div></div>{(metrics.payments || []).length ? metrics.payments.map((row,i) => <div className="workspace-data-row" key={row.status + row.currency_code + i}><span>{label(row.status)} · {row.currency_code}</span><strong>{row.count} · {money(row.amount_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No payment records yet.</p>}</article>}
         
         {canSeeSupport && <article className="workspace-panel" id="support"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CUSTOMER CARE</span><h2>Support workload</h2></div></div>{(metrics.supportTickets || []).length ? metrics.supportTickets.map((row,i) => <div className="workspace-data-row" key={row.status + row.priority + i}><span>{label(row.status)} · {label(row.priority)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No support tickets yet.</p>}</article>}
