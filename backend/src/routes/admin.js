@@ -196,11 +196,18 @@ router.get('/overview', async (req, res) => {
         : Promise.resolve({ rows: [] }),
       canReadFinance
         ? pool.query(`
-            SELECT DATE(created_at) AS day, COUNT(*)::int AS paid_orders
-            FROM orders
-            WHERE status = 'paid' AND created_at >= NOW() - INTERVAL '30 days'
-            GROUP BY DATE(created_at)
-            ORDER BY day
+            SELECT days.day::date AS day, COUNT(o.id)::int AS paid_orders
+            FROM generate_series(
+              CURRENT_DATE - INTERVAL '29 days',
+              CURRENT_DATE,
+              INTERVAL '1 day'
+            ) AS days(day)
+            LEFT JOIN orders o
+              ON o.status = 'paid'
+             AND o.created_at >= days.day
+             AND o.created_at < days.day + INTERVAL '1 day'
+            GROUP BY days.day
+            ORDER BY days.day
           `)
         : Promise.resolve({ rows: [] }),
     ]);
