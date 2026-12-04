@@ -15,8 +15,10 @@ The following items have been reported as completed in the development environme
 - [x] Neon Auth sign-in and account session retrieval were observed working.
 - [x] Creator application review endpoints and UI were implemented.
 - [x] Creator tutorial draft and text-lesson endpoints and UI were implemented.
-- [ ] Re-run the current backend test suite and frontend build after the latest commits.
-- [ ] Confirm the latest GitHub Actions workflow run succeeds.
+- [x] Re-run the current backend test suite and frontend build after the latest commits.
+- [x] Confirm the latest GitHub Actions workflow run succeeds.
+
+Latest automated verification: [GitHub Actions run 47442113584](https://github.com/Bruzz8/how-to-marketplace/actions/runs/47442113584) passed on commit 89dafcc. Backend syntax checks, all 12 migration preflight checks, six API contract tests, and the frontend production build succeeded.
 
 ## 2. First priority — account connection and authentication
 
