@@ -153,6 +153,83 @@ router.post('/', async (req, res) => {
   }
 });
 
+
+router.post('/:productId/submit', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) {
+    return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const draft = await client.query(
+      `SELECT p.id, p.title, pv.id AS version_id
+       FROM products p
+       JOIN creator_profiles cp ON cp.id = p.creator_id
+       JOIN product_versions pv ON pv.product_id = p.id
+       WHERE p.id = $1 AND cp.user_id = $2 AND cp.status = 'approved'
+         AND p.owner_type = 'creator' AND p.publication_status = 'draft'
+         AND pv.status = 'draft'
+       ORDER BY pv.major_version DESC, pv.minor_version DESC, pv.patch_version DESC
+       LIMIT 1
+       FOR UPDATE OF p, pv`,
+      [productId, req.user.id]
+    );
+
+    if (!draft.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'An editable tutorial draft was not found.' });
+    }
+
+    const lessonCount = await client.query(
+      'SELECT COUNT(*)::int AS count FROM lessons WHERE product_version_id = $1',
+      [draft.rows[0].version_id]
+    );
+    if (lessonCount.rows[0].count < 1) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: 'Add at least one lesson before submitting your tutorial for review.' });
+    }
+
+    await client.query(
+      `UPDATE product_versions
+       SET status = 'submitted', submitted_at = NOW(), updated_at = NOW()
+       WHERE id = $1`,
+      [draft.rows[0].version_id]
+    );
+    await client.query(
+      `UPDATE products
+       SET moderation_status = 'pending', reviewed_by = NULL, reviewed_at = NULL,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [productId]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'creator.tutorial_submitted', 'product', $2,
+               'Creator submitted a tutorial for moderation', $3::jsonb)`,
+      [req.user.id, productId, JSON.stringify({ versionId: draft.rows[0].version_id })]
+    );
+
+    await client.query('COMMIT');
+    return res.json({
+      success: true,
+      product: { id: draft.rows[0].id, title: draft.rows[0].title, moderationStatus: 'pending', versionStatus: 'submitted' },
+    });
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Tutorial submission rollback failed:', rollbackError.message);
+      }
+    }
+    console.error('Tutorial submission failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The tutorial could not be submitted for review.' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 router.post('/:productId/lessons', async (req, res) => {
   const { productId } = req.params;
   if (!UUID_PATTERN.test(productId)) {
