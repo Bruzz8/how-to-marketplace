@@ -117,6 +117,123 @@ router.patch('/creators/applications/:creatorId/review', requirePermission('crea
   }
 });
 
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+router.get('/products/queue', requirePermission('products.moderate'), async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT p.id, p.title, p.short_description, p.description, p.created_at,
+              cp.public_name AS creator_name, u.email AS creator_email,
+              pv.id AS version_id, pv.major_version, pv.minor_version, pv.patch_version,
+              pv.submitted_at,
+              (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
+       FROM products p
+       JOIN creator_profiles cp ON cp.id = p.creator_id
+       JOIN app_users u ON u.id = cp.user_id
+       JOIN LATERAL (
+         SELECT id, major_version, minor_version, patch_version, submitted_at
+         FROM product_versions
+         WHERE product_id = p.id AND status = 'submitted'
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+         LIMIT 1
+       ) pv ON TRUE
+       WHERE p.owner_type = 'creator' AND p.moderation_status = 'pending'
+       ORDER BY pv.submitted_at ASC NULLS LAST, p.created_at ASC
+       LIMIT 100`
+    );
+    return res.json({ success: true, products: result.rows });
+  } catch (error) {
+    console.error('Product moderation queue failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The content review queue is temporarily unavailable.' });
+  }
+});
+
+router.patch('/products/:productId/review', requirePermission('products.moderate'), async (req, res) => {
+  const { productId } = req.params;
+  const decision = typeof req.body.decision === 'string' ? req.body.decision.trim() : '';
+  const notes = typeof req.body.notes === 'string' ? req.body.notes.trim() : '';
+
+  if (!UUID_PATTERN.test(productId)) {
+    return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
+  }
+  if (!['approved', 'rejected'].includes(decision)) {
+    return res.status(400).json({ success: false, message: 'Choose either approve or reject.' });
+  }
+  if (decision === 'rejected' && (notes.length < 5 || notes.length > 2000)) {
+    return res.status(400).json({ success: false, message: 'Provide review feedback between 5 and 2,000 characters.' });
+  }
+  if (notes.length > 2000) {
+    return res.status(400).json({ success: false, message: 'Review notes must not exceed 2,000 characters.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const submitted = await client.query(
+      `SELECT p.id, p.title, pv.id AS version_id
+       FROM products p
+       JOIN LATERAL (
+         SELECT id
+         FROM product_versions
+         WHERE product_id = p.id AND status = 'submitted'
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+         LIMIT 1
+       ) pv ON TRUE
+       WHERE p.id = $1 AND p.owner_type = 'creator' AND p.moderation_status = 'pending'
+       FOR UPDATE OF p, pv`,
+      [productId]
+    );
+
+    if (!submitted.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'A submitted tutorial awaiting review was not found.' });
+    }
+
+    const current = submitted.rows[0];
+    await client.query(
+      `UPDATE products
+       SET moderation_status = $2, reviewed_by = $3, reviewed_at = NOW(),
+           moderation_notes = $4, updated_at = NOW()
+       WHERE id = $1`,
+      [productId, decision, req.user.id, notes || null]
+    );
+    await client.query(
+      `UPDATE product_versions
+       SET status = $2, approved_at = CASE WHEN $2 = 'approved' THEN NOW() ELSE NULL END,
+           updated_at = NOW()
+       WHERE id = $1`,
+      [current.version_id, decision === 'approved' ? 'approved' : 'draft']
+    );
+    await client.query(
+      `INSERT INTO audit_logs
+         (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', $2, 'product', $3, $4, $5::jsonb)`,
+      [
+        req.user.id,
+        decision === 'approved' ? 'product.moderation_approved' : 'product.moderation_rejected',
+        productId,
+        decision === 'approved' ? 'Creator tutorial approved for publication preparation' : 'Creator tutorial returned for revision',
+        JSON.stringify({ decision, notes: notes || null, versionId: current.version_id }),
+      ]
+    );
+
+    await client.query('COMMIT');
+    return res.json({ success: true, product: { id: current.id, title: current.title, moderationStatus: decision } });
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Product review rollback failed:', rollbackError.message);
+      }
+    }
+    console.error('Product moderation failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The tutorial review could not be completed.' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 router.get('/overview', async (req, res) => {
   try {
     const canReadFinance = req.user.permissions.includes('finance.read');
