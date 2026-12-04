@@ -1,14 +1,12 @@
-import { createAuthClient } from '@neon/auth';
-import { BetterAuthReactAdapter } from '@neon/auth/react/adapters';
+import { createAuthClient } from '@neon/neon-js/auth';
 
 const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
 
 export const authConfigured = Boolean(authUrl);
 
+// Neon Auth is hosted by Neon. Only the public Auth Base URL belongs here.
 export const authClient = authConfigured
-  ? createAuthClient(authUrl, {
-      adapter: BetterAuthReactAdapter(),
-    })
+  ? createAuthClient(authUrl)
   : null;
 
 export async function getAccessToken() {
