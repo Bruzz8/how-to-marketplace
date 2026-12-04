@@ -112,9 +112,12 @@ export default function AdminDashboard() {
   const [productReviewNotes, setProductReviewNotes] = useState({});
   const [productReviewBusy, setProductReviewBusy] = useState('');
   const [productReviewError, setProductReviewError] = useState('');
+  const [refreshKey, setRefreshKey] = useState(0);
+  const [refreshing, setRefreshing] = useState(false);
 
   useEffect(() => {
     let active = true;
+    if (refreshKey > 0) setRefreshing(true);
     apiRequest('/api/admin/overview')
       .then(async result => {
         if (!active) return;
@@ -137,9 +140,10 @@ export default function AdminDashboard() {
           }
         }
       })
-      .catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } });
+      .catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } })
+      .finally(() => { if (active) setRefreshing(false); });
     return () => { active = false; };
-  }, []);
+  }, [refreshKey]);
 
   async function reviewApplication(applicationId, decision) {
     const reason = (reviewNotes[applicationId] || '').trim();
@@ -209,7 +213,7 @@ export default function AdminDashboard() {
   return <div className="workspace-shell">
     <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="overview">
-      <header className="workspace-topbar"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Live operational data from the HOW TO? database.</p></div><span className="workspace-live">Database-backed</span></header>
+      <header className="workspace-topbar"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
         <Metric icon={Users} title="Creator accounts" value={count(metrics.creators)} detail="Across all application statuses"/>
         <Metric icon={BookOpen} title="Tutorial products" value={count(metrics.products)} detail="Across moderation and publishing"/>
