@@ -21,7 +21,7 @@ HOW TO? is a global digital knowledge marketplace operated by **YB TECH COMPANY*
 
 Visitors can browse without signing in. Customers do not need a conventional customer password account: purchase access is delivered through secure verified-email links. A customer receives lifetime access to the exact product version purchased; a later major version is a separate purchase. Paid content is intended to be viewed on-platform, without ordinary downloads. Browser screenshot prevention cannot be guaranteed.
 
-Initial payment provider: Paystack. Storefront may display local-currency equivalents, but checkout must use a currency actually supported by the merchant/provider configuration. Processing fees are disclosed to and paid by the customer. Creator revenue policy: **80% creator / 20% HOW TO?**, with no customer no-no-refund policy after purchase.
+Initial payment provider: Paystack. Storefront may display local-currency equivalents, but checkout must use a currency actually supported by the merchant/provider configuration. Processing fees are disclosed to and paid by the customer. Creator revenue policy: **80% creator / 20% HOW TO?**, with no customer refunds after purchase.
 
 ## 2. Public storefront and discovery
 
@@ -208,7 +208,7 @@ The following order respects dependencies and avoids building disconnected scree
 4. **Creator financial fulfilment:** post 80/20 ledger entries only after confirmed paid sales; available/pending/reserved balances; weekly payouts; eligible early withdrawals; failed payout recovery and history.
 5. **Company and creator publishing:** full product/lesson editing, media upload, previews, versioning, pricing, submit/review/trusted creator rules, publish/unpublish/archive.
 6. **Trust and legal:** no-refund policy disclosure, complaints, verified reviews, copyright reports and takedowns. No customer refund workflow is to be built.
-7. **Admin and creator analytics/support:** complete real-data role-scoped dashboards, order/payment/refund/payout tools, support ticket lifecycle and audit coverage.
+7. **Admin and creator analytics/support:** complete real-data role-scoped dashboards, order/payment/payout tools, support ticket lifecycle and audit coverage.
 8. **Internationalization, security and launch quality:** supported currency/rate policy, localization, accessible responsive polish, rate limiting, media security, privacy/legal pages, E2E, monitoring, backups and deployment verification.
 
 ## 14. Completion rule
