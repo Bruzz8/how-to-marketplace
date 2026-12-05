@@ -114,3 +114,29 @@ test('oversized JSON receives a safe 413 response', async () => {
     message: 'Request body is too large.',
   });
 });
+
+test('email preflight rejects malformed addresses before Neon Auth signup', async () => {
+  const response = await fetch(`${baseUrl}/api/auth/email-preflight`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'person@@example.com' }),
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 422);
+  assert.equal(body.success, false);
+  assert.equal(body.valid, false);
+});
+
+test('email preflight rejects known disposable email providers', async () => {
+  const response = await fetch(`${baseUrl}/api/auth/email-preflight`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'learner@mailinator.com' }),
+  });
+  const body = await response.json();
+
+  assert.equal(response.status, 422);
+  assert.equal(body.success, false);
+  assert.match(body.message, /disposable/i);
+});
