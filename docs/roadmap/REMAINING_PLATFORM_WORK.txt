@@ -77,9 +77,9 @@ D. CHECKOUT AND PAYMENT FULFILMENT
 [COMPLETE] Raw-body-safe, signed Paystack webhook endpoint.
 [COMPLETE] Independent provider transaction verification before fulfilment.
 [COMPLETE] Validate amount, currency, reference, status and customer/order match.
-[IN PROGRESS] Idempotent payment event handling and replay protection.
-[INCOMPLETE] Atomic payment/order/purchase/access fulfilment transaction.
-[INCOMPLETE] Pending, failed, abandoned, delayed and duplicate payment handling.
+[COMPLETE] Idempotent payment event handling and replay protection.
+[COMPLETE] Atomic payment/order/purchase/access fulfilment transaction.
+[IN PROGRESS] Pending, failed, abandoned, delayed and duplicate payment handling.
 [INCOMPLETE] Customer-facing payment status and confirmation pages.
 [INCOMPLETE] Transparent processing-fee disclosure before payment.
 [ACTION REQUIRED] Owner to confirm the customer-paid processing-fee calculation/rate or provider-quoted fee policy before checkout can be enabled; no fee is to be guessed.
