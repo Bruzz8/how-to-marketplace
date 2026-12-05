@@ -2,6 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
+const { uploadProductCover, deliveryUrl } = require('../lib/cloudinary');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -62,7 +63,7 @@ router.get('/', async (req, res) => {
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.moderation_status,
-              p.moderation_notes, p.publication_status, p.created_at, pv.id AS version_id,
+              p.moderation_notes, p.publication_status, p.cover_image_key, p.created_at, pv.id AS version_id,
               pv.major_version, pv.minor_version, pv.patch_version, pv.status AS version_status,
               (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
        FROM products p
@@ -75,7 +76,7 @@ router.get('/', async (req, res) => {
        ORDER BY p.updated_at DESC, p.created_at DESC`,
       [creator.creator.id]
     );
-    res.json({ success: true, products: result.rows });
+    res.json({ success: true, products: result.rows.map(product => ({ ...product, cover_image_url: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null })) });
   } catch (error) {
     console.error('Creator tutorials list failed:', error.message);
     res.status(503).json({ success: false, message: 'Your tutorials are temporarily unavailable.' });
@@ -153,6 +154,36 @@ router.post('/', async (req, res) => {
   }
 });
 
+
+router.post('/:productId/cover-image', async (req, res) => {
+  const { productId } = req.params;
+  const buffer = req.body;
+  const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
+  const validSignature = contentType === 'image/jpeg'
+    ? Buffer.isBuffer(buffer) && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+    : contentType === 'image/png'
+      ? Buffer.isBuffer(buffer) && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      : contentType === 'image/webp'
+        ? Buffer.isBuffer(buffer) && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
+        : false;
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
+    return res.status(413).json({ success: false, message: 'Choose an image smaller than 5 MB.' });
+  }
+  if (!validSignature) return res.status(415).json({ success: false, message: 'Use a genuine JPEG, PNG or WebP image.' });
+  try {
+    const draft = await ownedDraftVersion(req.user.id, productId);
+    if (!draft) return res.status(404).json({ success: false, message: 'An editable tutorial draft was not found.' });
+    const uploaded = await uploadProductCover(buffer, contentType, productId);
+    await pool.query('UPDATE products SET cover_image_key = $2, updated_at = NOW() WHERE id = $1 AND owner_type = \'creator\'', [productId, uploaded.publicId]);
+    return res.json({ success: true, coverImage: { url: uploaded.url, width: uploaded.width, height: uploaded.height, format: uploaded.format } });
+  } catch (error) {
+    if (error.code === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ success: false, message: error.message });
+    if (error.code === 'IMAGE_DIMENSIONS_TOO_SMALL') return res.status(400).json({ success: false, message: error.message });
+    console.error('Creator tutorial cover upload failed:', error.message);
+    return res.status(502).json({ success: false, message: 'The cover image could not be uploaded. Please try again.' });
+  }
+});
 
 router.post('/:productId/submit', async (req, res) => {
   const { productId } = req.params;
