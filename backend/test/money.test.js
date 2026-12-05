@@ -1,7 +1,11 @@
-const { test } = require('node:test');
+const { before, test } = require('node:test');
 const assert = require('node:assert/strict');
 
-const { formatMinorAmount } = await import('../../frontend/src/lib/money.js');
+let formatMinorAmount;
+
+before(async () => {
+  ({ formatMinorAmount } = await import('../../frontend/src/lib/money.js'));
+});
 
 test('formats two-decimal currencies from minor units', () => {
   assert.equal(formatMinorAmount('12345', 'USD', 'en-US'), '$123.45');
