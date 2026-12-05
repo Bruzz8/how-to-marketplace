@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, BookOpen, CheckCircle2, ChevronRight, CircleHelp,
@@ -90,6 +90,7 @@ function Brand({ light = false }) {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuToggleRef = useRef(null);
   const { session } = useContext(AuthContext);
   const signedIn = Boolean(session?.user);
 
@@ -97,10 +98,10 @@ function Header() {
     <header className="site-header">
       <div className="header-inner">
         <Brand />
-        <button className="mobile-menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+        <button className="mobile-menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-controls="main-navigation" aria-expanded={menuOpen} ref={menuToggleRef} onKeyDown={event => { if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuToggleRef.current?.focus(); } }} onClick={() => setMenuOpen(!menuOpen)}>
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
-        <nav className={`main-nav ${menuOpen ? 'nav-open' : ''}`} aria-label="Main navigation">
+        <nav id="main-navigation" className={`main-nav ${menuOpen ? 'nav-open' : ''}`} aria-label="Main navigation" onKeyDown={event => { if (event.key === 'Escape') { setMenuOpen(false); menuToggleRef.current?.focus(); } }}>
           <Link to="/catalogue" onClick={() => setMenuOpen(false)}>Discover</Link>
           <a href="/#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
           <a href="/#creators" onClick={() => setMenuOpen(false)}>For creators</a>
@@ -144,7 +145,7 @@ function HomePage() {
             <div className="hero-actions"><Link className="button button-primary" to="/sign-up">Become a creator <ArrowRight size={17} /></Link><a className="button button-secondary" href="#how-it-works">See how it works</a></div>
             <div className="hero-proof"><span><CheckCircle2 size={16} /> Learn at your own pace</span><span><ShieldCheck size={16} /> Secure access to your purchases</span></div>
           </div>
-          <div className="hero-visual" aria-label="Learning journey illustration">
+          <div className="hero-visual" aria-hidden="true">
             <div className="visual-orbit orbit-one"></div><div className="visual-orbit orbit-two"></div>
             <div className="visual-core"><div className="core-icon"><BookOpen size={43} strokeWidth={1.5} /></div><span>KNOWLEDGE, UNLOCKED</span><strong>Your next skill<br />starts here.</strong></div>
             <div className="floating-card card-top"><span className="float-icon"><GraduationCap size={19} /></span><div><strong>Learn with purpose</strong><small>Step-by-step guidance</small></div></div>
@@ -177,7 +178,7 @@ function HomePage() {
 
 function AuthLayout({ eyebrow, title, description, children, alternate }) {
   return (
-    <main className="auth-shell">
+    <main id="main-content" tabIndex="-1" className="auth-shell">
       <div className="auth-aside"><Brand light /><div className="auth-aside-content"><div className="eyebrow eyebrow-light">MAKE ROOM TO GROW</div><h1>Every skill<br />starts with<br /><span>a question.</span></h1><p>Find the guidance to turn curiosity into capability.</p><div className="auth-aside-note"><ShieldCheck size={18} /> Secure sign-in powered by Neon Auth</div></div><span className="aside-foot">HOW TO? · YB TECH COMPANY</span></div>
       <section className="auth-main"><div className="auth-form-wrap"><Link to="/" className="back-link"><ChevronRight size={15} className="back-chevron" /> Back to home</Link><div className="auth-heading"><div className="eyebrow">{eyebrow}</div><h2>{title}</h2><p>{description}</p></div>{children}<div className="auth-alternate">{alternate}</div><p className="auth-legal">By continuing, you agree to use HOW TO? responsibly and in accordance with our terms and privacy practices.</p></div></section>
     </main>
@@ -515,15 +516,15 @@ function AccountPage() {
     window.location.assign('/');
   }
 
-  return <div className="account-page"><header className="account-header"><Brand /><button className="button button-secondary signout-button" onClick={signOut}><LogOut size={16} /> Sign out</button></header><main className="account-content"><div className="eyebrow">YOUR HOW TO? ACCOUNT</div><h1>Welcome{profile?.displayName || authUser.name ? `, ${profile?.displayName || authUser.name}` : ''}.</h1><p className="account-lead">Your learning journey starts here.</p>{status === 'error' ? <><AuthNotice>{error} The backend account connection needs attention before we can load your account profile.</AuthNotice>{errorDetails && <section className="account-card" aria-label="Connection diagnostics"><div><h2>Connection diagnostics</h2><div className="account-meta"><span>HTTP status: {errorDetails.status}</span>{errorDetails.requestUrl && <span>Requested: {errorDetails.requestUrl}</span>}{errorDetails.responseUrl && <span>Response URL: {errorDetails.responseUrl}</span>}{errorDetails.contentType && <span>Response type: {errorDetails.contentType}</span>}{errorDetails.responsePreview && <span>Response preview: {errorDetails.responsePreview}</span>}</div></div></section>}</> : status === 'ready' ? <section className="account-card"><div className="account-card-icon"><CheckCircle2 size={23} /></div><div><h2>Account connected</h2><p>{profile?.email || authUser.email}</p><div className="account-meta"><span>Account status: {profile?.accountStatus || 'Active'}</span><span>Access roles: {(profile?.roles || []).join(', ') || 'Not assigned'}</span></div></div></section> : null}<section className="empty-library"><div className="empty-library-icon"><Library size={25} /></div><h2>Your learning library is being prepared.</h2><p>Once the catalogue and purchase services are connected, your purchased tutorials and exact purchased versions will appear here.</p><span className="coming-soon">LEARNING LIBRARY · IN DEVELOPMENT</span></section></main></div>;
+  return <div className="account-page"><header className="account-header"><Brand /><button className="button button-secondary signout-button" onClick={signOut}><LogOut size={16} /> Sign out</button></header><main id="main-content" tabIndex="-1" className="account-content"><div className="eyebrow">YOUR HOW TO? ACCOUNT</div><h1>Welcome{profile?.displayName || authUser.name ? `, ${profile?.displayName || authUser.name}` : ''}.</h1><p className="account-lead">Your learning journey starts here.</p>{status === 'error' ? <><AuthNotice>{error} The backend account connection needs attention before we can load your account profile.</AuthNotice>{errorDetails && <section className="account-card" aria-label="Connection diagnostics"><div><h2>Connection diagnostics</h2><div className="account-meta"><span>HTTP status: {errorDetails.status}</span>{errorDetails.requestUrl && <span>Requested: {errorDetails.requestUrl}</span>}{errorDetails.responseUrl && <span>Response URL: {errorDetails.responseUrl}</span>}{errorDetails.contentType && <span>Response type: {errorDetails.contentType}</span>}{errorDetails.responsePreview && <span>Response preview: {errorDetails.responsePreview}</span>}</div></div></section>}</> : status === 'ready' ? <section className="account-card"><div className="account-card-icon"><CheckCircle2 size={23} /></div><div><h2>Account connected</h2><p>{profile?.email || authUser.email}</p><div className="account-meta"><span>Account status: {profile?.accountStatus || 'Active'}</span><span>Access roles: {(profile?.roles || []).join(', ') || 'Not assigned'}</span></div></div></section> : null}<section className="empty-library"><div className="empty-library-icon"><Library size={25} /></div><h2>Your learning library is being prepared.</h2><p>Once the catalogue and purchase services are connected, your purchased tutorials and exact purchased versions will appear here.</p><span className="coming-soon">LEARNING LIBRARY · IN DEVELOPMENT</span></section></main></div>;
 }
 
 function NotFound() {
-  return <div className="not-found"><Brand /><span className="eyebrow">404 · PAGE NOT FOUND</span><h1>This page isn't here.</h1><p>The page may have moved, or the address may be incorrect.</p><Link className="button button-primary" to="/">Return home <ArrowRight size={16} /></Link></div>;
+  return <main id="main-content" tabIndex="-1" className="not-found"><Brand /><span className="eyebrow">404 · PAGE NOT FOUND</span><h1>This page isn't here.</h1><p>The page may have moved, or the address may be incorrect.</p><Link className="button button-primary" to="/">Return home <ArrowRight size={16} /></Link></main>;
 }
 
 export default function App() {
-  return <AuthProvider><Routes>
+  return <AuthProvider><a className="skip-link" href="#main-content">Skip to main content</a><Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/catalogue" element={<StorefrontPage />} />
     <Route path="/products/:slug" element={<StorefrontPage />} />
