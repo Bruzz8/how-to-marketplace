@@ -175,7 +175,9 @@ function ProductPresentation({ data }) {
             else setShareStatus('Share this link: ' + shareUrl);
           } catch (error) { if (error.name !== 'AbortError') setShareStatus('Unable to share this link on this device.'); }
         }} style={{ ...buttonStyle, background: '#eef4ff', color: '#2458ae' }}>Share product</button>
-        <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Secure checkout is being implemented next"><ShoppingBag size={17}/> Purchase — coming next</button>
+        {selectedVersion.is_free
+          ? <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Free access delivery is being prepared"><ShoppingBag size={17}/> Free access — coming next</button>
+          : <Link to={`/checkout?product=${encodeURIComponent(data.product.slug)}&version=${encodeURIComponent(selectedVersion.id)}`} style={buttonStyle}><ShoppingBag size={17}/> Continue to checkout</Link>}
       </div>
       {shareStatus && <p role="status" style={mutedStyle}>{shareStatus}</p>}
       <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p>
