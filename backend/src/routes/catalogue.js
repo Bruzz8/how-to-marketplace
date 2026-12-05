@@ -216,41 +216,68 @@ router.get('/:slug', async (req, res) => {
     return res.status(400).json({ success: false, message: 'A valid product address is required.' });
   }
   try {
-    const result = await pool.query(
+    const productResult = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.description,
               p.owner_type, p.language_code, p.cover_image_key,
-              pv.id AS version_id, pv.version_label, pv.major_version,
-              pv.price_minor, pv.currency_code, pv.is_free,
               COALESCE(
                 json_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug))
                   FILTER (WHERE c.id IS NOT NULL), '[]'
               ) AS categories
        FROM products p
-       JOIN LATERAL (
-         SELECT id, version_label, major_version, price_minor, currency_code, is_free
-         FROM product_versions
-         WHERE product_id = p.id AND status = 'published'
-         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
-         LIMIT 1
-       ) pv ON TRUE
        LEFT JOIN product_categories pc ON pc.product_id = p.id
        LEFT JOIN categories c ON c.id = pc.category_id AND c.is_active = TRUE
        WHERE p.slug = $1
          AND p.moderation_status = 'approved'
          AND p.publication_status = 'published'
-       GROUP BY p.id, pv.id
+       GROUP BY p.id
        LIMIT 1`,
       [slug]
     );
-    if (!result.rowCount) return res.status(404).json({ success: false, message: 'This learning product is not available.' });
-    const product = result.rows[0];
-    product.cover_image_url = product.cover_image_key ? deliveryUrl(product.cover_image_key) : null;
-    const lessons = await pool.query(
-      `SELECT id, title, introduction, lesson_type, display_order
-       FROM lessons WHERE product_version_id = $1 ORDER BY display_order, created_at`,
-      [product.version_id]
+    if (!productResult.rowCount) return res.status(404).json({ success: false, message: 'This learning product is not available.' });
+
+    const product = productResult.rows[0];
+    const versionsResult = await pool.query(
+      `SELECT id, major_version, minor_version, patch_version, version_label,
+              price_minor, currency_code, is_free, published_at
+       FROM product_versions
+       WHERE product_id = $1 AND status = 'published'
+       ORDER BY major_version DESC, minor_version DESC, patch_version DESC, published_at DESC NULLS LAST`,
+      [product.id]
     );
-    return res.json({ success: true, product, lessons: lessons.rows, purchasePolicy: PURCHASE_POLICY });
+    if (!versionsResult.rowCount) return res.status(404).json({ success: false, message: 'This learning product has no published version available.' });
+
+    const versionIds = versionsResult.rows.map(version => version.id);
+    const lessonsResult = await pool.query(
+      `SELECT product_version_id, id, title, introduction, lesson_type,
+              display_order, estimated_minutes, is_preview
+       FROM lessons
+       WHERE product_version_id = ANY($1::uuid[])
+       ORDER BY product_version_id, display_order, created_at`,
+      [versionIds]
+    );
+    const lessonsByVersion = new Map();
+    for (const lesson of lessonsResult.rows) {
+      if (!lessonsByVersion.has(lesson.product_version_id)) lessonsByVersion.set(lesson.product_version_id, []);
+      lessonsByVersion.get(lesson.product_version_id).push(lesson);
+    }
+    const versions = versionsResult.rows.map(version => ({
+      ...version,
+      version_label: version.version_label || `${version.major_version}.${version.minor_version}.${version.patch_version}`,
+      lessons: lessonsByVersion.get(version.id) || [],
+    }));
+    const currentVersion = versions[0];
+    Object.assign(product, {
+      version_id: currentVersion.id,
+      version_label: currentVersion.version_label,
+      major_version: currentVersion.major_version,
+      minor_version: currentVersion.minor_version,
+      patch_version: currentVersion.patch_version,
+      price_minor: currentVersion.price_minor,
+      currency_code: currentVersion.currency_code,
+      is_free: currentVersion.is_free,
+      cover_image_url: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null,
+    });
+    return res.json({ success: true, product, versions, lessons: currentVersion.lessons, purchasePolicy: PURCHASE_POLICY });
   } catch (error) {
     console.error('Public product detail could not be loaded:', error.message);
     return res.status(503).json({ success: false, message: 'This product could not be loaded right now.' });
