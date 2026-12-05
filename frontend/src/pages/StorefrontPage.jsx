@@ -72,8 +72,9 @@ function CataloguePage() {
     return () => { active = false; };
   }, [page, search, category, language, ownerType, priceType, currency, sort, refresh]);
 
-  const activeFilterCount = [category, language, ownerType, priceType, currency].filter(Boolean).length;
+  const activeFilterCount = [search.trim(), category, language, ownerType, priceType, currency].filter(Boolean).length;
   const clearFilters = () => {
+    setSearch('');
     setCategory('');
     setLanguage('');
     setOwnerType('');
