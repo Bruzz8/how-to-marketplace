@@ -166,7 +166,7 @@ router.patch('/profile', authenticate, requireRole('creator'), async (req, res) 
 router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) => {
   try {
     const profileResult = await pool.query(
-      `SELECT id, public_name, status, country_code, preferred_language, timezone, biography, rejection_reason
+      `SELECT id, public_name, status, country_code, preferred_language, timezone, biography, rejection_reason, suspension_reason
        FROM creator_profiles WHERE user_id = $1 LIMIT 1`,
       [req.user.id]
     );
