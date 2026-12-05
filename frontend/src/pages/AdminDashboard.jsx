@@ -173,6 +173,16 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
       <button className="button button-primary" type="submit" disabled={!canEdit || busy}>{busy ? 'Saving…' : 'Save product information'}</button>
       {!canEdit && <p className="workspace-empty" role="status">This product or its latest version is not an editable draft.</p>}
     </form>
+    <section className="workspace-panel company-product-preview" aria-labelledby="company-preview-heading">
+      <div className="workspace-panel-heading"><div><span className="workspace-kicker">STOREFRONT PREVIEW</span><h3 id="company-preview-heading">Customer product preview</h3></div><span className="workspace-finance-period">Draft · not publicly visible</span></div>
+      {product?.cover_image_url && <img src={product.cover_image_url} alt={product.title ? `Cover for ${product.title}` : 'Product cover'} loading="lazy"/>}
+      <h2>{title || 'Untitled product'}</h2>
+      {shortDescription && <p>{shortDescription}</p>}
+      {description && <p>{description}</p>}
+      <div className="workspace-data-row"><span>Version and language<small>{product?.version_label || 'Version not created'} · {(languageCode || 'en').toUpperCase()}</small></span><strong>{product?.is_free ? 'Free' : product?.price_minor != null ? money(product.price_minor, product.currency_code || 'USD') : 'Price not set'}</strong></div>
+      <h4>What customers will learn</h4>
+      {lessons.length ? <ol>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <p>{lesson.introduction}</p>}</li>)}</ol> : <p className="workspace-empty">Add lessons to complete the customer preview.</p>}
+    </section>
     <section className="tutorial-list-panel" aria-labelledby="company-edit-lessons-heading">
       <h3 id="company-edit-lessons-heading">Lessons in this product</h3>
       {lessons.length ? <div className="tutorial-list">{lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}>
