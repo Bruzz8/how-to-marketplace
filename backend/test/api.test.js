@@ -105,6 +105,26 @@ test('company lesson updates require an authenticated product manager', async ()
   assert.equal(body.success, false);
 });
 
+test('company lesson media listing requires an authenticated product manager', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company lesson media upload requires authentication before storage', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media`, {
+    method: 'POST', headers: { 'content-type': 'application/pdf' }, body: '%PDF-1.7 test',
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company lesson media deletion requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media/00000000-0000-4000-8000-000000000003`, { method: 'DELETE' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
 test('admin product moderation queue is mounted and protected', async () => {
   const response = await fetch(`${baseUrl}/api/admin/products/queue`);
   const body = await response.json();
