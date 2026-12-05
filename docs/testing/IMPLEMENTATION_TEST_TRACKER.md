@@ -243,3 +243,13 @@ TEST QUEUE
    - Idempotent retries do not create duplicate orders; mismatched reuse returns conflict.
    - The UI never claims a charge or purchase access before verified payment fulfilment.
    Evidence/CI/manual notes: CheckoutPage, Storefront version link and existing backend idempotency tests added; frontend CI and database-backed checkout verification pending.
+
+
+21. [NOT TESTED] Paystack checkout initiation.
+   Required checks:
+   - Initialization remains disabled unless PAYMENT_ENABLED, PAYMENT_FEE_POLICY_CONFIRMED, merchant currency allowlist, secret key and HTTPS callback URL are configured.
+   - Customer email and pending order/reference are matched server-side; amount/currency come only from the database order.
+   - Unsupported/unconfirmed merchant currencies are rejected before provider calls.
+   - Paystack authorization URL is validated against the official checkout host before browser redirect.
+   - Missing/invalid credentials and provider failures never expose secrets or claim a charge.
+   Evidence/CI/manual notes: guarded endpoint and checkout redirect control added; disabled-by-default test added. Sandbox initialization requires owner-provided Paystack test credentials and confirmed merchant currency configuration.
