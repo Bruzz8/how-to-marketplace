@@ -105,3 +105,9 @@
 .workspace-refresh:hover{background:#f4f7fc;border-color:#b9cbe3}
 .workspace-refresh:disabled{opacity:.6;cursor:wait}
 @media(max-width:720px){.workspace-topbar-actions{justify-content:flex-start;margin-top:12px}.workspace-topbar-actions .workspace-live{margin-top:0}}
+
+/* Accessibility: visible skip navigation and strong keyboard focus. */
+.skip-link{position:fixed;z-index:1000;top:10px;left:10px;transform:translateY(-160%);padding:12px 16px;border-radius:8px;background:#fff;color:#10243e;border:2px solid #2864dc;box-shadow:0 6px 24px #10243e30;font-size:14px;font-weight:800}
+.skip-link:focus{transform:translateY(0);outline:3px solid #8bb4ff;outline-offset:3px}
+main[id="main-content"]{scroll-margin-top:24px}
+@media(prefers-reduced-motion:reduce){html{scroll-behavior:auto}.step-card:hover,.nav-primary:hover,.button-primary:hover{transform:none}}
