@@ -133,7 +133,7 @@ router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) 
       return res.status(404).json({ success: false, message: 'Creator profile not found.' });
     }
     const creator = profileResult.rows[0];
-    const [products, sales, payouts, balances] = await Promise.all([
+    const [products, sales, payouts, balances, productSales, dailySales] = await Promise.all([
       pool.query(
         `SELECT moderation_status, publication_status, COUNT(*)::int AS count
          FROM products WHERE creator_id = $1 GROUP BY moderation_status, publication_status`,
@@ -151,6 +151,28 @@ router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) 
         `SELECT currency_code, status, request_type, COUNT(*)::int AS count,
                 COALESCE(SUM(amount_minor), 0)::text AS amount_minor
          FROM payouts WHERE creator_id = $1 GROUP BY currency_code, status, request_type ORDER BY currency_code, status`,
+        [creator.id]
+      ),
+      pool.query(
+        `SELECT oi.product_id, oi.product_title_snapshot, oi.currency_code,
+                COUNT(*)::int AS items_sold,
+                COALESCE(SUM(oi.line_total_minor), 0)::text AS gross_sales_minor,
+                COALESCE(SUM(oi.creator_share_minor), 0)::text AS creator_share_minor
+         FROM order_items oi JOIN orders o ON o.id = oi.order_id
+         WHERE oi.creator_id_snapshot = $1 AND o.status = 'paid'
+         GROUP BY oi.product_id, oi.product_title_snapshot, oi.currency_code
+         ORDER BY items_sold DESC, oi.product_title_snapshot, oi.currency_code`,
+        [creator.id]
+      ),
+      pool.query(
+        `SELECT DATE(o.created_at) AS day, oi.currency_code,
+                COUNT(*)::int AS items_sold,
+                COALESCE(SUM(oi.creator_share_minor), 0)::text AS creator_share_minor
+         FROM order_items oi JOIN orders o ON o.id = oi.order_id
+         WHERE oi.creator_id_snapshot = $1 AND o.status = 'paid'
+           AND o.created_at >= NOW() - INTERVAL '30 days'
+         GROUP BY DATE(o.created_at), oi.currency_code
+         ORDER BY day, oi.currency_code`,
         [creator.id]
       ),
       pool.query(
@@ -178,7 +200,7 @@ router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) 
     res.json({
       success: true,
       creator,
-      metrics: { products: products.rows, sales: sales.rows, payouts: payouts.rows, balances: balances.rows },
+      metrics: { products: products.rows, sales: sales.rows, payouts: payouts.rows, balances: balances.rows, productSales: productSales.rows, dailySales: dailySales.rows },
       generatedAt: new Date().toISOString(),
     });
   } catch (error) {
