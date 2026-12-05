@@ -33,7 +33,7 @@ async function ownedDraftVersion(userId, productId) {
      WHERE p.id = $1 AND cp.user_id = $2
        AND cp.status = 'approved'
        AND p.owner_type = 'creator'
-       AND p.publication_status = 'draft'
+       AND p.publication_status <> 'archived'
        AND p.moderation_status IN ('pending', 'approved', 'rejected')
        AND pv.status = 'draft'
      ORDER BY pv.major_version DESC, pv.minor_version DESC, pv.patch_version DESC
@@ -64,7 +64,8 @@ router.get('/', async (req, res) => {
     const result = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.moderation_status,
               p.moderation_notes, p.publication_status, p.cover_image_key, p.created_at, pv.id AS version_id,
-              pv.major_version, pv.minor_version, pv.patch_version, pv.status AS version_status,
+              pv.major_version, pv.minor_version, pv.patch_version, pv.version_label,
+              pv.price_minor, pv.currency_code, pv.is_free, pv.status AS version_status,
               (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
        FROM products p
        LEFT JOIN LATERAL (
@@ -154,6 +155,224 @@ router.post('/', async (req, res) => {
   }
 });
 
+
+
+router.get('/:productId/versions', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
+  try {
+    const creator = await getApprovedCreator(req.user.id);
+    if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
+    const owned = await pool.query('SELECT id FROM products WHERE id = $1 AND creator_id = $2 AND owner_type = \'creator\'', [productId, creator.creator.id]);
+    if (!owned.rowCount) return res.status(404).json({ success: false, message: 'Tutorial not found.' });
+    const result = await pool.query(
+      `SELECT id, major_version, minor_version, patch_version, version_label, release_notes,
+              price_minor, currency_code, is_free, status, created_at, updated_at,
+              (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
+       FROM product_versions pv WHERE product_id = $1
+       ORDER BY major_version DESC, minor_version DESC, patch_version DESC`,
+      [productId]
+    );
+    return res.json({ success: true, versions: result.rows });
+  } catch (error) {
+    console.error('Creator product versions failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Product versions are temporarily unavailable.' });
+  }
+});
+
+router.patch('/:productId/pricing', async (req, res) => {
+  const { productId } = req.params;
+  const currencyCode = typeof req.body.currencyCode === 'string' ? req.body.currencyCode.trim().toUpperCase() : '';
+  const isFree = req.body.isFree === true;
+  const priceMinor = isFree ? 0 : Number(req.body.priceMinor);
+  if (!UUID_PATTERN.test(productId) || !/^[A-Z]{3}$/.test(currencyCode) ||
+      !Number.isSafeInteger(priceMinor) || priceMinor < 0 || (!isFree && priceMinor < 1)) {
+    return res.status(400).json({ success: false, message: 'Enter a valid three-letter currency and a positive price in minor units, or mark the version as free.' });
+  }
+  try {
+    const version = await ownedDraftVersion(req.user.id, productId);
+    if (!version) return res.status(404).json({ success: false, message: 'An editable creator draft version was not found.' });
+    const updated = await pool.query(
+      `UPDATE product_versions SET price_minor = $1, currency_code = $2, is_free = $3, updated_at = NOW()
+       WHERE id = $4 AND status = 'draft'
+       RETURNING id, price_minor, currency_code, is_free`,
+      [priceMinor, currencyCode, isFree, version.version_id]
+    );
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'creator.product_pricing_updated', 'product_version', $2, 'Creator updated draft version pricing', $3::jsonb)`,
+      [req.user.id, version.version_id, JSON.stringify({ productId, currencyCode, priceMinor, isFree })]
+    );
+    return res.json({ success: true, pricing: updated.rows[0] });
+  } catch (error) {
+    console.error('Creator pricing update failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Pricing could not be updated.' });
+  }
+});
+
+router.post('/:productId/versions', async (req, res) => {
+  const { productId } = req.params;
+  const major = Number(req.body.majorVersion);
+  const minor = Number(req.body.minorVersion ?? 0);
+  const patch = Number(req.body.patchVersion ?? 0);
+  const versionLabel = typeof req.body.versionLabel === 'string' ? req.body.versionLabel.trim() : `${major}.${minor}.${patch}`;
+  const releaseNotes = typeof req.body.releaseNotes === 'string' ? req.body.releaseNotes.trim() : '';
+  if (!UUID_PATTERN.test(productId) || !Number.isSafeInteger(major) || major < 1 ||
+      !Number.isSafeInteger(minor) || minor < 0 || !Number.isSafeInteger(patch) || patch < 0 ||
+      versionLabel.length < 1 || versionLabel.length > 80 || releaseNotes.length > 10000) {
+    return res.status(400).json({ success: false, message: 'Enter a valid semantic version and release notes.' });
+  }
+  let client;
+  try {
+    const creator = await getApprovedCreator(req.user.id);
+    if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const product = await client.query(
+      `SELECT id FROM products WHERE id = $1 AND creator_id = $2 AND owner_type = 'creator'
+       AND moderation_status = 'approved' AND publication_status <> 'archived' FOR UPDATE`,
+      [productId, creator.creator.id]
+    );
+    if (!product.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'An approved tutorial belonging to your creator account was not found.' });
+    }
+    const newest = await client.query(
+      `SELECT id, major_version, minor_version, patch_version, status FROM product_versions
+       WHERE product_id = $1 ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1`,
+      [productId]
+    );
+    if (!newest.rowCount || newest.rows[0].status !== 'published') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Publish the current version before creating a later version.' });
+    }
+    const current = newest.rows[0];
+    const isNewer = major > current.major_version ||
+      (major === current.major_version && minor > current.minor_version) ||
+      (major === current.major_version && minor === current.minor_version && patch > current.patch_version);
+    if (!isNewer) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'A new version must be greater than every existing version.' });
+    }
+    const created = await client.query(
+      `INSERT INTO product_versions
+       (product_id, major_version, minor_version, patch_version, version_label, release_notes,
+        price_minor, currency_code, is_free, status, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, 0, 'USD', TRUE, 'draft', $7)
+       RETURNING id, major_version, minor_version, patch_version, version_label, release_notes,
+                 price_minor, currency_code, is_free, status`,
+      [productId, major, minor, patch, versionLabel, releaseNotes || null, req.user.id]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'creator.product_version_created', 'product_version', $2, 'Creator created a later draft version', $3::jsonb)`,
+      [req.user.id, created.rows[0].id, JSON.stringify({ productId, version: versionLabel })]
+    );
+    await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    await client.query('COMMIT');
+    return res.status(201).json({ success: true, version: created.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Creator version creation failed:', error.message);
+    return res.status(error.code === '23505' ? 409 : 503).json({ success: false, message: error.code === '23505' ? 'That product version already exists.' : 'The new version could not be created.' });
+  } finally { if (client) client.release(); }
+});
+
+router.post('/:productId/versions/:versionId/publish', async (req, res) => {
+  const { productId, versionId } = req.params;
+  if (![productId, versionId].every(id => UUID_PATTERN.test(id))) return res.status(400).json({ success: false, message: 'Valid tutorial and version IDs are required.' });
+  let client;
+  try {
+    const creator = await getApprovedCreator(req.user.id);
+    if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const product = await client.query(
+      `SELECT p.id, p.title, p.short_description, p.description, p.cover_image_key, p.moderation_status
+       FROM products p WHERE p.id = $1 AND p.creator_id = $2 AND p.owner_type = 'creator'
+         AND p.moderation_status = 'approved' AND p.publication_status <> 'archived' FOR UPDATE`,
+      [productId, creator.creator.id]
+    );
+    if (!product.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'An approved tutorial belonging to your creator account was not found.' });
+    }
+    const version = await client.query(
+      `SELECT id, status FROM product_versions WHERE id = $2 AND product_id = $1 FOR UPDATE`,
+      [productId, versionId]
+    );
+    if (!version.rowCount || version.rows[0].status !== 'draft') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Only your current draft version can be published.' });
+    }
+    const newest = await client.query(
+      `SELECT id FROM product_versions WHERE product_id = $1 ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1`,
+      [productId]
+    );
+    if (newest.rows[0]?.id !== versionId) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Publish the newest semantic version first.' });
+    }
+    const lessonCount = await client.query(
+      `SELECT COUNT(*)::int AS count FROM lessons WHERE product_version_id = $1
+       AND (NULLIF(BTRIM(content), '') IS NOT NULL OR NULLIF(BTRIM(introduction), '') IS NOT NULL)`,
+      [versionId]
+    );
+    const categoryCount = await client.query(
+      `SELECT COUNT(*)::int AS count FROM product_categories pc JOIN categories c ON c.id = pc.category_id
+       WHERE pc.product_id = $1 AND c.is_active = TRUE`,
+      [productId]
+    );
+    const p = product.rows[0];
+    const missing = [];
+    if (p.title.trim().length < 4 || !p.short_description?.trim() || !p.description?.trim() || p.description.trim().length < 40) missing.push('complete product title and descriptions');
+    if (!p.cover_image_key) missing.push('product cover image');
+    if (!categoryCount.rows[0].count) missing.push('at least one active category');
+    if (!lessonCount.rows[0].count) missing.push('at least one complete lesson');
+    if (missing.length) {
+      await client.query('ROLLBACK');
+      return res.status(422).json({ success: false, message: 'Complete the publishing requirements before publishing.', missing });
+    }
+    await client.query(`UPDATE product_versions SET status = 'published', published_at = NOW(), updated_at = NOW() WHERE id = $1 AND status = 'draft'`, [versionId]);
+    await client.query(`UPDATE products SET publication_status = 'published', published_at = COALESCE(published_at, NOW()), updated_at = NOW() WHERE id = $1`, [productId]);
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'creator.product_version_published', 'product_version', $2, 'Creator published version under approved creator policy', $3::jsonb)`,
+      [req.user.id, versionId, JSON.stringify({ productId, lessonCount: lessonCount.rows[0].count })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, publicationStatus: 'published', versionId });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Creator version publishing failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The tutorial version could not be published.' });
+  } finally { if (client) client.release(); }
+});
+
+router.post('/:productId/unpublish', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
+  try {
+    const creator = await getApprovedCreator(req.user.id);
+    if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
+    const result = await pool.query(
+      `UPDATE products SET publication_status = 'unpublished', updated_at = NOW()
+       WHERE id = $1 AND creator_id = $2 AND owner_type = 'creator' AND publication_status = 'published'
+       RETURNING id`,
+      [productId, creator.creator.id]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: 'Only your published tutorial can be unpublished.' });
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description)
+       VALUES ($1, 'user', 'creator.product_unpublished', 'product', $2, 'Creator unpublished their tutorial')`,
+      [req.user.id, productId]
+    );
+    return res.json({ success: true, publicationStatus: 'unpublished' });
+  } catch (error) {
+    console.error('Creator unpublish failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The tutorial could not be unpublished.' });
+  }
+});
 
 router.post('/:productId/cover-image', async (req, res) => {
   const { productId } = req.params;
