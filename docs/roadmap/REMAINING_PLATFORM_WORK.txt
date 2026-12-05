@@ -1,7 +1,7 @@
 HOW TO? MARKETPLACE — REMAINING IMPLEMENTATION REGISTER
 Repository: Bruzz8/how-to-marketplace
 Base branch: main
-Working branch: feat/complete-marketplace-workflows
+Working branch: feat/advanced-catalogue-discovery
 Last updated: 2026-12-06
 
 PURPOSE
