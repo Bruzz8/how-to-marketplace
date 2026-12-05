@@ -242,7 +242,7 @@ TEST QUEUE
    - Order review clearly discloses final-sale/no-refund policy, exact-version lifetime access and any processing fee (currently not enabled or guessed).
    - Idempotent retries do not create duplicate orders; mismatched reuse returns conflict.
    - The UI never claims a charge or purchase access before verified payment fulfilment.
-   Evidence/CI/manual notes: CheckoutPage, Storefront version link and existing backend idempotency tests added; frontend CI and database-backed checkout verification pending.
+   Evidence/CI/manual notes: `backend/src/routes/checkout.js` creates pending orders in a single PostgreSQL transaction using the published product/version price, snapshots the exact product/version and creator/platform shares, creates the pending payment row, and enforces a unique checkout idempotency key (migration 016). `backend/test/checkout.test.js` covers authoritative pricing, 80/20 split, idempotent retry/conflict, unavailable/free products and disabled payment initialization. Live PostgreSQL migration/application and database-backed endpoint verification remain pending.
 
 
 21. [NOT TESTED] Paystack checkout initiation.
