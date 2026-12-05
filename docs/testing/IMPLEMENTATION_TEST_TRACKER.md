@@ -187,3 +187,14 @@ TEST QUEUE
    - Unpublishing hides the product from new customers without deleting existing purchase access.
    - Other creators, customers and unauthorized roles cannot change pricing or publication state.
    Evidence/CI/manual notes: creator pricing/version/publish APIs and studio controls implemented; focused CI and PostgreSQL integration tests pending. Merchant currency support is separately blocked on owner/provider verification.
+
+
+16. [NOT TESTED] Creator rejection feedback and resubmission.
+   Required checks:
+   - Rejected creator dashboard returns and displays the stored rejection reason.
+   - Applicant can reopen the application form with existing profile fields prefilled.
+   - Resubmission requires acceptance of the current published creator agreement version.
+   - Only rejected applications can be resubmitted; pending, approved and suspended applications cannot create duplicates.
+   - Resubmission clears old review fields/reason, returns status to pending and records a new acceptance and audit event atomically.
+   - Product-level rejection notes remain visible and the creator can revise/resubmit their draft under the trusted creator policy.
+   Evidence/CI/manual notes: dashboard feedback, prefilled resubmission form and transactional resubmission branch implemented; database-backed workflow verification pending.
