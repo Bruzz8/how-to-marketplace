@@ -101,7 +101,7 @@ function Header() {
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
         <nav className={`main-nav ${menuOpen ? 'nav-open' : ''}`} aria-label="Main navigation">
-          <a href="/#discover" onClick={() => setMenuOpen(false)}>Discover</a>
+          <Link to="/catalogue" onClick={() => setMenuOpen(false)}>Discover</Link>
           <a href="/#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
           <a href="/#creators" onClick={() => setMenuOpen(false)}>For creators</a>
           {signedIn ? (
