@@ -139,9 +139,9 @@ router.post('/:productId/lessons', async (req, res) => {
          LIMIT 1
        ) pv ON TRUE
        WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
-         AND p.created_by = $2 AND p.publication_status = 'draft' AND pv.status = 'draft'
+         AND p.publication_status = 'draft' AND pv.status = 'draft'
        FOR UPDATE OF p`,
-      [productId, req.user.id]
+      [productId]
     );
     if (!product.rowCount) {
       await client.query('ROLLBACK');
