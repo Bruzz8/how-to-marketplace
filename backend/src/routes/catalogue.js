@@ -1,6 +1,7 @@
 const express = require('express');
 const { pool } = require('../config/database');
 const { PURCHASE_POLICY } = require('../lib/purchasePolicy');
+const { deliveryUrl } = require('../lib/cloudinary');
 
 const router = express.Router();
 
@@ -39,7 +40,7 @@ router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.description,
-              p.owner_type, p.language_code,
+              p.owner_type, p.language_code, p.cover_image_key,
               pv.id AS version_id, pv.version_label, pv.price_minor,
               pv.currency_code, pv.is_free,
               COALESCE(
@@ -72,7 +73,7 @@ router.get('/', async (req, res) => {
     );
     return res.json({
       success: true,
-      products: result.rows,
+      products: result.rows.map(product => ({ ...product, cover_image_url: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null })),
       pagination: { page, limit, total: countResult.rows[0].total, pages: Math.ceil(countResult.rows[0].total / limit) },
     });
   } catch (error) {
@@ -135,6 +136,7 @@ router.get('/:slug', async (req, res) => {
     );
     if (!result.rowCount) return res.status(404).json({ success: false, message: 'This learning product is not available.' });
     const product = result.rows[0];
+    product.cover_image_url = product.cover_image_key ? deliveryUrl(product.cover_image_key) : null;
     const lessons = await pool.query(
       `SELECT id, title, introduction, lesson_type, display_order
        FROM lessons WHERE product_version_id = $1 ORDER BY display_order, created_at`,
