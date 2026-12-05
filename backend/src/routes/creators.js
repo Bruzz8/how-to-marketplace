@@ -56,12 +56,35 @@ router.post('/onboarding', authenticate, async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(409).json({ success: false, message: 'The creator agreement has changed. Reload and accept the current version.' });
     }
-    const existing = await client.query('SELECT id FROM creator_profiles WHERE user_id = $1 FOR UPDATE', [req.user.id]);
-    if (existing.rowCount) {
+    const existing = await client.query('SELECT id, status FROM creator_profiles WHERE user_id = $1 FOR UPDATE', [req.user.id]);
+    if (existing.rowCount && existing.rows[0].status !== 'rejected') {
       await client.query('ROLLBACK');
       return res.status(409).json({ success: false, message: 'A creator application already exists for this account.' });
     }
-
+    if (existing.rowCount && existing.rows[0].status === 'rejected') {
+      const profile = await client.query(
+        `UPDATE creator_profiles
+         SET public_name = $2, country_code = $3, preferred_language = $4, timezone = $5,
+             biography = $6, status = 'pending', reviewed_by = NULL, reviewed_at = NULL,
+             rejection_reason = NULL, updated_at = NOW()
+         WHERE id = $1
+         RETURNING id, public_name, status, country_code, preferred_language, timezone, created_at`,
+        [existing.rows[0].id, publicName, countryCode, preferredLanguage, timezone, biography]
+      );
+      await client.query(
+        `INSERT INTO legal_document_acceptances
+         (legal_document_id, user_id, acceptance_context, ip_address, user_agent)
+         VALUES ($1, $2, 'creator_registration', $3, $4)`,
+        [agreementId, req.user.id, req.ip || null, String(req.get('user-agent') || '').slice(0, 1000) || null]
+      );
+      await client.query(
+        `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+         VALUES ($1, 'user', 'creator.application_resubmitted', 'creator_profile', $2, 'Creator application updated and resubmitted after rejection', $3::jsonb)`,
+        [req.user.id, existing.rows[0].id, JSON.stringify({ agreementId, countryCode, preferredLanguage })]
+      );
+      await client.query('COMMIT');
+      return res.status(200).json({ success: true, profile: profile.rows[0], resubmitted: true });
+    }
     const profile = await client.query(
       `INSERT INTO creator_profiles (user_id, public_name, country_code, preferred_language, timezone, biography, status)
        VALUES ($1, $2, $3, $4, $5, $6, 'pending')
@@ -102,7 +125,7 @@ router.post('/onboarding', authenticate, async (req, res) => {
 router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) => {
   try {
     const profileResult = await pool.query(
-      `SELECT id, public_name, status, country_code, preferred_language, timezone, biography
+      `SELECT id, public_name, status, country_code, preferred_language, timezone, biography, rejection_reason
        FROM creator_profiles WHERE user_id = $1 LIMIT 1`,
       [req.user.id]
     );
