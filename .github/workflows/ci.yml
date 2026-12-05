@@ -2,7 +2,7 @@ name: HOW TO? quality checks
 
 on:
   push:
-    branches: [main, feat/trusted-creators-and-company-catalogue]
+    branches: [main, feat/trusted-creators-and-company-catalogue, feat/admin-purchase-email-notifications]
   pull_request:
     branches: [main]
 
