@@ -220,3 +220,14 @@ TEST QUEUE
    - Product attribution links to the correct public creator profile.
    - Profile page shows only published resources and accurate version prices; empty profile state is handled.
    Evidence/CI/manual notes: profile update API, dashboard form, public profile endpoint/page and product attribution added; CI and privacy/database checks pending.
+
+
+19. [NOT TESTED] Creator suspension, reinstatement and access controls.
+   Required checks:
+   - Only administrators with creators.suspend can suspend/reinstate; reason and decision validation is enforced.
+   - Only approved creators can be suspended; only suspended creators can be reinstated.
+   - Suspension/reinstatement updates status, timestamps, reason and immutable audit record transactionally.
+   - Suspended creators cannot edit, upload, publish, or access creator lesson authoring routes.
+   - Suspended creator products/profiles disappear from catalogue, sitemap, share previews and public creator pages.
+   - Creator dashboard remains read-only and clearly explains suspension; reinstatement restores creator operations and public visibility.
+   Evidence/CI/manual notes: migration 017, admin endpoint/UI, creator read/write guards and public catalogue filters implemented; CI and PostgreSQL-backed permission tests pending.
