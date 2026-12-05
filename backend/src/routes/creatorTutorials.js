@@ -198,30 +198,34 @@ router.post('/:productId/submit', async (req, res) => {
       return res.status(400).json({ success: false, message: 'Add at least one lesson with an introduction or lesson content before submitting.' });
     }
 
+    // Creator applications are reviewed once. After approval, new tutorials
+    // are trusted submissions and do not return to the manual moderation queue.
+    // They remain unpublished until the creator completes the separate pricing
+    // and publication workflow.
     await client.query(
       `UPDATE product_versions
-       SET status = 'submitted', submitted_at = NOW(), updated_at = NOW()
+       SET status = 'approved', submitted_at = NOW(), approved_at = NOW(), updated_at = NOW()
        WHERE id = $1`,
       [draft.rows[0].version_id]
     );
     await client.query(
       `UPDATE products
-       SET moderation_status = 'pending', reviewed_by = NULL, reviewed_at = NULL,
+       SET moderation_status = 'approved', reviewed_by = NULL, reviewed_at = NULL,
            moderation_notes = NULL, updated_at = NOW()
        WHERE id = $1`,
       [productId]
     );
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
-       VALUES ($1, 'user', 'creator.tutorial_submitted', 'product', $2,
-               'Creator submitted a tutorial for moderation', $3::jsonb)`,
-      [req.user.id, productId, JSON.stringify({ versionId: draft.rows[0].version_id })]
+       VALUES ($1, 'user', 'creator.tutorial_trusted_submission', 'product', $2,
+               'Approved creator submitted content under the trusted creator policy; no manual review required', $3::jsonb)`,
+      [req.user.id, productId, JSON.stringify({ versionId: draft.rows[0].version_id, moderation: 'trusted_creator_auto_approved' })]
     );
 
     await client.query('COMMIT');
     return res.json({
       success: true,
-      product: { id: draft.rows[0].id, title: draft.rows[0].title, moderationStatus: 'pending', versionStatus: 'submitted' },
+      product: { id: draft.rows[0].id, title: draft.rows[0].title, moderationStatus: 'approved', versionStatus: 'approved' },
     });
   } catch (error) {
     if (client) {
