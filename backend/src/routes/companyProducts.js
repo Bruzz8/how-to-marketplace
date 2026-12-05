@@ -188,6 +188,22 @@ router.patch('/:productId/versions/:versionId', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(409).json({ success: false, message: 'That semantic version already exists.' });
     }
+    const newestOther = await client.query(
+      `SELECT major_version, minor_version, patch_version FROM product_versions
+       WHERE product_id = $1 AND id <> $2
+       ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1`,
+      [productId, versionId]
+    );
+    if (newestOther.rowCount) {
+      const current = newestOther.rows[0];
+      const isNewer = major > current.major_version ||
+        (major === current.major_version && minor > current.minor_version) ||
+        (major === current.major_version && minor === current.minor_version && patch > current.patch_version);
+      if (!isNewer) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ success: false, message: 'The edited version must remain greater than every other existing version.' });
+      }
+    }
     const updated = await client.query(
       `UPDATE product_versions SET major_version = $3, minor_version = $4, patch_version = $5,
          version_label = $6, release_notes = $7, price_minor = $8, currency_code = $9,
