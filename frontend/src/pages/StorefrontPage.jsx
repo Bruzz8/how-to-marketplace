@@ -11,6 +11,26 @@ const mutedStyle = { color: '#65748b', lineHeight: 1.65 };
 const controlStyle = { width: '100%', minWidth: 0, padding: '11px 12px', borderRadius: 10, border: '1px solid #dce3ed', background: '#fff', color: '#10243e', font: 'inherit' };
 const money = product => product.is_free ? 'Free' : formatMinorAmount(product.price_minor, product.currency_code || 'USD');
 const versionName = version => version.version_label || `${version.major_version}.${version.minor_version}.${version.patch_version}`;
+function setSeoMetadata({ title, description, canonical, image, type = 'website' }) {
+  if (typeof document === 'undefined') return;
+  document.title = title;
+  const setMeta = (key, value, attribute = 'name') => {
+    if (!value) return;
+    let element = document.head.querySelector('meta[' + attribute + '="' + key + '"]');
+    if (!element) { element = document.createElement('meta'); element.setAttribute(attribute, key); document.head.appendChild(element); }
+    element.setAttribute('content', value);
+  };
+  setMeta('description', description); setMeta('og:type', type, 'property'); setMeta('og:site_name', 'HOW TO?', 'property');
+  setMeta('og:title', title, 'property'); setMeta('og:description', description, 'property'); setMeta('og:url', canonical, 'property'); setMeta('og:image', image, 'property');
+  setMeta('twitter:card', image ? 'summary_large_image' : 'summary'); setMeta('twitter:title', title); setMeta('twitter:description', description); setMeta('twitter:image', image);
+  if (canonical) { let link = document.head.querySelector('link[rel="canonical"]'); if (!link) { link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link); } link.href = canonical; }
+}
+function siteCanonical(path) {
+  const configured = String(import.meta.env.VITE_SITE_URL || '').trim();
+  const base = configured || (typeof window !== 'undefined' ? window.location.origin : '');
+  try { const url = new URL(base); if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return ''; return new URL(path, url.origin).href; } catch { return ''; }
+}
+
 
 async function publicRequest(path) {
   const response = await fetch(`${API_BASE_URL}/api/catalogue${path}`, { headers: { Accept: 'application/json' } });
@@ -24,6 +44,7 @@ function StoreHeader() {
 }
 
 function CataloguePage() {
+  useEffect(() => { setSeoMetadata({ title: 'Discover Practical Tutorials and Guides | HOW TO?', description: 'Explore practical tutorials and guides from HOW TO? and approved independent creators. Find learning resources to build useful skills.', canonical: siteCanonical('/catalogue') }); }, []);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [facets, setFacets] = useState({ languages: [], currencies: [] });
@@ -120,6 +141,8 @@ function CataloguePage() {
 }
 
 function ProductPresentation({ data }) {
+  const [shareStatus, setShareStatus] = useState('');
+  useEffect(() => { const product = data.product; setSeoMetadata({ title: product.title + ' | HOW TO?', description: String(product.short_description || product.description || 'Explore this practical learning resource on HOW TO?').slice(0, 300), canonical: siteCanonical('/products/' + encodeURIComponent(product.slug)), image: product.cover_image_url || '', type: 'product' }); }, [data]);
   const versions = data.versions?.length ? data.versions : [{
     id: data.product.version_id, version_label: data.product.version_label,
     major_version: data.product.major_version, minor_version: data.product.minor_version,
@@ -143,8 +166,17 @@ function ProductPresentation({ data }) {
           </select>
         </label>
         <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Selected version price</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Version {versionName(selectedVersion)}</span></div>
+        <button type="button" onClick={async () => {
+          const shareUrl = API_BASE_URL + '/api/catalogue/share/' + encodeURIComponent(data.product.slug);
+          try {
+            if (navigator.share) await navigator.share({ title: data.product.title, url: shareUrl });
+            else if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(shareUrl); setShareStatus('Social preview link copied.'); }
+            else setShareStatus('Share this link: ' + shareUrl);
+          } catch (error) { if (error.name !== 'AbortError') setShareStatus('Unable to share this link on this device.'); }
+        }} style={{ ...buttonStyle, background: '#eef4ff', color: '#2458ae' }}>Share product</button>
         <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Secure checkout is being implemented next"><ShoppingBag size={17}/> Purchase — coming next</button>
       </div>
+      {shareStatus && <p role="status" style={mutedStyle}>{shareStatus}</p>}
       <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p>
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
     </section>
