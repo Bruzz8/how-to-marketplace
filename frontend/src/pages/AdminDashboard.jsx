@@ -275,8 +275,6 @@ export default function AdminDashboard() {
   const [companyPriceMinor, setCompanyPriceMinor] = useState('0');
   const [companyIsFree, setCompanyIsFree] = useState(true);
   const [selectedCompanyProduct, setSelectedCompanyProduct] = useState('');
-  const [companyLessonTitle, setCompanyLessonTitle] = useState('');
-  const [companyLessonContent, setCompanyLessonContent] = useState('');
   const [companyCoverBusy, setCompanyCoverBusy] = useState(false);
 
   useEffect(() => {
@@ -419,29 +417,6 @@ export default function AdminDashboard() {
     }
   }
 
-  async function addCompanyLesson(event) {
-    event.preventDefault();
-    if (!selectedCompanyProduct) return;
-    setCompanyError('');
-    setCompanyNotice('');
-    setCompanyBusy(true);
-    try {
-      const result = await apiRequest(`/api/admin/company-products/${selectedCompanyProduct}/lessons`, {
-        method: 'POST',
-        body: JSON.stringify({ title: companyLessonTitle, content: companyLessonContent }),
-      });
-      setCompanyProducts(current => current.map(product => product.id === selectedCompanyProduct
-        ? { ...product, lesson_count: Number(product.lesson_count || 0) + 1 }
-        : product));
-      setCompanyLessonTitle('');
-      setCompanyLessonContent('');
-      setCompanyNotice(`Lesson "${result.lesson.title}" saved to the company product draft.`);
-    } catch (err) {
-      setCompanyError(err.message || 'The lesson could not be saved.');
-    } finally {
-      setCompanyBusy(false);
-    }
-  }
 
   async function reviewProduct(productId, decision) {
     const notes = (productReviewNotes[productId] || '').trim();
