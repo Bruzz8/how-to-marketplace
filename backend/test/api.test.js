@@ -47,6 +47,21 @@ test('authenticated account endpoint rejects requests without a bearer token', a
   assert.equal(body.message, 'Authentication is required.');
 });
 
+test('creator profile editing requires creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/profile`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ publicName: 'Creator Name', preferredLanguage: 'en' }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('public creator profile rejects malformed identifiers safely', async () => {
+  const response = await fetch(`${baseUrl}/api/catalogue/creators/not-a-uuid`);
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).success, false);
+});
+
 test('creator analytics dashboard requires creator authentication', async () => {
   const response = await fetch(`${baseUrl}/api/creators/dashboard`);
   assert.equal(response.status, 401);
