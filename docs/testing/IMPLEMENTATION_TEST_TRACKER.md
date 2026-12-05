@@ -87,3 +87,16 @@ TEST QUEUE
    - Touch controls remain usable and text/content can wrap at narrow widths.
    - Check portrait and landscape orientation on an actual phone/tablet and a desktop browser; capture any remaining layout defects.
    Evidence/CI/manual notes: responsive-check.mjs added and wired into the frontend build. CSS includes tablet/mobile/narrow-phone breakpoints, fluid catalogue grids, contained media, scrollable tables and 320px spacing adjustments. GitHub Actions run 47576718456 has backend checks passing; frontend responsive/accessibility smoke checks and production build are pending. Real-device verification must be recorded separately.
+
+
+7. [NOT TESTED] Company-owned product information and lesson editing.
+   Required checks:
+   - Product title, descriptions, language and active category save and reload correctly.
+   - Only authorized company product managers can read or modify company-owned products.
+   - Creators and customers cannot access company product administration routes.
+   - Only draft company products with a draft latest version are editable.
+   - Lessons can be created and existing lesson title, introduction and content updated.
+   - Lesson ordering remains stable and product/lesson changes are recorded in the audit log.
+   - Invalid IDs, lengths, empty content and inactive categories are rejected safely.
+   - Failed writes roll back without partial product/category/lesson changes.
+   Evidence/CI/manual notes: company product API route is covered by authentication smoke tests. Latest quality workflow run 47577046473 passed; authenticated role/permission and database-backed editing tests remain to be added/run.
