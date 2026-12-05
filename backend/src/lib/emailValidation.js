@@ -31,7 +31,7 @@ function parseEmailAddress(value) {
   if (typeof value !== 'string') return null;
 
   const email = value.trim().toLowerCase();
-  if (!email || email.length > 254 || /\\s/.test(email)) return null;
+  if (!email || email.length > 254 || /\s/.test(email)) return null;
 
   const at = email.lastIndexOf('@');
   if (at < 1 || at !== email.indexOf('@')) return null;
