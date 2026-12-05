@@ -41,7 +41,8 @@ TEST QUEUE
    - Storefront discovery controls work at mobile, tablet and desktop widths and are keyboard accessible.
    Evidence/CI/manual notes: pending.
 
-\n3. [IN PROGRESS] Complete product-version and price presentation.
+
+3. [IN PROGRESS] Complete product-version and price presentation.
    Required checks:
    - Product detail returns only approved, published products and their published versions.
    - Every published version is listed in descending semantic-version order.
