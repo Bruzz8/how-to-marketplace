@@ -53,8 +53,8 @@ B. COMPANY-OWNED PRODUCT MANAGEMENT
 [COMPLETE] Complete edit workflow for product information and lessons.
 [COMPLETE] Upload/manage images, videos and learning files.
 [COMPLETE] Customer-view product preview.
-[IN PROGRESS] Product version creation, editing and lifecycle management.
-[INCOMPLETE] Pricing and supported-currency management.
+[COMPLETE] Product version creation, editing and lifecycle management.
+[IN PROGRESS] Pricing and supported-currency management.
 [INCOMPLETE] Publish, unpublish and archive workflows.
 [INCOMPLETE] Validate product and version publishing rules end to end.
 
@@ -192,6 +192,7 @@ CURRENT IMPLEMENTATION NOTE
 - Product detail presentation now lists every published product version, allows customers to select a version, displays that version's own price and lesson outline, and clearly states exact-version lifetime access and separate later major-version purchases. Currency formatting uses ISO currency precision rather than assuming every currency has two decimal places. Automated currency-format tests have been added; verification is tracked separately.
 - SEO foundations now include dynamic page titles/descriptions/canonical URLs, Open Graph and Twitter metadata, crawler-readable product share-preview HTML, a live sitemap generated from approved/published products and published versions, and crawler rules. Configure VITE_SITE_URL and production FRONTEND_URL to the public canonical site origin.
 - Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.
+- Company product version management now supports ordered semantic version listing, creation, draft editing, draft archiving, per-version release notes and per-version pricing. Published versions are immutable through these endpoints; creating a later version preserves exact-version purchase history.
 - Company product drafts now include a customer-facing storefront preview with draft-only status, cover image, title/descriptions, selected version price/language and lesson outline; it remains private to the admin editor.
 - Company-owned lesson media now supports bounded JPEG/PNG/WebP, MP4/WebM and PDF uploads, MIME/signature validation, private authenticated Cloudinary storage, draft/ownership checks, ordered metadata records, admin listing/removal, and audit events. Cloudinary credentials are still required for live storage verification.
 - Company-owned product drafts now support product metadata/category/language editing, lesson creation and lesson content editing through role- and ownership-scoped audited endpoints; editing is restricted to draft products and draft versions. Testing is tracked separately.
