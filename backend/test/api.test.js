@@ -125,6 +125,36 @@ test('company lesson media deletion requires authentication', async () => {
   assert.equal((await response.json()).success, false);
 });
 
+test('company product version listing requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/versions`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company product version creation requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/versions`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ majorVersion: 2, minorVersion: 0, patchVersion: 0, isFree: true, currencyCode: 'USD', priceMinor: 0 }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company product version editing requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/versions/00000000-0000-4000-8000-000000000002`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ majorVersion: 2, minorVersion: 0, patchVersion: 0, isFree: true, currencyCode: 'USD', priceMinor: 0 }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company product version archiving requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/versions/00000000-0000-4000-8000-000000000002/archive`, { method: 'POST' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
 test('admin product moderation queue is mounted and protected', async () => {
   const response = await fetch(`${baseUrl}/api/admin/products/queue`);
   const body = await response.json();
