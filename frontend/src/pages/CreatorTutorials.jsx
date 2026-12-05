@@ -160,7 +160,7 @@ export default function CreatorTutorials() {
       <span className="workspace-kicker">CREATOR STUDIO</span>
       <nav><Link to="/creator/dashboard"><ArrowLeft size={17}/> Overview</Link><a className="active" href="#tutorials"><BookOpen size={17}/> My tutorials</a></nav>
     </aside>
-    <main className="workspace-main creator-tutorials-main" id="tutorials">
+    <main id="main-content" tabIndex="-1" className="workspace-main creator-tutorials-main">
       <header className="workspace-topbar">
         <div><span className="workspace-kicker">CONTENT WORKSPACE</span><h1>Your tutorials</h1><p>Create structured learning resources and build them lesson by lesson.</p></div>
         <Link className="button button-secondary" to="/creator/dashboard">Back to overview</Link>
