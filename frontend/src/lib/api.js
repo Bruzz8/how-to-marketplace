@@ -3,18 +3,34 @@ import { getAccessToken } from './auth';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 export async function apiRequest(path, options = {}) {
-  const token = await getAccessToken();
+  const requestUrl = `${API_BASE_URL}${path}`;
+  let token;
+
+  try {
+    token = await getAccessToken();
+  } catch (error) {
+    error.status = 'Not sent';
+    error.requestUrl = requestUrl;
+    error.responsePreview = error.authTokenDiagnostics || error.message;
+    throw error;
+  }
+
+  if (!token) {
+    const error = new Error('No Neon Auth access token is available. The backend request was not sent.');
+    error.status = 'Not sent';
+    error.requestUrl = requestUrl;
+    error.responsePreview = 'getAccessToken() returned no token. Check that the Neon Auth session can issue a JWT.';
+    throw error;
+  }
+
   const headers = new Headers(options.headers || {});
 
   if (options.body && !headers.has('Content-Type')) {
     headers.set('Content-Type', 'application/json');
   }
 
-  if (token) {
-    headers.set('Authorization', `Bearer ${token}`);
-  }
+  headers.set('Authorization', `Bearer ${token}`);
 
-  const requestUrl = `${API_BASE_URL}${path}`;
   const response = await fetch(requestUrl, {
     ...options,
     headers,
