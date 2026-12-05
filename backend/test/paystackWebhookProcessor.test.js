@@ -5,7 +5,7 @@ const { processPaystackWebhookEvents, validateVerifiedTransaction } = require('.
 const successEvent = {
   id: 'event-1',
   event_type: 'charge.success',
-  payload: { data: { reference: 'HTO-ORDER-123', amount: 1200, currency: 'KES' } },
+  payload: { data: { reference: 'HTO-ORDER-123', amount: 1200, currency: 'KES', metadata: { order_id: 'order-1', order_reference: 'HTO-ORDER-123' } } },
 };
 
 function fakeDatabase(events, payment = { id: 'payment-1', amount_minor: '1200', currency_code: 'KES', status: 'pending', order_status: 'pending' }) {
@@ -15,7 +15,10 @@ function fakeDatabase(events, payment = { id: 'payment-1', amount_minor: '1200',
     async query(sql, values = []) {
       state.queries.push(sql);
       if (sql.includes('WITH next_events')) return { rowCount: events.length, rows: events };
-      if (sql.includes('FROM payments p JOIN orders o')) return { rowCount: payment ? 1 : 0, rows: payment ? [payment] : [] };
+      if (sql.includes('FROM payments p JOIN orders o')) return { rowCount: payment ? 1 : 0, rows: payment ? [{
+        ...payment, order_id: 'order-1', order_reference: 'HTO-ORDER-123',
+        customer_email: 'learner@example.com', total_minor: '1200', order_currency: 'KES',
+      }] : [] };
       if (sql.includes('UPDATE payment_webhook_events')) {
         state.updates.push({ sql, values });
         return { rowCount: 1, rows: [] };
