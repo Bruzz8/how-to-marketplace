@@ -72,6 +72,26 @@ test('creator tutorial API is mounted and protected by authentication', async ()
 });
 
 
+test('creator lesson media listing is protected by creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator lesson media upload is protected by creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media`, {
+    method: 'POST', headers: { 'content-type': 'application/pdf' }, body: '%PDF-1.7 test',
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator lesson media removal is protected by creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media/00000000-0000-4000-8000-000000000003`, { method: 'DELETE' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
 test('creator tutorial submission endpoint is mounted and protected', async () => {
   const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/submit`, {
     method: 'POST',
