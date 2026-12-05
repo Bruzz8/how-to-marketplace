@@ -93,6 +93,6 @@ CI also runs backend checks/migration preflight and the frontend production buil
 
 - The email-preflight endpoint has a basic in-memory limiter; rate limiting is therefore **partial**, not wholly absent.
 - The creator dashboard does display sales, payout aggregates and ledger-derived balance summaries, but payout processing and withdrawal actions do not exist.
-- The admin dashboard displays permission-scoped operational/financial summaries, but those summaries do not constitute full order, refund, dispute or payout operations.
+- The admin dashboard displays permission-scoped operational/financial summaries, but those summaries do not constitute full order, payment-dispute or payout operations.
 - Neon Auth sign-up/sign-in pages are for platform identities; they do not contradict the agreed no-password customer purchase/access model.
 - A green CI build proves the checks that CI runs, not that missing routes/screens or live third-party workflows work.
