@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Plus, Save, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { formatMinorAmount } from '../lib/money';
 
 export default function CreatorTutorials() {
   const [products, setProducts] = useState([]);
@@ -321,7 +322,7 @@ export default function CreatorTutorials() {
       </section>}
       {selectedId && <section className="workspace-panel">
         <span className="workspace-kicker">PRICING & RELEASES</span><h2>Version pricing and publication</h2>
-        <div className="workspace-data-row"><span>Current version<small>{selectedProduct?.version_label || `v${selectedProduct?.major_version || 1}.${selectedProduct?.minor_version || 0}.${selectedProduct?.patch_version || 0}`} · {selectedProduct?.version_status || 'draft'}</small></span><strong>{selectedProduct?.is_free ? 'Free' : selectedProduct?.price_minor != null ? `${selectedProduct.currency_code} ${selectedProduct.price_minor} minor units` : 'Price not set'}</strong></div>
+        <div className="workspace-data-row"><span>Current version<small>{selectedProduct?.version_label || `v${selectedProduct?.major_version || 1}.${selectedProduct?.minor_version || 0}.${selectedProduct?.patch_version || 0}`} · {selectedProduct?.version_status || 'draft'}</small></span><strong>{selectedProduct?.is_free ? 'Free' : selectedProduct?.price_minor != null ? formatMinorAmount(selectedProduct.price_minor, selectedProduct.currency_code || 'USD') : 'Price not set'}</strong></div>
         {canEditSelected && <form className="tutorial-form" onSubmit={savePricing}>
           <h3>Set current draft price</h3>
           <label htmlFor="creator-price-currency">Currency code</label><input id="creator-price-currency" value={pricing.currencyCode} onChange={event => setPricing(current => ({ ...current, currencyCode: event.target.value.toUpperCase() }))} minLength={3} maxLength={3} required disabled={pricingBusy}/>
@@ -331,7 +332,7 @@ export default function CreatorTutorials() {
           <small>Currency must be enabled for your merchant account before this version can be sold. Enter amounts in the currency's minor unit.</small>
         </form>}
         <div className="lesson-list"><h3>Version history</h3>
-          {versions.map(version => <div className="workspace-data-row" key={version.id}><span><strong>{version.version_label}</strong><small>{version.status} · {version.is_free ? 'Free' : `${version.currency_code} ${version.price_minor} minor units`} · {version.lesson_count} lesson(s)</small></span>{version.status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editVersion(version)}>Edit details</button>}</div>)}
+          {versions.map(version => <div className="workspace-data-row" key={version.id}><span><strong>{version.version_label}</strong><small>{version.status} · {version.is_free ? 'Free' : formatMinorAmount(version.price_minor, version.currency_code)} · {version.lesson_count} lesson(s)</small></span>{version.status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editVersion(version)}>Edit details</button>}</div>)}
         </div>
         {(canEditSelected || selectedProduct?.version_status === 'published') && <form className="tutorial-form" onSubmit={saveVersion}>
           <h3>{versionForm.id ? 'Edit draft version' : 'Prepare a later version'}</h3>
