@@ -157,6 +157,7 @@ function ProductPresentation({ data }) {
     <section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}>
       {data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}
       <div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'A HOW TO? ORIGINAL' : 'INDEPENDENT CREATOR'}</div>
+      {data.product.creator_profile_id && data.product.creator_public_name && <p style={{ ...mutedStyle, margin: '0 0 10px' }}>By <Link to={`/creators/${data.product.creator_profile_id}`} style={{ color: '#2458ae', fontWeight: 700 }}>{data.product.creator_public_name}</Link></p>}
       <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1>
       <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 14, marginTop: 24, alignItems: 'end' }}>
