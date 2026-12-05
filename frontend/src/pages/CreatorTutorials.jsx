@@ -158,7 +158,7 @@ export default function CreatorTutorials() {
     <aside className="workspace-sidebar">
       <Link className="workspace-brand" to="/">HOW TO<span>?</span></Link>
       <span className="workspace-kicker">CREATOR STUDIO</span>
-      <nav><Link to="/creator/dashboard"><ArrowLeft size={17}/> Overview</Link><a className="active" href="#tutorials"><BookOpen size={17}/> My tutorials</a></nav>
+      <nav aria-label="Workspace navigation"><Link to="/creator/dashboard"><ArrowLeft size={17}/> Overview</Link><a className="active" href="#tutorials"><BookOpen size={17}/> My tutorials</a></nav>
     </aside>
     <main id="main-content" tabIndex="-1" className="workspace-main creator-tutorials-main">
       <header className="workspace-topbar">
