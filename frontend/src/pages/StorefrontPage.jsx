@@ -56,7 +56,7 @@ function CataloguePage() {
     </section>
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}><h2 style={{ color: '#10243e', margin: 0 }}>Explore learning</h2><span style={mutedStyle}>{pagination.total} published product(s)</span></div>
     {status === 'loading' && <p role="status" style={mutedStyle}>Loading the catalogue…</p>}
-    {status === 'error' && <div role="alert" style={{ ...panelStyle, color: '#9b2525' }}>{error} <button style={{ ...buttonStyle, marginLeft: 12 }} onClick={() => setPage(value => value)}>Try again</button></div>}
+    {status === 'error' && <div role="alert" style={{ ...panelStyle, color: '#9b2525' }}>{error} <button style={{ ...buttonStyle, marginLeft: 12 }} onClick={() => window.location.reload()}>Try again</button></div>}
     {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>No published products yet</h3><p style={mutedStyle}>New tutorials and guides will appear here when they are published.</p></div>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 18 }}>
       {products.map(product => <article key={product.id} style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 12 }}>
@@ -93,5 +93,6 @@ function ProductDetailPage() {
 }
 
 export default function StorefrontPage() {
-  return window.location.pathname.startsWith('/products/') ? <ProductDetailPage/> : <CataloguePage/>;
+  const { slug } = useParams();
+  return slug ? <ProductDetailPage/> : <CataloguePage/>;
 }
