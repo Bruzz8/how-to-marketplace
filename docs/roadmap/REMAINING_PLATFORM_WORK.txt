@@ -50,7 +50,7 @@ A. STOREFRONT, DISCOVERY AND PRODUCT PRESENTATION
 [COMPLETE] Responsive verification on real mobile, tablet and desktop sizes.
 
 B. COMPANY-OWNED PRODUCT MANAGEMENT
-[INCOMPLETE] Complete edit workflow for product information and lessons.
+[IN PROGRESS] Complete edit workflow for product information and lessons.
 [INCOMPLETE] Upload/manage images, videos and learning files.
 [INCOMPLETE] Customer-view product preview.
 [INCOMPLETE] Product version creation, editing and lifecycle management.
