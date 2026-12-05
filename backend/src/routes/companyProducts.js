@@ -1,0 +1,178 @@
+const express = require('express');
+const crypto = require('crypto');
+const { pool } = require('../config/database');
+const { authenticate, requireRole, requirePermission } = require('../middleware/authenticate');
+
+const router = express.Router();
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+function slugify(value) {
+  return value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
+    .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 180) || 'company-product';
+}
+
+router.use(authenticate, requireRole('super_admin', 'platform_admin'), requirePermission('company_products.manage'));
+
+router.get('/', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT p.id, p.title, p.slug, p.short_description, p.description,
+              p.publication_status, p.created_at,
+              pv.id AS version_id, pv.version_label, pv.price_minor,
+              pv.currency_code, pv.is_free, pv.status AS version_status,
+              (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
+       FROM products p
+       LEFT JOIN LATERAL (
+         SELECT id, version_label, price_minor, currency_code, is_free, status
+         FROM product_versions
+         WHERE product_id = p.id
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+         LIMIT 1
+       ) pv ON TRUE
+       WHERE p.owner_type = 'company' AND p.creator_id IS NULL
+       ORDER BY p.updated_at DESC, p.created_at DESC
+       LIMIT 200`
+    );
+    return res.json({ success: true, products: result.rows });
+  } catch (error) {
+    console.error('Company catalogue could not be loaded:', error.message);
+    return res.status(503).json({ success: false, message: 'Company products are temporarily unavailable.' });
+  }
+});
+
+router.post('/', async (req, res) => {
+  const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+  const shortDescription = typeof req.body.shortDescription === 'string' ? req.body.shortDescription.trim() : '';
+  const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
+  const currencyCode = typeof req.body.currencyCode === 'string' ? req.body.currencyCode.trim().toUpperCase() : 'USD';
+  const isFree = req.body.isFree === true;
+  const priceMinor = isFree ? 0 : Number(req.body.priceMinor);
+  const categoryId = typeof req.body.categoryId === 'string' && req.body.categoryId ? req.body.categoryId : null;
+
+  if (title.length < 4 || title.length > 220 || shortDescription.length > 500 || description.length > 20000) {
+    return res.status(400).json({ success: false, message: 'Check the product title and description lengths.' });
+  }
+  if (!/^[A-Z]{3}$/.test(currencyCode) || !Number.isSafeInteger(priceMinor) || priceMinor < 0 || (!isFree && priceMinor < 1)) {
+    return res.status(400).json({ success: false, message: 'Enter a valid three-letter currency and a positive price in minor units, or mark the product as free.' });
+  }
+  if (categoryId && !UUID_PATTERN.test(categoryId)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid category.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    if (categoryId) {
+      const category = await client.query('SELECT id FROM categories WHERE id = $1 AND is_active = TRUE', [categoryId]);
+      if (!category.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ success: false, message: 'Choose an active category.' });
+      }
+    }
+
+    const slug = `${slugify(title)}-${crypto.randomBytes(4).toString('hex')}`;
+    const productResult = await client.query(
+      `INSERT INTO products
+       (owner_type, creator_id, created_by, title, slug, short_description, description,
+        moderation_status, publication_status, language_code)
+       VALUES ('company', NULL, $1, $2, $3, $4, $5, 'approved', 'draft', 'en')
+       RETURNING id, title, slug, short_description, description, moderation_status, publication_status, created_at`,
+      [req.user.id, title, slug, shortDescription || null, description || null]
+    );
+    const product = productResult.rows[0];
+
+    if (categoryId) {
+      await client.query('INSERT INTO product_categories (product_id, category_id) VALUES ($1, $2)', [product.id, categoryId]);
+    }
+
+    const versionResult = await client.query(
+      `INSERT INTO product_versions
+       (product_id, major_version, minor_version, patch_version, version_label,
+        price_minor, currency_code, is_free, status, created_by)
+       VALUES ($1, 1, 0, 0, '1.0.0', $2, $3, $4, 'draft', $5)
+       RETURNING id, version_label, price_minor, currency_code, is_free, status`,
+      [product.id, priceMinor, currencyCode, isFree, req.user.id]
+    );
+
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.product_created', 'product', $2,
+               'Company-owned product draft created', $3::jsonb)`,
+      [req.user.id, product.id, JSON.stringify({ title, ownerType: 'company', version: '1.0.0', currencyCode, priceMinor, isFree })]
+    );
+    await client.query('COMMIT');
+    return res.status(201).json({ success: true, product, version: versionResult.rows[0] });
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Company product rollback failed:', rollbackError.message);
+      }
+    }
+    console.error('Company product creation failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The company product draft could not be created.' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+router.post('/:productId/lessons', async (req, res) => {
+  const { productId } = req.params;
+  const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+  const introduction = typeof req.body.introduction === 'string' ? req.body.introduction.trim() : '';
+  const content = typeof req.body.content === 'string' ? req.body.content : '';
+  if (!UUID_PATTERN.test(productId) || title.length < 2 || title.length > 220 || introduction.length > 5000 || content.length > 50000 || (!introduction && !content.trim())) {
+    return res.status(400).json({ success: false, message: 'Provide a valid product, lesson title, and lesson introduction or content.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const product = await client.query(
+      `SELECT p.id, pv.id AS version_id
+       FROM products p
+       JOIN LATERAL (
+         SELECT id, status FROM product_versions
+         WHERE product_id = p.id
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+         LIMIT 1
+       ) pv ON TRUE
+       WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
+         AND p.created_by = $2 AND p.publication_status = 'draft' AND pv.status = 'draft'
+       FOR UPDATE OF p`,
+      [productId, req.user.id]
+    );
+    if (!product.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'An editable company product draft was not found.' });
+    }
+    const order = await client.query('SELECT COALESCE(MAX(display_order), 0)::int + 1 AS next_order FROM lessons WHERE product_version_id = $1', [product.rows[0].version_id]);
+    const lesson = await client.query(
+      `INSERT INTO lessons (product_version_id, title, introduction, lesson_type, content, display_order)
+       VALUES ($1, $2, $3, 'text', $4, $5)
+       RETURNING id, title, introduction, content, display_order`,
+      [product.rows[0].version_id, title, introduction || null, content || null, order.rows[0].next_order]
+    );
+    await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description)
+       VALUES ($1, 'user', 'company.product_lesson_created', 'product', $2, 'Lesson added to company product draft')`,
+      [req.user.id, productId]
+    );
+    await client.query('COMMIT');
+    return res.status(201).json({ success: true, lesson: lesson.rows[0] });
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Company lesson rollback failed:', rollbackError.message);
+      }
+    }
+    console.error('Company product lesson creation failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The lesson could not be saved.' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+module.exports = router;
