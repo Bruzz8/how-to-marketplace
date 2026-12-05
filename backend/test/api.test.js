@@ -4,6 +4,7 @@ const { createServer } = require('node:http');
 const { app } = require('../src/server');
 const catalogueRoutes = require('../src/routes/catalogue');
 const { productShareHtml } = catalogueRoutes;
+const companyProductRoutes = require('../src/routes/companyProducts');
 
 let server;
 let baseUrl;
@@ -171,6 +172,46 @@ test('company product archiving requires authentication', async () => {
   const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/archive`, { method: 'POST' });
   assert.equal(response.status, 401);
   assert.equal((await response.json()).success, false);
+});
+
+test('company publishing rules identify every missing requirement', () => {
+  const missing = companyProductRoutes.publicationRequirements({
+    moderation_status: 'pending',
+    title: 'A',
+    short_description: '',
+    description: 'Too short',
+    cover_image_key: null,
+  }, 0, 0);
+  assert.deepEqual(missing, [
+    'approved company product status',
+    'complete product title and descriptions',
+    'product cover image',
+    'at least one active category',
+    'at least one lesson in this version',
+  ]);
+});
+
+test('company publishing rules pass only when every requirement is satisfied', () => {
+  const missing = companyProductRoutes.publicationRequirements({
+    moderation_status: 'approved',
+    title: 'A complete learning product',
+    short_description: 'A clear summary',
+    description: 'A'.repeat(50),
+    cover_image_key: 'how-to/products/example/cover',
+  }, 1, 1);
+  assert.deepEqual(missing, []);
+});
+
+test('company publishing rules reject whitespace-only descriptions and empty counts', () => {
+  const missing = companyProductRoutes.publicationRequirements({
+    moderation_status: 'approved',
+    title: 'Valid title',
+    short_description: '   ',
+    description: ' '.repeat(50),
+    cover_image_key: 'cover-key',
+  }, 1, 0);
+  assert.ok(missing.includes('complete product title and descriptions'));
+  assert.ok(missing.includes('at least one lesson in this version'));
 });
 
 test('admin product moderation queue is mounted and protected', async () => {
