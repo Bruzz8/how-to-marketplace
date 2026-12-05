@@ -307,6 +307,15 @@ test('company publishing rules reject whitespace-only descriptions and empty cou
   assert.ok(missing.includes('at least one lesson in this version'));
 });
 
+test('creator suspension and reinstatement require an authorized administrator', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/creators/00000000-0000-4000-8000-000000000001/suspension`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ decision: 'suspend', reason: 'Policy violation' }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
 test('admin product moderation queue is mounted and protected', async () => {
   const response = await fetch(`${baseUrl}/api/admin/products/queue`);
   const body = await response.json();
