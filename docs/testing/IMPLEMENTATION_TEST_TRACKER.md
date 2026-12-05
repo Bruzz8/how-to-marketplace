@@ -264,3 +264,21 @@ TEST QUEUE
    - Persisted event payload excludes customer email, card authorization details and other unnecessary personal/payment data.
    - Intake never marks an order paid or grants access before the separate verification/fulfilment process.
    Evidence/CI/manual notes: raw middleware, webhook route and unit tests added; latest CI and real Paystack signed-event verification pending.
+
+
+23. [NOT TESTED] Independent provider transaction verification before fulfilment.
+   Required checks:
+   - A signed webhook is only an intake signal and never grants access directly.
+   - The worker independently calls Paystack's transaction verification endpoint using the stored payment reference.
+   - Provider verification errors, timeouts and unsupported event types cannot mark an order paid.
+   - Verification retries are bounded and observable.
+   Evidence/CI/manual notes: `backend/src/lib/paystackWebhookProcessor.js` independently calls `verifyTransaction` before an event can enter the verified state. Backend CI run 47583327514 passed after the customer/order matching changes; live Paystack sandbox verification and provider outage simulation remain pending.
+
+24. [NOT TESTED] Validate amount, currency, reference, status and customer/order match.
+   Required checks:
+   - Provider status must match the signed event type.
+   - Provider reference, amount and currency must exactly match the signed event and stored payment/order.
+   - Provider customer email must match the order email case-insensitively.
+   - Provider and signed-event order ID/reference metadata must match the stored order.
+   - Any mismatch is recorded as a failed verification and cannot trigger fulfilment.
+   Evidence/CI/manual notes: validator and processor now enforce event/provider status, reference, amount, currency, stored payment amount/currency, customer email, order ID and order reference metadata. Automated mismatch tests were added; backend CI run 47583327514 passed. Live provider payload compatibility remains pending.
