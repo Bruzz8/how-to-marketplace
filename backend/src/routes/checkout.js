@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { pool } = require('../config/database');
+const { initializeTransaction } = require('../lib/paystack');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -182,6 +183,54 @@ function createCheckoutRouter(database = pool) {
       return res.status(503).json({ success: false, message: 'We could not prepare your order. Please try again.' });
     } finally {
       if (client) client.release();
+    }
+  });
+
+
+  router.post('/orders/:orderReference/paystack/initialize', async (req, res) => {
+    const orderReference = typeof req.params.orderReference === 'string' ? req.params.orderReference.trim() : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!/^[A-Za-z0-9-]{12,100}$/.test(orderReference) || !EMAIL_PATTERN.test(email) || email.length > 254) {
+      return res.status(400).json({ success: false, message: 'Provide a valid order reference and customer email.' });
+    }
+    const enabledCurrencies = new Set(String(process.env.PAYSTACK_SUPPORTED_CURRENCIES || '')
+      .split(',').map(value => value.trim().toUpperCase()).filter(value => /^[A-Z]{3}$/.test(value)));
+    if (process.env.PAYMENTS_ENABLED !== 'true' ||
+        process.env.PAYMENT_FEE_POLICY_CONFIRMED !== 'true' ||
+        !process.env.PAYSTACK_SECRET_KEY ||
+        !process.env.PAYSTACK_CALLBACK_URL) {
+      return res.status(503).json({ success: false, message: 'Online payment is not enabled yet. Orders are not charged until payment settings and fulfilment verification are complete.' });
+    }
+    if (!database) return res.status(503).json({ success: false, message: 'Checkout is temporarily unavailable.' });
+    try {
+      const result = await database.query(
+        `SELECT o.id, o.order_reference, o.customer_email, o.currency_code, o.total_minor, o.status,
+                p.provider_reference, p.status AS payment_status
+         FROM orders o JOIN payments p ON p.order_id = o.id
+         WHERE o.order_reference = $1 AND LOWER(o.customer_email) = $2
+           AND p.provider = 'paystack' LIMIT 1`,
+        [orderReference, email]
+      );
+      if (!result.rowCount) return res.status(404).json({ success: false, message: 'Order not found for this email address.' });
+      const order = result.rows[0];
+      if (order.status !== 'pending' || order.payment_status !== 'pending') {
+        return res.status(409).json({ success: false, message: 'This order is not awaiting payment.' });
+      }
+      if (!enabledCurrencies.has(order.currency_code)) {
+        return res.status(422).json({ success: false, message: 'This currency has not been confirmed as enabled for your Paystack merchant account.' });
+      }
+      const transaction = await initializeTransaction({
+        email: order.customer_email,
+        amount: Number(order.total_minor),
+        currency: order.currency_code,
+        reference: order.provider_reference,
+        callbackUrl: process.env.PAYSTACK_CALLBACK_URL,
+        metadata: { order_id: order.id, order_reference: order.order_reference },
+      });
+      return res.json({ success: true, authorizationUrl: transaction.authorizationUrl, reference: transaction.reference });
+    } catch (error) {
+      console.error('Paystack checkout initialization failed:', error.message);
+      return res.status(503).json({ success: false, message: 'Payment could not be initialized. No charge has been confirmed.' });
     }
   });
 
