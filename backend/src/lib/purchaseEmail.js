@@ -15,10 +15,13 @@ function formatMoney(amountMinor, currencyCode) {
   if (!Number.isSafeInteger(amount) || amount < 0) {
     throw new Error('Purchase email contains an invalid monetary amount.');
   }
+  const fractionDigits = new Intl.NumberFormat('en', { style: 'currency', currency: currencyCode }).resolvedOptions().maximumFractionDigits;
   return new Intl.NumberFormat('en', {
     style: 'currency',
     currency: currencyCode,
-  }).format(amount / 100);
+    minimumFractionDigits: fractionDigits,
+    maximumFractionDigits: fractionDigits,
+  }).format(amount / (10 ** fractionDigits));
 }
 
 function buildPurchaseEmail(order) {
