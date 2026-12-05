@@ -674,33 +674,38 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
   if (!policy || !Buffer.isBuffer(buffer) || buffer.length < 1 || buffer.length > policy.max) return res.status(413).json({ success: false, message: 'Unsupported file or file exceeds its allowed size.' });
   if (!validCreatorMedia(buffer, contentType)) return res.status(415).json({ success: false, message: 'The file content does not match its declared format.' });
   let uploaded;
+  let client;
   try {
     const version = await ownedDraftVersion(req.user.id, productId);
     if (!version) return res.status(404).json({ success: false, message: 'Editable tutorial draft not found.' });
     const lesson = await pool.query('SELECT id FROM lessons WHERE id = $1 AND product_version_id = $2', [lessonId, version.version_id]);
     if (!lesson.rowCount) return res.status(404).json({ success: false, message: 'Lesson not found in your editable tutorial draft.' });
     uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.type, filename);
-    const order = await pool.query('SELECT COALESCE(MAX(display_order), 0)::int + 1 AS next_order FROM lesson_media WHERE lesson_id = $1', [lessonId]);
-    const saved = await pool.query(
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const order = await client.query('SELECT COALESCE(MAX(display_order), 0)::int + 1 AS next_order FROM lesson_media WHERE lesson_id = $1', [lessonId]);
+    const saved = await client.query(
       `INSERT INTO lesson_media (lesson_id, media_type, storage_key, original_filename, content_type, size_bytes, display_order)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING id, media_type, original_filename, content_type, size_bytes, display_order, created_at`,
       [lessonId, policy.type, uploaded.publicId, filename, contentType, buffer.length, order.rows[0].next_order]
     );
-    await pool.query(
+    await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
        VALUES ($1, 'user', 'creator.lesson_media_uploaded', 'lesson_media', $2, 'Creator uploaded private lesson media', $3::jsonb)`,
       [req.user.id, saved.rows[0].id, JSON.stringify({ productId, lessonId, mediaType: policy.type, bytes: buffer.length })]
     );
+    await client.query('COMMIT');
     return res.status(201).json({ success: true, media: saved.rows[0] });
   } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     if (uploaded?.publicId) {
       try { await deleteLessonMedia(uploaded.publicId, policy.type); } catch (cleanupError) { console.error('Creator media orphan cleanup failed:', cleanupError.message); }
     }
     if (error.code === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ success: false, message: error.message });
     console.error('Creator lesson media upload failed:', error.message);
     return res.status(502).json({ success: false, message: 'The learning file could not be uploaded.' });
-  }
+  } finally { if (client) client.release(); }
 });
 
 router.delete('/:productId/lessons/:lessonId/media/:mediaId', async (req, res) => {
