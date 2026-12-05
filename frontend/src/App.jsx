@@ -249,8 +249,7 @@ function SignUpPage() {
         callbackURL: `${window.location.origin}/verify-email`,
       });
       if (result?.error) throw new Error(result.error.message || 'We could not create your account.');
-      setSuccess('Your account has been created. Follow any email verification instructions sent by Neon Auth, then sign in.');
-      setTimeout(() => navigate('/sign-in', { replace: true }), 1800);
+      navigate(`/verify-email?email=${encodeURIComponent(email.trim())}`, { replace: true });
     } catch (err) { setError(err.message || 'Registration failed. Please try again.'); }
     finally { setBusy(false); }
   }
@@ -294,49 +293,84 @@ function ForgotPasswordPage() {
 
 function VerifyEmailPage() {
   const [searchParams] = useSearchParams();
-  const token = searchParams.get('token');
-  const [status, setStatus] = useState('verifying');
-  const [message, setMessage] = useState('Verifying your email address securely…');
+  const emailFromUrl = searchParams.get('email') || '';
+  const [email, setEmail] = useState(emailFromUrl);
+  const [otp, setOtp] = useState('');
+  const [status, setStatus] = useState('ready');
+  const [message, setMessage] = useState('Enter the verification code sent to your email address.');
+  const [busy, setBusy] = useState(false);
+  const [resent, setResent] = useState(false);
 
-  useEffect(() => {
-    let active = true;
-    async function verify() {
-      if (!authConfigured) {
-        setStatus('error');
-        setMessage('Email verification is not configured. Please try again later.');
-        return;
-      }
-      if (!token) {
-        setStatus('error');
-        setMessage('This verification link is incomplete or has expired. Sign in or request a new verification email.');
-        return;
-      }
-      try {
-        await authClient.verifyEmail({
-          query: {
-            token,
-            callbackURL: `${window.location.origin}/account`,
-          },
-        });
-        if (active) {
-          setStatus('success');
-          setMessage('Your email address has been verified. You can now continue to your account.');
-        }
-      } catch (error) {
-        if (active) {
-          setStatus('error');
-          setMessage(error.message || 'We could not verify this email address. The link may have expired.');
-        }
-      }
+  async function resendCode(event) {
+    event?.preventDefault();
+    setMessage('');
+    setStatus('ready');
+    if (!authConfigured || !authClient?.emailOtp?.sendVerificationOtp) {
+      setStatus('error');
+      setMessage('Email-code verification is not available in the current authentication configuration.');
+      return;
     }
-    verify();
-    return () => { active = false; };
-  }, [token]);
+    if (!email.trim()) {
+      setStatus('error');
+      setMessage('Enter the email address you used to register.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await authClient.emailOtp.sendVerificationOtp({
+        email: email.trim(),
+        type: 'email-verification',
+      });
+      if (result?.error) throw new Error(result.error.message || 'We could not send a verification code.');
+      setResent(true);
+      setStatus('success');
+      setMessage('If this account can receive a verification code, Neon Auth has sent one. Check your inbox and spam folder.');
+    } catch (error) {
+      setStatus('error');
+      setMessage(error.message || 'We could not send a verification code. Please try again later.');
+    } finally {
+      setBusy(false);
+    }
+  }
 
-  return <AuthLayout eyebrow="EMAIL VERIFICATION" title={status === 'success' ? 'You are verified.' : 'Confirming your email.'} description={message} alternate={<><Link to="/sign-in">Continue to sign in <ArrowRight size={14} /></Link></>}>
-    {status === 'verifying' && <div className="secure-caption"><span className="loader" /> Please keep this page open.</div>}
-    {status === 'success' && <AuthNotice type="success">{message}</AuthNotice>}
-    {status === 'error' && <AuthNotice>{message}</AuthNotice>}
+  async function verifyCode(event) {
+    event.preventDefault();
+    setMessage('');
+    if (!authClient?.emailOtp?.verifyEmail) {
+      setStatus('error');
+      setMessage('Email-code verification is not available in the current authentication configuration.');
+      return;
+    }
+    if (!email.trim() || !/^\\d{4,10}$/.test(otp.trim())) {
+      setStatus('error');
+      setMessage('Enter your email address and the verification code from the email.');
+      return;
+    }
+    setBusy(true);
+    try {
+      const result = await authClient.emailOtp.verifyEmail({ email: email.trim(), otp: otp.trim() });
+      if (result?.error) throw new Error(result.error.message || 'That verification code could not be accepted.');
+      setStatus('success');
+      setMessage('Your email address is verified. You can now sign in to HOW TO?.');
+    } catch (error) {
+      setStatus('error');
+      setMessage(error.message || 'That code is invalid or expired. Request a new code and try again.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <AuthLayout eyebrow="EMAIL VERIFICATION" title="Verify your email." description="Enter the one-time verification code sent by Neon Auth. Codes expire, so use the latest email you received." alternate={<>Already verified? <Link to="/sign-in">Continue to sign in <ArrowRight size={14} /></Link></>}>
+    <form className="auth-form" onSubmit={verifyCode}>
+      <AuthNotice type={status === 'error' ? 'error' : 'success'}>{message}</AuthNotice>
+      <label htmlFor="verification-email">Email address</label>
+      <input id="verification-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required />
+      <label htmlFor="verification-code">Verification code</label>
+      <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={event => setOtp(event.target.value.replace(/\\D/g, '').slice(0, 10))} placeholder="Enter the code from your email" required />
+      <button className="button button-primary button-full" type="submit" disabled={busy || status === 'success'}>{busy ? 'Verifying…' : 'Verify email'} <ArrowRight size={17} /></button>
+    </form>
+    <button className="button button-secondary button-full" type="button" onClick={resendCode} disabled={busy}>{busy ? 'Please wait…' : 'Send a new verification code'}</button>
+    {resent && <p className="form-hint">For your security, request a new code only when needed. Older codes may stop working.</p>}
   </AuthLayout>;
 }
 
