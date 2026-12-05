@@ -282,3 +282,30 @@ TEST QUEUE
    - Provider and signed-event order ID/reference metadata must match the stored order.
    - Any mismatch is recorded as a failed verification and cannot trigger fulfilment.
    Evidence/CI/manual notes: validator and processor now enforce event/provider status, reference, amount, currency, stored payment amount/currency, customer email, order ID and order reference metadata. Automated mismatch tests were added; backend CI run 47583327514 passed. Live provider payload compatibility remains pending.
+
+
+25. [NOT TESTED] Idempotent payment event handling and replay protection.
+   Required checks:
+   - Webhook signature is checked against the raw request bytes before storage.
+   - Provider event IDs are unique and duplicate deliveries do not create duplicate work.
+   - Workers claim rows with row locks and skip-locked concurrency control.
+   - Stale processing leases recover after worker crashes; retries are bounded.
+   - Replayed success events cannot create duplicate purchases, access tokens or notifications.
+   Evidence/CI/manual notes: unique `(provider, provider_event_id)` storage, `ON CONFLICT DO NOTHING`, `FOR UPDATE SKIP LOCKED`, bounded attempts and ten-minute processing leases are implemented. Migration 019 adds lease recovery, including pre-existing stuck rows. Webhook and worker tests cover duplicate intake, concurrent-safe claiming, lease recovery and repeated entitlement inserts. Latest CI run 47583541277 is queued; do not mark tested until it completes.
+
+26. [NOT TESTED] Atomic payment/order/purchase/access fulfilment transaction.
+   Required checks:
+   - Verified success is required before fulfilment.
+   - Payment/order status, exact-version purchase entitlements, hashed access tokens, customer access email outbox, purchase email outbox and webhook fulfilment marker commit together.
+   - Any failed insert/update rolls back the whole transaction; repeated fulfilment is harmless.
+   - No access is granted for missing/mismatched order items.
+   Evidence/CI/manual notes: `fulfilVerifiedPaystackEvents` uses a single PostgreSQL transaction per verified event, locks the event/payment/order, verifies amount/currency and eligible states, inserts one purchase per order item, hashes derived access tokens, enqueues both customer access and purchase emails, and sets the completion marker before COMMIT. Code review confirms rollback on errors. Database-backed rollback/replay tests and live sandbox verification remain pending.
+
+27. [NOT TESTED] Pending, failed, abandoned, delayed and duplicate payment handling.
+   Required checks:
+   - Pending state persists until verified provider outcome.
+   - Verified failed events transition only pending payment/order rows to failed and never downgrade a paid order.
+   - Delayed success is reconciled safely and cannot grant access to a cancelled/abandoned order.
+   - Abandoned checkout is distinguished from provider failure; late provider success is surfaced for admin reconciliation rather than silently discarded.
+   - Duplicate and out-of-order events remain safe.
+   Evidence/CI/manual notes: verified `charge.failed` now marks only pending payment/order records failed; successful records are not downgraded. Pending and delayed success are handled through stored webhook events and transactional fulfilment. Explicit abandoned-checkout expiry/reconciliation and out-of-order provider event tests are still pending. Latest CI run 47583541277 is queued.
