@@ -97,7 +97,7 @@ async function processPaystackWebhookEvents(database = pool, options = {}) {
       if (!validation.valid) throw new Error(validation.reason);
 
       const payment = await database.query(
-        `SELECT p.id, p.amount_minor, p.currency_code, p.status, o.status AS order_status,
+        `SELECT p.id AS payment_id, p.amount_minor, p.currency_code, p.status, o.status AS order_status,
                 o.id AS order_id, o.order_reference, o.customer_email,
                 o.total_minor, o.currency_code AS order_currency
          FROM payments p JOIN orders o ON o.id = p.order_id
@@ -119,6 +119,20 @@ async function processPaystackWebhookEvents(database = pool, options = {}) {
           String(storedOrder.amount_minor) !== String(data.amount) ||
           storedOrder.currency_code !== data.currency) {
         throw new Error(orderValidation.reason || 'The verified provider transaction does not match the stored order.');
+      }
+
+      if (validation.status === 'failed') {
+        await database.query(
+          `UPDATE payments
+           SET status = 'failed', failure_reason = 'Paystack confirmed the charge failed.', updated_at = NOW()
+           WHERE id = $1 AND status = 'pending'`,
+          [storedOrder.payment_id]
+        );
+        await database.query(
+          `UPDATE orders SET status = 'failed', updated_at = NOW()
+           WHERE id = $1 AND status = 'pending'`,
+          [storedOrder.order_id]
+        );
       }
 
       await database.query(
