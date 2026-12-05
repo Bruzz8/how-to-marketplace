@@ -130,6 +130,7 @@ export default function AdminDashboard() {
   const [selectedCompanyProduct, setSelectedCompanyProduct] = useState('');
   const [companyLessonTitle, setCompanyLessonTitle] = useState('');
   const [companyLessonContent, setCompanyLessonContent] = useState('');
+  const [companyCoverBusy, setCompanyCoverBusy] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -243,6 +244,34 @@ export default function AdminDashboard() {
     }
   }
 
+  async function uploadCompanyCover(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !selectedCompanyProduct) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setCompanyError('Choose a JPEG, PNG or WebP image smaller than 5 MB.');
+      return;
+    }
+    setCompanyError('');
+    setCompanyNotice('');
+    setCompanyCoverBusy(true);
+    try {
+      const result = await apiRequest(`/api/admin/company-products/${selectedCompanyProduct}/cover-image`, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      setCompanyProducts(current => current.map(product => product.id === selectedCompanyProduct
+        ? { ...product, cover_image_url: result.coverImage.url }
+        : product));
+      setCompanyNotice('Product cover image uploaded and optimized.');
+    } catch (err) {
+      setCompanyError(err.message || 'The cover image could not be uploaded.');
+    } finally {
+      setCompanyCoverBusy(false);
+    }
+  }
+
   async function addCompanyLesson(event) {
     event.preventDefault();
     if (!selectedCompanyProduct) return;
@@ -350,6 +379,16 @@ export default function AdminDashboard() {
             <span className="tutorial-state">{product.version_status || 'draft'}</span>
           </button>)}</div> : <p className="workspace-empty">No company products yet. Create your first product above.</p>}
         </div>
+        {selectedCompanyProduct && <div className="tutorial-form" style={{ marginTop: 20 }}>
+          <h3>Product cover image</h3>
+          {companyProducts.find(product => product.id === selectedCompanyProduct)?.cover_image_url
+            ? <img src={companyProducts.find(product => product.id === selectedCompanyProduct).cover_image_url} alt="Selected product cover preview" style={{ display: 'block', width: '100%', maxWidth: 480, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12, marginBottom: 12 }}/>
+            : <p className="workspace-empty">No cover image has been uploaded for this product.</p>}
+          <label htmlFor="company-product-cover">Upload JPEG, PNG or WebP (maximum 5 MB)</label>
+          <input id="company-product-cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCompanyCover} disabled={companyCoverBusy}/>
+          {companyCoverBusy && <p role="status">Uploading and optimizing cover image…</p>}
+          <small>Use an image at least 320 × 180 pixels. Optimized delivery is generated automatically.</small>
+        </div>}
         {selectedCompanyProduct && <form className="tutorial-form" onSubmit={addCompanyLesson}>
           <h3>Add lesson content to the selected product</h3>
           <label htmlFor="company-lesson-title">Lesson title</label>
