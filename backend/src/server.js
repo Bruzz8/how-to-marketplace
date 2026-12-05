@@ -9,6 +9,7 @@ const authRoutes = require('./routes/auth');
 const creatorRoutes = require('./routes/creators');
 const creatorTutorialRoutes = require('./routes/creatorTutorials');
 const adminRoutes = require('./routes/admin');
+const companyProductRoutes = require('./routes/companyProducts');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -25,6 +26,7 @@ app.use('/api/auth', authRoutes);
 app.use('/api/creators', creatorRoutes);
 app.use('/api/creators/tutorials', creatorTutorialRoutes);
 app.use('/api/admin', adminRoutes);
+app.use('/api/admin/company-products', companyProductRoutes);
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
