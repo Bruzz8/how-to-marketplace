@@ -113,7 +113,7 @@ function verifyWebhookSignature(rawBody, headers, options = {}) {
     const timestamp = timestampPart?.slice(2);
     const timestampNumber = Number(timestamp);
     const nowSeconds = Math.floor((options.now ?? Date.now()) / 1000);
-    if (!/^\\d{10}$/.test(timestamp || '') || !Number.isSafeInteger(timestampNumber) || Math.abs(nowSeconds - timestampNumber) > 300) {
+    if (!/^\d{10}$/.test(timestamp || '') || !Number.isSafeInteger(timestampNumber) || Math.abs(nowSeconds - timestampNumber) > 300) {
       return false;
     }
     const expected = crypto.createHmac('sha512', secret).update(timestamp).update('.').update(rawBody).digest('hex');
