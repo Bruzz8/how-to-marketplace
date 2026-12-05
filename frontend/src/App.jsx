@@ -344,7 +344,7 @@ function VerifyEmailPage() {
       setMessage('Email-code verification is not available in the current authentication configuration.');
       return;
     }
-    if (!email.trim() || !/^\\d{6}$/.test(otp.trim())) {
+    if (!email.trim() || !/^\d{6}$/.test(otp.trim())) {
       setStatus('error');
       setMessage('Enter your email address and the verification code from the email.');
       return;
@@ -369,7 +369,7 @@ function VerifyEmailPage() {
       <label htmlFor="verification-email">Email address</label>
       <input id="verification-email" type="email" autoComplete="email" value={email} onChange={event => { setEmail(event.target.value); setStatus('ready'); setMessage(''); }} required />
       <label htmlFor="verification-code">Verification code</label>
-      <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={event => setOtp(event.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="Enter the code from your email" required />
+      <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Enter the code from your email" required />
       <button className="button button-primary button-full" type="submit" disabled={busy || status === 'verified'}>{busy ? 'Verifying…' : 'Verify email'} <ArrowRight size={17} /></button>
     </form>
     <button className="button button-secondary button-full" type="button" onClick={resendCode} disabled={busy}>{busy ? 'Please wait…' : 'Send a new verification code'}</button>
