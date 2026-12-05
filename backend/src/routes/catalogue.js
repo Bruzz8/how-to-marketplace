@@ -297,6 +297,43 @@ router.get('/share/:slug', async (req, res) => {
   }
 });
 
+router.get('/creators/:creatorId', async (req, res) => {
+  const { creatorId } = req.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(creatorId)) {
+    return res.status(400).json({ success: false, message: 'A valid creator profile is required.' });
+  }
+  try {
+    const profile = await pool.query(
+      `SELECT id, public_name, biography, country_code, preferred_language
+       FROM creator_profiles WHERE id = $1 AND status = 'approved' LIMIT 1`,
+      [creatorId]
+    );
+    if (!profile.rowCount) return res.status(404).json({ success: false, message: 'This creator profile is not available.' });
+    const products = await pool.query(
+      `SELECT p.id, p.title, p.slug, p.short_description, p.cover_image_key,
+              pv.version_label, pv.price_minor, pv.currency_code, pv.is_free
+       FROM products p
+       JOIN LATERAL (
+         SELECT version_label, price_minor, currency_code, is_free
+         FROM product_versions WHERE product_id = p.id AND status = 'published'
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
+       ) pv ON TRUE
+       WHERE p.creator_id = $1 AND p.owner_type = 'creator'
+         AND p.moderation_status = 'approved' AND p.publication_status = 'published'
+       ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
+      [creatorId]
+    );
+    return res.json({
+      success: true,
+      creator: profile.rows[0],
+      products: products.rows.map(product => ({ ...product, cover_image_url: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null })),
+    });
+  } catch (error) {
+    console.error('Public creator profile could not be loaded:', error.message);
+    return res.status(503).json({ success: false, message: 'This creator profile could not be loaded right now.' });
+  }
+});
+
 router.get('/:slug', async (req, res) => {
   const slug = String(req.params.slug || '').trim().slice(0, 220);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug)) {
@@ -306,17 +343,21 @@ router.get('/:slug', async (req, res) => {
     const productResult = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.description,
               p.owner_type, p.language_code, p.cover_image_key,
+              cp.id AS creator_profile_id, cp.public_name AS creator_public_name,
+              cp.biography AS creator_biography,
               COALESCE(
                 json_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug))
                   FILTER (WHERE c.id IS NOT NULL), '[]'
               ) AS categories
        FROM products p
+       LEFT JOIN creator_profiles cp ON cp.id = p.creator_id AND cp.status = 'approved'
        LEFT JOIN product_categories pc ON pc.product_id = p.id
        LEFT JOIN categories c ON c.id = pc.category_id AND c.is_active = TRUE
        WHERE p.slug = $1
          AND p.moderation_status = 'approved'
          AND p.publication_status = 'published'
-       GROUP BY p.id
+         AND (p.owner_type = 'company' OR cp.status = 'approved')
+       GROUP BY p.id, cp.id
        LIMIT 1`,
       [slug]
     );
