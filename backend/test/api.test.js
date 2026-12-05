@@ -2,7 +2,8 @@ const { after, before, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { app } = require('../src/server');
-const catalogueRoutes = require('../src/routes/catalogue');\nconst { productShareHtml } = catalogueRoutes;
+const catalogueRoutes = require('../src/routes/catalogue');
+const { productShareHtml } = catalogueRoutes;
 
 let server;
 let baseUrl;
