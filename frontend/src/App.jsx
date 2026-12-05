@@ -197,6 +197,7 @@ function SignInPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const verificationNotice = location.state?.verificationNotice || '';
 
   if (!authConfigured) return <AuthLayout eyebrow="ACCOUNT ACCESS" title="Sign in" description="Access your HOW TO? account."><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
 
@@ -217,6 +218,7 @@ function SignInPage() {
   return <AuthLayout eyebrow="WELCOME BACK" title="Good to see you." description="Sign in to continue your learning journey." alternate={<>New to HOW TO? <Link to="/sign-up">Apply as a creator <ArrowRight size={14} /></Link></>}>
     <form className="auth-form" onSubmit={handleSubmit}>
       <AuthNotice>{error}</AuthNotice>
+      <AuthNotice type="success">{verificationNotice}</AuthNotice>
       <label htmlFor="signin-email">Email address</label><input id="signin-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
       <div className="label-row"><label htmlFor="signin-password">Password</label><Link to="/forgot-password">Forgot password?</Link></div>
       <div className="password-field"><input id="signin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" required /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
@@ -299,6 +301,7 @@ function ForgotPasswordPage() {
 
 
 function VerifyEmailPage() {
+  const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const emailFromUrl = searchParams.get('email') || '';
   const [email, setEmail] = useState(emailFromUrl);
@@ -358,8 +361,10 @@ function VerifyEmailPage() {
     try {
       const result = await authClient.emailOtp.verifyEmail({ email: email.trim(), otp: otp.trim() });
       if (result?.error) throw new Error(result.error.message || 'That verification code could not be accepted.');
-      setStatus('verified');
-      setMessage('Your email address is verified. You can now sign in to HOW TO?.');
+      navigate('/sign-in', {
+        replace: true,
+        state: { verificationNotice: 'Your email address has been verified successfully. You can now sign in to HOW TO?.' },
+      });
     } catch (error) {
       setStatus('error');
       setMessage(error.message || 'That code is invalid or expired. Request a new code and try again.');
