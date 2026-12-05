@@ -50,8 +50,8 @@ A. STOREFRONT, DISCOVERY AND PRODUCT PRESENTATION
 [COMPLETE] Responsive verification on real mobile, tablet and desktop sizes.
 
 B. COMPANY-OWNED PRODUCT MANAGEMENT
-[IN PROGRESS] Complete edit workflow for product information and lessons.
-[INCOMPLETE] Upload/manage images, videos and learning files.
+[COMPLETE] Complete edit workflow for product information and lessons.
+[IN PROGRESS] Upload/manage images, videos and learning files.
 [INCOMPLETE] Customer-view product preview.
 [INCOMPLETE] Product version creation, editing and lifecycle management.
 [INCOMPLETE] Pricing and supported-currency management.
@@ -192,6 +192,7 @@ CURRENT IMPLEMENTATION NOTE
 - Product detail presentation now lists every published product version, allows customers to select a version, displays that version's own price and lesson outline, and clearly states exact-version lifetime access and separate later major-version purchases. Currency formatting uses ISO currency precision rather than assuming every currency has two decimal places. Automated currency-format tests have been added; verification is tracked separately.
 - SEO foundations now include dynamic page titles/descriptions/canonical URLs, Open Graph and Twitter metadata, crawler-readable product share-preview HTML, a live sitemap generated from approved/published products and published versions, and crawler rules. Configure VITE_SITE_URL and production FRONTEND_URL to the public canonical site origin.
 - Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.
+- Company-owned product drafts now support product metadata/category/language editing, lesson creation and lesson content editing through role- and ownership-scoped audited endpoints; editing is restricted to draft products and draft versions. Testing is tracked separately.
 - Checkout order creation is implemented on the working branch with database-authoritative published product/version pricing, pending order/payment records, an idempotency key, and creator/platform share snapshots. Mock-database automated tests and CI backend checks are passing. Keep the item IN PROGRESS until the migration is applied and the endpoint is verified against the configured PostgreSQL database; payment initiation and fulfilment are still outstanding.
 
 IMPLEMENTATION ORDER
