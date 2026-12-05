@@ -55,6 +55,133 @@ router.get('/', async (req, res) => {
 
 
 
+
+router.post('/:productId/versions/:versionId/publish', async (req, res) => {
+  const { productId, versionId } = req.params;
+  if (![productId, versionId].every(id => UUID_PATTERN.test(id))) return res.status(400).json({ success: false, message: 'Valid product and version identifiers are required.' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const product = await client.query(
+      `SELECT p.id, p.title, p.short_description, p.description, p.cover_image_key,
+              p.moderation_status, p.publication_status
+       FROM products p WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
+       FOR UPDATE`,
+      [productId]
+    );
+    if (!product.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Company product not found.' });
+    }
+    const version = await client.query(
+      `SELECT id, status, major_version, minor_version, patch_version
+       FROM product_versions WHERE id = $2 AND product_id = $1 FOR UPDATE`,
+      [productId, versionId]
+    );
+    if (!version.rowCount || version.rows[0].status !== 'draft') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Only a draft version can be published.' });
+    }
+    const newest = await client.query(
+      `SELECT id FROM product_versions WHERE product_id = $1
+       ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1`,
+      [productId]
+    );
+    if (newest.rows[0]?.id !== versionId) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Publish the newest semantic version first.' });
+    }
+    const lessonCount = await client.query('SELECT COUNT(*)::int AS count FROM lessons WHERE product_version_id = $1', [versionId]);
+    const categoryCount = await client.query('SELECT COUNT(*)::int AS count FROM product_categories WHERE product_id = $1', [productId]);
+    const p = product.rows[0];
+    const missing = [];
+    if (p.moderation_status !== 'approved') missing.push('approved company product status');
+    if (p.title.trim().length < 4 || !p.short_description || !p.description || p.description.trim().length < 40) missing.push('complete product title and descriptions');
+    if (!p.cover_image_key) missing.push('product cover image');
+    if (!categoryCount.rows[0].count) missing.push('at least one active category');
+    if (!lessonCount.rows[0].count) missing.push('at least one lesson in this version');
+    if (missing.length) {
+      await client.query('ROLLBACK');
+      return res.status(422).json({ success: false, message: 'Complete the publishing requirements before publishing.', missing });
+    }
+    await client.query(
+      `UPDATE product_versions SET status = 'published', published_at = NOW(), updated_at = NOW()
+       WHERE id = $1 AND status = 'draft'`,
+      [versionId]
+    );
+    await client.query(
+      `UPDATE products SET publication_status = 'published', published_at = COALESCE(published_at, NOW()), updated_at = NOW()
+       WHERE id = $1`,
+      [productId]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.product_version_published', 'product_version', $2,
+               'Company product version published after validation', $3::jsonb)`,
+      [req.user.id, versionId, JSON.stringify({ productId, lessonCount: lessonCount.rows[0].count })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, publicationStatus: 'published', versionId });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Company product publishing failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The product version could not be published.' });
+  } finally { if (client) client.release(); }
+});
+
+router.post('/:productId/unpublish', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid company product is required.' });
+  try {
+    const result = await pool.query(
+      `UPDATE products SET publication_status = 'unpublished', updated_at = NOW()
+       WHERE id = $1 AND owner_type = 'company' AND creator_id IS NULL AND publication_status = 'published'
+       RETURNING id`,
+      [productId]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: 'Only a published company product can be unpublished.' });
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description)
+       VALUES ($1, 'user', 'company.product_unpublished', 'product', $2, 'Company product removed from public catalogue')`,
+      [req.user.id, productId]
+    );
+    return res.json({ success: true, publicationStatus: 'unpublished' });
+  } catch (error) {
+    console.error('Company product unpublish failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The product could not be unpublished.' });
+  }
+});
+
+router.post('/:productId/archive', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid company product is required.' });
+  try {
+    const result = await pool.query(
+      `UPDATE products SET publication_status = 'archived', updated_at = NOW()
+       WHERE id = $1 AND owner_type = 'company' AND creator_id IS NULL
+         AND publication_status IN ('draft', 'unpublished')
+       RETURNING id`,
+      [productId]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: 'Unpublish a live product before archiving it.' });
+    await pool.query(
+      `UPDATE product_versions SET status = 'archived', updated_at = NOW()
+       WHERE product_id = $1 AND status = 'draft'`,
+      [productId]
+    );
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description)
+       VALUES ($1, 'user', 'company.product_archived', 'product', $2, 'Company product draft or unpublished product archived')`,
+      [req.user.id, productId]
+    );
+    return res.json({ success: true, publicationStatus: 'archived' });
+  } catch (error) {
+    console.error('Company product archive failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The product could not be archived.' });
+  }
+});
+
 router.get('/:productId/versions', async (req, res) => {
   const { productId } = req.params;
   if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid company product is required.' });
