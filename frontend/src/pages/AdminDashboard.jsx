@@ -11,6 +11,153 @@ const count = rows => (rows || []).reduce((sum, row) => sum + Number(row.count |
 
 const money = formatMinorAmount;
 
+
+function CompanyProductEditor({ productId, categories, onSaved }) {
+  const [product, setProduct] = useState(null);
+  const [lessons, setLessons] = useState([]);
+  const [canEdit, setCanEdit] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [title, setTitle] = useState('');
+  const [shortDescription, setShortDescription] = useState('');
+  const [description, setDescription] = useState('');
+  const [languageCode, setLanguageCode] = useState('en');
+  const [categoryId, setCategoryId] = useState('');
+  const [editingLessonId, setEditingLessonId] = useState('');
+  const [lessonTitle, setLessonTitle] = useState('');
+  const [lessonIntroduction, setLessonIntroduction] = useState('');
+  const [lessonContent, setLessonContent] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setLoading(true);
+    apiRequest('/api/admin/company-products/' + productId)
+      .then(result => {
+        if (!active) return;
+        const item = result.product || {};
+        setProduct(item);
+        setTitle(item.title || '');
+        setShortDescription(item.short_description || '');
+        setDescription(item.description || '');
+        setLanguageCode(item.language_code || 'en');
+        setCategoryId(item.category_id || '');
+        setLessons(result.lessons || []);
+        setCanEdit(Boolean(result.canEdit));
+      })
+      .catch(err => { if (active) setError(err.message || 'Company product details could not be loaded.'); })
+      .finally(() => { if (active) setLoading(false); });
+    return () => { active = false; };
+  }, [productId]);
+
+  async function saveProduct(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setBusy(true);
+    try {
+      const result = await apiRequest('/api/admin/company-products/' + productId, {
+        method: 'PATCH',
+        body: JSON.stringify({ title, shortDescription, description, languageCode, categoryId: categoryId || null }),
+      });
+      setProduct(current => ({ ...current, ...result.product, category_id: result.categoryId }));
+      setNotice('Company product information saved.');
+      onSaved?.(result.product, lessons.length);
+    } catch (err) {
+      setError(err.message || 'Company product information could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function beginLessonEdit(lesson) {
+    setEditingLessonId(lesson.id);
+    setLessonTitle(lesson.title || '');
+    setLessonIntroduction(lesson.introduction || '');
+    setLessonContent(lesson.content || '');
+  }
+
+  function resetLessonEditor() {
+    setEditingLessonId('');
+    setLessonTitle('');
+    setLessonIntroduction('');
+    setLessonContent('');
+  }
+
+  async function saveLesson(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    setBusy(true);
+    const editing = Boolean(editingLessonId);
+    const endpoint = '/api/admin/company-products/' + productId + '/lessons' +
+      (editing ? '/' + editingLessonId : '');
+    try {
+      const result = await apiRequest(endpoint, {
+        method: editing ? 'PATCH' : 'POST',
+        body: JSON.stringify({ title: lessonTitle, introduction: lessonIntroduction, content: lessonContent }),
+      });
+      setLessons(current => editing
+        ? current.map(lesson => lesson.id === editingLessonId ? result.lesson : lesson)
+        : [...current, result.lesson]);
+      const nextCount = editing ? lessons.length : lessons.length + 1;
+      onSaved?.(product, nextCount);
+      resetLessonEditor();
+      setNotice(editing ? 'Lesson changes saved.' : 'Lesson added to the company product draft.');
+    } catch (err) {
+      setError(err.message || 'The lesson could not be saved.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (loading) return <p role="status">Loading company product editor…</p>;
+  return <section className="workspace-panel" aria-label="Company product editor">
+    {error && <p className="workspace-feedback error" role="alert">{error}</p>}
+    {notice && <p className="workspace-feedback success" role="status">{notice}</p>}
+    <form className="tutorial-form" onSubmit={saveProduct} aria-labelledby="company-edit-heading">
+      <h3 id="company-edit-heading">Edit selected company product</h3>
+      <label htmlFor="company-edit-title">Product title</label>
+      <input id="company-edit-title" value={title} onChange={event => setTitle(event.target.value)} minLength={4} maxLength={220} required disabled={!canEdit || busy}/>
+      <label htmlFor="company-edit-short">Short description</label>
+      <input id="company-edit-short" value={shortDescription} onChange={event => setShortDescription(event.target.value)} maxLength={500} disabled={!canEdit || busy}/>
+      <label htmlFor="company-edit-description">Full description</label>
+      <textarea id="company-edit-description" rows="4" maxLength={20000} value={description} onChange={event => setDescription(event.target.value)} disabled={!canEdit || busy}/>
+      <label htmlFor="company-edit-category">Category</label>
+      <select id="company-edit-category" value={categoryId} onChange={event => setCategoryId(event.target.value)} disabled={!canEdit || busy}>
+        <option value="">No category</option>
+        {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
+      </select>
+      <label htmlFor="company-edit-language">Content language code</label>
+      <input id="company-edit-language" value={languageCode} onChange={event => setLanguageCode(event.target.value.toLowerCase())} minLength={2} maxLength={12} required disabled={!canEdit || busy}/>
+      <button className="button button-primary" type="submit" disabled={!canEdit || busy}>{busy ? 'Saving…' : 'Save product information'}</button>
+      {!canEdit && <p className="workspace-empty" role="status">This product or its latest version is not an editable draft.</p>}
+    </form>
+    <section className="tutorial-list-panel" aria-labelledby="company-edit-lessons-heading">
+      <h3 id="company-edit-lessons-heading">Lessons in this product</h3>
+      {lessons.length ? <div className="tutorial-list">{lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}>
+        <span className="lesson-number">{index + 1}</span>
+        <div><strong>{lesson.title}</strong><p>{lesson.introduction || (lesson.content || '').slice(0, 180) || 'No introduction added.'}</p></div>
+        {canEdit && <button type="button" className="button button-secondary" onClick={() => beginLessonEdit(lesson)}>Edit lesson</button>}
+      </article>)}</div> : <p className="workspace-empty">No lessons have been added to this product yet.</p>}
+    </section>
+    <form className="tutorial-form" onSubmit={saveLesson} aria-labelledby="company-lesson-editor-heading">
+      <h3 id="company-lesson-editor-heading">{editingLessonId ? 'Edit selected lesson' : 'Add a lesson'}</h3>
+      <label htmlFor="company-lesson-title">Lesson title</label>
+      <input id="company-lesson-title" value={lessonTitle} onChange={event => setLessonTitle(event.target.value)} minLength={2} maxLength={220} required disabled={!canEdit || busy}/>
+      <label htmlFor="company-lesson-introduction">Lesson introduction</label>
+      <textarea id="company-lesson-introduction" value={lessonIntroduction} onChange={event => setLessonIntroduction(event.target.value)} rows="2" maxLength={5000} disabled={!canEdit || busy}/>
+      <label htmlFor="company-lesson-content">Lesson content</label>
+      <textarea id="company-lesson-content" value={lessonContent} onChange={event => setLessonContent(event.target.value)} rows="8" maxLength={50000} disabled={!canEdit || busy} placeholder="Write the lesson content here."/>
+      <div className="tutorial-form-actions">
+        <button className="button button-primary" type="submit" disabled={!canEdit || busy}>{busy ? 'Saving…' : editingLessonId ? 'Save lesson changes' : 'Add lesson'}</button>
+        {editingLessonId && <button className="button button-secondary" type="button" onClick={resetLessonEditor}>Cancel edit</button>}
+      </div>
+    </form>
+  </section>;
+}
+
 function FinancialAnalytics({ financial, payouts }) {
   const sales = financial?.paidSales || [];
   const shares = financial?.revenueShares || [];
@@ -389,14 +536,14 @@ export default function AdminDashboard() {
           {companyCoverBusy && <p role="status">Uploading and optimizing cover image…</p>}
           <small>Use an image at least 320 × 180 pixels. Optimized delivery is generated automatically.</small>
         </div>}
-        {selectedCompanyProduct && <form className="tutorial-form" onSubmit={addCompanyLesson}>
-          <h3>Add lesson content to the selected product</h3>
-          <label htmlFor="company-lesson-title">Lesson title</label>
-          <input id="company-lesson-title" value={companyLessonTitle} onChange={event => setCompanyLessonTitle(event.target.value)} minLength={2} maxLength={220} required/>
-          <label htmlFor="company-lesson-content">Lesson content</label>
-          <textarea id="company-lesson-content" value={companyLessonContent} onChange={event => setCompanyLessonContent(event.target.value)} rows="8" maxLength={50000} required placeholder="Write the lesson content here."/>
-          <button className="button button-primary" type="submit" disabled={companyBusy}>{companyBusy ? 'Saving…' : 'Save lesson'}</button>
-        </form>}
+        {selectedCompanyProduct && <CompanyProductEditor
+          key={selectedCompanyProduct}
+          productId={selectedCompanyProduct}
+          categories={companyCategories}
+          onSaved={(product, lessonCount) => setCompanyProducts(current => current.map(item => item.id === selectedCompanyProduct
+            ? { ...item, ...(product || {}), lesson_count: lessonCount }
+            : item))}
+        />}
       </section>}
       <section className="workspace-grid">
         {canSeeCreatorMetrics &&         <article className="workspace-panel" id="creators"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR OPERATIONS</span><h2>Creator applications</h2></div></div>{(metrics.creators || []).length ? metrics.creators.map(row => <div className="workspace-data-row" key={row.status}><span>{label(row.status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No creator records yet.</p>}</article>}
