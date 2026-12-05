@@ -8,6 +8,8 @@ export default function CreatorTutorials() {
   const [categories, setCategories] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [lessons, setLessons] = useState([]);
+  const [lessonMedia, setLessonMedia] = useState({});
+  const [mediaBusy, setMediaBusy] = useState('');
   const [title, setTitle] = useState('');
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
@@ -31,7 +33,15 @@ export default function CreatorTutorials() {
   async function loadLessons(productId) {
     if (!productId) { setLessons([]); return; }
     const result = await apiRequest(`/api/creators/tutorials/${productId}/lessons`);
-    setLessons(result.lessons || []);
+    const nextLessons = result.lessons || [];
+    setLessons(nextLessons);
+    const mediaEntries = await Promise.all(nextLessons.map(async lesson => {
+      try {
+        const response = await apiRequest(`/api/creators/tutorials/${productId}/lessons/${lesson.id}/media`);
+        return [lesson.id, response.media || []];
+      } catch { return [lesson.id, []]; }
+    }));
+    setLessonMedia(Object.fromEntries(mediaEntries));
   }
 
   useEffect(() => {
@@ -100,6 +110,37 @@ export default function CreatorTutorials() {
     } finally {
       setCoverBusy(false);
     }
+  }
+
+  async function uploadLessonFile(lesson, file) {
+    if (!file || !selectedId) return;
+    const limits = { 'image/jpeg': 10, 'image/png': 10, 'image/webp': 10, 'video/mp4': 100, 'video/webm': 100, 'application/pdf': 20 };
+    if (!limits[file.type] || file.size > limits[file.type] * 1024 * 1024) {
+      setError('Use JPEG, PNG, WebP (10 MB), MP4/WebM (100 MB) or PDF (20 MB).');
+      return;
+    }
+    setError(''); setNotice(''); setMediaBusy(lesson.id);
+    try {
+      const result = await apiRequest(`/api/creators/tutorials/${selectedId}/lessons/${lesson.id}/media`, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+        body: await file.arrayBuffer(),
+      });
+      setLessonMedia(current => ({ ...current, [lesson.id]: [...(current[lesson.id] || []), result.media] }));
+      setNotice('Learning file uploaded and stored privately.');
+    } catch (err) { setError(err.message || 'The learning file could not be uploaded.'); }
+    finally { setMediaBusy(''); }
+  }
+
+  async function removeLessonFile(lesson, media) {
+    if (!window.confirm('Remove this learning file from your draft lesson?')) return;
+    setMediaBusy(media.id); setError('');
+    try {
+      await apiRequest(`/api/creators/tutorials/${selectedId}/lessons/${lesson.id}/media/${media.id}`, { method: 'DELETE' });
+      setLessonMedia(current => ({ ...current, [lesson.id]: (current[lesson.id] || []).filter(item => item.id !== media.id) }));
+      setNotice('Learning file removed.');
+    } catch (err) { setError(err.message || 'The learning file could not be removed.'); }
+    finally { setMediaBusy(''); }
   }
 
   async function submitForReview() {
@@ -208,11 +249,17 @@ export default function CreatorTutorials() {
         {canEditSelected ? <form className="tutorial-form" onSubmit={saveLesson}>
           <label htmlFor="lesson-title">Lesson title</label><input id="lesson-title" value={lessonTitle} onChange={e => setLessonTitle(e.target.value)} minLength={2} maxLength={220} required placeholder="e.g. Understanding the basics"/>
           <label htmlFor="lesson-intro">Introduction (optional)</label><textarea id="lesson-intro" value={lessonIntroduction} onChange={e => setLessonIntroduction(e.target.value)} rows={2} maxLength={5000} placeholder="Briefly introduce this lesson."/>
-          <label htmlFor="lesson-content">Lesson content</label><textarea id="lesson-content" value={lessonContent} onChange={e => setLessonContent(e.target.value)} rows={9} maxLength={50000} placeholder="Write the lesson content here. Rich media and video uploads will be added in a later workflow."/>
+          <label htmlFor="lesson-content">Lesson content</label><textarea id="lesson-content" value={lessonContent} onChange={e => setLessonContent(e.target.value)} rows={9} maxLength={50000} placeholder="Write the lesson content here. Save the lesson, then attach images, videos or PDF learning files below."/>
           <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={busy}><Save size={16}/>{busy ? 'Saving…' : editingLesson ? 'Save changes' : 'Add lesson'}</button>{editingLesson && <button className="button button-secondary" type="button" onClick={() => { setEditingLesson(''); setLessonTitle(''); setLessonIntroduction(''); setLessonContent(''); }}>Cancel edit</button>}</div>
         </form> : <div className="workspace-notice" role="status"><ShieldCheck size={18}/><div><strong>{selectedProduct?.version_status === 'submitted' ? 'Under review' : 'This version is approved.'}</strong><p>{selectedProduct?.version_status === 'submitted' ? 'Your tutorial is approved and is awaiting the separate pricing and publishing controls.' : 'This version is approved for the next publishing step. Publishing and pricing controls are not available yet, so it remains private and cannot be purchased.'}</p></div></div>}
         <div className="lesson-list"><h3>Lessons in this tutorial</h3>
-          {lessons.length ? lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}><span className="lesson-number">{index + 1}</span><div><strong>{lesson.title}</strong><p>{lesson.introduction || 'No introduction added.'}</p></div>{canEditSelected && lesson.version_status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editLesson(lesson)}>Edit</button>}</article>) : <p className="workspace-empty">No lessons yet. Add the first lesson using the editor above.</p>}
+          {lessons.length ? lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}><span className="lesson-number">{index + 1}</span><div><strong>{lesson.title}</strong><p>{lesson.introduction || 'No introduction added.'}</p>
+            <div className="lesson-media-manager"><strong>Learning files</strong>
+              {(lessonMedia[lesson.id] || []).map(media => <div className="workspace-data-row" key={media.id}><span>{media.original_filename || media.media_type}<small>{media.media_type} · {Math.ceil(Number(media.size_bytes || 0) / 1024)} KB</small></span>{canEditSelected && <button className="button button-secondary" type="button" disabled={Boolean(mediaBusy)} onClick={() => removeLessonFile(lesson, media)}>Remove</button>}</div>)}
+              {canEditSelected && <label className="lesson-media-upload">Add image, video or PDF<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" disabled={Boolean(mediaBusy)} onChange={event => { const file = event.target.files?.[0]; if (file) uploadLessonFile(lesson, file); event.target.value = ''; }}/></label>}
+              {mediaBusy === lesson.id && <small role="status">Uploading learning file…</small>}
+            </div>
+          </div>{canEditSelected && lesson.version_status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editLesson(lesson)}>Edit</button>}</article>) : <p className="workspace-empty">No lessons yet. Add the first lesson using the editor above.</p>}
           {canEditSelected && selectedProduct?.moderation_status !== 'approved' && <button className="button button-primary" type="button" onClick={submitForReview} disabled={busy || lessons.length === 0}>{busy ? 'Submitting…' : 'Confirm trusted submission'}</button>}
         </div>
       </section>}
