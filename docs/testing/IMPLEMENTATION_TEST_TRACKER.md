@@ -40,3 +40,15 @@ TEST QUEUE
    - Product cover images remain visible on catalogue cards and product detail pages.
    - Storefront discovery controls work at mobile, tablet and desktop widths and are keyboard accessible.
    Evidence/CI/manual notes: pending.
+
+\n3. [IN PROGRESS] Complete product-version and price presentation.
+   Required checks:
+   - Product detail returns only approved, published products and their published versions.
+   - Every published version is listed in descending semantic-version order.
+   - Selecting a version updates its displayed price and lesson outline together.
+   - The exact selected version ID is available to the later checkout integration; no customer is led to believe a different version is being purchased.
+   - Prices format correctly for zero-, two- and three-decimal ISO currencies using integer minor units.
+   - Free products display as Free and paid prices display in the correct currency.
+   - Missing or unpublished versions are never offered for selection.
+   - Version selection remains usable with keyboard navigation and at mobile widths.
+   Evidence/CI/manual notes: currency unit tests added in backend/test/money.test.js. New commits are not yet associated with a GitHub Actions run; database-backed product detail verification and browser/manual checks remain pending.
