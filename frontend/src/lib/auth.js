@@ -1,30 +1,32 @@
-import { createAuthClient } from '@neon/neon-js/auth';
+import { createInternalNeonAuth } from '@neon/neon-js/auth';
 
 const authUrl = import.meta.env.VITE_NEON_AUTH_URL;
 
 export const authConfigured = Boolean(authUrl);
 
-// Neon Auth is hosted by Neon. Only the public Auth Base URL belongs here.
-export const authClient = authConfigured
-  ? createAuthClient(authUrl)
+// Keep the public auth URL in frontend configuration. Neon issues and refreshes
+// the short-lived JWT through its SDK; the application must never store it.
+const neonAuth = authConfigured
+  ? createInternalNeonAuth(authUrl)
   : null;
 
+// Preserve the existing Better Auth client interface used by the UI.
+export const authClient = neonAuth?.adapter ?? null;
+
 export async function getAccessToken() {
-  if (!authClient) return null;
+  if (!neonAuth) return null;
 
-  // Use Neon Auth's supported token() API. Never expose the token in diagnostics.
-  const result = await authClient.token();
+  // This SDK helper returns the JWT string directly (or null when no session
+  // is available). Do not use authClient.token(), which is a different API.
+  const token = await neonAuth.getJWTToken();
 
-  if (result?.error) {
-    throw result.error;
+  if (typeof token === 'string' && token.length > 0) {
+    return token;
   }
 
-  const token = result?.data?.token;
-  if (typeof token === 'string' && token.length > 0) return token;
-
-  const responseKeys = Object.keys(result || {}).join(', ') || '(none)';
-  const dataKeys = Object.keys(result?.data || {}).join(', ') || '(none)';
-  const error = new Error('Neon Auth did not return an access token for this signed-in session.');
-  error.authTokenDiagnostics = `token() response keys: ${responseKeys}; data keys: ${dataKeys}`;
+  const error = new Error(
+    'Neon Auth has no access token for the current session. Please sign in again.'
+  );
+  error.authTokenDiagnostics = 'getJWTToken() returned no JWT.';
   throw error;
 }
