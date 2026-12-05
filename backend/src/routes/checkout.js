@@ -84,6 +84,7 @@ function createCheckoutRouter(database = pool) {
            AND p.moderation_status = 'approved'
            AND p.publication_status = 'published'
            AND pv.status = 'published'
+           AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))
          FOR SHARE OF p, pv`,
         [productId, productVersionId]
       );
