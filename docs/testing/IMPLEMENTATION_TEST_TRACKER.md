@@ -54,7 +54,7 @@ TEST QUEUE
    - Version selection remains usable with keyboard navigation and at mobile widths.
    Evidence/CI/manual notes: currency unit tests added in backend/test/money.test.js. New commits are not yet associated with a GitHub Actions run; database-backed product detail verification and browser/manual checks remain pending.
 
-4. [FAILED] SEO metadata, canonical URLs, social previews and sitemap.
+4. [IN PROGRESS] SEO metadata, canonical URLs, social previews and sitemap.
    Required checks:
    - Catalogue and product detail routes update title, description, canonical URL, Open Graph and Twitter metadata accurately.
    - Product share-preview HTML returns crawler-readable metadata without executing or reflecting untrusted HTML.
