@@ -32,7 +32,7 @@ This inventory is based on the complete tracked source tree, not assumptions bas
 - Product preview/authoring for rich media.
 - Company product editor, version manager and publishing controls.
 - Creator payout setup, withdrawal request and payout history actions.
-- Admin order detail, payment exception, refund, dispute and payout management.
+- Admin order detail, payment exception, payment exception and payout management.
 - Support ticket centre and message thread.
 - Notification centre/preferences.
 - Reviews, ratings, reports and takedown screens.
@@ -47,13 +47,13 @@ This inventory is based on the complete tracked source tree, not assumptions bas
 | `/api/auth` | `GET /me`, `POST /email-preflight` | No marketplace customer access-link endpoints; account verification/password reset are handled by Neon Auth client/provider rather than app API |
 | `/api/creators` | `POST /onboarding`, `GET /dashboard` | Creator payout setup/actions, complete profile/settings and creator reports |
 | `/api/creators/tutorials` | `GET /categories`, `GET /`, `POST /`, `POST /:productId/submit`, lesson create/read/update | Product metadata editing, version lifecycle, pricing, media uploads, publication/archive lifecycle |
-| `/api/admin` | `GET /overview`, creator application queue/review, product moderation queue/review | Order/payment operations, refunds/disputes, payout operations, support ticket operations, user/access administration, notification management, settings/legal operations |
+| `/api/admin` | `GET /overview`, creator application queue/review, product moderation queue/review | Order/payment operations, no-no-refund policy/disputes, payout operations, support ticket operations, user/access administration, notification management, settings/legal operations |
 | `/api/admin/company-products` | `GET /categories`, `GET /`, `POST /`, `POST /:productId/lessons` | Product/lesson edit/delete, media, preview, version/pricing management, publish/unpublish/archive |
 | `/api/catalogue` | `GET /`, `GET /categories`, `GET /:slug` | Checkout, reviews, recommendations, advanced discovery and customer library |
 | `/api/health` | Basic API health | Operational readiness, dependency checks and alerting |
 | `/api/health/database` | Database connectivity check | Monitoring/alerting and recovery workflow |
 
-No HTTP route was found for checkout creation, Paystack webhook processing, order confirmation, purchase/access-token exchange, protected lesson delivery, customer library, refunds, payouts, support tickets, product reviews, notifications, privacy requests or media upload/delivery.
+No HTTP route was found for checkout creation, Paystack webhook processing, order confirmation, purchase/access-token exchange, protected lesson delivery, customer library, payouts, support tickets, product reviews, notifications, privacy requests or media upload/delivery.
 
 ## Backend services and middleware found
 
