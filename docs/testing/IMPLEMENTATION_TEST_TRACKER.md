@@ -198,3 +198,15 @@ TEST QUEUE
    - Resubmission clears old review fields/reason, returns status to pending and records a new acceptance and audit event atomically.
    - Product-level rejection notes remain visible and the creator can revise/resubmit their draft under the trusted creator policy.
    Evidence/CI/manual notes: dashboard feedback, prefilled resubmission form and transactional resubmission branch implemented; database-backed workflow verification pending.
+
+
+17. [NOT TESTED] Creator analytics and sales reporting.
+   Required checks:
+   - Dashboard is accessible only to the authenticated creator who owns the profile.
+   - Product status counts and product-level paid sales match database order items.
+   - Creator shares use immutable order-item snapshots and group strictly by currency.
+   - Daily 30-day trend counts only paid orders and groups by day/currency without FX aggregation.
+   - Ledger balances include posted transactions only and match account-level ledger calculations.
+   - Payout history is creator-scoped and contains only that creator's payout records.
+   - Empty datasets render honest empty states; no fabricated conversion, view or popularity metrics appear.
+   Evidence/CI/manual notes: backend dashboard queries and creator performance panels added; latest CI and database comparison checks pending.
