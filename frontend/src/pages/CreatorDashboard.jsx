@@ -31,7 +31,7 @@ export default function CreatorDashboard() {
 
   if (status === 'loading') return <main id="main-content" tabIndex="-1" className="workspace-loading">Preparing your creator workspace…</main>;
   if (status === 'forbidden') return <main id="main-content" tabIndex="-1" className="workspace-message"><ShieldCheck size={32}/><h1>Creator access required</h1><p>Sign in with an approved creator account or submit a creator application first.</p><Link to="/creator/onboarding">Apply to become a creator</Link></main>;
-  if (status === 'error') return <main className="workspace-message"><h1>Creator workspace unavailable</h1><p>{error}</p><button className="button button-primary" onClick={() => window.location.reload()}>Try again</button></main>;
+  if (status === 'error') return <main id="main-content" tabIndex="-1" className="workspace-message"><h1>Creator workspace unavailable</h1><p>{error}</p><button className="button button-primary" onClick={() => window.location.reload()}>Try again</button></main>;
 
   const creator = data.creator;
   const metrics = data.metrics || {};
