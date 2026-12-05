@@ -112,3 +112,12 @@ TEST QUEUE
    - Removal deletes the stored asset and its database record; failures are surfaced without falsely reporting success.
    - Every upload/removal is auditable; creators and customers cannot use company media management endpoints.
    Evidence/CI/manual notes: protected route smoke tests passed in run 47577534518; latest media implementation commits are undergoing GitHub Actions checks. Cloudinary credentials and real media upload/delete verification remain pending.
+
+
+9. [NOT TESTED] Customer-view preview for company-owned product drafts.
+   Required checks:
+   - Preview displays current draft title, short/full descriptions, cover, language, version price and lesson outline.
+   - Preview updates after saved metadata, cover and lesson changes without exposing draft content publicly.
+   - Missing cover, missing description, free/paid price and empty lesson states render accessibly.
+   - Preview is available only to authorized company product managers and is not indexed or accessible through public catalogue routes.
+   Evidence/CI/manual notes: preview component added to the protected company product editor. Automated frontend production build and role-based preview verification pending.
