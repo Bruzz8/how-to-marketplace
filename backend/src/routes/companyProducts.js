@@ -13,6 +13,18 @@ function slugify(value) {
 
 router.use(authenticate, requireRole('super_admin', 'platform_admin'), requirePermission('company_products.manage'));
 
+router.get('/categories', async (req, res) => {
+  try {
+    const result = await pool.query(
+      'SELECT id, name, slug FROM categories WHERE is_active = TRUE ORDER BY display_order, name'
+    );
+    return res.json({ success: true, categories: result.rows });
+  } catch (error) {
+    console.error('Company product categories could not be loaded:', error.message);
+    return res.status(503).json({ success: false, message: 'Product categories are temporarily unavailable.' });
+  }
+});
+
 router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
@@ -48,8 +60,9 @@ router.post('/', async (req, res) => {
   const isFree = req.body.isFree === true;
   const priceMinor = isFree ? 0 : Number(req.body.priceMinor);
   const categoryId = typeof req.body.categoryId === 'string' && req.body.categoryId ? req.body.categoryId : null;
+  const languageCode = typeof req.body.languageCode === 'string' ? req.body.languageCode.trim().toLowerCase() : 'en';
 
-  if (title.length < 4 || title.length > 220 || shortDescription.length > 500 || description.length > 20000) {
+  if (title.length < 4 || title.length > 220 || shortDescription.length > 500 || description.length > 20000 || languageCode.length < 2 || languageCode.length > 12) {
     return res.status(400).json({ success: false, message: 'Check the product title and description lengths.' });
   }
   if (!/^[A-Z]{3}$/.test(currencyCode) || !Number.isSafeInteger(priceMinor) || priceMinor < 0 || (!isFree && priceMinor < 1)) {
@@ -76,9 +89,9 @@ router.post('/', async (req, res) => {
       `INSERT INTO products
        (owner_type, creator_id, created_by, title, slug, short_description, description,
         moderation_status, publication_status, language_code)
-       VALUES ('company', NULL, $1, $2, $3, $4, $5, 'approved', 'draft', 'en')
+       VALUES ('company', NULL, $1, $2, $3, $4, $5, 'approved', 'draft', $6)
        RETURNING id, title, slug, short_description, description, moderation_status, publication_status, created_at`,
-      [req.user.id, title, slug, shortDescription || null, description || null]
+      [req.user.id, title, slug, shortDescription || null, description || null, languageCode]
     );
     const product = productResult.rows[0];
 
