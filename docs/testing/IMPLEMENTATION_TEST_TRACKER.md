@@ -27,3 +27,16 @@ TEST QUEUE
    - Existing storefront and product-management pages render images responsively.
    Evidence/CI/manual notes: pending.
 
+
+2. [NOT TESTED] Advanced sorting, filters and recommendations.
+   Required checks:
+   - Search combines correctly with category, language, publisher, free/paid and currency filters.
+   - Filter facets list only languages and currencies available on published public products.
+   - Recommended ordering is based on actual paid order items, with publication/creation recency as the tie-breaker; no fabricated popularity values.
+   - Newest, oldest and title sorting return stable, correctly ordered results.
+   - Price sorting is rejected without a currency and compares products only within the selected currency.
+   - Invalid sort values, invalid owner/price filters and array-valued query parameters return safe 400 responses.
+   - Pagination totals match the active filters and no pending, unpublished, rejected or suspended products are exposed.
+   - Product cover images remain visible on catalogue cards and product detail pages.
+   - Storefront discovery controls work at mobile, tablet and desktop widths and are keyboard accessible.
+   Evidence/CI/manual notes: pending.
