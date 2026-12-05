@@ -61,4 +61,61 @@ async function uploadProductCover(buffer, contentType, productId) {
   };
 }
 
-module.exports = { uploadProductCover, deliveryUrl };
+
+function mediaResourceType(mediaType) {
+  if (mediaType === 'image') return 'image';
+  if (mediaType === 'video') return 'video';
+  return 'raw';
+}
+
+async function uploadLessonMedia(buffer, contentType, productId, lessonId, mediaType, filename) {
+  const { cloudName, apiKey, apiSecret } = cloudinaryConfiguration();
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = `how-to/products/${productId}/lessons/${lessonId}/${mediaType}`;
+  const publicId = `asset-${crypto.randomBytes(12).toString('hex')}`;
+  const resourceType = mediaResourceType(mediaType);
+  const signed = { folder, overwrite: 'false', public_id: publicId, timestamp: String(timestamp), type: 'authenticated' };
+  const signatureBase = Object.keys(signed).sort().map(key => `${key}=${signed[key]}`).join('&');
+  const signature = crypto.createHash('sha1').update(signatureBase + apiSecret).digest('hex');
+  const form = new FormData();
+  form.append('file', new Blob([buffer], { type: contentType }), filename || 'learning-material');
+  form.append('api_key', apiKey);
+  form.append('timestamp', String(timestamp));
+  form.append('folder', folder);
+  form.append('public_id', publicId);
+  form.append('overwrite', 'false');
+  form.append('type', 'authenticated');
+  form.append('signature', signature);
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`, {
+    method: 'POST', body: form, signal: AbortSignal.timeout(60000),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !result.public_id || !Number.isFinite(result.bytes)) {
+    const error = new Error('The learning file could not be stored securely.');
+    error.code = 'STORAGE_UPLOAD_FAILED';
+    throw error;
+  }
+  return { publicId: result.public_id, bytes: result.bytes, format: result.format || null };
+}
+
+async function deleteLessonMedia(publicId, mediaType) {
+  const { cloudName, apiKey, apiSecret } = cloudinaryConfiguration();
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signed = { public_id: publicId, timestamp: String(timestamp), type: 'authenticated' };
+  const signatureBase = Object.keys(signed).sort().map(key => `${key}=${signed[key]}`).join('&');
+  const signature = crypto.createHash('sha1').update(signatureBase + apiSecret).digest('hex');
+  const form = new URLSearchParams({ public_id: publicId, timestamp: String(timestamp), type: 'authenticated', api_key: apiKey, signature });
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${mediaResourceType(mediaType)}/destroy`, {
+    method: 'POST', headers: { 'content-type': 'application/x-www-form-urlencoded' }, body: form,
+    signal: AbortSignal.timeout(30000),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || !['ok', 'not found'].includes(result.result)) {
+    const error = new Error('The learning file could not be removed from storage.');
+    error.code = 'STORAGE_DELETE_FAILED';
+    throw error;
+  }
+  return result.result;
+}
+
+module.exports = { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia };
