@@ -150,7 +150,8 @@ async function runWorkerCycle() {
 function startPurchaseEmailWorker() {
   if (workerTimer) return;
   if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
-    console.warn('Purchase email worker is idle: configure RESEND_API_KEY and EMAIL_FROM to enable email delivery.');
+    console.warn('Purchase email worker is not started: configure RESEND_API_KEY and EMAIL_FROM to enable email delivery.');
+    return;
   }
   workerTimer = setInterval(runWorkerCycle, POLL_INTERVAL_MS);
   workerTimer.unref();
