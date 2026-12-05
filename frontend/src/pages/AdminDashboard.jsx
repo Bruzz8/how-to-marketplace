@@ -324,7 +324,7 @@ export default function AdminDashboard() {
     window.location.assign('/');
   }
 
-  if (status === 'loading') return <div className="workspace-loading">Loading secure administration workspace…</div>;
+  if (status === 'loading') return <main id="main-content" tabIndex="-1" className="workspace-loading">Loading secure administration workspace…</main>;
   if (status === 'forbidden') return <main id="main-content" tabIndex="-1" className="workspace-message"><ShieldCheck size={32}/><h1>Administrator access required</h1><p>This account does not have an administrative role. Access is granted by an authorized platform administrator.</p><Link to="/">Return to HOW TO?</Link></main>;
   if (status === 'error') return <main id="main-content" tabIndex="-1" className="workspace-message"><h1>Admin workspace unavailable</h1><p>{error}</p><button className="button button-primary" onClick={() => window.location.reload()}>Try again</button></main>;
 
