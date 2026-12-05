@@ -333,7 +333,7 @@ export default function CreatorTutorials() {
         <div className="lesson-list"><h3>Version history</h3>
           {versions.map(version => <div className="workspace-data-row" key={version.id}><span><strong>{version.version_label}</strong><small>{version.status} · {version.is_free ? 'Free' : `${version.currency_code} ${version.price_minor} minor units`} · {version.lesson_count} lesson(s)</small></span>{version.status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editVersion(version)}>Edit details</button>}</div>)}
         </div>
-        {canEditSelected && <form className="tutorial-form" onSubmit={saveVersion}>
+        {(canEditSelected || selectedProduct?.version_status === 'published') && <form className="tutorial-form" onSubmit={saveVersion}>
           <h3>{versionForm.id ? 'Edit draft version' : 'Prepare a later version'}</h3>
           <label htmlFor="creator-version-semantic">Version (major.minor.patch)</label><input id="creator-version-semantic" value={versionForm.semantic} onChange={event => setVersionForm(current => ({ ...current, semantic: event.target.value }))} placeholder="2.0.0" required disabled={versionBusy}/>
           <label htmlFor="creator-version-notes">Release notes</label><textarea id="creator-version-notes" rows="3" maxLength={10000} value={versionForm.releaseNotes} onChange={event => setVersionForm(current => ({ ...current, releaseNotes: event.target.value }))} disabled={versionBusy}/>
