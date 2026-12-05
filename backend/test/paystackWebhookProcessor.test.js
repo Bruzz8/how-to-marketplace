@@ -1,0 +1,74 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { processPaystackWebhookEvents, validateVerifiedTransaction } = require('../src/lib/paystackWebhookProcessor');
+
+const successEvent = {
+  id: 'event-1',
+  event_type: 'charge.success',
+  payload: { data: { reference: 'HTO-ORDER-123', amount: 1200, currency: 'KES' } },
+};
+
+function fakeDatabase(events, payment = { id: 'payment-1', amount_minor: '1200', currency_code: 'KES', status: 'pending', order_status: 'pending' }) {
+  const state = { updates: [], queries: [] };
+  return {
+    state,
+    async query(sql, values = []) {
+      state.queries.push(sql);
+      if (sql.includes('WITH next_events')) return { rowCount: events.length, rows: events };
+      if (sql.includes('FROM payments p JOIN orders o')) return { rowCount: payment ? 1 : 0, rows: payment ? [payment] : [] };
+      if (sql.includes('UPDATE payment_webhook_events')) {
+        state.updates.push({ sql, values });
+        return { rowCount: 1, rows: [] };
+      }
+      throw new Error('Unexpected processor query: ' + sql);
+    },
+  };
+}
+
+test('verified transaction validator requires exact event status, reference, amount and currency', () => {
+  assert.deepEqual(validateVerifiedTransaction(successEvent, {
+    status: 'success', reference: 'HTO-ORDER-123', amount: 1200, currency: 'KES',
+  }), { valid: true, status: 'success' });
+  assert.equal(validateVerifiedTransaction(successEvent, {
+    status: 'success', reference: 'HTO-ORDER-123', amount: 1201, currency: 'KES',
+  }).valid, false);
+  assert.equal(validateVerifiedTransaction(successEvent, {
+    status: 'success', reference: 'HTO-ORDER-OTHER', amount: 1200, currency: 'KES',
+  }).valid, false);
+  assert.equal(validateVerifiedTransaction(successEvent, {
+    status: 'failed', reference: 'HTO-ORDER-123', amount: 1200, currency: 'KES',
+  }).valid, false);
+});
+
+test('webhook processor claims an event, verifies it with Paystack and marks it processed', async () => {
+  const database = fakeDatabase([successEvent]);
+  const result = await processPaystackWebhookEvents(database, {
+    verifyTransaction: async reference => ({
+      status: 'success', reference, amount: 1200, currency: 'KES',
+    }),
+  });
+  assert.deepEqual(result, { claimed: 1, verified: 1, failed: 0, ignored: 0 });
+  assert.equal(database.state.updates.length, 1);
+  assert.match(database.state.updates[0].sql, /processing_status = 'processed'/);
+});
+
+test('webhook processor does not mark mismatched provider data as verified', async () => {
+  const database = fakeDatabase([successEvent]);
+  const result = await processPaystackWebhookEvents(database, {
+    verifyTransaction: async reference => ({
+      status: 'success', reference, amount: 1201, currency: 'KES',
+    }),
+  });
+  assert.deepEqual(result, { claimed: 1, verified: 0, failed: 1, ignored: 0 });
+  assert.match(database.state.updates[0].sql, /processing_status = 'failed'/);
+});
+
+test('webhook processor ignores unrelated Paystack events without granting payment status', async () => {
+  const event = { id: 'event-2', event_type: 'transfer.success', payload: { data: { id: 22 } } };
+  const database = fakeDatabase([event]);
+  const result = await processPaystackWebhookEvents(database, {
+    verifyTransaction: async () => { throw new Error('Must not be called'); },
+  });
+  assert.deepEqual(result, { claimed: 1, verified: 0, failed: 0, ignored: 1 });
+  assert.match(database.state.updates[0].sql, /processing_status = 'ignored'/);
+});
