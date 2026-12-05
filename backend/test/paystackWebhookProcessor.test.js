@@ -16,7 +16,7 @@ function fakeDatabase(events, payment = { id: 'payment-1', amount_minor: '1200',
       state.queries.push(sql);
       if (sql.includes('WITH next_events')) return { rowCount: events.length, rows: events };
       if (sql.includes('FROM payments p JOIN orders o')) return { rowCount: payment ? 1 : 0, rows: payment ? [{
-        ...payment, order_id: 'order-1', order_reference: 'HTO-ORDER-123',
+        ...payment, payment_id: payment.id, order_id: 'order-1', order_reference: 'HTO-ORDER-123',
         customer_email: 'learner@example.com', total_minor: '1200', order_currency: 'KES',
       }] : [] };
       if (sql.includes('UPDATE payment_webhook_events')) {
@@ -102,6 +102,24 @@ test('webhook processor rejects a verified transaction whose order metadata diff
     }),
   });
   assert.deepEqual(result, { claimed: 1, verified: 0, failed: 1, ignored: 0 });
+});
+
+test('webhook processor records a verified failed charge without fulfilment', async () => {
+  const failedEvent = {
+    ...successEvent,
+    event_type: 'charge.failed',
+    payload: { data: { ...successEvent.payload.data, status: 'failed' } },
+  };
+  const database = fakeDatabase([failedEvent]);
+  const result = await processPaystackWebhookEvents(database, {
+    verifyTransaction: async reference => ({
+      status: 'failed', reference, amount: 1200, currency: 'KES',
+      customer: { email: 'learner@example.com' },
+      metadata: { order_id: 'order-1', order_reference: 'HTO-ORDER-123' },
+    }),
+  });
+  assert.deepEqual(result, { claimed: 1, verified: 1, failed: 0, ignored: 0 });
+  assert.ok(database.state.queries.some(sql => sql.includes("SET status = 'failed'")));
 });
 
 test('webhook processor ignores unrelated Paystack events without granting payment status', async () => {
