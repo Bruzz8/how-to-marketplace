@@ -284,6 +284,144 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
   return summary;
 }
 
+
+async function reconcileStalePaystackPayments(database = pool, options = {}) {
+  if (!database || options.enabled === false) return { checked: 0, queued: 0, failed: 0, abandoned: 0 };
+  const verify = options.verifyTransaction || verifyTransaction;
+  const batchSize = Number.isInteger(options.batchSize) ? Math.max(1, Math.min(options.batchSize, 25)) : 10;
+  const candidates = await database.query(
+    `SELECT p.id AS payment_id, p.provider_reference, p.amount_minor,
+            p.currency_code AS payment_currency, o.id AS order_id,
+            o.order_reference, o.customer_email, o.total_minor,
+            o.currency_code AS order_currency
+     FROM payments p JOIN orders o ON o.id = p.order_id
+     WHERE p.provider = 'paystack' AND p.status = 'pending' AND o.status = 'pending'
+       AND p.initialized_at IS NOT NULL
+       AND p.initialized_at < NOW() - INTERVAL '15 minutes'
+       AND (p.last_provider_check_at IS NULL
+            OR p.last_provider_check_at < NOW() - INTERVAL '10 minutes')
+       AND p.provider_check_attempts < 24
+     ORDER BY p.initialized_at, p.id
+     LIMIT $1`,
+    [batchSize]
+  );
+  const result = { checked: 0, queued: 0, failed: 0, abandoned: 0 };
+  for (const order of candidates.rows) {
+    result.checked += 1;
+    try {
+      const transaction = await verify(order.provider_reference, options.paystackOptions || {});
+      const expectedOrder = {
+        order_id: order.order_id,
+        order_reference: order.order_reference,
+        customer_email: order.customer_email,
+        total_minor: order.total_minor,
+        currency_code: order.order_currency,
+      };
+      const status = transaction?.status;
+      const eventType = status === 'success' ? 'charge.success' : status === 'failed' ? 'charge.failed' : null;
+      if (eventType) {
+        const syntheticEvent = {
+          event_type: eventType,
+          payload: { data: {
+            reference: transaction.reference,
+            amount: transaction.amount,
+            currency: transaction.currency,
+            metadata: transaction.metadata,
+          } },
+        };
+        const validation = validateVerifiedTransaction(syntheticEvent, transaction, expectedOrder);
+        if (!validation.valid ||
+            String(order.amount_minor) !== String(transaction.amount) ||
+            order.payment_currency !== transaction.currency) {
+          throw new Error(validation.reason || 'Reconciled transaction does not match its stored order.');
+        }
+        if (status === 'success') {
+          const data = {
+            id: transaction.id ?? null,
+            reference: transaction.reference,
+            status: transaction.status,
+            amount: transaction.amount,
+            currency: transaction.currency,
+            paid_at: transaction.paid_at ?? null,
+            metadata: {
+              order_id: order.order_id,
+              order_reference: order.order_reference,
+            },
+          };
+          const eventId = `reconcile:success:${order.provider_reference}`;
+          const inserted = await database.query(
+            `INSERT INTO payment_webhook_events
+               (provider, provider_event_id, event_type, payload, processing_status)
+             VALUES ('paystack', $1, 'charge.success', $2::jsonb, 'received')
+             ON CONFLICT (provider, provider_event_id) DO NOTHING
+             RETURNING id`,
+            [eventId, JSON.stringify({ event: 'charge.success', data })]
+          );
+          if (inserted.rowCount) result.queued += 1;
+        } else {
+          await database.query(
+            `UPDATE payments
+             SET status = 'failed', failure_reason = 'Paystack reconciliation confirmed the charge failed.',
+                 last_provider_check_at = NOW(), provider_check_attempts = provider_check_attempts + 1,
+                 updated_at = NOW()
+             WHERE id = $1 AND status = 'pending'`,
+            [order.payment_id]
+          );
+          await database.query(
+            `UPDATE orders SET status = 'failed', updated_at = NOW()
+             WHERE id = $1 AND status = 'pending'`,
+            [order.order_id]
+          );
+          result.failed += 1;
+        }
+      } else if (status === 'abandoned') {
+        const identityMatches =
+          transaction.reference === order.provider_reference &&
+          Number.isSafeInteger(transaction.amount) &&
+          String(order.amount_minor) === String(transaction.amount) &&
+          transaction.currency === order.payment_currency &&
+          typeof transaction.customer?.email === 'string' &&
+          transaction.customer.email.trim().toLowerCase() === String(order.customer_email).trim().toLowerCase() &&
+          transaction.metadata?.order_id === order.order_id &&
+          transaction.metadata?.order_reference === order.order_reference;
+        if (!identityMatches) throw new Error('Abandoned transaction does not match its stored order/customer.');
+        await database.query(
+          `UPDATE payments
+           SET status = 'abandoned', failure_reason = 'Paystack confirmed the checkout was abandoned.',
+               last_provider_check_at = NOW(), provider_check_attempts = provider_check_attempts + 1,
+               updated_at = NOW()
+           WHERE id = $1 AND status = 'pending'`,
+          [order.payment_id]
+        );
+        await database.query(
+          `UPDATE orders SET status = 'cancelled', updated_at = NOW()
+           WHERE id = $1 AND status = 'pending'`,
+          [order.order_id]
+        );
+        result.abandoned += 1;
+      } else {
+        await database.query(
+          `UPDATE payments
+           SET last_provider_check_at = NOW(), provider_check_attempts = provider_check_attempts + 1,
+               updated_at = NOW()
+           WHERE id = $1 AND status = 'pending'`,
+          [order.payment_id]
+        );
+      }
+    } catch (error) {
+      await database.query(
+        `UPDATE payments
+         SET last_provider_check_at = NOW(), provider_check_attempts = provider_check_attempts + 1,
+             failure_reason = $2, updated_at = NOW()
+         WHERE id = $1 AND status = 'pending'`,
+        [order.payment_id, String(error.message || 'Provider reconciliation failed').slice(0, 500)]
+      );
+      console.error('Paystack payment reconciliation failed:', error.message);
+    }
+  }
+  return result;
+}
+
 let workerTimer = null;
 let workerRunning = false;
 
@@ -300,9 +438,23 @@ function startPaystackWebhookWorker(options = {}) {
     if (workerRunning) return;
     workerRunning = true;
     try {
-      const summary = await processPaystackWebhookEvents(options.database || pool, options);
-      const fulfilment = await fulfilVerifiedPaystackEvents(options.database || pool, options);
-      if (summary.claimed || fulfilment.fulfilled || fulfilment.failed) console.log('Paystack webhook processing batch:', { ...summary, ...fulfilment });
+      const database = options.database || pool;
+      const summary = await processPaystackWebhookEvents(database, options);
+      const fulfilment = await fulfilVerifiedPaystackEvents(database, options);
+      const reconciliation = await reconcileStalePaystackPayments(database, options);
+      const reconciledEvents = reconciliation.queued
+        ? await processPaystackWebhookEvents(database, options)
+        : { claimed: 0, verified: 0, failed: 0, ignored: 0 };
+      const reconciledFulfilment = reconciledEvents.verified
+        ? await fulfilVerifiedPaystackEvents(database, options)
+        : { fulfilled: 0, failed: 0 };
+      if (summary.claimed || fulfilment.fulfilled || fulfilment.failed ||
+          reconciliation.checked || reconciledFulfilment.fulfilled) {
+        console.log('Paystack webhook processing batch:', {
+          ...summary, ...fulfilment, ...reconciliation,
+          reconciledEvents, reconciledFulfilment,
+        });
+      }
     } catch (error) {
       console.error('Paystack webhook worker failed:', error.message);
     } finally { workerRunning = false; }
@@ -321,6 +473,7 @@ function stopPaystackWebhookWorker() {
 module.exports = {
   processPaystackWebhookEvents,
   fulfilVerifiedPaystackEvents,
+  reconcileStalePaystackPayments,
   deriveAccessToken,
   validateVerifiedTransaction,
   startPaystackWebhookWorker,
