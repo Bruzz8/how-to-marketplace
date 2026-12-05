@@ -133,7 +133,7 @@ router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) 
       return res.status(404).json({ success: false, message: 'Creator profile not found.' });
     }
     const creator = profileResult.rows[0];
-    const [products, sales, payouts, balances, productSales, dailySales] = await Promise.all([
+    const [products, sales, payouts, productSales, dailySales, balances] = await Promise.all([
       pool.query(
         `SELECT moderation_status, publication_status, COUNT(*)::int AS count
          FROM products WHERE creator_id = $1 GROUP BY moderation_status, publication_status`,
@@ -143,7 +143,7 @@ router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) 
         `SELECT oi.currency_code, COUNT(*)::int AS items_sold,
                 COALESCE(SUM(oi.creator_share_minor) FILTER (WHERE o.status = 'paid'), 0)::text AS creator_share_minor
          FROM order_items oi JOIN orders o ON o.id = oi.order_id
-         WHERE oi.creator_id_snapshot = $1 AND o.status IN ('paid', 'partially_refunded', 'refunded')
+         WHERE oi.creator_id_snapshot = $1 AND o.status = 'paid'
          GROUP BY oi.currency_code ORDER BY oi.currency_code`,
         [creator.id]
       ),
