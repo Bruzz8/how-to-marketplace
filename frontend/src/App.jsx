@@ -202,7 +202,8 @@ function SignInPage() {
 
   async function handleSubmit(event) {
     event.preventDefault(); setError('');
-    if (!EMAIL_FORMAT_RE.test(email.trim())) { setError('Enter a valid email address.'); return; }\n    setBusy(true);
+    if (!EMAIL_FORMAT_RE.test(email.trim())) { setError('Enter a valid email address.'); return; }
+    setBusy(true);
     try {
       const result = await authClient.signIn.email({ email: email.trim(), password });
       if (result?.error) throw new Error(result.error.message || 'We could not sign you in.');
