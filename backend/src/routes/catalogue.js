@@ -82,6 +82,44 @@ const ORDER_BY = {
   price_high: 'pv.price_minor DESC, LOWER(p.title) ASC',
 };
 
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character]);
+}
+
+function absoluteSiteUrl(path = '') {
+  const configured = String(process.env.FRONTEND_URL || process.env.SITE_URL || '').trim();
+  if (!configured) return '';
+  try {
+    const url = new URL(configured);
+    if (!['https:', 'http:'].includes(url.protocol)) return '';
+    return `${url.origin}${path.startsWith('/') ? path : `/${path}`}`;
+  } catch {
+    return '';
+  }
+}
+
+function productShareHtml(product) {
+  const canonical = absoluteSiteUrl(`/products/${encodeURIComponent(product.slug)}`);
+  const title = `${product.title} | HOW TO?`;
+  const description = String(product.short_description || product.description || 'Explore this practical learning resource on HOW TO?')
+    .replace(/\\s+/g, ' ').slice(0, 300);
+  const image = product.cover_image_key ? deliveryUrl(product.cover_image_key) : '';
+  const safeCanonical = escapeHtml(canonical);
+  const safeTitle = escapeHtml(title);
+  const safeDescription = escapeHtml(description);
+  const safeImage = escapeHtml(image);
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${safeTitle}</title><meta name="description" content="${safeDescription}">
+<link rel="canonical" href="${safeCanonical}">
+<meta property="og:type" content="product"><meta property="og:site_name" content="HOW TO?"><meta property="og:title" content="${safeTitle}"><meta property="og:description" content="${safeDescription}"><meta property="og:url" content="${safeCanonical}">${image ? `<meta property="og:image" content="${safeImage}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${safeImage}">` : '<meta name="twitter:card" content="summary">'}
+<meta name="twitter:title" content="${safeTitle}"><meta name="twitter:description" content="${safeDescription}">
+<meta http-equiv="refresh" content="0;url=${safeCanonical}"></head><body><p>Opening <a href="${safeCanonical}"> ${safeTitle}</a>…</p></body></html>`;
+  return html;
+}
+
 // Only approved products with a published version are visible to the public.
 router.get('/', async (req, res) => {
   const built = buildCatalogueFilters(req.query);
@@ -210,6 +248,55 @@ router.get('/filters', async (req, res) => {
   }
 });
 
+
+router.get('/sitemap.xml', async (req, res) => {
+  const siteUrl = absoluteSiteUrl('');
+  if (!siteUrl) return res.status(503).type('text/plain').send('Sitemap unavailable: configure FRONTEND_URL.');
+  try {
+    const result = await pool.query(
+      `SELECT slug, COALESCE(p.published_at, p.created_at) AS last_modified
+       FROM products p
+       WHERE p.moderation_status = 'approved'
+         AND p.publication_status = 'published'
+         AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.product_id = p.id AND pv.status = 'published')
+       ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`
+    );
+    const urls = [
+      { loc: siteUrl, lastmod: null },
+      { loc: `${siteUrl}/catalogue`, lastmod: null },
+      ...result.rows.map(row => ({
+        loc: `${siteUrl}/products/${encodeURIComponent(row.slug)}`,
+        lastmod: row.last_modified ? new Date(row.last_modified).toISOString() : null,
+      })),
+    ];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(item => `<url><loc>${escapeHtml(item.loc)}</loc>${item.lastmod ? `<lastmod>${escapeHtml(item.lastmod)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>`;
+    return res.type('application/xml').send(xml);
+  } catch (error) {
+    console.error('Sitemap could not be generated:', error.message);
+    return res.status(503).type('text/plain').send('Sitemap temporarily unavailable.');
+  }
+});
+
+router.get('/share/:slug', async (req, res) => {
+  const slug = String(req.params.slug || '').trim().slice(0, 220);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug)) return res.status(404).type('text/plain').send('Not found.');
+  try {
+    const result = await pool.query(
+      `SELECT p.title, p.slug, p.short_description, p.description, p.cover_image_key
+       FROM products p
+       WHERE p.slug = $1 AND p.moderation_status = 'approved' AND p.publication_status = 'published'
+         AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.product_id = p.id AND pv.status = 'published')
+       LIMIT 1`,
+      [slug]
+    );
+    if (!result.rowCount) return res.status(404).type('text/plain').send('Not found.');
+    return res.type('html').send(productShareHtml(result.rows[0]));
+  } catch (error) {
+    console.error('Product social preview could not be loaded:', error.message);
+    return res.status(503).type('text/plain').send('Product preview temporarily unavailable.');
+  }
+});
+
 router.get('/:slug', async (req, res) => {
   const slug = String(req.params.slug || '').trim().slice(0, 220);
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug)) {
@@ -287,3 +374,5 @@ router.get('/:slug', async (req, res) => {
 module.exports = router;
 module.exports.buildCatalogueFilters = buildCatalogueFilters;
 module.exports.ORDER_BY = ORDER_BY;
+module.exports.escapeHtml = escapeHtml;
+module.exports.productShareHtml = productShareHtml;
