@@ -56,7 +56,7 @@ B. COMPANY-OWNED PRODUCT MANAGEMENT
 [COMPLETE] Product version creation, editing and lifecycle management.
 [ACTION REQUIRED] Pricing controls are implemented, but the owner must confirm the actual merchant-enabled Paystack currencies before any currency can be approved for checkout; do not guess or enable currencies from generic provider lists.
 [COMPLETE] Publish, unpublish and archive workflows.
-[IN PROGRESS] Validate product and version publishing rules end to end.
+[COMPLETE] Validate product and version publishing rules end to end.
 
 C. CREATOR MARKETPLACE
 [INCOMPLETE] Creator identity/KYC verification workflow, including admin review.
@@ -192,6 +192,7 @@ CURRENT IMPLEMENTATION NOTE
 - Product detail presentation now lists every published product version, allows customers to select a version, displays that version's own price and lesson outline, and clearly states exact-version lifetime access and separate later major-version purchases. Currency formatting uses ISO currency precision rather than assuming every currency has two decimal places. Automated currency-format tests have been added; verification is tracked separately.
 - SEO foundations now include dynamic page titles/descriptions/canonical URLs, Open Graph and Twitter metadata, crawler-readable product share-preview HTML, a live sitemap generated from approved/published products and published versions, and crawler rules. Configure VITE_SITE_URL and production FRONTEND_URL to the public canonical site origin.
 - Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.
+- Company publishing rules are centralized and unit-tested for moderation approval, title/descriptions, cover image, active category and at least one lesson in the selected version; the publish route reports missing requirements and performs status changes transactionally.
 - Company-owned products now have audited publish, unpublish and archive controls. Publishing a version checks company ownership, approved moderation status, newest semantic version, active category, product descriptions, cover image and at least one lesson; publishing and product status changes are committed together. Published versions are not destructively archived.
 - Company product pricing controls are available per version in minor currency units. Provider-supported currency activation remains blocked until the owner verifies the actual merchant account's enabled currencies.
 - Company product version management now supports ordered semantic version listing, creation, draft editing, draft archiving, per-version release notes and per-version pricing. Published versions are immutable through these endpoints; creating a later version preserves exact-version purchase history.
