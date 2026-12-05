@@ -210,3 +210,13 @@ TEST QUEUE
    - Payout history is creator-scoped and contains only that creator's payout records.
    - Empty datasets render honest empty states; no fabricated conversion, view or popularity metrics appear.
    Evidence/CI/manual notes: backend dashboard queries and creator performance panels added; latest CI and database comparison checks pending.
+
+
+18. [NOT TESTED] Creator profile management and public presentation.
+   Required checks:
+   - Approved creator can update only their own public profile fields with validation and audit logging.
+   - Non-approved creators cannot update profile details.
+   - Public profile endpoint exposes only approved creators and excludes email, private account data and unpublished products.
+   - Product attribution links to the correct public creator profile.
+   - Profile page shows only published resources and accurate version prices; empty profile state is handled.
+   Evidence/CI/manual notes: profile update API, dashboard form, public profile endpoint/page and product attribution added; CI and privacy/database checks pending.
