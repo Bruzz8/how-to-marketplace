@@ -76,3 +76,14 @@ TEST QUEUE
    - Reduced-motion preferences are respected and mobile navigation/touch targets meet the intended minimum sizing.
    - Run an automated accessibility engine (axe/WAVE) and manual screen-reader/keyboard checks across supported routes; record and resolve all critical/serious findings.
    Evidence/CI/manual notes: GitHub Actions run 47576537872 passed the new frontend accessibility smoke checks and production build; backend checks also passed. Automated smoke checks cover key landmarks, skip links, nav semantics, keyboard focus, reduced motion, selected labels and scrollable table. Full axe/WAVE and real screen-reader testing remain pending.
+
+6. [NOT TESTED] Responsive verification on real mobile, tablet and desktop sizes.
+   Required checks:
+   - Verify at 320px, 360px, 390px, 640px, 720px, 850px, 1024px and 1440px viewport widths.
+   - Home hero, navigation, creator band, footer and authentication screens have no unintended horizontal overflow.
+   - Catalogue filters, cards, pagination and product detail version selector remain readable and operable.
+   - Creator/admin dashboards collapse navigation and metric grids without clipping content.
+   - Wide finance tables scroll within their labelled, keyboard-focusable region without widening the document.
+   - Touch controls remain usable and text/content can wrap at narrow widths.
+   - Check portrait and landscape orientation on an actual phone/tablet and a desktop browser; capture any remaining layout defects.
+   Evidence/CI/manual notes: responsive-check.mjs added and wired into the frontend build. CSS includes tablet/mobile/narrow-phone breakpoints, fluid catalogue grids, contained media, scrollable tables and 320px spacing adjustments. GitHub Actions run 47576718456 has backend checks passing; frontend responsive/accessibility smoke checks and production build are pending. Real-device verification must be recorded separately.
