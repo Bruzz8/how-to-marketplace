@@ -210,8 +210,8 @@ The following order respects dependencies and avoids building disconnected scree
 3. **Customer frontend:** checkout review, provider redirect/return, payment result states, secure email-link access, customer library, and protected reader.
 4. **Creator financial fulfilment:** post 80/20 ledger entries only after confirmed paid sales; available/pending/reserved balances; weekly payouts; eligible early withdrawals; failed payout recovery and history.
 5. **Company and creator publishing:** full product/lesson editing, media upload, previews, versioning, pricing, submit/review/trusted creator rules, publish/unpublish/archive.
-6. **Refunds, chargebacks and trust:** authorized refund operations, ledger reversals, entitlement adjustments, complaints, verified reviews and takedowns.
-7. **Admin and creator analytics/support:** complete real-data role-scoped dashboards, order/payment/refund/payout tools, support ticket lifecycle and audit coverage.
+6. **Trust and legal operations:** disclose the no-refund policy before payment; handle externally raised payment disputes if necessary; support complaints, verified reviews and takedowns.
+7. **Admin and creator analytics/support:** complete real-data role-scoped dashboards, order/payment/payout tools, support ticket lifecycle and audit coverage.
 8. **Internationalization, security and launch quality:** supported currency/rate policy, localization, accessible responsive polish, rate limiting, media security, privacy/legal pages, E2E, monitoring, backups and deployment verification.
 
 ## 14. Completion rule
