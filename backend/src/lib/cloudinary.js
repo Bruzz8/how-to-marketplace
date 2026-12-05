@@ -22,7 +22,7 @@ async function uploadProductCover(buffer, contentType, productId) {
   const { cloudName, apiKey, apiSecret } = cloudinaryConfiguration();
   const timestamp = Math.floor(Date.now() / 1000);
   const folder = `how-to/products/${productId}/covers`;
-  const publicId = 'cover';
+  const publicId = `cover-${crypto.randomBytes(8).toString('hex')}`;
   const signed = { folder, overwrite: 'true', public_id: publicId, timestamp: String(timestamp) };
   const signatureBase = Object.keys(signed).sort().map(key => `${key}=${signed[key]}`).join('&');
   const signature = crypto.createHash('sha1').update(signatureBase + apiSecret).digest('hex');
