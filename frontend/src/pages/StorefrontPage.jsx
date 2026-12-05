@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
+import { formatMinorAmount } from '../lib/money';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const pageStyle = { maxWidth: 1180, margin: '0 auto', padding: '36px 22px 80px' };
@@ -8,7 +9,8 @@ const panelStyle = { background: '#fff', border: '1px solid #e6ebf2', borderRadi
 const buttonStyle = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, padding: '11px 15px', borderRadius: 10, background: '#246bfd', color: '#fff', textDecoration: 'none', border: 0, fontWeight: 700, cursor: 'pointer' };
 const mutedStyle = { color: '#65748b', lineHeight: 1.65 };
 const controlStyle = { width: '100%', minWidth: 0, padding: '11px 12px', borderRadius: 10, border: '1px solid #dce3ed', background: '#fff', color: '#10243e', font: 'inherit' };
-const money = product => product.is_free ? 'Free' : new Intl.NumberFormat(undefined, { style: 'currency', currency: product.currency_code || 'USD' }).format(Number(product.price_minor || 0) / 100);
+const money = product => product.is_free ? 'Free' : formatMinorAmount(product.price_minor, product.currency_code || 'USD');
+const versionName = version => version.version_label || `${version.major_version}.${version.minor_version}.${version.patch_version}`;
 
 async function publicRequest(path) {
   const response = await fetch(`${API_BASE_URL}/api/catalogue${path}`, { headers: { Accept: 'application/json' } });
@@ -117,6 +119,44 @@ function CataloguePage() {
   </main></>;
 }
 
+function ProductPresentation({ data }) {
+  const versions = data.versions?.length ? data.versions : [{
+    id: data.product.version_id, version_label: data.product.version_label,
+    major_version: data.product.major_version, minor_version: data.product.minor_version,
+    patch_version: data.product.patch_version, price_minor: data.product.price_minor,
+    currency_code: data.product.currency_code, is_free: data.product.is_free,
+    lessons: data.lessons || [],
+  }];
+  const [selectedVersionId, setSelectedVersionId] = useState(versions[0].id);
+  const selectedVersion = versions.find(version => version.id === selectedVersionId) || versions[0];
+  const lessons = selectedVersion.lessons || [];
+  return <>
+    <section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}>
+      {data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}
+      <div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'A HOW TO? ORIGINAL' : 'INDEPENDENT CREATOR'}</div>
+      <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1>
+      <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 14, marginTop: 24, alignItems: 'end' }}>
+        <label style={{ display: 'grid', gap: 7, color: '#65748b', fontSize: 13, fontWeight: 700 }} htmlFor="product-version-select">Choose a published version
+          <select id="product-version-select" value={selectedVersion.id} onChange={event => setSelectedVersionId(event.target.value)} style={controlStyle}>
+            {versions.map(version => <option key={version.id} value={version.id}>Version {versionName(version)} · {money(version)}</option>)}
+          </select>
+        </label>
+        <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Selected version price</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Version {versionName(selectedVersion)}</span></div>
+        <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Secure checkout is being implemented next"><ShoppingBag size={17}/> Purchase — coming next</button>
+      </div>
+      <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p>
+      <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
+    </section>
+    <section style={{ ...panelStyle, marginTop: 20 }}>
+      <h2 style={{ color: '#10243e' }}>What you’ll learn in version {versionName(selectedVersion)}</h2>
+      <p style={mutedStyle}>This version contains {lessons.length} structured lesson(s).</p>
+      {lessons.length ? <ol style={{ paddingLeft: 22, lineHeight: 2 }}>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}{lesson.estimated_minutes != null && <small style={mutedStyle}> · {lesson.estimated_minutes} min</small>}</li>)}</ol> : <p style={mutedStyle}>The lesson outline for this version has not been added yet.</p>}
+      <p style={mutedStyle}>Full lesson content is available after purchase and entitlement verification.</p>
+    </section>
+  </>;
+}
+
 function ProductDetailPage() {
   const { slug } = useParams();
   const [data, setData] = useState(null);
@@ -133,8 +173,7 @@ function ProductDetailPage() {
   return <><StoreHeader/><main style={pageStyle}><Link to="/catalogue" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> Back to catalogue</Link>
     {status === 'loading' && <p role="status">Loading product…</p>}
     {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
-    {status === 'ready' && data && <><section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}>{data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}<div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'A HOW TO? ORIGINAL' : 'INDEPENDENT CREATOR'}</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1><p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p><div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginTop: 26 }}><strong style={{ fontSize: 26, color: '#10243e' }}>{money(data.product)}</strong><span style={mutedStyle}>Version {data.product.version_label} · Lifetime access to this purchased version</span><button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Secure checkout is being implemented next"><ShoppingBag size={17}/> Purchase — coming next</button></div><p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p></section>
-      <section style={{ ...panelStyle, marginTop: 20 }}><h2 style={{ color: '#10243e' }}>What you’ll learn</h2><p style={mutedStyle}>This resource contains {(data.lessons || []).length} structured lesson(s).</p><ol style={{ paddingLeft: 22, lineHeight: 2 }}>{(data.lessons || []).map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}</li>)}</ol><p style={mutedStyle}>Lesson content is available after purchase and entitlement verification.</p></section></>}
+    {status === 'ready' && data && <ProductPresentation key={data.product.id} data={data}/>}
   </main></>;
 }
 
