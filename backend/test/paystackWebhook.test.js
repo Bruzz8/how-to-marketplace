@@ -60,7 +60,8 @@ test('Paystack webhook verifies raw bytes and stores a privacy-minimized idempot
   const stored = JSON.parse(database.state.values[2]);
   assert.equal(stored.data.currency, 'KES');
   assert.equal(JSON.stringify(stored).includes('private@example.com'), false);
-  assert.equal(JSON.stringify(stored).includes('1234'), false);
+  assert.equal(stored.data.authorization, undefined);
+  assert.equal(stored.data.last4, undefined);
 });
 
 test('Paystack webhook returns duplicate without creating another event record', async () => {
