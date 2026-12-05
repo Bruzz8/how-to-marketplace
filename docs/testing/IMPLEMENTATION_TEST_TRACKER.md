@@ -175,3 +175,15 @@ TEST QUEUE
    - Other creators, non-creators and non-draft versions cannot read, upload or remove attached files.
    - Metadata ordering and audit events persist; failed storage/database operations do not falsely report success.
    Evidence/CI/manual notes: creator media endpoints and studio controls added; authentication smoke tests and live Cloudinary tests pending.
+
+
+15. [NOT TESTED] Creator product pricing, versioning and publication.
+   Required checks:
+   - Creator can set free/paid pricing for only their own current draft version; invalid currencies and minor-unit prices are rejected.
+   - New semantic versions can be created only after the previous version is published and must be strictly newer.
+   - Draft version release notes/semantic label can be edited without changing published versions.
+   - Publishing requires approved creator status, complete product metadata, cover, active category and at least one complete lesson.
+   - Publishing a later version leaves earlier versions and exact-version customer entitlements intact.
+   - Unpublishing hides the product from new customers without deleting existing purchase access.
+   - Other creators, customers and unauthorized roles cannot change pricing or publication state.
+   Evidence/CI/manual notes: creator pricing/version/publish APIs and studio controls implemented; focused CI and PostgreSQL integration tests pending. Merchant currency support is separately blocked on owner/provider verification.
