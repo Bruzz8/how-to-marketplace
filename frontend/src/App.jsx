@@ -10,6 +10,7 @@ import { authClient, authConfigured } from './lib/auth';
 import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
 import CreatorTutorials from './pages/CreatorTutorials';
+import StorefrontPage from './pages/StorefrontPage';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
@@ -100,7 +101,7 @@ function Header() {
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
         <nav className={`main-nav ${menuOpen ? 'nav-open' : ''}`} aria-label="Main navigation">
-          <a href="/#discover" onClick={() => setMenuOpen(false)}>Discover</a>
+          <Link to="/catalogue" onClick={() => setMenuOpen(false)}>Discover</Link>
           <a href="/#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
           <a href="/#creators" onClick={() => setMenuOpen(false)}>For creators</a>
           {signedIn ? (
@@ -524,6 +525,8 @@ function NotFound() {
 export default function App() {
   return <AuthProvider><Routes>
     <Route path="/" element={<HomePage />} />
+    <Route path="/catalogue" element={<StorefrontPage />} />
+    <Route path="/products/:slug" element={<StorefrontPage />} />
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/sign-up" element={<SignUpPage />} />
     <Route path="/verify-email" element={<VerifyEmailPage />} />
