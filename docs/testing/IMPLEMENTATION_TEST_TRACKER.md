@@ -253,3 +253,14 @@ TEST QUEUE
    - Paystack authorization URL is validated against the official checkout host before browser redirect.
    - Missing/invalid credentials and provider failures never expose secrets or claim a charge.
    Evidence/CI/manual notes: guarded endpoint and checkout redirect control added; disabled-by-default test added. Sandbox initialization requires owner-provided Paystack test credentials and confirmed merchant currency configuration.
+
+
+22. [NOT TESTED] Raw-body-safe signed Paystack webhook intake.
+   Required checks:
+   - Webhook route receives exact raw JSON bytes before any JSON parser.
+   - Invalid/missing/expired signatures are rejected using timing-safe comparison.
+   - Malformed JSON, oversized bodies and missing event identifiers are rejected safely.
+   - Valid events are stored with a unique provider event key; duplicate delivery returns success without duplicate records.
+   - Persisted event payload excludes customer email, card authorization details and other unnecessary personal/payment data.
+   - Intake never marks an order paid or grants access before the separate verification/fulfilment process.
+   Evidence/CI/manual notes: raw middleware, webhook route and unit tests added; latest CI and real Paystack signed-event verification pending.
