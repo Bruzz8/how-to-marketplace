@@ -53,6 +53,180 @@ router.get('/', async (req, res) => {
   }
 });
 
+
+router.get('/:productId', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid company product is required.' });
+  try {
+    const result = await pool.query(
+      `SELECT p.id, p.title, p.slug, p.short_description, p.description,
+              p.language_code, p.publication_status, p.cover_image_key,
+              pc.category_id, c.name AS category_name,
+              pv.id AS version_id, pv.major_version, pv.minor_version, pv.patch_version,
+              pv.version_label, pv.price_minor, pv.currency_code, pv.is_free, pv.status AS version_status
+       FROM products p
+       LEFT JOIN product_categories pc ON pc.product_id = p.id
+       LEFT JOIN categories c ON c.id = pc.category_id
+       LEFT JOIN LATERAL (
+         SELECT id, major_version, minor_version, patch_version, version_label,
+                price_minor, currency_code, is_free, status
+         FROM product_versions
+         WHERE product_id = p.id
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+         LIMIT 1
+       ) pv ON TRUE
+       WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
+       LIMIT 1`,
+      [productId]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: 'Company product not found.' });
+    const product = result.rows[0];
+    const lessons = product.version_id
+      ? await pool.query(
+        `SELECT id, title, introduction, content, display_order, estimated_minutes
+         FROM lessons WHERE product_version_id = $1 ORDER BY display_order, created_at`,
+        [product.version_id]
+      )
+      : { rows: [] };
+    return res.json({
+      success: true,
+      product: { ...product, cover_image_url: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null },
+      lessons: lessons.rows,
+      canEdit: product.publication_status === 'draft' && product.version_status === 'draft',
+    });
+  } catch (error) {
+    console.error('Company product details could not be loaded:', error.message);
+    return res.status(503).json({ success: false, message: 'Company product details are temporarily unavailable.' });
+  }
+});
+
+router.patch('/:productId', async (req, res) => {
+  const { productId } = req.params;
+  const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+  const shortDescription = typeof req.body.shortDescription === 'string' ? req.body.shortDescription.trim() : '';
+  const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
+  const languageCode = typeof req.body.languageCode === 'string' ? req.body.languageCode.trim().toLowerCase() : '';
+  const categoryId = req.body.categoryId === null || req.body.categoryId === '' ? null : req.body.categoryId;
+
+  if (!UUID_PATTERN.test(productId) || title.length < 4 || title.length > 220 ||
+      shortDescription.length > 500 || description.length > 20000 ||
+      !/^[a-z]{2,12}(?:-[a-z0-9]{2,8})?$/i.test(languageCode) ||
+      (categoryId !== null && (typeof categoryId !== 'string' || !UUID_PATTERN.test(categoryId)))) {
+    return res.status(400).json({ success: false, message: 'Check the product title, descriptions, language and category.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const editable = await client.query(
+      `SELECT p.id
+       FROM products p
+       JOIN LATERAL (
+         SELECT status FROM product_versions
+         WHERE product_id = p.id
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+         LIMIT 1
+       ) pv ON TRUE
+       WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
+         AND p.publication_status = 'draft' AND pv.status = 'draft'
+       FOR UPDATE OF p`,
+      [productId]
+    );
+    if (!editable.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Only an editable company product draft can be changed.' });
+    }
+    if (categoryId) {
+      const category = await client.query('SELECT id FROM categories WHERE id = $1 AND is_active = TRUE', [categoryId]);
+      if (!category.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ success: false, message: 'Choose an active category.' });
+      }
+    }
+    const updated = await client.query(
+      `UPDATE products
+       SET title = $2, short_description = $3, description = $4,
+           language_code = $5, updated_at = NOW()
+       WHERE id = $1
+       RETURNING id, title, slug, short_description, description, language_code, publication_status, updated_at`,
+      [productId, title, shortDescription || null, description || null, languageCode]
+    );
+    await client.query('DELETE FROM product_categories WHERE product_id = $1', [productId]);
+    if (categoryId) {
+      await client.query('INSERT INTO product_categories (product_id, category_id) VALUES ($1, $2)', [productId, categoryId]);
+    }
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.product_updated', 'product', $2,
+               'Company product draft information updated', $3::jsonb)`,
+      [req.user.id, productId, JSON.stringify({ title, shortDescription, languageCode, categoryId })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, product: updated.rows[0], categoryId });
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Company product update rollback failed:', rollbackError.message);
+      }
+    }
+    console.error('Company product update failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Company product changes could not be saved.' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+router.patch('/:productId/lessons/:lessonId', async (req, res) => {
+  const { productId, lessonId } = req.params;
+  const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+  const introduction = typeof req.body.introduction === 'string' ? req.body.introduction.trim() : '';
+  const content = typeof req.body.content === 'string' ? req.body.content : '';
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(lessonId) ||
+      title.length < 2 || title.length > 220 || introduction.length > 5000 ||
+      content.length > 50000 || (!introduction && !content.trim())) {
+    return res.status(400).json({ success: false, message: 'Provide a valid lesson title, introduction or lesson content.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const updated = await client.query(
+      `UPDATE lessons l
+       SET title = $3, introduction = $4, content = $5, updated_at = NOW()
+       FROM product_versions pv, products p
+       WHERE l.id = $2 AND l.product_version_id = pv.id AND pv.product_id = p.id
+         AND p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
+         AND p.publication_status = 'draft' AND pv.status = 'draft'
+       RETURNING l.id, l.title, l.introduction, l.content, l.display_order, l.estimated_minutes`,
+      [productId, lessonId, title, introduction || null, content || null]
+    );
+    if (!updated.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'An editable lesson in this company product draft was not found.' });
+    }
+    await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.product_lesson_updated', 'lesson', $2,
+               'Lesson updated in company product draft', $3::jsonb)`,
+      [req.user.id, lessonId, JSON.stringify({ productId, title })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, lesson: updated.rows[0] });
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Company lesson update rollback failed:', rollbackError.message);
+      }
+    }
+    console.error('Company product lesson update failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The lesson could not be updated.' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 router.post('/', async (req, res) => {
   const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
   const shortDescription = typeof req.body.shortDescription === 'string' ? req.body.shortDescription.trim() : '';
