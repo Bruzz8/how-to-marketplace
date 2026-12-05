@@ -107,7 +107,7 @@ function CataloguePage() {
     setPage(1);
   };
 
-  return <><StoreHeader/><main style={pageStyle}>
+  return <><StoreHeader/><main id="main-content" tabIndex="-1" style={pageStyle}>
     <div style={{ marginBottom: 28 }}><div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.4, fontSize: 12 }}>THE HOW TO? LIBRARY</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '10px 0' }}>Find knowledge that moves you.</h1><p style={mutedStyle}>Explore practical tutorials and guides from HOW TO? and approved independent creators.</p></div>
     <section aria-label="Search and filter learning products" style={{ ...panelStyle, marginBottom: 26 }}>
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px', marginBottom: 16 }}><Search size={18} aria-hidden="true"/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>Search products</span><input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search tutorials and guides" style={{ width: '100%', minWidth: 0, border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
@@ -202,7 +202,7 @@ function ProductDetailPage() {
       .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
     return () => { active = false; };
   }, [slug]);
-  return <><StoreHeader/><main style={pageStyle}><Link to="/catalogue" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> Back to catalogue</Link>
+  return <><StoreHeader/><main id="main-content" tabIndex="-1" style={pageStyle}><Link to="/catalogue" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> Back to catalogue</Link>
     {status === 'loading' && <p role="status">Loading product…</p>}
     {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
     {status === 'ready' && data && <ProductPresentation key={data.product.id} data={data}/>}
