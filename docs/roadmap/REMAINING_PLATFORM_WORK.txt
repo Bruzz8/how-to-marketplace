@@ -74,10 +74,10 @@ D. CHECKOUT AND PAYMENT FULFILMENT
 [COMPLETE] Checkout summary/order review and customer details validation.
 [IN PROGRESS] Server-side order creation using authoritative product/version price.
 [COMPLETE] Paystack checkout initiation connected to the storefront (guarded off by default until owner payment configuration and fulfilment sign-off).
-[INCOMPLETE] Raw-body-safe, signed Paystack webhook endpoint.
+[COMPLETE] Raw-body-safe, signed Paystack webhook endpoint.
 [INCOMPLETE] Independent provider transaction verification before fulfilment.
 [INCOMPLETE] Validate amount, currency, reference, status and customer/order match.
-[INCOMPLETE] Idempotent payment event handling and replay protection.
+[IN PROGRESS] Idempotent payment event handling and replay protection.
 [INCOMPLETE] Atomic payment/order/purchase/access fulfilment transaction.
 [INCOMPLETE] Pending, failed, abandoned, delayed and duplicate payment handling.
 [INCOMPLETE] Customer-facing payment status and confirmation pages.
@@ -192,6 +192,7 @@ CURRENT IMPLEMENTATION NOTE
 - Product detail presentation now lists every published product version, allows customers to select a version, displays that version's own price and lesson outline, and clearly states exact-version lifetime access and separate later major-version purchases. Currency formatting uses ISO currency precision rather than assuming every currency has two decimal places. Automated currency-format tests have been added; verification is tracked separately.
 - SEO foundations now include dynamic page titles/descriptions/canonical URLs, Open Graph and Twitter metadata, crawler-readable product share-preview HTML, a live sitemap generated from approved/published products and published versions, and crawler rules. Configure VITE_SITE_URL and production FRONTEND_URL to the public canonical site origin.
 - Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.
+- Paystack webhook intake now captures raw JSON bytes before parsing, verifies the HMAC signature with timing-safe comparison and timestamp freshness, stores privacy-minimized event payloads, and deduplicates provider event IDs. Intake does not mark orders paid or grant access; event processing remains separate.
 - Paystack transaction initialization now uses the database order amount/reference, checks the customer email, requires an explicit payment-enable flag, confirmed fee policy, configured callback URL and owner-verified merchant currency allowlist, and validates the hosted checkout URL. The storefront connects to this guarded endpoint; no payment can start by default.
 - A passwordless checkout page now loads the exact published product version, validates the customer email, shows the order summary and no-refund notice, and creates an idempotent pending order without creating a customer password account. The page clearly states that payment is not enabled and no charge/access occurs.
 - Creator suspension/reinstatement is permission-gated, reasoned, transactional and audited. Suspended creators cannot edit/publish or access creator lesson authoring, their public profile and products are hidden from catalogue/sitemap/share pages, and their dashboard explains the suspension state.
