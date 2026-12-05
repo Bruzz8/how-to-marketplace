@@ -126,6 +126,10 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
         method: versionForm.id ? 'PATCH' : 'POST',
         body: JSON.stringify(payload),
       });
+      if (!versionForm.id) {
+        window.location.reload();
+        return;
+      }
       const refreshed = await apiRequest('/api/admin/company-products/' + productId + '/versions');
       setVersions(refreshed.versions || []);
       resetVersionForm();
