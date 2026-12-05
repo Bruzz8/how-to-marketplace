@@ -26,7 +26,8 @@ function buildCatalogueFilters(query) {
   const language = optionalQueryString(query, 'language', 12);
   const ownerType = optionalQueryString(query, 'owner_type', 20);
   const priceType = optionalQueryString(query, 'price_type', 10);
-  const currency = optionalQueryString(query, 'currency', 3).toUpperCase();
+  const currencyValue = optionalQueryString(query, 'currency', 3);
+  const currency = currencyValue === null ? null : currencyValue.toUpperCase();
   const sort = optionalQueryString(query, 'sort', 30) || 'recommended';
 
   if ([search, category, language, ownerType, priceType, currency, sort].some(value => value === null)) {
@@ -189,8 +190,8 @@ router.get('/filters', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT
-         COALESCE(array_agg(DISTINCT p.language_code ORDER BY p.language_code), ARRAY[]::text[]) AS languages,
-         COALESCE(array_agg(DISTINCT pv.currency_code ORDER BY pv.currency_code), ARRAY[]::text[]) AS currencies
+         COALESCE(array_agg(DISTINCT p.language_code::text ORDER BY p.language_code::text), ARRAY[]::text[]) AS languages,
+         COALESCE(array_agg(DISTINCT pv.currency_code::text ORDER BY pv.currency_code::text), ARRAY[]::text[]) AS currencies
        FROM products p
        JOIN LATERAL (
          SELECT currency_code
