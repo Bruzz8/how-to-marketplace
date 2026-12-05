@@ -43,7 +43,7 @@ IMPLEMENTATION BACKLOG
 
 A. STOREFRONT, DISCOVERY AND PRODUCT PRESENTATION
 [COMPLETE] Product cover image upload, processing and optimized delivery.
-[INCOMPLETE] Advanced sorting, filters and recommendations.
+[COMPLETE] Advanced sorting, filters and recommendations.
 [INCOMPLETE] Complete product-version and price presentation.
 [INCOMPLETE] SEO metadata, canonical URLs, social previews and sitemap.
 [INCOMPLETE] Full accessibility audit and keyboard/screen-reader corrections.
@@ -188,7 +188,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
-- Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.
+- Catalogue discovery now supports server-validated category, language, publisher, free/paid and currency filters; newest, oldest, title and currency-scoped price sorting; and a transparent recommendation order based on actual paid purchases with recency as the tie-breaker. Available language/currency filter options are derived from published catalogue data. Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.
 - Checkout order creation is implemented on the working branch with database-authoritative published product/version pricing, pending order/payment records, an idempotency key, and creator/platform share snapshots. Mock-database automated tests and CI backend checks are passing. Keep the item IN PROGRESS until the migration is applied and the endpoint is verified against the configured PostgreSQL database; payment initiation and fulfilment are still outstanding.
 
 IMPLEMENTATION ORDER
