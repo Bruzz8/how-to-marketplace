@@ -2,6 +2,7 @@ const { after, before, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { app } = require('../src/server');
+const catalogueRoutes = require('../src/routes/catalogue');
 
 let server;
 let baseUrl;
@@ -176,4 +177,52 @@ test('public catalogue rejects array-valued filter parameters safely', async () 
   assert.equal(response.status, 400);
   assert.equal(body.success, false);
   assert.match(body.message, /single text value/i);
+});
+
+
+test('catalogue filter builder parameterizes combined search and discovery filters', () => {
+  const built = catalogueRoutes.buildCatalogueFilters({
+    search: 'javascript',
+    category: 'web-development',
+    language: 'en',
+    owner_type: 'creator',
+    price_type: 'paid',
+    currency: 'kes',
+    sort: 'price_low',
+  });
+
+  assert.equal(built.error, undefined);
+  assert.deepEqual(built.values, [
+    '%javascript%',
+    'web-development',
+    'en',
+    'creator',
+    'KES',
+  ]);
+  assert.ok(built.filters.some(filter => filter.includes('c.slug = $2')));
+  assert.ok(built.filters.includes('p.language_code = $3'));
+  assert.ok(built.filters.includes('p.owner_type = $4'));
+  assert.ok(built.filters.includes('pv.is_free = FALSE'));
+  assert.ok(built.filters.includes('pv.currency_code = $5'));
+  assert.equal(built.sort, 'price_low');
+});
+
+test('catalogue sorting is selected only from the fixed SQL order whitelist', () => {
+  for (const sort of ['recommended', 'newest', 'oldest', 'title_asc', 'price_low', 'price_high']) {
+    assert.equal(typeof catalogueRoutes.ORDER_BY[sort], 'string');
+    assert.ok(!catalogueRoutes.ORDER_BY[sort].includes(';'));
+  }
+
+  assert.equal(catalogueRoutes.buildCatalogueFilters({ sort: 'title_asc; DROP TABLE products' }).error !== undefined, true);
+});
+
+test('catalogue rejects invalid publisher and price filter values', () => {
+  assert.match(
+    catalogueRoutes.buildCatalogueFilters({ owner_type: 'admin' }).error,
+    /owner filter/i
+  );
+  assert.match(
+    catalogueRoutes.buildCatalogueFilters({ price_type: 'discounted' }).error,
+    /free or paid/i
+  );
 });
