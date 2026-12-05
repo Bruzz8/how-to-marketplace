@@ -25,6 +25,8 @@ export default function CheckoutPage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const [order, setOrder] = useState(null);
+  const [paymentBusy, setPaymentBusy] = useState(false);
+  const [paymentError, setPaymentError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -50,6 +52,27 @@ export default function CheckoutPage() {
       .catch(err => { if (active) { setError(err.message || 'Checkout could not be prepared.'); setStatus('error'); } });
     return () => { active = false; };
   }, [slug, versionId]);
+
+  async function startPayment() {
+    if (!order?.reference) return;
+    setPaymentBusy(true);
+    setPaymentError('');
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/checkout/orders/${encodeURIComponent(order.reference)}/paystack/initialize`, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+        body: JSON.stringify({ email: email.trim().toLowerCase() }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok || payload.success !== true) throw new Error(payload.message || 'Online payment is not enabled yet.');
+      if (typeof payload.authorizationUrl !== 'string' || !payload.authorizationUrl.startsWith('https://checkout.paystack.com/')) {
+        throw new Error('The payment provider returned an invalid checkout address.');
+      }
+      window.location.assign(payload.authorizationUrl);
+    } catch (err) {
+      setPaymentError(err.message || 'Payment could not be initialized. No charge has been confirmed.');
+    } finally { setPaymentBusy(false); }
+  }
 
   async function submitOrder(event) {
     event.preventDefault();
@@ -105,8 +128,9 @@ export default function CheckoutPage() {
         <strong className="checkout-reference">{order.reference}</strong>
         <div className="workspace-data-row"><span>Order status</span><strong>{order.status}</strong></div>
         <div className="workspace-data-row"><span>Order total</span><strong>{formatMinorAmount(order.totalMinor, order.currencyCode)}</strong></div>
-        <p>Payment is not yet enabled. Your order has not been charged, and no purchase access has been granted. We will enable payment only after payment verification and secure access delivery are fully tested.</p>
-        <Link to="/catalogue" className="button button-secondary">Continue exploring</Link>
+        <p>Payment remains disabled until merchant currency, fee policy, payment verification and secure access delivery are fully tested. Preparing this order did not charge you and did not grant purchase access.</p>
+        {paymentError && <p className="workspace-feedback error" role="alert">{paymentError}</p>}
+        <div className="tutorial-form-actions"><button type="button" className="button button-primary" onClick={startPayment} disabled={paymentBusy}>{paymentBusy ? 'Connecting securely…' : 'Proceed to secure payment'}</button><Link to="/catalogue" className="button button-secondary">Continue exploring</Link></div>
       </section>}
     </div>
   </main>;
