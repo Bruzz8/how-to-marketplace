@@ -121,3 +121,15 @@ TEST QUEUE
    - Missing cover, missing description, free/paid price and empty lesson states render accessibly.
    - Preview is available only to authorized company product managers and is not indexed or accessible through public catalogue routes.
    Evidence/CI/manual notes: preview component added to the protected company product editor. Automated frontend production build and role-based preview verification pending.
+
+
+10. [NOT TESTED] Company-owned product version creation, editing and lifecycle.
+   Required checks:
+   - Version list is ordered by numeric semantic version, not string sorting.
+   - New versions must be greater than every existing version; duplicates and invalid values are rejected.
+   - Draft versions can be edited and archived; published/approved versions cannot be altered by these endpoints.
+   - Release notes, price, currency and free/paid state persist and remain consistent.
+   - Creating a later major version does not alter existing version records or exact-version customer entitlements.
+   - A published product can receive a new draft version and that draft's lessons/media remain editable.
+   - All version lifecycle actions are permission-checked and audited.
+   Evidence/CI/manual notes: version CRUD/lifecycle endpoints and admin controls added; API auth smoke tests added. Latest full CI and database-backed lifecycle checks are pending.
