@@ -54,6 +54,189 @@ router.get('/', async (req, res) => {
 });
 
 
+
+router.get('/:productId/versions', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid company product is required.' });
+  try {
+    const result = await pool.query(
+      `SELECT pv.id, pv.major_version, pv.minor_version, pv.patch_version, pv.version_label,
+              pv.release_notes, pv.price_minor, pv.currency_code, pv.is_free, pv.status,
+              pv.created_at, pv.updated_at,
+              (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
+       FROM product_versions pv JOIN products p ON p.id = pv.product_id
+       WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
+       ORDER BY pv.major_version DESC, pv.minor_version DESC, pv.patch_version DESC`,
+      [productId]
+    );
+    const product = await pool.query(
+      `SELECT id FROM products WHERE id = $1 AND owner_type = 'company' AND creator_id IS NULL`,
+      [productId]
+    );
+    if (!product.rowCount) return res.status(404).json({ success: false, message: 'Company product not found.' });
+    return res.json({ success: true, versions: result.rows });
+  } catch (error) {
+    console.error('Company product versions could not be loaded:', error.message);
+    return res.status(503).json({ success: false, message: 'Product versions are temporarily unavailable.' });
+  }
+});
+
+router.post('/:productId/versions', async (req, res) => {
+  const { productId } = req.params;
+  const major = Number(req.body.majorVersion);
+  const minor = Number(req.body.minorVersion ?? 0);
+  const patch = Number(req.body.patchVersion ?? 0);
+  const versionLabel = typeof req.body.versionLabel === 'string' ? req.body.versionLabel.trim() : `${major}.${minor}.${patch}`;
+  const releaseNotes = typeof req.body.releaseNotes === 'string' ? req.body.releaseNotes.trim() : '';
+  const currencyCode = typeof req.body.currencyCode === 'string' ? req.body.currencyCode.trim().toUpperCase() : 'USD';
+  const isFree = req.body.isFree === true;
+  const priceMinor = isFree ? 0 : Number(req.body.priceMinor);
+  if (!UUID_PATTERN.test(productId) || !Number.isSafeInteger(major) || major < 1 || !Number.isSafeInteger(minor) || minor < 0 ||
+      !Number.isSafeInteger(patch) || patch < 0 || versionLabel.length < 1 || versionLabel.length > 80 ||
+      releaseNotes.length > 10000 || !/^[A-Z]{3}$/.test(currencyCode) || !Number.isSafeInteger(priceMinor) ||
+      priceMinor < 0 || (!isFree && priceMinor < 1)) {
+    return res.status(400).json({ success: false, message: 'Enter a valid semantic version, release notes and price.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const product = await client.query(
+      `SELECT id FROM products WHERE id = $1 AND owner_type = 'company' AND creator_id IS NULL FOR UPDATE`,
+      [productId]
+    );
+    if (!product.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Company product not found.' });
+    }
+    const newest = await client.query(
+      `SELECT major_version, minor_version, patch_version FROM product_versions
+       WHERE product_id = $1 ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1`,
+      [productId]
+    );
+    if (newest.rowCount) {
+      const current = newest.rows[0];
+      const isNewer = major > current.major_version ||
+        (major === current.major_version && minor > current.minor_version) ||
+        (major === current.major_version && minor === current.minor_version && patch > current.patch_version);
+      if (!isNewer) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ success: false, message: 'A new version must be greater than every existing version.' });
+      }
+    }
+    const created = await client.query(
+      `INSERT INTO product_versions
+       (product_id, major_version, minor_version, patch_version, version_label, release_notes,
+        price_minor, currency_code, is_free, status, created_by)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, 'draft', $10)
+       RETURNING id, major_version, minor_version, patch_version, version_label, release_notes,
+                 price_minor, currency_code, is_free, status, created_at`,
+      [productId, major, minor, patch, versionLabel, releaseNotes || null, priceMinor, currencyCode, isFree, req.user.id]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.product_version_created', 'product_version', $2,
+               'Company product draft version created', $3::jsonb)`,
+      [req.user.id, created.rows[0].id, JSON.stringify({ productId, version: versionLabel, currencyCode, priceMinor, isFree })]
+    );
+    await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    await client.query('COMMIT');
+    return res.status(201).json({ success: true, version: created.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Company product version creation failed:', error.message);
+    return res.status(error.code === '23505' ? 409 : 503).json({ success: false, message: error.code === '23505' ? 'That product version already exists.' : 'The product version could not be created.' });
+  } finally { if (client) client.release(); }
+});
+
+router.patch('/:productId/versions/:versionId', async (req, res) => {
+  const { productId, versionId } = req.params;
+  const major = Number(req.body.majorVersion);
+  const minor = Number(req.body.minorVersion ?? 0);
+  const patch = Number(req.body.patchVersion ?? 0);
+  const versionLabel = typeof req.body.versionLabel === 'string' ? req.body.versionLabel.trim() : `${major}.${minor}.${patch}`;
+  const releaseNotes = typeof req.body.releaseNotes === 'string' ? req.body.releaseNotes.trim() : '';
+  const currencyCode = typeof req.body.currencyCode === 'string' ? req.body.currencyCode.trim().toUpperCase() : 'USD';
+  const isFree = req.body.isFree === true;
+  const priceMinor = isFree ? 0 : Number(req.body.priceMinor);
+  if (![productId, versionId].every(id => UUID_PATTERN.test(id)) || !Number.isSafeInteger(major) || major < 1 ||
+      !Number.isSafeInteger(minor) || minor < 0 || !Number.isSafeInteger(patch) || patch < 0 ||
+      versionLabel.length < 1 || versionLabel.length > 80 || releaseNotes.length > 10000 ||
+      !/^[A-Z]{3}$/.test(currencyCode) || !Number.isSafeInteger(priceMinor) || priceMinor < 0 || (!isFree && priceMinor < 1)) {
+    return res.status(400).json({ success: false, message: 'Enter valid draft version details and price.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const existing = await client.query(
+      `SELECT pv.id FROM product_versions pv JOIN products p ON p.id = pv.product_id
+       WHERE pv.id = $2 AND p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
+         AND pv.status = 'draft' FOR UPDATE OF pv`,
+      [productId, versionId]
+    );
+    if (!existing.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Only a draft version of this company product can be edited.' });
+    }
+    const duplicate = await client.query(
+      `SELECT id FROM product_versions WHERE product_id = $1 AND id <> $2
+       AND major_version = $3 AND minor_version = $4 AND patch_version = $5`,
+      [productId, versionId, major, minor, patch]
+    );
+    if (duplicate.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'That semantic version already exists.' });
+    }
+    const updated = await client.query(
+      `UPDATE product_versions SET major_version = $3, minor_version = $4, patch_version = $5,
+         version_label = $6, release_notes = $7, price_minor = $8, currency_code = $9,
+         is_free = $10, updated_at = NOW()
+       WHERE id = $2 AND product_id = $1 AND status = 'draft'
+       RETURNING id, major_version, minor_version, patch_version, version_label, release_notes,
+                 price_minor, currency_code, is_free, status, updated_at`,
+      [productId, versionId, major, minor, patch, versionLabel, releaseNotes || null, priceMinor, currencyCode, isFree]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.product_version_updated', 'product_version', $2,
+               'Company product draft version updated', $3::jsonb)`,
+      [req.user.id, versionId, JSON.stringify({ productId, version: versionLabel, currencyCode, priceMinor, isFree })]
+    );
+    await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    await client.query('COMMIT');
+    return res.json({ success: true, version: updated.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Company product version update failed:', error.message);
+    return res.status(error.code === '23505' ? 409 : 503).json({ success: false, message: 'The product version could not be updated.' });
+  } finally { if (client) client.release(); }
+});
+
+router.post('/:productId/versions/:versionId/archive', async (req, res) => {
+  const { productId, versionId } = req.params;
+  if (![productId, versionId].every(id => UUID_PATTERN.test(id))) return res.status(400).json({ success: false, message: 'Valid product and version identifiers are required.' });
+  try {
+    const archived = await pool.query(
+      `UPDATE product_versions pv SET status = 'archived', updated_at = NOW()
+       FROM products p WHERE pv.product_id = p.id AND p.id = $1 AND pv.id = $2
+         AND p.owner_type = 'company' AND p.creator_id IS NULL AND pv.status = 'draft'
+       RETURNING pv.id`,
+      [productId, versionId]
+    );
+    if (!archived.rowCount) return res.status(409).json({ success: false, message: 'Only a draft version can be archived; published customer entitlements are preserved.' });
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.product_version_archived', 'product_version', $2, 'Company product draft version archived', $3::jsonb)`,
+      [req.user.id, versionId, JSON.stringify({ productId })]
+    );
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Company product version archive failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The product version could not be archived.' });
+  }
+});
+
 router.get('/:productId', async (req, res) => {
   const { productId } = req.params;
   if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid company product is required.' });
