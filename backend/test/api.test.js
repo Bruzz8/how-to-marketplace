@@ -76,6 +76,35 @@ test('company product catalogue API is mounted and protected', async () => {
   assert.equal(body.message, 'Authentication is required.');
 });
 
+test('company product detail editor API is protected by company product permissions', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001`);
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+});
+
+test('company product metadata updates require an authenticated product manager', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'Updated product', languageCode: 'en', categoryId: null }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+});
+
+test('company lesson updates require an authenticated product manager', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'Updated lesson', content: 'Lesson content' }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+});
+
 test('admin product moderation queue is mounted and protected', async () => {
   const response = await fetch(`${baseUrl}/api/admin/products/queue`);
   const body = await response.json();
