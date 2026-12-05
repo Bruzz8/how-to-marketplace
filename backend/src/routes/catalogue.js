@@ -18,8 +18,8 @@ router.get('/', async (req, res) => {
   const filters = [`p.publication_status = 'published'`, `pv.status = 'published'`];
 
   if (search) {
-    values.push(`%${search.replace(/[\\%_]/g, '\\$&')}%`);
-    filters.push(`(p.title ILIKE $1 ESCAPE '\\\\' OR p.short_description ILIKE $1 ESCAPE '\\\\' OR p.description ILIKE $1 ESCAPE '\\\\')`);
+    values.push(`%${search}%`);
+    filters.push(`(p.title ILIKE $1 OR p.short_description ILIKE $1 OR p.description ILIKE $1)`);
   }
   if (category) {
     values.push(category);
