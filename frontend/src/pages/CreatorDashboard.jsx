@@ -13,16 +13,33 @@ export default function CreatorDashboard() {
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [profileForm, setProfileForm] = useState({ publicName: '', biography: '', countryCode: '', preferredLanguage: 'en', timezone: '' });
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileNotice, setProfileNotice] = useState('');
 
   useEffect(() => {
     let active = true;
     if (refreshKey > 0) setRefreshing(true);
     apiRequest('/api/creators/dashboard')
-      .then(result => { if (active) { setData(result); setStatus('ready'); } })
+      .then(result => { if (active) { setData(result); setProfileForm({ publicName: result.creator.public_name || '', biography: result.creator.biography || '', countryCode: result.creator.country_code || '', preferredLanguage: result.creator.preferred_language || 'en', timezone: result.creator.timezone || '' }); setStatus('ready'); } })
       .catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } })
       .finally(() => { if (active) setRefreshing(false); });
     return () => { active = false; };
   }, [refreshKey]);
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    setProfileBusy(true); setError(''); setProfileNotice('');
+    try {
+      const result = await apiRequest('/api/creators/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(profileForm),
+      });
+      setData(current => ({ ...current, creator: { ...current.creator, ...result.creator } }));
+      setProfileNotice('Your public creator profile has been updated.');
+    } catch (err) { setError(err.message || 'Your profile could not be updated.'); }
+    finally { setProfileBusy(false); }
+  }
 
   async function signOut() {
     await authClient?.signOut();
@@ -40,6 +57,18 @@ export default function CreatorDashboard() {
     <main className="workspace-main" id="main-content" tabIndex="-1">
       <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">CREATOR STUDIO</span><h1>Welcome, {creator.public_name}</h1><p>Your content, performance and creator finances in one place.</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className={'workspace-status status-' + creator.status}>{label(creator.status)}</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       {creator.status !== 'approved' && <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Your creator application is {label(creator.status).toLowerCase()}.</strong><p>Content publishing and monetization features unlock after the required review is complete.</p>{creator.status === 'rejected' && creator.rejection_reason && <p><strong>Review feedback:</strong> {creator.rejection_reason}</p>}{creator.status === 'rejected' && <Link className="button button-primary" to="/creator/onboarding">Update and resubmit application</Link>}</div></div>}
+      {creator.status === 'approved' && <section className="workspace-panel" id="public-profile">
+        <div className="workspace-panel-heading"><div><span className="workspace-kicker">YOUR PUBLIC PRESENCE</span><h2>Creator profile</h2></div><Link to={`/creators/${creator.id}`} className="button button-secondary">View public profile</Link></div>
+        {profileNotice && <p className="workspace-feedback success" role="status">{profileNotice}</p>}
+        <form className="tutorial-form" onSubmit={saveProfile}>
+          <label htmlFor="creator-profile-name">Public creator name</label><input id="creator-profile-name" value={profileForm.publicName} onChange={event => setProfileForm(current => ({ ...current, publicName: event.target.value }))} minLength={2} maxLength={160} required/>
+          <label htmlFor="creator-profile-bio">Biography</label><textarea id="creator-profile-bio" value={profileForm.biography} onChange={event => setProfileForm(current => ({ ...current, biography: event.target.value }))} maxLength={5000} rows={4}/>
+          <label htmlFor="creator-profile-country">Country code</label><input id="creator-profile-country" value={profileForm.countryCode} onChange={event => setProfileForm(current => ({ ...current, countryCode: event.target.value.toUpperCase() }))} maxLength={2} placeholder="e.g. KE"/>
+          <label htmlFor="creator-profile-language">Preferred language</label><input id="creator-profile-language" value={profileForm.preferredLanguage} onChange={event => setProfileForm(current => ({ ...current, preferredLanguage: event.target.value.toLowerCase() }))} maxLength={12} required/>
+          <label htmlFor="creator-profile-timezone">Time zone</label><input id="creator-profile-timezone" value={profileForm.timezone} onChange={event => setProfileForm(current => ({ ...current, timezone: event.target.value }))} maxLength={80} placeholder="e.g. Africa/Nairobi"/>
+          <button className="button button-primary" type="submit" disabled={profileBusy}>{profileBusy ? 'Saving…' : 'Save public profile'}</button>
+        </form>
+      </section>}
       <section className="workspace-grid">
         <article className="workspace-panel" id="products"><span className="workspace-kicker">YOUR CATALOGUE</span><h2>Tutorials</h2>{(metrics.products || []).length ? metrics.products.map((row,i)=><div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">Create tutorials, organise lessons and prepare your learning content.</p>}{creator.status === 'approved' ? <Link className="button button-primary" to="/creator/tutorials">Open tutorial workspace</Link> : <p className="workspace-empty">The tutorial workspace will unlock after your creator application is approved.</p>}</article>
         <article className="workspace-panel" id="earnings"><span className="workspace-kicker">SALES PERFORMANCE</span><h2>Gross creator sales</h2>{(metrics.sales || []).length ? metrics.sales.map(row=><div className="workspace-data-row" key={row.currency_code}><span>{row.items_sold} gross item sales · {row.currency_code}</span><strong>{formatMinorAmount(row.creator_share_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No paid sales have been recorded yet.</p>}</article>
