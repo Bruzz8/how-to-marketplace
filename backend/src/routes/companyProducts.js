@@ -93,7 +93,7 @@ router.post('/:productId/versions/:versionId/publish', async (req, res) => {
       return res.status(409).json({ success: false, message: 'Publish the newest semantic version first.' });
     }
     const lessonCount = await client.query('SELECT COUNT(*)::int AS count FROM lessons WHERE product_version_id = $1', [versionId]);
-    const categoryCount = await client.query('SELECT COUNT(*)::int AS count FROM product_categories WHERE product_id = $1', [productId]);
+    const categoryCount = await client.query('SELECT COUNT(*)::int AS count FROM product_categories pc JOIN categories c ON c.id = pc.category_id WHERE pc.product_id = $1 AND c.is_active = TRUE', [productId]);
     const p = product.rows[0];
     const missing = [];
     if (p.moderation_status !== 'approved') missing.push('approved company product status');
