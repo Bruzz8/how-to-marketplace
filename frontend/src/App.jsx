@@ -9,6 +9,7 @@ import { apiRequest, preflightEmail } from './lib/api';
 import { authClient, authConfigured } from './lib/auth';
 import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
+import CreatorProfilePage from './pages/CreatorProfilePage';
 import CreatorTutorials from './pages/CreatorTutorials';
 import StorefrontPage from './pages/StorefrontPage';
 
@@ -569,6 +570,7 @@ export default function App() {
     <Route path="/" element={<HomePage />} />
     <Route path="/catalogue" element={<StorefrontPage />} />
     <Route path="/products/:slug" element={<StorefrontPage />} />
+<Route path="/creators/:creatorId" element={<CreatorProfilePage />} />
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/sign-up" element={<SignUpPage />} />
     <Route path="/verify-email" element={<VerifyEmailPage />} />
