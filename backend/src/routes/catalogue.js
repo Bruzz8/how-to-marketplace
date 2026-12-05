@@ -8,18 +8,22 @@ function boundedInteger(value, fallback, min, max) {
   return Number.isInteger(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 }
 
-// Public catalogue: only products and versions explicitly published by their owners.
+// Only approved products with a published version are visible to the public.
 router.get('/', async (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
   const category = typeof req.query.category === 'string' ? req.query.category.trim().slice(0, 100) : '';
   const page = boundedInteger(req.query.page, 1, 1, 10000);
   const limit = boundedInteger(req.query.limit, 12, 1, 48);
   const values = [];
-  const filters = [`p.publication_status = 'published'`, `pv.status = 'published'`];
+  const filters = [
+    `p.moderation_status = 'approved'`,
+    `p.publication_status = 'published'`,
+    `pv.status = 'published'`,
+  ];
 
   if (search) {
     values.push(`%${search}%`);
-    filters.push(`(p.title ILIKE $1 OR p.short_description ILIKE $1 OR p.description ILIKE $1)`);
+    filters.push(`(p.title ILIKE $${values.length} OR p.short_description ILIKE $${values.length} OR p.description ILIKE $${values.length})`);
   }
   if (category) {
     values.push(category);
@@ -82,7 +86,9 @@ router.get('/categories', async (req, res) => {
       `SELECT DISTINCT c.id, c.name, c.slug
        FROM categories c
        JOIN product_categories pc ON pc.category_id = c.id
-       JOIN products p ON p.id = pc.product_id AND p.publication_status = 'published'
+       JOIN products p ON p.id = pc.product_id
+         AND p.moderation_status = 'approved'
+         AND p.publication_status = 'published'
        JOIN product_versions pv ON pv.product_id = p.id AND pv.status = 'published'
        WHERE c.is_active = TRUE
        ORDER BY c.name`
@@ -119,7 +125,9 @@ router.get('/:slug', async (req, res) => {
        ) pv ON TRUE
        LEFT JOIN product_categories pc ON pc.product_id = p.id
        LEFT JOIN categories c ON c.id = pc.category_id AND c.is_active = TRUE
-       WHERE p.slug = $1 AND p.publication_status = 'published'
+       WHERE p.slug = $1
+         AND p.moderation_status = 'approved'
+         AND p.publication_status = 'published'
        GROUP BY p.id, pv.id
        LIMIT 1`,
       [slug]
