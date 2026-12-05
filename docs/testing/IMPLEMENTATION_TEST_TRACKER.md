@@ -165,3 +165,13 @@ TEST QUEUE
    - Acceptance is stored against the exact legal document version with user ID, context, timestamp, IP and user agent.
    - Creator application creation and acceptance record are committed in one transaction; failed onboarding does not leave orphan acceptances.
    Evidence/CI/manual notes: acceptance endpoint and onboarding transaction implemented; legal text must be owner-approved and published before end-to-end onboarding verification.
+
+
+14. [NOT TESTED] Creator rich-media lesson authoring.
+   Required checks:
+   - Approved creator can attach/list/remove supported images, videos and PDFs only on their own current draft lesson.
+   - Unsupported/spoofed/oversized/empty files are rejected before upload.
+   - Storage uses private authenticated assets; no public direct download URL is exposed.
+   - Other creators, non-creators and non-draft versions cannot read, upload or remove attached files.
+   - Metadata ordering and audit events persist; failed storage/database operations do not falsely report success.
+   Evidence/CI/manual notes: creator media endpoints and studio controls added; authentication smoke tests and live Cloudinary tests pending.
