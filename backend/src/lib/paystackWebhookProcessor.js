@@ -101,4 +101,42 @@ async function processPaystackWebhookEvents(database = pool, options = {}) {
   return result;
 }
 
-module.exports = { processPaystackWebhookEvents, validateVerifiedTransaction };
+
+let workerTimer = null;
+let workerRunning = false;
+
+function startPaystackWebhookWorker(options = {}) {
+  const enabled = process.env.PAYMENTS_ENABLED === 'true' &&
+    process.env.PAYMENT_FEE_POLICY_CONFIRMED === 'true' &&
+    Boolean(process.env.PAYSTACK_SECRET_KEY) &&
+    Boolean(process.env.PAYSTACK_WEBHOOK_SECRET || process.env.PAYSTACK_SECRET_KEY) &&
+    Boolean(String(process.env.PAYSTACK_SUPPORTED_CURRENCIES || '').trim());
+  if (!enabled || workerTimer) return false;
+  const intervalMs = Number.isInteger(options.intervalMs) ? Math.max(5000, options.intervalMs) : 15000;
+  const run = async () => {
+    if (workerRunning) return;
+    workerRunning = true;
+    try {
+      const summary = await processPaystackWebhookEvents(options.database || pool, options);
+      if (summary.claimed) console.log('Paystack webhook processing batch:', summary);
+    } catch (error) {
+      console.error('Paystack webhook worker failed:', error.message);
+    } finally { workerRunning = false; }
+  };
+  workerTimer = setInterval(run, intervalMs);
+  if (typeof workerTimer.unref === 'function') workerTimer.unref();
+  run();
+  return true;
+}
+
+function stopPaystackWebhookWorker() {
+  if (workerTimer) clearInterval(workerTimer);
+  workerTimer = null;
+}
+
+module.exports = {
+  processPaystackWebhookEvents,
+  validateVerifiedTransaction,
+  startPaystackWebhookWorker,
+  stopPaystackWebhookWorker,
+};
