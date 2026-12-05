@@ -36,7 +36,7 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
     let active = true;
     setLoading(true);
     apiRequest('/api/admin/company-products/' + productId)
-      .then(result => {
+      .then(async result => {
         if (!active) return;
         const item = result.product || {};
         setProduct(item);
