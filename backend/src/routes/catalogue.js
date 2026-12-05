@@ -43,7 +43,7 @@ router.get('/', async (req, res) => {
               ) AS categories
        FROM products p
        JOIN LATERAL (
-         SELECT id, version_label, price_minor, currency_code, is_free
+         SELECT id, version_label, price_minor, currency_code, is_free, status
          FROM product_versions
          WHERE product_id = p.id AND status = 'published'
          ORDER BY major_version DESC, minor_version DESC, patch_version DESC
