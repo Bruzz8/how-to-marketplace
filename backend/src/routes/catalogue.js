@@ -258,3 +258,5 @@ router.get('/:slug', async (req, res) => {
 });
 
 module.exports = router;
+module.exports.buildCatalogueFilters = buildCatalogueFilters;
+module.exports.ORDER_BY = ORDER_BY;
