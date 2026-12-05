@@ -205,7 +205,9 @@ function SignInPage() {
     if (!EMAIL_FORMAT_RE.test(email.trim())) { setError('Enter a valid email address.'); return; }
     setBusy(true);
     try {
-      const result = await authClient.signIn.email({ email: email.trim(), password });
+      // Apply the same server-side domain and disposable-email checks used at registration.
+      const checkedEmail = await preflightEmail(email);
+      const result = await authClient.signIn.email({ email: checkedEmail.email, password });
       if (result?.error) throw new Error(result.error.message || 'We could not sign you in.');
       await refreshSession();
       if (result?.data?.redirect) return;
