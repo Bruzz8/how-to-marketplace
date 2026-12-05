@@ -202,9 +202,12 @@ router.post('/:productId/submit', async (req, res) => {
     // are trusted submissions and do not return to the manual moderation queue.
     // They remain unpublished until the creator completes the separate pricing
     // and publication workflow.
+    // Keep the version editable as a draft. Creator approval is a one-time
+    // trust decision; this product-level approval prevents repeat moderation
+    // while the creator continues preparing the content for publication.
     await client.query(
       `UPDATE product_versions
-       SET status = 'approved', submitted_at = NOW(), approved_at = NOW(), updated_at = NOW()
+       SET updated_at = NOW()
        WHERE id = $1`,
       [draft.rows[0].version_id]
     );
@@ -225,7 +228,7 @@ router.post('/:productId/submit', async (req, res) => {
     await client.query('COMMIT');
     return res.json({
       success: true,
-      product: { id: draft.rows[0].id, title: draft.rows[0].title, moderationStatus: 'approved', versionStatus: 'approved' },
+      product: { id: draft.rows[0].id, title: draft.rows[0].title, moderationStatus: 'approved', versionStatus: 'draft' },
     });
   } catch (error) {
     if (client) {
