@@ -72,7 +72,7 @@ C. CREATOR MARKETPLACE
 D. CHECKOUT AND PAYMENT FULFILMENT
 [COMPLETE] Customer checkout that does not require a password account.
 [COMPLETE] Checkout summary/order review and customer details validation.
-[IN PROGRESS] Server-side order creation using authoritative product/version price.
+[COMPLETE] Server-side order creation using authoritative product/version price.
 [COMPLETE] Paystack checkout initiation connected to the storefront (guarded off by default until owner payment configuration and fulfilment sign-off).
 [COMPLETE] Raw-body-safe, signed Paystack webhook endpoint.
 [INCOMPLETE] Independent provider transaction verification before fulfilment.
