@@ -100,3 +100,15 @@ TEST QUEUE
    - Invalid IDs, lengths, empty content and inactive categories are rejected safely.
    - Failed writes roll back without partial product/category/lesson changes.
    Evidence/CI/manual notes: company product API route is covered by authentication smoke tests. Latest quality workflow run 47577046473 passed; authenticated role/permission and database-backed editing tests remain to be added/run.
+
+
+8. [NOT TESTED] Company-owned lesson image, video and learning-file management.
+   Required checks:
+   - JPEG, PNG, WebP, MP4, WebM and PDF uploads are accepted within their per-type size limits.
+   - Spoofed signatures, unsupported types, empty files and oversized files are rejected before storage.
+   - Uploaded assets use private authenticated storage and are never exposed as public direct-download URLs.
+   - Only authorized company product managers can attach/remove files on lessons belonging to editable company drafts.
+   - Lesson media metadata and display order persist and reload accurately.
+   - Removal deletes the stored asset and its database record; failures are surfaced without falsely reporting success.
+   - Every upload/removal is auditable; creators and customers cannot use company media management endpoints.
+   Evidence/CI/manual notes: protected route smoke tests passed in run 47577534518; latest media implementation commits are undergoing GitHub Actions checks. Cloudinary credentials and real media upload/delete verification remain pending.
