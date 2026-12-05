@@ -47,6 +47,8 @@ router.use(authenticate, requireRole('creator'));
 
 router.get('/categories', async (req, res) => {
   try {
+    const creator = await getApprovedCreator(req.user.id);
+    if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
       `SELECT id, name, slug FROM categories WHERE is_active = TRUE ORDER BY display_order, name`
     );
@@ -603,6 +605,8 @@ router.get('/:productId/lessons', async (req, res) => {
     return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
   }
   try {
+    const creator = await getApprovedCreator(req.user.id);
+    if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
       `SELECT l.id, l.title, l.introduction, l.content, l.display_order,
               l.estimated_minutes, l.is_preview, pv.status AS version_status
