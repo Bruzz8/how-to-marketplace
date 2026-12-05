@@ -47,7 +47,7 @@ test('webhook processor claims an event, verifies it with Paystack and marks it 
   const database = fakeDatabase([successEvent]);
   const result = await processPaystackWebhookEvents(database, {
     verifyTransaction: async reference => ({
-      status: 'success', reference, amount: 1200, currency: 'KES',
+      status: 'success', reference, amount: 1200, currency: 'KES', customer: { email: 'learner@example.com' }, metadata: { order_id: 'order-1', order_reference: 'HTO-ORDER-123' },
     }),
   });
   assert.deepEqual(result, { claimed: 1, verified: 1, failed: 0, ignored: 0 });
@@ -59,11 +59,35 @@ test('webhook processor does not mark mismatched provider data as verified', asy
   const database = fakeDatabase([successEvent]);
   const result = await processPaystackWebhookEvents(database, {
     verifyTransaction: async reference => ({
-      status: 'success', reference, amount: 1201, currency: 'KES',
+      status: 'success', reference, amount: 1201, currency: 'KES', customer: { email: 'learner@example.com' }, metadata: { order_id: 'order-1', order_reference: 'HTO-ORDER-123' },
     }),
   });
   assert.deepEqual(result, { claimed: 1, verified: 0, failed: 1, ignored: 0 });
   assert.match(database.state.updates[0].sql, /processing_status = 'failed'/);
+});
+
+test('webhook processor rejects a verified transaction whose customer email differs from the order', async () => {
+  const database = fakeDatabase([successEvent]);
+  const result = await processPaystackWebhookEvents(database, {
+    verifyTransaction: async reference => ({
+      status: 'success', reference, amount: 1200, currency: 'KES',
+      customer: { email: 'attacker@example.com' },
+      metadata: { order_id: 'order-1', order_reference: 'HTO-ORDER-123' },
+    }),
+  });
+  assert.deepEqual(result, { claimed: 1, verified: 0, failed: 1, ignored: 0 });
+});
+
+test('webhook processor rejects a verified transaction whose order metadata differs', async () => {
+  const database = fakeDatabase([successEvent]);
+  const result = await processPaystackWebhookEvents(database, {
+    verifyTransaction: async reference => ({
+      status: 'success', reference, amount: 1200, currency: 'KES',
+      customer: { email: 'learner@example.com' },
+      metadata: { order_id: 'another-order', order_reference: 'HTO-ORDER-123' },
+    }),
+  });
+  assert.deepEqual(result, { claimed: 1, verified: 0, failed: 1, ignored: 0 });
 });
 
 test('webhook processor ignores unrelated Paystack events without granting payment status', async () => {
