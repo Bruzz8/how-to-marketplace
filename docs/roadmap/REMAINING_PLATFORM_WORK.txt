@@ -47,7 +47,7 @@ A. STOREFRONT, DISCOVERY AND PRODUCT PRESENTATION
 [COMPLETE] Complete product-version and price presentation.
 [COMPLETE] SEO metadata, canonical URLs, social previews and sitemap.
 [COMPLETE] Full accessibility audit and keyboard/screen-reader corrections.
-[INCOMPLETE] Responsive verification on real mobile, tablet and desktop sizes.
+[IN PROGRESS] Responsive verification on real mobile, tablet and desktop sizes.
 
 B. COMPANY-OWNED PRODUCT MANAGEMENT
 [INCOMPLETE] Complete edit workflow for product information and lessons.
