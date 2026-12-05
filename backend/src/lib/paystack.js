@@ -15,7 +15,7 @@ function getSecretKey(explicitKey) {
 function validateTransactionInput(input) {
   if (!input || typeof input !== 'object') throw new TypeError('Transaction details are required.');
   const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
-  if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
+  if (email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
     throw new TypeError('A valid customer email is required.');
   }
   if (!Number.isSafeInteger(input.amount) || input.amount < 1) {
