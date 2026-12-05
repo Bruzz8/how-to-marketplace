@@ -7,7 +7,7 @@
     "test": "npm run check && npm run db:migrate:check && node --test",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "check": "node --check src/server.js && node --check src/lib/emailValidation.js && node --check src/config/database.js && node --check src/middleware/authenticate.js && node --check src/routes/auth.js && node --check src/routes/creators.js && node --check src/routes/creatorTutorials.js && node --check src/routes/admin.js && node --check src/routes/companyProducts.js && node --check src/lib/purchaseEmail.js && node --check src/lib/purchaseEmailOutbox.js && node --check src/routes/catalogue.js && node --check src/routes/checkout.js && node --check src/lib/paystack.js",
+    "check": "node --check src/server.js && node --check src/lib/emailValidation.js && node --check src/config/database.js && node --check src/middleware/authenticate.js && node --check src/routes/auth.js && node --check src/routes/creators.js && node --check src/routes/creatorTutorials.js && node --check src/routes/admin.js && node --check src/routes/companyProducts.js && node --check src/lib/purchaseEmail.js && node --check src/lib/purchaseEmailOutbox.js && node --check src/routes/catalogue.js && node --check src/routes/checkout.js && node --check src/lib/paystack.js && node --check src/lib/cloudinary.js",
     "db:migrate": "node scripts/migrate.js",
     "db:migrate:check": "node scripts/migrate.js --check"
   },
