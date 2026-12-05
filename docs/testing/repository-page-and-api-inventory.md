@@ -21,7 +21,7 @@ This inventory is based on the complete tracked source tree, not assumptions bas
 | `/creator/onboarding` | Creator application | Implemented |
 | `/creator/dashboard` | Creator overview | Partial: current product/sales/balance/payout summary only; no payout actions, full analytics or profile/settings suite |
 | `/creator/tutorials` | Tutorial draft and lesson editor | Partial: text lessons and trusted submission; no media, full version/pricing/publish lifecycle |
-| `/admin` | Admin overview and current review tools | Partial: creator/product review, basic company product creation, overview and financial summaries; no complete commerce, refund, payout, customer-support or settings operations |
+| `/admin` | Admin overview and current review tools | Partial: creator/product review, basic company product creation, overview and financial summaries; no complete commerce, payout, customer-support or settings operations |
 | `*` | Not-found page | Implemented |
 
 ### Frontend pages/workflows not found as routes/components
@@ -32,7 +32,7 @@ This inventory is based on the complete tracked source tree, not assumptions bas
 - Product preview/authoring for rich media.
 - Company product editor, version manager and publishing controls.
 - Creator payout setup, withdrawal request and payout history actions.
-- Admin order detail, payment exception, refund, dispute and payout management.
+- Admin order detail, payment exception, payment exception and payout management.
 - Support ticket centre and message thread.
 - Notification centre/preferences.
 - Reviews, ratings, reports and takedown screens.
@@ -47,13 +47,13 @@ This inventory is based on the complete tracked source tree, not assumptions bas
 | `/api/auth` | `GET /me`, `POST /email-preflight` | No marketplace customer access-link endpoints; account verification/password reset are handled by Neon Auth client/provider rather than app API |
 | `/api/creators` | `POST /onboarding`, `GET /dashboard` | Creator payout setup/actions, complete profile/settings and creator reports |
 | `/api/creators/tutorials` | `GET /categories`, `GET /`, `POST /`, `POST /:productId/submit`, lesson create/read/update | Product metadata editing, version lifecycle, pricing, media uploads, publication/archive lifecycle |
-| `/api/admin` | `GET /overview`, creator application queue/review, product moderation queue/review | Order/payment operations, refunds/disputes, payout operations, support ticket operations, user/access administration, notification management, settings/legal operations |
+| `/api/admin` | `GET /overview`, creator application queue/review, product moderation queue/review | Order/payment operations, payment exceptions/disputes, payout operations, support ticket operations, user/access administration, notification management, settings/legal operations |
 | `/api/admin/company-products` | `GET /categories`, `GET /`, `POST /`, `POST /:productId/lessons` | Product/lesson edit/delete, media, preview, version/pricing management, publish/unpublish/archive |
 | `/api/catalogue` | `GET /`, `GET /categories`, `GET /:slug` | Checkout, reviews, recommendations, advanced discovery and customer library |
 | `/api/health` | Basic API health | Operational readiness, dependency checks and alerting |
 | `/api/health/database` | Database connectivity check | Monitoring/alerting and recovery workflow |
 
-No HTTP route was found for checkout creation, Paystack webhook processing, order confirmation, purchase/access-token exchange, protected lesson delivery, customer library, refunds, payouts, support tickets, product reviews, notifications, privacy requests or media upload/delivery.
+No HTTP route was found for checkout creation, Paystack webhook processing, order confirmation, purchase/access-token exchange, protected lesson delivery, customer library, payouts, support tickets, product reviews, notifications, privacy requests or media upload/delivery.
 
 ## Backend services and middleware found
 
@@ -70,7 +70,7 @@ No HTTP route was found for checkout creation, Paystack webhook processing, orde
 Migrations include schemas for commerce/access, creator finances/payouts, reviews/trust, notifications/support, admin governance/legal documents, analytics/reporting, internationalization, security/privacy and file-scanning/audit. These are **schema foundations only** where no corresponding service, route, screen, worker or test exists.
 
 In particular, schema existence must not be reported as implementation of:
-- orders/payments/refunds/purchases/access tokens;
+- orders/payments/purchases/access tokens;
 - creator/platform ledger postings and payouts;
 - reviews, moderation reports and copyright complaints;
 - notifications and support conversations;
@@ -93,6 +93,6 @@ CI also runs backend checks/migration preflight and the frontend production buil
 
 - The email-preflight endpoint has a basic in-memory limiter; rate limiting is therefore **partial**, not wholly absent.
 - The creator dashboard does display sales, payout aggregates and ledger-derived balance summaries, but payout processing and withdrawal actions do not exist.
-- The admin dashboard displays permission-scoped operational/financial summaries, but those summaries do not constitute full order, refund, dispute or payout operations.
+- The admin dashboard displays permission-scoped operational/financial summaries, but those summaries do not constitute full order, payment-dispute or payout operations.
 - Neon Auth sign-up/sign-in pages are for platform identities; they do not contradict the agreed no-password customer purchase/access model.
 - A green CI build proves the checks that CI runs, not that missing routes/screens or live third-party workflows work.

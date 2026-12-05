@@ -21,7 +21,7 @@ HOW TO? is a global digital knowledge marketplace operated by **YB TECH COMPANY*
 
 Visitors can browse without signing in. Customers do not need a conventional customer password account: purchase access is delivered through secure verified-email links. A customer receives lifetime access to the exact product version purchased; a later major version is a separate purchase. Paid content is intended to be viewed on-platform, without ordinary downloads. Browser screenshot prevention cannot be guaranteed.
 
-Initial payment provider: Paystack. Storefront may display local-currency equivalents, but checkout must use a currency actually supported by the merchant/provider configuration. Processing fees are disclosed to and paid by the customer. Creator revenue policy: **80% creator / 20% HOW TO?**, subject to the agreed financial accounting and refund rules.
+Initial payment provider: Paystack. Storefront may display local-currency equivalents, but checkout must use a currency actually supported by the merchant/provider configuration. Processing fees are disclosed to and paid by the customer. Creator revenue policy: **80% creator / 20% HOW TO?**, with no customer refunds after purchase.
 
 ## 2. Public storefront and discovery
 
@@ -72,7 +72,7 @@ Initial payment provider: Paystack. Storefront may display local-currency equiva
 | Trusted creator policy: once creator is approved, future content does not require repeated manual review | [x] | [x] | The trusted-creator submission policy is represented in code. |
 | Creator can edit rejected/draft work and see feedback | [~] | [~] | Some state handling exists; full end-to-end review/resubmission behavior requires verification. |
 | Set product price, release notes and publication state | [ ] | [ ] | Full creator pricing/version/publication workflow missing. |
-| Creator product analytics and sales reports | [~] | [~] | Dashboard shell exists; complete creator-scoped sales, conversion, refund and earnings reports not established. |
+| Creator product analytics and sales reports | [~] | [~] | Dashboard shell exists; complete creator-scoped sales, conversion and earnings reports not established. |
 
 ## 5. Customer checkout, payment and order lifecycle
 
@@ -122,20 +122,18 @@ Initial payment provider: Paystack. Storefront may display local-currency equiva
 | Payout provider integration and transfer confirmation | [ ] | [ ] | Missing. |
 | Failed payout recovery and traceability | [ ] | [ ] | Schema foundation only. |
 | Creator payout history and statements | [ ] | [ ] | Missing. |
-| Refund/chargeback ledger reversals | [ ] | [ ] | Missing. |
+| No-refund purchase policy disclosed before checkout | [ ] | [ ] | Must be implemented in checkout UI and legal copy. |
 
-## 8. Refunds, reviews, trust and legal operations
+## 8. Reviews, trust and legal operations
 
 | Requirement | Frontend | Backend | Audit finding |
 |---|---|---|---|
-| Refund request and admin decision workflow | [ ] | [ ] | Database design exists; application workflow missing. |
-| Chargeback/dispute handling | [ ] | [ ] | Missing. |
-| Revoke/adjust access after legally valid refund or chargeback | [ ] | [ ] | Missing. |
+| No-refund purchase policy and clear pre-payment disclosure | [ ] | [ ] | Required; customer refund workflow is intentionally not part of the platform. |
 | Verified-purchase product reviews and ratings | [ ] | [ ] | Database design exists; application workflow missing. |
 | Creator/product reports and complaints | [ ] | [ ] | Not found as a complete workflow. |
 | Copyright infringement/takedown process | [ ] | [ ] | Missing. |
 | Creator suspension and reinstatement workflow | [~] | [~] | Governance foundations exist; full operational UI/API and access effects need implementation/verification. |
-| Terms, privacy policy, refund policy and cookie controls | [ ] | [ ] | Not found as complete public legal pages/consent flows. |
+| Terms, privacy policy, no-refund policy and cookie controls | [ ] | [ ] | Not found as complete public legal pages/consent flows. |
 | Creator marketplace agreement and tax/legal disclosures | [ ] | [ ] | Missing. |
 
 ## 9. Admin operations, analytics and support
@@ -147,7 +145,6 @@ Initial payment provider: Paystack. Storefront may display local-currency equiva
 | Creator product moderation | [x] | [x] | Implemented. |
 | Company product management | [x] | [x] | Partial create/lesson workflow. |
 | Orders/payment operations | [~] | [~] | Dashboard references schema-backed metrics; no complete order/payment operations API. |
-| Refund management | [ ] | [ ] | Missing. |
 | Payout approvals/operations | [ ] | [ ] | Missing. |
 | User/customer management and access support | [ ] | [ ] | Missing. |
 | Audit trail | [~] | [~] | Audit writes and display exist for some actions; full coverage and review tools need verification. |
@@ -210,8 +207,8 @@ The following order respects dependencies and avoids building disconnected scree
 3. **Customer frontend:** checkout review, provider redirect/return, payment result states, secure email-link access, customer library, and protected reader.
 4. **Creator financial fulfilment:** post 80/20 ledger entries only after confirmed paid sales; available/pending/reserved balances; weekly payouts; eligible early withdrawals; failed payout recovery and history.
 5. **Company and creator publishing:** full product/lesson editing, media upload, previews, versioning, pricing, submit/review/trusted creator rules, publish/unpublish/archive.
-6. **Refunds, chargebacks and trust:** authorized refund operations, ledger reversals, entitlement adjustments, complaints, verified reviews and takedowns.
-7. **Admin and creator analytics/support:** complete real-data role-scoped dashboards, order/payment/refund/payout tools, support ticket lifecycle and audit coverage.
+6. **Trust and legal:** no-refund policy disclosure, complaints, verified reviews, copyright reports and takedowns. No customer refund workflow is to be built.
+7. **Admin and creator analytics/support:** complete real-data role-scoped dashboards, order/payment/payout tools, support ticket lifecycle and audit coverage.
 8. **Internationalization, security and launch quality:** supported currency/rate policy, localization, accessible responsive polish, rate limiting, media security, privacy/legal pages, E2E, monitoring, backups and deployment verification.
 
 ## 14. Completion rule

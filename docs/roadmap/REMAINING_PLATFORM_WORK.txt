@@ -1,0 +1,201 @@
+HOW TO? MARKETPLACE — REMAINING IMPLEMENTATION REGISTER
+Repository: Bruzz8/how-to-marketplace
+Base branch: main
+Working branch: feat/complete-marketplace-workflows
+Last updated: 2026-12-06
+
+PURPOSE
+This is the single tracked backlog of platform requirements that are not yet
+verified complete. Work through the items one by one. Do not mark an item
+COMPLETE merely because a database table, placeholder, mock, or UI shell exists.
+An item becomes COMPLETE only after its frontend and backend work (where
+applicable) is implemented and the relevant focused tests pass. Record any
+manual production setup as ACTION REQUIRED and tell the owner exactly what to do.
+
+STATUS DEFINITIONS
+[INCOMPLETE] Not implemented or not sufficiently verified.
+[IN PROGRESS] Active implementation; not ready to claim complete.
+[COMPLETE] Implemented and verified.
+[ACTION REQUIRED] Requires the owner's account, credentials, legal decision,
+provider onboarding, or production configuration.
+
+NON-NEGOTIABLE PRODUCT POLICIES
+- No customer refunds. All purchases are final.
+- No refund request, refund approval, refund processing, or refund-ledger
+  reversal feature is to be developed.
+- The no-refund notice must be clearly shown before payment.
+- Customers do not need a conventional password account to access purchases;
+  use secure verified email-link access.
+- Customer access is lifetime access to the exact product version purchased.
+  A later major version is a separate purchase.
+- Trusted creators do not undergo repeated manual approval for every future
+  product submission; drafts remain editable and publication controls remain.
+- Creator share is 80%; HOW TO? platform share is 20%.
+- Creator payouts: weekly scheduled processing plus eligible creator-initiated
+  early withdrawals from available (not pending/reserved) funds. Do not invent
+  thresholds, payout caps, or new commission tiers.
+- Company-owned products and creator-owned products remain distinct.
+- Never take real payment until verified payment fulfilment and access delivery
+  are safely implemented and tested.
+
+IMPLEMENTATION BACKLOG
+
+A. STOREFRONT, DISCOVERY AND PRODUCT PRESENTATION
+[INCOMPLETE] Product cover image upload, processing and optimized delivery.
+[INCOMPLETE] Advanced sorting, filters and recommendations.
+[INCOMPLETE] Complete product-version and price presentation.
+[INCOMPLETE] SEO metadata, canonical URLs, social previews and sitemap.
+[INCOMPLETE] Full accessibility audit and keyboard/screen-reader corrections.
+[INCOMPLETE] Responsive verification on real mobile, tablet and desktop sizes.
+
+B. COMPANY-OWNED PRODUCT MANAGEMENT
+[INCOMPLETE] Complete edit workflow for product information and lessons.
+[INCOMPLETE] Upload/manage images, videos and learning files.
+[INCOMPLETE] Customer-view product preview.
+[INCOMPLETE] Product version creation, editing and lifecycle management.
+[INCOMPLETE] Pricing and supported-currency management.
+[INCOMPLETE] Publish, unpublish and archive workflows.
+[INCOMPLETE] Validate product and version publishing rules end to end.
+
+C. CREATOR MARKETPLACE
+[INCOMPLETE] Creator identity/KYC verification workflow, including admin review.
+[INCOMPLETE] Payout account onboarding and verification.
+[INCOMPLETE] Creator agreement acceptance, versioning and acceptance records.
+[INCOMPLETE] Rich-media lesson authoring and editing.
+[INCOMPLETE] Complete creator product pricing, versioning and publishing.
+[INCOMPLETE] Rejection feedback and resubmission workflow.
+[INCOMPLETE] Complete creator analytics and sales reporting.
+[INCOMPLETE] Creator profile management and public profile presentation.
+[INCOMPLETE] Creator suspension/reinstatement and associated access controls.
+
+D. CHECKOUT AND PAYMENT FULFILMENT
+[INCOMPLETE] Customer checkout that does not require a password account.
+[INCOMPLETE] Checkout summary/order review and customer details validation.
+[IN PROGRESS] Server-side order creation using authoritative product/version price.
+[INCOMPLETE] Paystack checkout initiation connected to the storefront.
+[INCOMPLETE] Raw-body-safe, signed Paystack webhook endpoint.
+[INCOMPLETE] Independent provider transaction verification before fulfilment.
+[INCOMPLETE] Validate amount, currency, reference, status and customer/order match.
+[INCOMPLETE] Idempotent payment event handling and replay protection.
+[INCOMPLETE] Atomic payment/order/purchase/access fulfilment transaction.
+[INCOMPLETE] Pending, failed, abandoned, delayed and duplicate payment handling.
+[INCOMPLETE] Customer-facing payment status and confirmation pages.
+[INCOMPLETE] Transparent processing-fee disclosure before payment.
+[ACTION REQUIRED] Owner to confirm the customer-paid processing-fee calculation/rate or provider-quoted fee policy before checkout can be enabled; no fee is to be guessed.
+[INCOMPLETE] Payment reconciliation and admin exception handling.
+[INCOMPLETE] Prevent duplicate charges/orders and safely recover partial failures.
+[INCOMPLETE] Automated tests for success, failure, replay, mismatch and outage paths.
+
+E. CUSTOMER PURCHASE ACCESS AND LEARNING READER
+[INCOMPLETE] Secure purchase/access email to customer.
+[INCOMPLETE] Secure email-link access and token exchange.
+[INCOMPLETE] Hashed, expiring, one-time/revocable access token handling.
+[INCOMPLETE] Customer library showing purchased products and versions.
+[INCOMPLETE] Protected e-book/tutorial reader.
+[INCOMPLETE] Enforce lifetime entitlement to exact purchased version.
+[INCOMPLETE] Later major versions remain separately purchasable.
+[INCOMPLETE] Protected lesson and media delivery authorization.
+[INCOMPLETE] Avoid ordinary direct downloads of protected content where technically
+             feasible; document browser screenshot limitations honestly.
+[INCOMPLETE] Resend/recover access links safely.
+[INCOMPLETE] Purchase history and customer access-support workflow.
+[INCOMPLETE] Tests proving unauthorized users cannot access protected content.
+
+F. CREATOR EARNINGS, LEDGER AND PAYOUTS
+[INCOMPLETE] Post 80% creator / 20% platform split for eligible creator sales.
+[INCOMPLETE] Post company-owned sales correctly without creator share.
+[INCOMPLETE] Immutable double-entry ledger posting on verified paid orders.
+[INCOMPLETE] Record earnings by order item, creator, product version and currency.
+[INCOMPLETE] Separate balances per currency.
+[INCOMPLETE] Pending, reserved and available earnings calculations.
+[INCOMPLETE] Weekly scheduled payout processing.
+[INCOMPLETE] Creator-initiated early withdrawal from eligible available balance.
+[INCOMPLETE] Payout destination onboarding and verification.
+[INCOMPLETE] Payout provider integration.
+[INCOMPLETE] Failed payout retry/recovery and traceable payout attempts.
+[INCOMPLETE] Creator payout history and statements.
+[INCOMPLETE] Admin payout queue, approval/operations and audit trail.
+[INCOMPLETE] Ledger balancing, idempotency and reconciliation tests.
+
+G. REVIEWS, TRUST AND LEGAL
+[INCOMPLETE] Verified-purchase reviews and ratings.
+[INCOMPLETE] Product/creator reporting and moderation workflow.
+[INCOMPLETE] Copyright infringement reporting and takedown process.
+[INCOMPLETE] Public terms and conditions.
+[INCOMPLETE] Privacy policy and data-consent workflows.
+[INCOMPLETE] Creator agreement and legal disclosures.
+[INCOMPLETE] Clear no-refund policy disclosure before checkout.
+[INCOMPLETE] Complaint and dispute-response workflow (not a refund workflow).
+[INCOMPLETE] Cookie/privacy controls where legally required.
+
+H. ADMINISTRATION, ANALYTICS AND SUPPORT
+[INCOMPLETE] Complete order and payment operations dashboard.
+[INCOMPLETE] Creator payout operations dashboard.
+[INCOMPLETE] Customer access-support tools.
+[INCOMPLETE] Complete immutable admin audit trail for sensitive actions.
+[INCOMPLETE] Real platform-wide operational analytics.
+[INCOMPLETE] Real creator-scoped sales/performance analytics.
+[INCOMPLETE] Customer support tickets and conversation lifecycle.
+[INCOMPLETE] Background-job monitoring, retries and alerting.
+[INCOMPLETE] User/account/access administration and security review.
+[INCOMPLETE] Admin settings and operational configuration screens.
+
+I. EMAIL, NOTIFICATIONS AND MARKETING
+[INCOMPLETE] Verified purchase notification to ybhowto@gmail.com.
+[INCOMPLETE] Customer purchase/access email delivery.
+[INCOMPLETE] Creator sale and earning notifications.
+[INCOMPLETE] Payout status notifications.
+[INCOMPLETE] Admin security and moderation alerts.
+[INCOMPLETE] In-app notification centre.
+[INCOMPLETE] Production email delivery verification and bounce/retry handling.
+[INCOMPLETE] Automated social publishing (only if retained as an agreed platform
+             requirement; do not block core commerce on optional marketing).
+
+J. INTERNATIONALIZATION
+[INCOMPLETE] Language selector and translated interface.
+[INCOMPLETE] Localized product content and language metadata UX.
+[INCOMPLETE] Live exchange-rate source, timestamps and conversion disclosure.
+[INCOMPLETE] Checkout currency validation against actual merchant/provider setup.
+[INCOMPLETE] Timezone-aware scheduling, payout timing and receipts.
+[INCOMPLETE] End-to-end international customer experience and locale tests.
+
+K. SECURITY, RELIABILITY AND LAUNCH READINESS
+[INCOMPLETE] API rate limiting and abuse protection across sensitive endpoints.
+[INCOMPLETE] Secure file upload validation, scanning and storage policies.
+[INCOMPLETE] Protected media storage and signed/authorized delivery.
+[INCOMPLETE] Privacy/data export and deletion request workflows.
+[INCOMPLETE] Full request validation and authorization review.
+[INCOMPLETE] Browser end-to-end tests for critical customer/creator/admin journeys.
+[INCOMPLETE] Mobile, tablet and desktop end-to-end testing.
+[INCOMPLETE] Production monitoring, alerting and error tracking.
+[INCOMPLETE] Automated database backup and restore verification.
+[INCOMPLETE] Production deployment and environment verification.
+[ACTION REQUIRED] Owner to create/configure required payment-provider live account
+                  and provide production credentials only when implementation and
+                  sandbox tests are ready.
+[ACTION REQUIRED] Owner to complete any required payout-provider onboarding and
+                  legal/business verification when the provider is selected.
+[ACTION REQUIRED] Owner to approve final legal text and privacy disclosures.
+[ACTION REQUIRED] Owner to configure a production domain only when ready; do not
+                  require a paid domain for ongoing development or testing.
+
+CURRENT IMPLEMENTATION NOTE
+- Checkout order creation is implemented on the working branch with database-authoritative published product/version pricing, pending order/payment records, an idempotency key, and creator/platform share snapshots. Mock-database automated tests and CI backend checks are passing. Keep the item IN PROGRESS until the migration is applied and the endpoint is verified against the configured PostgreSQL database; payment initiation and fulfilment are still outstanding.
+
+WORK ORDER
+1. Checkout, payment verification and atomic fulfilment.
+2. Customer email access, customer library and protected reader.
+3. Creator/platform ledger and earnings balances.
+4. Payout onboarding, weekly payouts and early withdrawals.
+5. Product/creator workflows and media delivery.
+6. Admin operations, analytics, support and notifications.
+7. Reviews, trust, legal and internationalization.
+8. Security hardening, end-to-end testing and launch readiness.
+
+COMPLETION RULE
+Update this file after every focused implementation and verification. Mark only
+the specific verified items COMPLETE. If a test fails, leave the item INCOMPLETE
+and fix it before moving on. If a user action is required, mark ACTION REQUIRED,
+tell the owner exactly what to do, and resume once completed. Never report
+"zero incomplete" until every applicable item in this register is COMPLETE
+and all required production actions and end-to-end checks are verified.
