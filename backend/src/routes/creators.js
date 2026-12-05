@@ -3,6 +3,26 @@ const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
 
 const router = express.Router();
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+router.get('/agreement', authenticate, async (req, res) => {
+  const language = typeof req.query.language === 'string' && /^[a-z]{2,12}(?:-[a-z0-9]{2,8})?$/i.test(req.query.language) ? req.query.language.toLowerCase() : 'en';
+  try {
+    const result = await pool.query(
+      `SELECT id, version, language_code, title, content, published_at
+       FROM legal_documents WHERE document_type = 'creator_agreement' AND status = 'published'
+         AND language_code IN ($1, 'en')
+       ORDER BY CASE WHEN language_code = $1 THEN 0 ELSE 1 END, published_at DESC
+       LIMIT 1`,
+      [language]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: 'No current creator agreement is available. Please contact platform support.' });
+    return res.json({ success: true, agreement: result.rows[0] });
+  } catch (error) {
+    console.error('Creator agreement could not be loaded:', error.message);
+    return res.status(503).json({ success: false, message: 'The creator agreement is temporarily unavailable.' });
+  }
+});
 
 router.post('/onboarding', authenticate, async (req, res) => {
   const publicName = typeof req.body.publicName === 'string' ? req.body.publicName.trim() : '';
@@ -10,7 +30,9 @@ router.post('/onboarding', authenticate, async (req, res) => {
   const preferredLanguage = typeof req.body.preferredLanguage === 'string' ? req.body.preferredLanguage.trim() : 'en';
   const timezone = typeof req.body.timezone === 'string' ? req.body.timezone.trim() : null;
   const biography = typeof req.body.biography === 'string' ? req.body.biography.trim() : null;
+  const agreementId = typeof req.body.agreementId === 'string' ? req.body.agreementId : '';
 
+  if (!UUID_PATTERN.test(agreementId)) return res.status(400).json({ success: false, message: 'Read and accept the current creator agreement before applying.' });
   if (publicName.length < 2 || publicName.length > 160) {
     return res.status(400).json({ success: false, message: 'Creator name must be between 2 and 160 characters.' });
   }
@@ -24,6 +46,16 @@ router.post('/onboarding', authenticate, async (req, res) => {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    const agreement = await client.query(
+      `SELECT id FROM legal_documents
+       WHERE id = $1 AND document_type = 'creator_agreement' AND status = 'published'
+         AND language_code IN ($2, 'en') FOR SHARE`,
+      [agreementId, preferredLanguage.toLowerCase()]
+    );
+    if (!agreement.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'The creator agreement has changed. Reload and accept the current version.' });
+    }
     const existing = await client.query('SELECT id FROM creator_profiles WHERE user_id = $1 FOR UPDATE', [req.user.id]);
     if (existing.rowCount) {
       await client.query('ROLLBACK');
@@ -35,6 +67,13 @@ router.post('/onboarding', authenticate, async (req, res) => {
        VALUES ($1, $2, $3, $4, $5, $6, 'pending')
        RETURNING id, public_name, status, country_code, preferred_language, timezone, created_at`,
       [req.user.id, publicName, countryCode, preferredLanguage, timezone, biography]
+    );
+
+    await client.query(
+      `INSERT INTO legal_document_acceptances
+       (legal_document_id, user_id, acceptance_context, ip_address, user_agent)
+       VALUES ($1, $2, 'creator_registration', $3, $4)`,
+      [agreementId, req.user.id, req.ip || null, String(req.get('user-agent') || '').slice(0, 1000) || null]
     );
 
     await client.query(
