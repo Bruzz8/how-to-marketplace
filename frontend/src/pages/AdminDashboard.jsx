@@ -50,7 +50,7 @@ function FinancialAnalytics({ financial, payouts }) {
       <span className="workspace-finance-period">Lifetime totals · grouped by currency</span>
     </div>
     <p className="workspace-finance-intro">Amounts are shown in their original transaction currencies. Different currencies are never added together or converted using an assumed exchange rate.</p>
-    {currencies.length ? <div className="workspace-table-wrap">
+    {currencies.length ? <div className="workspace-table-wrap" role="region" aria-label="Financial overview table" tabIndex="0">
       <table className="workspace-finance-table">
         <thead><tr><th scope="col">Currency</th><th scope="col">Orders paid</th><th scope="col">Sales subtotal</th><th scope="col">Customer paid</th><th scope="col">Gross creator share</th><th scope="col">Gross platform share</th><th scope="col">Processing fees</th><th scope="col">Refunded</th></tr></thead>
         <tbody>{currencies.map(currency => {
