@@ -12,9 +12,7 @@ export const authClient = authConfigured
 export async function getAccessToken() {
   if (!authClient) return null;
 
-  // Use Neon Auth's supported token() API. getJWTToken() is not a
-  // public method on the managed browser client and can fail before
-  // the request ever reaches our backend.
+  // Use Neon Auth's supported token() API. Never expose the token in diagnostics.
   const result = await authClient.token();
 
   if (result?.error) {
@@ -22,5 +20,11 @@ export async function getAccessToken() {
   }
 
   const token = result?.data?.token;
-  return typeof token === 'string' && token.length > 0 ? token : null;
+  if (typeof token === 'string' && token.length > 0) return token;
+
+  const responseKeys = Object.keys(result || {}).join(', ') || '(none)';
+  const dataKeys = Object.keys(result?.data || {}).join(', ') || '(none)';
+  const error = new Error('Neon Auth did not return an access token for this signed-in session.');
+  error.authTokenDiagnostics = `token() response keys: ${responseKeys}; data keys: ${dataKeys}`;
+  throw error;
 }
