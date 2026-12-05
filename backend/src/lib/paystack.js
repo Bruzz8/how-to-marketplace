@@ -34,7 +34,7 @@ function validateTransactionInput(input) {
       throw new TypeError('Checkout callback URLs must use HTTPS.');
     }
   }
-  return { ...input, currency };
+  return { ...input, email, currency };
 }
 
 async function requestPaystack(path, options = {}) {
