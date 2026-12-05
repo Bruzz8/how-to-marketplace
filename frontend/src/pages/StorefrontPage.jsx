@@ -1,12 +1,13 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
-import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag } from 'lucide-react';
+import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const pageStyle = { maxWidth: 1180, margin: '0 auto', padding: '36px 22px 80px' };
 const panelStyle = { background: '#fff', border: '1px solid #e6ebf2', borderRadius: 18, padding: 22, boxShadow: '0 8px 28px rgba(16,36,62,.05)' };
-const buttonStyle = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, padding: '12px 17px', borderRadius: 10, background: '#246bfd', color: '#fff', textDecoration: 'none', border: 0, fontWeight: 700, cursor: 'pointer' };
+const buttonStyle = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, padding: '11px 15px', borderRadius: 10, background: '#246bfd', color: '#fff', textDecoration: 'none', border: 0, fontWeight: 700, cursor: 'pointer' };
 const mutedStyle = { color: '#65748b', lineHeight: 1.65 };
+const controlStyle = { width: '100%', minWidth: 0, padding: '11px 12px', borderRadius: 10, border: '1px solid #dce3ed', background: '#fff', color: '#10243e', font: 'inherit' };
 const money = product => product.is_free ? 'Free' : new Intl.NumberFormat(undefined, { style: 'currency', currency: product.currency_code || 'USD' }).format(Number(product.price_minor || 0) / 100);
 
 async function publicRequest(path) {
@@ -23,45 +24,88 @@ function StoreHeader() {
 function CataloguePage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [facets, setFacets] = useState({ languages: [], currencies: [] });
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
+  const [language, setLanguage] = useState('');
+  const [ownerType, setOwnerType] = useState('');
+  const [priceType, setPriceType] = useState('');
+  const [currency, setCurrency] = useState('');
+  const [sort, setSort] = useState('recommended');
   const [page, setPage] = useState(1);
+  const [refresh, setRefresh] = useState(0);
   const [pagination, setPagination] = useState({ pages: 1, total: 0 });
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
-    publicRequest('/categories').then(data => { if (active) setCategories(data.categories || []); }).catch(() => {});
+    Promise.all([publicRequest('/categories'), publicRequest('/filters')])
+      .then(([categoryData, filterData]) => {
+        if (!active) return;
+        setCategories(categoryData.categories || []);
+        setFacets(filterData.filters || { languages: [], currencies: [] });
+      })
+      .catch(() => {});
     return () => { active = false; };
   }, []);
 
   useEffect(() => {
     let active = true;
-    setStatus('loading'); setError('');
-    const params = new URLSearchParams({ page: String(page), limit: '12' });
+    setStatus('loading');
+    setError('');
+    const params = new URLSearchParams({ page: String(page), limit: '12', sort });
     if (search.trim()) params.set('search', search.trim());
     if (category) params.set('category', category);
+    if (language) params.set('language', language);
+    if (ownerType) params.set('owner_type', ownerType);
+    if (priceType) params.set('price_type', priceType);
+    if (currency) params.set('currency', currency);
     publicRequest(`/?${params.toString()}`)
-      .then(data => { if (active) { setProducts(data.products || []); setPagination(data.pagination || { pages: 1, total: 0 }); setStatus('ready'); } })
+      .then(data => {
+        if (!active) return;
+        setProducts(data.products || []);
+        setPagination(data.pagination || { pages: 1, total: 0 });
+        setStatus('ready');
+      })
       .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
     return () => { active = false; };
-  }, [page, search, category]);
+  }, [page, search, category, language, ownerType, priceType, currency, sort, refresh]);
+
+  const activeFilterCount = [category, language, ownerType, priceType, currency].filter(Boolean).length;
+  const clearFilters = () => {
+    setCategory('');
+    setLanguage('');
+    setOwnerType('');
+    setPriceType('');
+    setCurrency('');
+    setSort('recommended');
+    setPage(1);
+  };
 
   return <><StoreHeader/><main style={pageStyle}>
     <div style={{ marginBottom: 28 }}><div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.4, fontSize: 12 }}>THE HOW TO? LIBRARY</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '10px 0' }}>Find knowledge that moves you.</h1><p style={mutedStyle}>Explore practical tutorials and guides from HOW TO? and approved independent creators.</p></div>
-    <section aria-label="Search learning products" style={{ ...panelStyle, display: 'grid', gridTemplateColumns: 'minmax(0,2fr) minmax(180px,1fr)', gap: 12, marginBottom: 26 }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px' }}><Search size={18}/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>Search products</span><input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search tutorials and guides" style={{ width: '100%', border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
-      <label style={{ display: 'grid', gap: 5, color: '#65748b', fontSize: 13 }}>Category<select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} style={{ padding: 12, borderRadius: 10, border: '1px solid #dce3ed', background: '#fff', color: '#10243e' }}><option value="">All categories</option>{categories.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label>
+    <section aria-label="Search and filter learning products" style={{ ...panelStyle, marginBottom: 26 }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px', marginBottom: 16 }}><Search size={18} aria-hidden="true"/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>Search products</span><input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search tutorials and guides" style={{ width: '100%', minWidth: 0, border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#10243e', fontWeight: 800 }}><SlidersHorizontal size={17}/> Refine your results</div><button type="button" onClick={clearFilters} disabled={!activeFilterCount && sort === 'recommended'} style={{ border: 0, background: 'transparent', color: '#2458ae', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}><X size={15}/> Clear filters</button></div>
+      <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))', gap: 12 }}>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Category<select aria-label="Filter by category" value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} style={controlStyle}><option value="">All categories</option>{categories.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Language<select aria-label="Filter by language" value={language} onChange={e => { setLanguage(e.target.value); setPage(1); }} style={controlStyle}><option value="">All languages</option>{facets.languages.map(code => <option key={code} value={code}>{code.toUpperCase()}</option>)}</select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Publisher<select aria-label="Filter by publisher" value={ownerType} onChange={e => { setOwnerType(e.target.value); setPage(1); }} style={controlStyle}><option value="">All publishers</option><option value="company">HOW TO? originals</option><option value="creator">Independent creators</option></select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Price<select aria-label="Filter by price" value={priceType} onChange={e => { setPriceType(e.target.value); setPage(1); }} style={controlStyle}><option value="">All prices</option><option value="free">Free</option><option value="paid">Paid</option></select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Currency<select aria-label="Filter by currency" value={currency} onChange={e => { setCurrency(e.target.value); setPage(1); }} style={controlStyle}><option value="">All currencies</option>{facets.currencies.map(code => <option key={code} value={code}>{code}</option>)}</select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Sort by<select aria-label="Sort catalogue" value={sort} onChange={e => { setSort(e.target.value); setPage(1); }} style={controlStyle}><option value="recommended">Recommended · paid purchases</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title_asc">Title · A to Z</option><option value="price_low" disabled={!currency}>Price · low to high</option><option value="price_high" disabled={!currency}>Price · high to low</option></select></label>
+      </div>
+      {(sort === 'price_low' || sort === 'price_high') && <p role="status" style={{ ...mutedStyle, fontSize: 12, marginBottom: 0 }}>Prices are compared only within {currency}; products in different currencies are never mixed in a price ranking.</p>}
     </section>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}><h2 style={{ color: '#10243e', margin: 0 }}>Explore learning</h2><span style={mutedStyle}>{pagination.total} published product(s)</span></div>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}><div><h2 style={{ color: '#10243e', margin: 0 }}>Explore learning</h2><span style={{ ...mutedStyle, fontSize: 13 }}>{pagination.total} published product(s) · {sort === 'recommended' ? 'ranked by paid purchases' : 'sorted by your selection'}</span></div></div>
     {status === 'loading' && <p role="status" style={mutedStyle}>Loading the catalogue…</p>}
-    {status === 'error' && <div role="alert" style={{ ...panelStyle, color: '#9b2525' }}>{error} <button style={{ ...buttonStyle, marginLeft: 12 }} onClick={() => window.location.reload()}>Try again</button></div>}
-    {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>No published products yet</h3><p style={mutedStyle}>New tutorials and guides will appear here when they are published.</p></div>}
+    {status === 'error' && <div role="alert" style={{ ...panelStyle, color: '#9b2525' }}>{error} <button style={{ ...buttonStyle, marginLeft: 12 }} onClick={() => setRefresh(value => value + 1)}>Try again</button></div>}
+    {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>No matching products found</h3><p style={mutedStyle}>Try changing or clearing one or more filters. New tutorials and guides will appear here when they are published.</p><button type="button" onClick={clearFilters} style={buttonStyle}>Clear filters</button></div>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 18 }}>
       {products.map(product => <article key={product.id} style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {product.cover_image_url && <img src={product.cover_image_url} alt={`Cover for ${product.title}`} loading="lazy" decoding="async" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12 }}/>}
-        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>{(product.categories || []).map(item => <span key={item.id} style={{ background: '#eef4ff', color: '#2458ae', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{item.name}</span>)}</div>
+        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>{(product.categories || []).map(item => <span key={item.id} style={{ background: '#eef4ff', color: '#2458ae', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{item.name}</span>)}{Number(product.paid_sales) > 0 && <span style={{ background: '#eaf7ef', color: '#17663a', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>Purchased by learners</span>}</div>
         <h3 style={{ color: '#10243e', fontSize: 20, margin: 0 }}>{product.title}</h3>
         <p style={{ ...mutedStyle, margin: 0, flex: 1 }}>{product.short_description || product.description || 'A practical learning resource.'}</p>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><strong style={{ color: '#10243e', fontSize: 18 }}>{money(product)}</strong><span style={{ color: '#65748b', fontSize: 12 }}>{product.owner_type === 'company' ? 'HOW TO? original' : 'Creator resource'}</span></div>
@@ -89,7 +133,7 @@ function ProductDetailPage() {
     {status === 'loading' && <p role="status">Loading product…</p>}
     {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
     {status === 'ready' && data && <><section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}>{data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}<div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'A HOW TO? ORIGINAL' : 'INDEPENDENT CREATOR'}</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1><p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p><div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginTop: 26 }}><strong style={{ fontSize: 26, color: '#10243e' }}>{money(data.product)}</strong><span style={mutedStyle}>Version {data.product.version_label} · Lifetime access to this purchased version</span><button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Secure checkout is being implemented next"><ShoppingBag size={17}/> Purchase — coming next</button></div><p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p></section>
-      <section style={{ ...panelStyle, marginTop: 20 }}><h2 style={{ color: '#10243e' }}>What you’ll learn</h2><p style={mutedStyle}>This resource contains {data.lessons.length} structured lesson(s).</p><ol style={{ paddingLeft: 22, lineHeight: 2 }}>{data.lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}</li>)}</ol><p style={mutedStyle}>Lesson content is available after purchase and entitlement verification.</p></section></>}
+      <section style={{ ...panelStyle, marginTop: 20 }}><h2 style={{ color: '#10243e' }}>What you’ll learn</h2><p style={mutedStyle}>This resource contains {(data.lessons || []).length} structured lesson(s).</p><ol style={{ paddingLeft: 22, lineHeight: 2 }}>{(data.lessons || []).map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}</li>)}</ol><p style={mutedStyle}>Lesson content is available after purchase and entitlement verification.</p></section></>}
   </main></>;
 }
 
