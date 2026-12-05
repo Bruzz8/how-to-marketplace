@@ -7,6 +7,20 @@ const { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia } 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+function publicationRequirements(product, categoryCount, lessonCount) {
+  const missing = [];
+  if (product?.moderation_status !== 'approved') missing.push('approved company product status');
+  if (typeof product?.title !== 'string' || product.title.trim().length < 4 ||
+      typeof product?.short_description !== 'string' || !product.short_description.trim() ||
+      typeof product?.description !== 'string' || product.description.trim().length < 40) {
+    missing.push('complete product title and descriptions');
+  }
+  if (!product?.cover_image_key) missing.push('product cover image');
+  if (Number(categoryCount) < 1) missing.push('at least one active category');
+  if (Number(lessonCount) < 1) missing.push('at least one lesson in this version');
+  return missing;
+}
+
 function slugify(value) {
   return value.toLowerCase().normalize('NFKD').replace(/[\u0300-\u036f]/g, '')
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 180) || 'company-product';
@@ -95,12 +109,7 @@ router.post('/:productId/versions/:versionId/publish', async (req, res) => {
     const lessonCount = await client.query('SELECT COUNT(*)::int AS count FROM lessons WHERE product_version_id = $1', [versionId]);
     const categoryCount = await client.query('SELECT COUNT(*)::int AS count FROM product_categories pc JOIN categories c ON c.id = pc.category_id WHERE pc.product_id = $1 AND c.is_active = TRUE', [productId]);
     const p = product.rows[0];
-    const missing = [];
-    if (p.moderation_status !== 'approved') missing.push('approved company product status');
-    if (p.title.trim().length < 4 || !p.short_description || !p.description || p.description.trim().length < 40) missing.push('complete product title and descriptions');
-    if (!p.cover_image_key) missing.push('product cover image');
-    if (!categoryCount.rows[0].count) missing.push('at least one active category');
-    if (!lessonCount.rows[0].count) missing.push('at least one lesson in this version');
+    const missing = publicationRequirements(p, categoryCount.rows[0].count, lessonCount.rows[0].count);
     if (missing.length) {
       await client.query('ROLLBACK');
       return res.status(422).json({ success: false, message: 'Complete the publishing requirements before publishing.', missing });
@@ -871,5 +880,7 @@ router.delete('/:productId/lessons/:lessonId/media/:mediaId', async (req, res) =
     return res.status(502).json({ success: false, message: 'The learning file could not be removed safely.' });
   }
 });
+
+router.publicationRequirements = publicationRequirements;
 
 module.exports = router;
