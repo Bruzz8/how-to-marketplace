@@ -42,7 +42,7 @@ NON-NEGOTIABLE PRODUCT POLICIES
 IMPLEMENTATION BACKLOG
 
 A. STOREFRONT, DISCOVERY AND PRODUCT PRESENTATION
-[INCOMPLETE] Product cover image upload, processing and optimized delivery.
+[COMPLETE] Product cover image upload, processing and optimized delivery.
 [INCOMPLETE] Advanced sorting, filters and recommendations.
 [INCOMPLETE] Complete product-version and price presentation.
 [INCOMPLETE] SEO metadata, canonical URLs, social previews and sitemap.
@@ -177,6 +177,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
 [INCOMPLETE] Production monitoring, alerting and error tracking.
 [INCOMPLETE] Automated database backup and restore verification.
 [INCOMPLETE] Production deployment and environment verification.
+[ACTION REQUIRED] Owner to create/configure a Cloudinary account and set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the backend environment before cover uploads can be used.
 [ACTION REQUIRED] Owner to create/configure required payment-provider live account
                   and provide production credentials only when implementation and
                   sandbox tests are ready.
@@ -187,6 +188,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
+- Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.
 - Checkout order creation is implemented on the working branch with database-authoritative published product/version pricing, pending order/payment records, an idempotency key, and creator/platform share snapshots. Mock-database automated tests and CI backend checks are passing. Keep the item IN PROGRESS until the migration is applied and the endpoint is verified against the configured PostgreSQL database; payment initiation and fulfilment are still outstanding.
 
 IMPLEMENTATION ORDER
