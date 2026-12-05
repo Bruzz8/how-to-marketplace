@@ -52,14 +52,20 @@ async function processPaystackWebhookEvents(database = pool, options = {}) {
   const claimed = await database.query(
     `WITH next_events AS (
        SELECT id FROM payment_webhook_events
-       WHERE provider = 'paystack' AND processing_status IN ('received', 'failed')
+       WHERE provider = 'paystack'
          AND processing_attempts < 5
+         AND (
+           processing_status IN ('received', 'failed')
+           OR (processing_status = 'processing'
+               AND processing_started_at < NOW() - INTERVAL '10 minutes')
+         )
        ORDER BY received_at, id
        FOR UPDATE SKIP LOCKED
        LIMIT $1
      )
      UPDATE payment_webhook_events e
      SET processing_status = 'processing',
+         processing_started_at = NOW(),
          processing_attempts = e.processing_attempts + 1,
          last_error = NULL
      FROM next_events n
@@ -73,7 +79,7 @@ async function processPaystackWebhookEvents(database = pool, options = {}) {
     const data = event.payload?.data || {};
     if (!['charge.success', 'charge.failed'].includes(event.event_type)) {
       await database.query(
-        `UPDATE payment_webhook_events SET processing_status = 'ignored', processed_at = NOW(),
+        `UPDATE payment_webhook_events SET processing_status = 'ignored', processing_started_at = NULL, processed_at = NOW(),
            payload = payload || '{"verification":{"status":"ignored"}}'::jsonb
          WHERE id = $1 AND processing_status = 'processing'`,
         [event.id]
@@ -117,7 +123,7 @@ async function processPaystackWebhookEvents(database = pool, options = {}) {
 
       await database.query(
         `UPDATE payment_webhook_events
-         SET processing_status = 'processed', processed_at = NOW(),
+         SET processing_status = 'processed', processing_started_at = NULL, processed_at = NOW(),
              payload = payload || jsonb_build_object('verification', jsonb_build_object(
                'status', $2::text, 'verified_at', NOW()
              ))
@@ -127,7 +133,7 @@ async function processPaystackWebhookEvents(database = pool, options = {}) {
       result.verified += 1;
     } catch (error) {
       await database.query(
-        `UPDATE payment_webhook_events SET processing_status = 'failed', last_error = $2
+        `UPDATE payment_webhook_events SET processing_status = 'failed', processing_started_at = NULL, last_error = $2
          WHERE id = $1 AND processing_status = 'processing'`,
         [event.id, String(error.message || 'Provider verification failed').slice(0, 1000)]
       );
