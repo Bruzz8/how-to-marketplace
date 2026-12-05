@@ -2,7 +2,7 @@ const { after, before, test } = require('node:test');
 const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { app } = require('../src/server');
-const catalogueRoutes = require('../src/routes/catalogue');
+const catalogueRoutes = require('../src/routes/catalogue');\nconst { productShareHtml } = catalogueRoutes;
 
 let server;
 let baseUrl;
@@ -225,4 +225,26 @@ test('catalogue rejects invalid publisher and price filter values', () => {
     catalogueRoutes.buildCatalogueFilters({ price_type: 'discounted' }).error,
     /free or paid/i
   );
+});
+
+test('product social preview HTML safely escapes metadata and provides canonical Open Graph tags', () => {
+  const previous = process.env.FRONTEND_URL;
+  process.env.FRONTEND_URL = 'https://howto.example';
+  try {
+    const html = productShareHtml({
+      title: 'Learn <script>alert(1)</script>',
+      slug: 'learn-basics',
+      short_description: 'A useful guide & practical tutorial.',
+      cover_image_key: 'products/cover',
+    });
+    assert.match(html, /<title>Learn &lt;script&gt;alert\(1\)&lt;\/script&gt; \| HOW TO\?<\/title>/);
+    assert.match(html, /property="og:title"/);
+    assert.match(html, /property="og:description"/);
+    assert.match(html, /property="og:image"/);
+    assert.match(html, /rel="canonical" href="https:\/\/howto\.example\/products\/learn-basics"/);
+    assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
+  } finally {
+    if (previous === undefined) delete process.env.FRONTEND_URL;
+    else process.env.FRONTEND_URL = previous;
+  }
 });
