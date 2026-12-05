@@ -14,7 +14,8 @@ function getSecretKey(explicitKey) {
 
 function validateTransactionInput(input) {
   if (!input || typeof input !== 'object') throw new TypeError('Transaction details are required.');
-  if (typeof input.email !== 'string' || input.email.length > 254 || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(input.email)) {
+  const email = typeof input.email === 'string' ? input.email.trim().toLowerCase() : '';
+  if (email.length > 254 || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(email)) {
     throw new TypeError('A valid customer email is required.');
   }
   if (!Number.isSafeInteger(input.amount) || input.amount < 1) {
@@ -63,7 +64,7 @@ async function requestPaystack(path, options = {}) {
 async function initializeTransaction(input, options = {}) {
   const transaction = validateTransactionInput(input);
   const body = {
-    email: transaction.email.trim().toLowerCase(),
+    email: transaction.email,
     amount: String(transaction.amount),
     currency: transaction.currency,
     reference: transaction.reference,
@@ -112,7 +113,7 @@ function verifyWebhookSignature(rawBody, headers, options = {}) {
     const timestamp = timestampPart?.slice(2);
     const timestampNumber = Number(timestamp);
     const nowSeconds = Math.floor((options.now ?? Date.now()) / 1000);
-    if (!/^\d{10}$/.test(timestamp || '') || !Number.isSafeInteger(timestampNumber) || Math.abs(nowSeconds - timestampNumber) > 300) {
+    if (!/^\\d{10}$/.test(timestamp || '') || !Number.isSafeInteger(timestampNumber) || Math.abs(nowSeconds - timestampNumber) > 300) {
       return false;
     }
     const expected = crypto.createHmac('sha512', secret).update(timestamp).update('.').update(rawBody).digest('hex');
