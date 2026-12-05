@@ -149,3 +149,31 @@ test('email preflight rejects known disposable email providers', async () => {
   assert.equal(body.success, false);
   assert.match(body.message, /disposable/i);
 });
+
+
+test('public catalogue rejects unsupported sorting without querying the database', async () => {
+  const response = await fetch(`${baseUrl}/api/catalogue?sort=untrusted_sql`);
+  const body = await response.json();
+
+  assert.equal(response.status, 400);
+  assert.equal(body.success, false);
+  assert.match(body.message, /sort order/i);
+});
+
+test('public catalogue requires a currency for price sorting', async () => {
+  const response = await fetch(`${baseUrl}/api/catalogue?sort=price_low`);
+  const body = await response.json();
+
+  assert.equal(response.status, 400);
+  assert.equal(body.success, false);
+  assert.match(body.message, /currency/i);
+});
+
+test('public catalogue rejects array-valued filter parameters safely', async () => {
+  const response = await fetch(`${baseUrl}/api/catalogue?currency=USD&currency=KES`);
+  const body = await response.json();
+
+  assert.equal(response.status, 400);
+  assert.equal(body.success, false);
+  assert.match(body.message, /single text value/i);
+});
