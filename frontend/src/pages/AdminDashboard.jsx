@@ -15,6 +15,8 @@ const money = formatMinorAmount;
 function CompanyProductEditor({ productId, categories, onSaved }) {
   const [product, setProduct] = useState(null);
   const [lessons, setLessons] = useState([]);
+  const [lessonMedia, setLessonMedia] = useState({});
+  const [mediaBusy, setMediaBusy] = useState('');
   const [canEdit, setCanEdit] = useState(false);
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
@@ -45,6 +47,13 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
         setCategoryId(item.category_id || '');
         setLessons(result.lessons || []);
         setCanEdit(Boolean(result.canEdit));
+        const mediaEntries = await Promise.all((result.lessons || []).map(async lesson => {
+          try {
+            const response = await apiRequest('/api/admin/company-products/' + productId + '/lessons/' + lesson.id + '/media');
+            return [lesson.id, response.media || []];
+          } catch { return [lesson.id, []]; }
+        }));
+        if (active) setLessonMedia(Object.fromEntries(mediaEntries));
       })
       .catch(err => { if (active) setError(err.message || 'Company product details could not be loaded.'); })
       .finally(() => { if (active) setLoading(false); });
@@ -69,6 +78,36 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function uploadLessonFile(lesson, file) {
+    if (!file) return;
+    setError('');
+    setNotice('');
+    setMediaBusy(lesson.id);
+    try {
+      const result = await apiRequest('/api/admin/company-products/' + productId + '/lessons/' + lesson.id + '/media', {
+        method: 'POST',
+        headers: { 'Content-Type': file.type, 'X-File-Name': encodeURIComponent(file.name) },
+        body: await file.arrayBuffer(),
+      });
+      setLessonMedia(current => ({ ...current, [lesson.id]: [...(current[lesson.id] || []), result.media] }));
+      setNotice('Learning file uploaded and stored privately.');
+    } catch (err) {
+      setError(err.message || 'The learning file could not be uploaded.');
+    } finally { setMediaBusy(''); }
+  }
+
+  async function removeLessonFile(lesson, media) {
+    if (!window.confirm('Remove this learning file from the draft?')) return;
+    setError('');
+    setMediaBusy(media.id);
+    try {
+      await apiRequest('/api/admin/company-products/' + productId + '/lessons/' + lesson.id + '/media/' + media.id, { method: 'DELETE' });
+      setLessonMedia(current => ({ ...current, [lesson.id]: (current[lesson.id] || []).filter(item => item.id !== media.id) }));
+      setNotice('Learning file removed.');
+    } catch (err) { setError(err.message || 'The learning file could not be removed.'); }
+    finally { setMediaBusy(''); }
   }
 
   function beginLessonEdit(lesson) {
@@ -140,6 +179,17 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
         <span className="lesson-number">{index + 1}</span>
         <div><strong>{lesson.title}</strong><p>{lesson.introduction || (lesson.content || '').slice(0, 180) || 'No introduction added.'}</p></div>
         {canEdit && <button type="button" className="button button-secondary" onClick={() => beginLessonEdit(lesson)}>Edit lesson</button>}
+        <div className="lesson-media-manager">
+          <strong>Learning files</strong>
+          {(lessonMedia[lesson.id] || []).map(media => <div className="workspace-data-row" key={media.id}>
+            <span>{media.original_filename || media.media_type}<small>{media.media_type} · {Math.ceil(Number(media.size_bytes || 0) / 1024)} KB</small></span>
+            {canEdit && <button type="button" className="button button-secondary" disabled={Boolean(mediaBusy)} onClick={() => removeLessonFile(lesson, media)}>Remove</button>}
+          </div>)}
+          {canEdit && <label className="lesson-media-upload">Add image, video or PDF
+            <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" disabled={Boolean(mediaBusy)} onChange={event => { const file = event.target.files?.[0]; if (file) uploadLessonFile(lesson, file); event.target.value = ''; }}/>
+          </label>}
+          {mediaBusy === lesson.id && <small role="status">Uploading learning file…</small>}
+        </div>
       </article>)}</div> : <p className="workspace-empty">No lessons have been added to this product yet.</p>}
     </section>
     <form className="tutorial-form" onSubmit={saveLesson} aria-labelledby="company-lesson-editor-heading">
