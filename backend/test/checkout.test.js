@@ -14,6 +14,9 @@ function createFakeDatabase(options = {}) {
     orderInsertCount: 0,
     paymentInsertCount: 0,
     queries: [],
+    initializationCount: 0,
+    savedAuthorizationUrl: null,
+    initializing: false,
   };
   const product = options.product === undefined ? {
     product_id: PRODUCT_ID,
@@ -36,6 +39,20 @@ function createFakeDatabase(options = {}) {
           if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
           if (sql.includes('FROM orders o') && sql.includes('checkout_idempotency_key')) {
             return { rowCount: state.existing ? 1 : 0, rows: state.existing ? [state.existing] : [] };
+          }
+          if (sql.includes('FROM orders o JOIN payments p')) {
+            return { rowCount: state.existing ? 1 : 0, rows: state.existing ? [{
+              ...state.existing, payment_id: '66666666-6666-4666-8666-666666666666',
+              payment_status: 'pending', authorization_url: state.savedAuthorizationUrl,
+              initialized_at: state.savedAuthorizationUrl ? new Date().toISOString() : null,
+              initialization_started_at: state.initializing ? new Date().toISOString() : null,
+              initialization_attempts: state.initializationCount,
+            }] : [] };
+          }
+          if (sql.includes('UPDATE payments') && sql.includes('initialization_started_at = NOW()')) {
+            state.initializing = true;
+            state.initializationCount += 1;
+            return { rowCount: 1, rows: [{ id: 'payment-id' }] };
           }
           if (sql.includes('FROM products p') && sql.includes('FOR SHARE OF p, pv')) {
             return { rowCount: product ? 1 : 0, rows: product ? [product] : [] };
@@ -67,6 +84,7 @@ function createFakeDatabase(options = {}) {
               ...state.createdOrder,
               customer_email: state.email,
               provider_reference: values[1],
+              payment_id: '66666666-6666-4666-8666-666666666666',
               product_id: PRODUCT_ID,
               product_version_id: VERSION_ID,
             };
@@ -77,13 +95,26 @@ function createFakeDatabase(options = {}) {
         release() {},
       };
     },
+    async query(sql, values = []) {
+      state.queries.push({ sql, values });
+      if (sql.includes('SET authorization_url = $2')) {
+        state.savedAuthorizationUrl = values[1];
+        state.initializing = false;
+        return { rowCount: 1, rows: [{ id: 'payment-id' }] };
+      }
+      if (sql.includes('SET initialization_started_at = NULL')) {
+        state.initializing = false;
+        return { rowCount: 1, rows: [] };
+      }
+      throw new Error(`Unexpected root SQL in checkout test: ${sql}`);
+    },
   };
 }
 
-async function withCheckout(database, callback) {
+async function withCheckout(database, callback, options = {}) {
   const app = express();
   app.use(express.json());
-  app.use('/api/checkout', createCheckoutRouter(database));
+  app.use('/api/checkout', createCheckoutRouter(database, options));
   const server = createServer(app);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
@@ -190,6 +221,53 @@ test('checkout does not send free products through paid checkout', async () => {
     assert.match((await response.json()).message, /free/i);
   });
   assert.equal(database.state.orderInsertCount, 0);
+});
+
+test('Paystack initialization persists and reuses one authorization URL for the same order', async () => {
+  const database = createFakeDatabase();
+  const previous = {
+    enabled: process.env.PAYMENTS_ENABLED, fee: process.env.PAYMENT_FEE_POLICY_CONFIRMED,
+    secret: process.env.PAYSTACK_SECRET_KEY, callback: process.env.PAYSTACK_CALLBACK_URL,
+    currencies: process.env.PAYSTACK_SUPPORTED_CURRENCIES,
+  };
+  process.env.PAYMENTS_ENABLED = 'true';
+  process.env.PAYMENT_FEE_POLICY_CONFIRMED = 'true';
+  process.env.PAYSTACK_SECRET_KEY = 'sk_test_checkout_example';
+  process.env.PAYSTACK_CALLBACK_URL = 'https://example.test/payment/callback';
+  process.env.PAYSTACK_SUPPORTED_CURRENCIES = 'KES';
+  let providerCalls = 0;
+  try {
+    await withCheckout(database, async baseUrl => {
+      const created = await checkoutRequest(baseUrl);
+      const order = (await created.json()).order;
+      const initialize = () => fetch(`${baseUrl}/api/checkout/orders/${order.reference}/paystack/initialize`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'learner@example.com' }),
+      });
+      const firstResponse = await initialize();
+      const first = await firstResponse.json();
+      assert.equal(firstResponse.status, 200);
+      assert.equal(first.authorizationUrl, 'https://pay.example.test/authorize');
+      const secondResponse = await initialize();
+      const second = await secondResponse.json();
+      assert.equal(secondResponse.status, 200);
+      assert.equal(second.reused, true);
+      assert.equal(second.authorizationUrl, first.authorizationUrl);
+      assert.equal(providerCalls, 1);
+    }, { initializeTransaction: async args => {
+      providerCalls += 1;
+      return { authorizationUrl: 'https://pay.example.test/authorize', reference: args.reference };
+    } });
+    assert.equal(database.state.initializationCount, 1);
+  } finally {
+    for (const [key, value] of Object.entries({
+      PAYMENTS_ENABLED: previous.enabled, PAYMENT_FEE_POLICY_CONFIRMED: previous.fee,
+      PAYSTACK_SECRET_KEY: previous.secret, PAYSTACK_CALLBACK_URL: previous.callback,
+      PAYSTACK_SUPPORTED_CURRENCIES: previous.currencies,
+    })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
 });
 
 test('Paystack initialization remains disabled until payment and fee policy are explicitly confirmed', async () => {
