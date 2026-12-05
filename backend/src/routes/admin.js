@@ -21,7 +21,8 @@ router.get('/creators/applications', requirePermission('creators.review'), async
     const result = await pool.query(
       `SELECT
          cp.id, cp.public_name, cp.country_code, cp.preferred_language,
-         cp.timezone, cp.biography, cp.status, cp.created_at,
+         cp.timezone, cp.biography, cp.status, cp.rejection_reason,
+         cp.suspension_reason, cp.suspended_at, cp.reinstated_at, cp.created_at,
          u.email, u.display_name
        FROM creator_profiles cp
        JOIN app_users u ON u.id = cp.user_id
