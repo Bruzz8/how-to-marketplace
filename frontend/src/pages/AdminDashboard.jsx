@@ -227,7 +227,7 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
     <form className="tutorial-form" onSubmit={saveProduct} aria-labelledby="company-edit-heading">
       <h3 id="company-edit-heading">Edit selected company product</h3>
       <label htmlFor="company-edit-title">Product title</label>
-      <input id="company-edit-title" value={title} onChange={event => setTitle(event.target.value)} minLength={4} maxLength={220} required disabled={!canEditLessons || busy}/>
+      <input id="company-edit-title" value={title} onChange={event => setTitle(event.target.value)} minLength={4} maxLength={220} required disabled={!canEdit || busy}/>
       <label htmlFor="company-edit-short">Short description</label>
       <input id="company-edit-short" value={shortDescription} onChange={event => setShortDescription(event.target.value)} maxLength={500} disabled={!canEdit || busy}/>
       <label htmlFor="company-edit-description">Full description</label>
@@ -295,11 +295,11 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
     <form className="tutorial-form" onSubmit={saveLesson} aria-labelledby="company-lesson-editor-heading">
       <h3 id="company-lesson-editor-heading">{editingLessonId ? 'Edit selected lesson' : 'Add a lesson'}</h3>
       <label htmlFor="company-lesson-title">Lesson title</label>
-      <input id="company-lesson-title" value={lessonTitle} onChange={event => setLessonTitle(event.target.value)} minLength={2} maxLength={220} required disabled={!canEdit || busy}/>
+      <input id="company-lesson-title" value={lessonTitle} onChange={event => setLessonTitle(event.target.value)} minLength={2} maxLength={220} required disabled={!canEditLessons || busy}/>
       <label htmlFor="company-lesson-introduction">Lesson introduction</label>
-      <textarea id="company-lesson-introduction" value={lessonIntroduction} onChange={event => setLessonIntroduction(event.target.value)} rows="2" maxLength={5000} disabled={!canEdit || busy}/>
+      <textarea id="company-lesson-introduction" value={lessonIntroduction} onChange={event => setLessonIntroduction(event.target.value)} rows="2" maxLength={5000} disabled={!canEditLessons || busy}/>
       <label htmlFor="company-lesson-content">Lesson content</label>
-      <textarea id="company-lesson-content" value={lessonContent} onChange={event => setLessonContent(event.target.value)} rows="8" maxLength={50000} disabled={!canEdit || busy} placeholder="Write the lesson content here."/>
+      <textarea id="company-lesson-content" value={lessonContent} onChange={event => setLessonContent(event.target.value)} rows="8" maxLength={50000} disabled={!canEditLessons || busy} placeholder="Write the lesson content here."/>
       <div className="tutorial-form-actions">
         <button className="button button-primary" type="submit" disabled={!canEdit || busy}>{busy ? 'Saving…' : editingLessonId ? 'Save lesson changes' : 'Add lesson'}</button>
         {editingLessonId && <button className="button button-secondary" type="button" onClick={resetLessonEditor}>Cancel edit</button>}
