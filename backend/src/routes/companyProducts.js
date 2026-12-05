@@ -141,13 +141,13 @@ router.post('/:productId/cover-image', async (req, res) => {
   if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
     return res.status(413).json({ success: false, message: 'Choose an image smaller than 5 MB.' });
   }
-  const validSignature = contentType === 'image/jpeg'
+  const validSignature = Buffer.isBuffer(buffer) && (contentType === 'image/jpeg'
     ? buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
     : contentType === 'image/png'
       ? buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
       : contentType === 'image/webp'
         ? buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
-        : false;
+        : false);
   if (!allowedTypes.has(contentType) || !validSignature) {
     return res.status(415).json({ success: false, message: 'Use a genuine JPEG, PNG or WebP image.' });
   }
