@@ -16,13 +16,14 @@ STATUS DEFINITIONS
 TEST QUEUE
 1. [NOT TESTED] Product cover image upload, processing and optimized delivery.
    Required checks:
-   - Valid supported image uploads succeed for an authorized product manager.
+   - Valid supported image uploads succeed for an authorized product manager and an approved creator uploading to their own draft.
    - Unsupported formats, oversized files, corrupt files and spoofed MIME types
      are rejected safely.
    - Image dimensions and processing limits are enforced.
    - Generated optimized variants are valid and served with appropriate metadata.
    - Failed processing does not leave broken product records or orphaned assets.
-   - Unauthorized users cannot upload, replace or delete product cover images.
+   - Unauthorized users cannot upload, replace or delete product cover images; creators cannot upload to another creator's or a company-owned product.
+   - Cover images appear on both catalogue cards and product detail pages.
    - Existing storefront and product-management pages render images responsively.
    Evidence/CI/manual notes: pending.
 
