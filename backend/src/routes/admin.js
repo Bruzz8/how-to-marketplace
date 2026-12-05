@@ -120,6 +120,59 @@ router.patch('/creators/applications/:creatorId/review', requirePermission('crea
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+router.patch('/creators/:creatorId/suspension', requirePermission('creators.suspend'), async (req, res) => {
+  const { creatorId } = req.params;
+  const decision = typeof req.body.decision === 'string' ? req.body.decision.trim() : '';
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+  if (!UUID_PATTERN.test(creatorId)) return res.status(400).json({ success: false, message: 'A valid creator profile is required.' });
+  if (!['suspend', 'reinstate'].includes(decision)) return res.status(400).json({ success: false, message: 'Choose suspend or reinstate.' });
+  if (decision === 'suspend' && (reason.length < 5 || reason.length > 2000)) {
+    return res.status(400).json({ success: false, message: 'Provide a suspension reason between 5 and 2,000 characters.' });
+  }
+  if (reason.length > 2000) return res.status(400).json({ success: false, message: 'The review note must not exceed 2,000 characters.' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id, status FROM creator_profiles WHERE id = $1 FOR UPDATE', [creatorId]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Creator profile not found.' });
+    }
+    const expectedStatus = decision === 'suspend' ? 'approved' : 'suspended';
+    if (current.rows[0].status !== expectedStatus) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: decision === 'suspend' ? 'Only an approved creator can be suspended.' : 'Only a suspended creator can be reinstated.' });
+    }
+    const updated = await client.query(
+      `UPDATE creator_profiles
+       SET status = $2,
+           suspension_reason = CASE WHEN $2 = 'suspended' THEN $3 ELSE NULL END,
+           suspended_at = CASE WHEN $2 = 'suspended' THEN NOW() ELSE suspended_at END,
+           reinstated_at = CASE WHEN $2 = 'approved' THEN NOW() ELSE reinstated_at END,
+           reviewed_by = $4, reviewed_at = NOW(), updated_at = NOW()
+       WHERE id = $1
+       RETURNING id, public_name, status, suspension_reason, suspended_at, reinstated_at`,
+      [creatorId, decision === 'suspend' ? 'suspended' : 'approved', decision === 'suspend' ? reason : null, req.user.id]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', $2, 'creator_profile', $3, $4, $5::jsonb)`,
+      [req.user.id, decision === 'suspend' ? 'creator.suspended' : 'creator.reinstated', creatorId,
+        decision === 'suspend' ? `Creator suspended: ${reason}` : 'Creator reinstated after suspension',
+        JSON.stringify({ decision, reason: reason || null })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, creator: updated.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Creator suspension action failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The creator access status could not be changed.' });
+  } finally { if (client) client.release(); }
+});
+
+
+
 router.get('/products/queue', requirePermission('products.moderate'), async (req, res) => {
   try {
     const result = await pool.query(
