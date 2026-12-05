@@ -470,7 +470,9 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
   const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
   const policy = MEDIA_TYPES.get(contentType);
   const buffer = req.body;
-  const filename = String(req.get('x-file-name') || 'learning-material').replace(/[\\r\\n\\0]/g, '').slice(0, 255);
+  let filename = String(req.get('x-file-name') || 'learning-material');
+  try { filename = decodeURIComponent(filename); } catch { filename = 'learning-material'; }
+  filename = filename.replace(/[\\r\\n\\0]/g, '').split(/[\\\\/]/).pop().slice(0, 255) || 'learning-material';
   if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(lessonId)) return res.status(400).json({ success: false, message: 'A valid product and lesson are required.' });
   if (!policy || !Buffer.isBuffer(buffer) || buffer.length < 1 || buffer.length > policy.max) {
     return res.status(413).json({ success: false, message: 'Unsupported file or file exceeds its allowed size.' });
