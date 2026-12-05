@@ -65,7 +65,7 @@ C. CREATOR MARKETPLACE
 [COMPLETE] Rich-media lesson authoring and editing.
 [COMPLETE] Complete creator product pricing, versioning and publishing.
 [COMPLETE] Rejection feedback and resubmission workflow.
-[INCOMPLETE] Complete creator analytics and sales reporting.
+[COMPLETE] Complete creator analytics and sales reporting.
 [INCOMPLETE] Creator profile management and public profile presentation.
 [INCOMPLETE] Creator suspension/reinstatement and associated access controls.
 
@@ -192,6 +192,7 @@ CURRENT IMPLEMENTATION NOTE
 - Product detail presentation now lists every published product version, allows customers to select a version, displays that version's own price and lesson outline, and clearly states exact-version lifetime access and separate later major-version purchases. Currency formatting uses ISO currency precision rather than assuming every currency has two decimal places. Automated currency-format tests have been added; verification is tracked separately.
 - SEO foundations now include dynamic page titles/descriptions/canonical URLs, Open Graph and Twitter metadata, crawler-readable product share-preview HTML, a live sitemap generated from approved/published products and published versions, and crawler rules. Configure VITE_SITE_URL and production FRONTEND_URL to the public canonical site origin.
 - Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.
+- Creator analytics now reports paid sales by currency, product-level units/gross/creator share, daily 30-day sales by currency, product status counts, payout history and ledger balances using actual order/ledger data; it does not combine currencies or fabricate traffic/conversion metrics.
 - Creator application rejection feedback is returned to the applicant and displayed in Creator Studio; rejected applications can be updated and resubmitted with fresh acceptance of the current creator agreement. Resubmission resets review state and is audited.
 - Creator product commerce controls now support per-version pricing in minor units, semantic version listing/creation/editing, publication validation, publish and unpublish controls, with the exact purchased version retained. Merchant-supported currency activation remains an owner/provider configuration requirement.
 - Creator lesson authoring now supports private authenticated image/video/PDF uploads, per-lesson media listing/removal, signature/type/size checks, creator ownership and draft-version enforcement, and audit events.
