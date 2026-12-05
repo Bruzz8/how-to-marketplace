@@ -2,7 +2,7 @@ name: HOW TO? quality checks
 
 on:
   push:
-    branches: [main]
+    branches: [main, feat/trusted-creators-and-company-catalogue]
   pull_request:
     branches: [main]
 
