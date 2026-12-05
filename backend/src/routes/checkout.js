@@ -6,7 +6,7 @@ const { initializeTransaction } = require('../lib/paystack');
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-function createCheckoutRouter(database = pool) {
+function createCheckoutRouter(database = pool, options = {}) {
   const router = express.Router();
 
   router.post('/orders', async (req, res) => {
@@ -202,24 +202,72 @@ function createCheckoutRouter(database = pool) {
       return res.status(503).json({ success: false, message: 'Online payment is not enabled yet. Orders are not charged until payment settings and fulfilment verification are complete.' });
     }
     if (!database) return res.status(503).json({ success: false, message: 'Checkout is temporarily unavailable.' });
+
+    let client;
+    let transactionOpen = false;
+    let order;
     try {
-      const result = await database.query(
+      client = await database.connect();
+      await client.query('BEGIN');
+      transactionOpen = true;
+      const result = await client.query(
         `SELECT o.id, o.order_reference, o.customer_email, o.currency_code, o.total_minor, o.status,
-                p.provider_reference, p.status AS payment_status
+                p.id AS payment_id, p.provider_reference, p.status AS payment_status,
+                p.authorization_url, p.initialized_at, p.initialization_started_at,
+                p.initialization_attempts
          FROM orders o JOIN payments p ON p.order_id = o.id
          WHERE o.order_reference = $1 AND LOWER(o.customer_email) = $2
-           AND p.provider = 'paystack' LIMIT 1`,
+           AND p.provider = 'paystack'
+         FOR UPDATE OF o, p`,
         [orderReference, email]
       );
-      if (!result.rowCount) return res.status(404).json({ success: false, message: 'Order not found for this email address.' });
-      const order = result.rows[0];
+      if (!result.rowCount) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(404).json({ success: false, message: 'Order not found for this email address.' });
+      }
+      order = result.rows[0];
       if (order.status !== 'pending' || order.payment_status !== 'pending') {
+        await client.query('COMMIT');
+        transactionOpen = false;
         return res.status(409).json({ success: false, message: 'This order is not awaiting payment.' });
       }
       if (!enabledCurrencies.has(order.currency_code)) {
+        await client.query('COMMIT');
+        transactionOpen = false;
         return res.status(422).json({ success: false, message: 'This currency has not been confirmed as enabled for your Paystack merchant account.' });
       }
-      const transaction = await initializeTransaction({
+      if (order.authorization_url && order.initialized_at) {
+        await client.query('COMMIT');
+        transactionOpen = false;
+        return res.json({ success: true, reused: true, authorizationUrl: order.authorization_url, reference: order.provider_reference });
+      }
+      if (order.initialization_started_at &&
+          Date.now() - new Date(order.initialization_started_at).getTime() < 10 * 60 * 1000) {
+        await client.query('COMMIT');
+        transactionOpen = false;
+        return res.status(202).json({ success: true, pending: true, message: 'Payment setup is already in progress. Please retry shortly.' });
+      }
+      if (Number(order.initialization_attempts || 0) >= 3) {
+        await client.query('COMMIT');
+        transactionOpen = false;
+        return res.status(503).json({ success: false, message: 'Payment setup needs review before another attempt. Your order has not been confirmed as paid.' });
+      }
+      const claim = await client.query(
+        `UPDATE payments
+         SET initialization_started_at = NOW(),
+             initialization_attempts = initialization_attempts + 1,
+             updated_at = NOW()
+         WHERE id = $1 AND status = 'pending'
+         RETURNING id`,
+        [order.payment_id]
+      );
+      if (!claim.rowCount) throw new Error('Payment setup could not be safely claimed.');
+      await client.query('COMMIT');
+      transactionOpen = false;
+
+      const initialize = options.initializeTransaction || initializeTransaction;
+      const transaction = await initialize({
         email: order.customer_email,
         amount: Number(order.total_minor),
         currency: order.currency_code,
@@ -227,10 +275,40 @@ function createCheckoutRouter(database = pool) {
         callbackUrl: process.env.PAYSTACK_CALLBACK_URL,
         metadata: { order_id: order.id, order_reference: order.order_reference },
       });
-      return res.json({ success: true, authorizationUrl: transaction.authorizationUrl, reference: transaction.reference });
+      if (!transaction?.authorizationUrl || transaction.reference !== order.provider_reference) {
+        throw new Error('Payment provider returned an incomplete or mismatched initialization response.');
+      }
+      const saved = await database.query(
+        `UPDATE payments
+         SET authorization_url = $2, initialized_at = NOW(),
+             initialization_started_at = NULL, last_initialization_error = NULL,
+             updated_at = NOW()
+         WHERE id = $1 AND status = 'pending'
+         RETURNING id`,
+        [order.payment_id, transaction.authorizationUrl]
+      );
+      if (!saved.rowCount) {
+        return res.status(409).json({ success: false, message: 'The order changed while payment was being prepared. Please check its latest status.' });
+      }
+      return res.json({ success: true, reused: false, authorizationUrl: transaction.authorizationUrl, reference: transaction.reference });
     } catch (error) {
+      if (client && transactionOpen) {
+        try { await client.query('ROLLBACK'); } catch (_) {}
+      }
+      if (order?.payment_id) {
+        try {
+          await database.query(
+            `UPDATE payments
+             SET initialization_started_at = NULL, last_initialization_error = $2, updated_at = NOW()
+             WHERE id = $1 AND status = 'pending'`,
+            [order.payment_id, String(error.message || 'Initialization failed').slice(0, 500)]
+          );
+        } catch (_) {}
+      }
       console.error('Paystack checkout initialization failed:', error.message);
       return res.status(503).json({ success: false, message: 'Payment could not be initialized. No charge has been confirmed.' });
+    } finally {
+      if (client) client.release();
     }
   });
 
