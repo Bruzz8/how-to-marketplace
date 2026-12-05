@@ -275,7 +275,8 @@ router.get('/:productId', async (req, res) => {
       success: true,
       product: { ...product, cover_image_url: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null },
       lessons: lessons.rows,
-      canEdit: product.publication_status === 'draft' && product.version_status === 'draft',
+      canEdit: product.publication_status === 'draft',
+      canEditLessons: product.version_status === 'draft',
     });
   } catch (error) {
     console.error('Company product details could not be loaded:', error.message);
@@ -380,7 +381,7 @@ router.patch('/:productId/lessons/:lessonId', async (req, res) => {
        FROM product_versions pv, products p
        WHERE l.id = $2 AND l.product_version_id = pv.id AND pv.product_id = p.id
          AND p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
-         AND p.publication_status = 'draft' AND pv.status = 'draft'
+         AND pv.status = 'draft'
        RETURNING l.id, l.title, l.introduction, l.content, l.display_order, l.estimated_minutes`,
       [productId, lessonId, title, introduction || null, content || null]
     );
@@ -670,7 +671,7 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
       `SELECT l.id FROM lessons l JOIN product_versions pv ON pv.id = l.product_version_id
        JOIN products p ON p.id = pv.product_id
        WHERE p.id = $1 AND l.id = $2 AND p.owner_type = 'company' AND p.creator_id IS NULL
-         AND p.publication_status = 'draft' AND pv.status = 'draft' FOR UPDATE OF p`,
+         AND pv.status = 'draft' FOR UPDATE OF p`,
       [productId, lessonId]
     );
     if (!lesson.rowCount) {
