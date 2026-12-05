@@ -52,7 +52,7 @@ function FinancialAnalytics({ financial, payouts }) {
     <p className="workspace-finance-intro">Amounts are shown in their original transaction currencies. Different currencies are never added together or converted using an assumed exchange rate.</p>
     {currencies.length ? <div className="workspace-table-wrap">
       <table className="workspace-finance-table">
-        <thead><tr><th>Currency</th><th>Orders paid (incl. refunded)</th><th>Sales subtotal</th><th>Customer paid</th><th>Gross creator share</th><th>Gross platform share</th><th>Processing fees</th><th>Refunded</th></tr></thead>
+        <thead><tr><th scope="col">Currency</th><th scope="col">Orders paid</th><th scope="col">Sales subtotal</th><th scope="col">Customer paid</th><th scope="col">Gross creator share</th><th scope="col">Gross platform share</th><th scope="col">Processing fees</th><th scope="col">Refunded</th></tr></thead>
         <tbody>{currencies.map(currency => {
           const row = byCurrency(currency);
           return <tr key={currency}>
