@@ -2,7 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate, requireRole, requirePermission } = require('../middleware/authenticate');
-const { uploadProductCover, deliveryUrl } = require('../lib/cloudinary');
+const { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia } = require('../lib/cloudinary');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -421,6 +421,125 @@ router.post('/:productId/lessons', async (req, res) => {
     return res.status(503).json({ success: false, message: 'The lesson could not be saved.' });
   } finally {
     if (client) client.release();
+  }
+});
+
+
+const MEDIA_TYPES = new Map([
+  ['image/jpeg', { type: 'image', max: 10 * 1024 * 1024 }],
+  ['image/png', { type: 'image', max: 10 * 1024 * 1024 }],
+  ['image/webp', { type: 'image', max: 10 * 1024 * 1024 }],
+  ['video/mp4', { type: 'video', max: 100 * 1024 * 1024 }],
+  ['video/webm', { type: 'video', max: 100 * 1024 * 1024 }],
+  ['application/pdf', { type: 'document', max: 20 * 1024 * 1024 }],
+]);
+
+function validMediaSignature(buffer, contentType) {
+  if (!Buffer.isBuffer(buffer)) return false;
+  if (contentType === 'image/jpeg') return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (contentType === 'image/png') return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (contentType === 'image/webp') return buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  if (contentType === 'video/mp4') return buffer.length >= 12 && buffer.toString('ascii', 4, 8) === 'ftyp';
+  if (contentType === 'video/webm') return buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+  if (contentType === 'application/pdf') return buffer.length >= 5 && buffer.toString('ascii', 0, 5) === '%PDF-';
+  return false;
+}
+
+router.get('/:productId/lessons/:lessonId/media', async (req, res) => {
+  const { productId, lessonId } = req.params;
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(lessonId)) return res.status(400).json({ success: false, message: 'A valid product and lesson are required.' });
+  try {
+    const result = await pool.query(
+      `SELECT lm.id, lm.media_type, lm.original_filename, lm.content_type, lm.size_bytes, lm.display_order, lm.caption, lm.created_at
+       FROM lesson_media lm JOIN lessons l ON l.id = lm.lesson_id
+       JOIN product_versions pv ON pv.id = l.product_version_id
+       JOIN products p ON p.id = pv.product_id
+       WHERE p.id = $1 AND l.id = $2 AND p.owner_type = 'company' AND p.creator_id IS NULL
+       ORDER BY lm.display_order, lm.created_at`,
+      [productId, lessonId]
+    );
+    return res.json({ success: true, media: result.rows });
+  } catch (error) {
+    console.error('Company lesson media could not be loaded:', error.message);
+    return res.status(503).json({ success: false, message: 'Learning files are temporarily unavailable.' });
+  }
+});
+
+router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
+  const { productId, lessonId } = req.params;
+  const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
+  const policy = MEDIA_TYPES.get(contentType);
+  const buffer = req.body;
+  const filename = String(req.get('x-file-name') || 'learning-material').replace(/[\\r\\n\\0]/g, '').slice(0, 255);
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(lessonId)) return res.status(400).json({ success: false, message: 'A valid product and lesson are required.' });
+  if (!policy || !Buffer.isBuffer(buffer) || buffer.length < 1 || buffer.length > policy.max) {
+    return res.status(413).json({ success: false, message: 'Unsupported file or file exceeds its allowed size.' });
+  }
+  if (!validMediaSignature(buffer, contentType)) return res.status(415).json({ success: false, message: 'The file content does not match its declared format.' });
+  const caption = typeof req.query.caption === 'string' ? req.query.caption.trim().slice(0, 500) : null;
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const lesson = await client.query(
+      `SELECT l.id FROM lessons l JOIN product_versions pv ON pv.id = l.product_version_id
+       JOIN products p ON p.id = pv.product_id
+       WHERE p.id = $1 AND l.id = $2 AND p.owner_type = 'company' AND p.creator_id IS NULL
+         AND p.publication_status = 'draft' AND pv.status = 'draft' FOR UPDATE OF p`,
+      [productId, lessonId]
+    );
+    if (!lesson.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'An editable lesson in a company product draft was not found.' });
+    }
+    const uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.type, filename);
+    const order = await client.query('SELECT COALESCE(MAX(display_order), 0)::int + 1 AS next_order FROM lesson_media WHERE lesson_id = $1', [lessonId]);
+    const saved = await client.query(
+      `INSERT INTO lesson_media (lesson_id, media_type, storage_key, original_filename, content_type, size_bytes, display_order, caption)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
+       RETURNING id, media_type, original_filename, content_type, size_bytes, display_order, caption, created_at`,
+      [lessonId, policy.type, uploaded.publicId, filename, contentType, buffer.length, order.rows[0].next_order, caption]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.lesson_media_uploaded', 'lesson_media', $2, 'Private learning material uploaded', $3::jsonb)`,
+      [req.user.id, saved.rows[0].id, JSON.stringify({ productId, lessonId, mediaType: policy.type, bytes: buffer.length })]
+    );
+    await client.query('COMMIT');
+    return res.status(201).json({ success: true, media: saved.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Company lesson media upload failed:', error.message);
+    return res.status(error.code === 'STORAGE_NOT_CONFIGURED' ? 503 : 502).json({ success: false, message: error.code === 'STORAGE_NOT_CONFIGURED' ? error.message : 'The learning file could not be uploaded.' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
+router.delete('/:productId/lessons/:lessonId/media/:mediaId', async (req, res) => {
+  const { productId, lessonId, mediaId } = req.params;
+  if (![productId, lessonId, mediaId].every(id => UUID_PATTERN.test(id))) return res.status(400).json({ success: false, message: 'Valid product, lesson and file identifiers are required.' });
+  try {
+    const result = await pool.query(
+      `SELECT lm.id, lm.storage_key, lm.media_type FROM lesson_media lm
+       JOIN lessons l ON l.id = lm.lesson_id JOIN product_versions pv ON pv.id = l.product_version_id
+       JOIN products p ON p.id = pv.product_id
+       WHERE p.id = $1 AND l.id = $2 AND lm.id = $3 AND p.owner_type = 'company'
+         AND p.creator_id IS NULL AND p.publication_status = 'draft' AND pv.status = 'draft'`,
+      [productId, lessonId, mediaId]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: 'An attached file in an editable company draft was not found.' });
+    await deleteLessonMedia(result.rows[0].storage_key, result.rows[0].media_type);
+    await pool.query('DELETE FROM lesson_media WHERE id = $1', [mediaId]);
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.lesson_media_deleted', 'lesson_media', $2, 'Private learning material removed', $3::jsonb)`,
+      [req.user.id, mediaId, JSON.stringify({ productId, lessonId })]
+    );
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Company lesson media removal failed:', error.message);
+    return res.status(502).json({ success: false, message: 'The learning file could not be removed safely.' });
   }
 });
 
