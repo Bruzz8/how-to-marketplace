@@ -43,6 +43,20 @@ test('verified transaction validator requires exact event status, reference, amo
   }).valid, false);
 });
 
+test('webhook processor atomically claims events and recovers stale processing leases', async () => {
+  const database = fakeDatabase([successEvent]);
+  await processPaystackWebhookEvents(database, {
+    verifyTransaction: async reference => ({
+      status: 'success', reference, amount: 1200, currency: 'KES',
+      customer: { email: 'learner@example.com' },
+      metadata: { order_id: 'order-1', order_reference: 'HTO-ORDER-123' },
+    }),
+  });
+  const claimSql = database.state.queries.find(sql => sql.includes('WITH next_events'));
+  assert.match(claimSql, /FOR UPDATE SKIP LOCKED/);
+  assert.match(claimSql, /processing_started_at < NOW\(\) - INTERVAL '10 minutes'/);
+});
+
 test('webhook processor claims an event, verifies it with Paystack and marks it processed', async () => {
   const database = fakeDatabase([successEvent]);
   const result = await processPaystackWebhookEvents(database, {
