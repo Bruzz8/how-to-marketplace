@@ -136,7 +136,7 @@ function HomePage() {
   return (
     <>
       <Header />
-      <main>
+      <main id="main-content" tabIndex="-1">
         <section className="hero-section">
           <div className="hero-copy">
             <div className="eyebrow"><Sparkles size={14} /> KNOWLEDGE THAT MOVES YOU</div>
