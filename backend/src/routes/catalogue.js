@@ -5,75 +5,153 @@ const { deliveryUrl } = require('../lib/cloudinary');
 
 const router = express.Router();
 
+const SORTS = new Set(['recommended', 'newest', 'oldest', 'title_asc', 'price_low', 'price_high']);
+const OWNER_TYPES = new Set(['company', 'creator']);
+const PRICE_TYPES = new Set(['free', 'paid']);
+
 function boundedInteger(value, fallback, min, max) {
   const parsed = Number.parseInt(value, 10);
   return Number.isInteger(parsed) ? Math.min(max, Math.max(min, parsed)) : fallback;
 }
 
-// Only approved products with a published version are visible to the public.
-router.get('/', async (req, res) => {
-  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 120) : '';
-  const category = typeof req.query.category === 'string' ? req.query.category.trim().slice(0, 100) : '';
-  const page = boundedInteger(req.query.page, 1, 1, 10000);
-  const limit = boundedInteger(req.query.limit, 12, 1, 48);
+function optionalQueryString(query, key, maxLength) {
+  if (query[key] === undefined) return '';
+  if (typeof query[key] !== 'string') return null;
+  return query[key].trim().slice(0, maxLength);
+}
+
+function buildCatalogueFilters(query) {
+  const search = optionalQueryString(query, 'search', 120);
+  const category = optionalQueryString(query, 'category', 100);
+  const language = optionalQueryString(query, 'language', 12);
+  const ownerType = optionalQueryString(query, 'owner_type', 20);
+  const priceType = optionalQueryString(query, 'price_type', 10);
+  const currency = optionalQueryString(query, 'currency', 3).toUpperCase();
+  const sort = optionalQueryString(query, 'sort', 30) || 'recommended';
+
+  if ([search, category, language, ownerType, priceType, currency, sort].some(value => value === null)) {
+    return { error: 'Each catalogue filter must be a single text value.' };
+  }
+  if (!SORTS.has(sort)) return { error: 'Choose a supported catalogue sort order.' };
+  if (ownerType && !OWNER_TYPES.has(ownerType)) return { error: 'Choose a valid product owner filter.' };
+  if (priceType && !PRICE_TYPES.has(priceType)) return { error: 'Choose free or paid products.' };
+  if (currency && !/^[A-Z]{3}$/.test(currency)) return { error: 'Choose a valid three-letter currency code.' };
+  if ((sort === 'price_low' || sort === 'price_high') && !currency) {
+    return { error: 'Select a currency before sorting products by price.' };
+  }
+
   const values = [];
   const filters = [
     `p.moderation_status = 'approved'`,
     `p.publication_status = 'published'`,
     `pv.status = 'published'`,
   ];
+  const addFilter = (sql, value) => {
+    values.push(value);
+    filters.push(sql.replace('?', `$${values.length}`));
+  };
 
   if (search) {
     values.push(`%${search}%`);
-    filters.push(`(p.title ILIKE $${values.length} OR p.short_description ILIKE $${values.length} OR p.description ILIKE $${values.length})`);
+    const parameter = `$${values.length}`;
+    filters.push(`(p.title ILIKE ${parameter} OR p.short_description ILIKE ${parameter} OR p.description ILIKE ${parameter})`);
   }
   if (category) {
-    values.push(category);
-    filters.push(`EXISTS (
+    addFilter(`EXISTS (
       SELECT 1 FROM product_categories pc
       JOIN categories c ON c.id = pc.category_id
-      WHERE pc.product_id = p.id AND c.slug = $${values.length} AND c.is_active = TRUE
-    )`);
+      WHERE pc.product_id = p.id AND c.slug = ? AND c.is_active = TRUE
+    )`, category);
   }
-  values.push(limit, (page - 1) * limit);
+  if (language) addFilter('p.language_code = ?', language);
+  if (ownerType) addFilter('p.owner_type = ?', ownerType);
+  if (priceType === 'free') filters.push('pv.is_free = TRUE');
+  if (priceType === 'paid') filters.push('pv.is_free = FALSE');
+  if (currency) addFilter('pv.currency_code = ?', currency);
+
+  return { values, filters, sort };
+}
+
+const ORDER_BY = {
+  recommended: 'sales.paid_sales DESC, p.published_at DESC NULLS LAST, p.created_at DESC',
+  newest: 'p.published_at DESC NULLS LAST, p.created_at DESC',
+  oldest: 'p.published_at ASC NULLS LAST, p.created_at ASC',
+  title_asc: 'LOWER(p.title) ASC, p.id ASC',
+  price_low: 'pv.price_minor ASC, LOWER(p.title) ASC',
+  price_high: 'pv.price_minor DESC, LOWER(p.title) ASC',
+};
+
+// Only approved products with a published version are visible to the public.
+router.get('/', async (req, res) => {
+  const built = buildCatalogueFilters(req.query);
+  if (built.error) return res.status(400).json({ success: false, message: built.error });
+
+  const page = boundedInteger(req.query.page, 1, 1, 10000);
+  const limit = boundedInteger(req.query.limit, 12, 1, 48);
+  const offset = (page - 1) * limit;
+
+  const fromSql = `
+    FROM products p
+    JOIN LATERAL (
+      SELECT id, version_label, price_minor, currency_code, is_free, status
+      FROM product_versions
+      WHERE product_id = p.id AND status = 'published'
+      ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+      LIMIT 1
+    ) pv ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT COUNT(*)::int AS paid_sales
+      FROM order_items oi
+      JOIN orders o ON o.id = oi.order_id AND o.status = 'paid'
+      WHERE oi.product_id = p.id
+    ) sales ON TRUE
+  `;
+  const whereSql = `WHERE ${built.filters.join(' AND ')}`;
 
   try {
+    const resultValues = [...built.values, limit, offset];
     const result = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.description,
               p.owner_type, p.language_code, p.cover_image_key,
               pv.id AS version_id, pv.version_label, pv.price_minor,
               pv.currency_code, pv.is_free,
+              COALESCE(sales.paid_sales, 0) AS paid_sales,
               COALESCE(
-                json_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug))
-                  FILTER (WHERE c.id IS NOT NULL), '[]'
+                (
+                  SELECT json_agg(jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug) ORDER BY c.display_order, c.name)
+                  FROM product_categories pc
+                  JOIN categories c ON c.id = pc.category_id AND c.is_active = TRUE
+                  WHERE pc.product_id = p.id
+                ), '[]'::json
               ) AS categories
-       FROM products p
-       JOIN LATERAL (
-         SELECT id, version_label, price_minor, currency_code, is_free, status
-         FROM product_versions
-         WHERE product_id = p.id AND status = 'published'
-         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
-         LIMIT 1
-       ) pv ON TRUE
-       LEFT JOIN product_categories pc ON pc.product_id = p.id
-       LEFT JOIN categories c ON c.id = pc.category_id AND c.is_active = TRUE
-       WHERE ${filters.join(' AND ')}
-       GROUP BY p.id, pv.id
-       ORDER BY p.updated_at DESC, p.created_at DESC
-       LIMIT $${values.length - 1} OFFSET $${values.length}`,
-      values
+       ${fromSql}
+       ${whereSql}
+       ORDER BY ${ORDER_BY[built.sort]}
+       LIMIT $${built.values.length + 1} OFFSET $${built.values.length + 2}`,
+      resultValues
     );
-    const countValues = values.slice(0, values.length - 2);
+
     const countResult = await pool.query(
-      `SELECT COUNT(DISTINCT p.id)::int AS total
-       FROM products p
-       JOIN product_versions pv ON pv.product_id = p.id
-       WHERE ${filters.join(' AND ')}`,
-      countValues
+      `SELECT COUNT(*)::int AS total
+       ${fromSql}
+       ${whereSql}`,
+      built.values
     );
+
     return res.json({
       success: true,
-      products: result.rows.map(product => ({ ...product, cover_image_url: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null })),
+      products: result.rows.map(product => ({
+        ...product,
+        cover_image_url: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null,
+      })),
+      applied: {
+        sort: built.sort,
+        category: typeof req.query.category === 'string' ? req.query.category : '',
+        language: typeof req.query.language === 'string' ? req.query.language : '',
+        owner_type: typeof req.query.owner_type === 'string' ? req.query.owner_type : '',
+        price_type: typeof req.query.price_type === 'string' ? req.query.price_type : '',
+        currency: typeof req.query.currency === 'string' ? req.query.currency : '',
+      },
       pagination: { page, limit, total: countResult.rows[0].total, pages: Math.ceil(countResult.rows[0].total / limit) },
     });
   } catch (error) {
@@ -91,7 +169,12 @@ router.get('/categories', async (req, res) => {
        JOIN products p ON p.id = pc.product_id
          AND p.moderation_status = 'approved'
          AND p.publication_status = 'published'
-       JOIN product_versions pv ON pv.product_id = p.id AND pv.status = 'published'
+       JOIN LATERAL (
+         SELECT id FROM product_versions
+         WHERE product_id = p.id AND status = 'published'
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+         LIMIT 1
+       ) pv ON TRUE
        WHERE c.is_active = TRUE
        ORDER BY c.name`
     );
@@ -99,6 +182,30 @@ router.get('/categories', async (req, res) => {
   } catch (error) {
     console.error('Public catalogue categories could not be loaded:', error.message);
     return res.status(503).json({ success: false, message: 'Categories are temporarily unavailable.' });
+  }
+});
+
+router.get('/filters', async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT
+         COALESCE(array_agg(DISTINCT p.language_code ORDER BY p.language_code), ARRAY[]::text[]) AS languages,
+         COALESCE(array_agg(DISTINCT pv.currency_code ORDER BY pv.currency_code), ARRAY[]::text[]) AS currencies
+       FROM products p
+       JOIN LATERAL (
+         SELECT currency_code
+         FROM product_versions
+         WHERE product_id = p.id AND status = 'published'
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+         LIMIT 1
+       ) pv ON TRUE
+       WHERE p.moderation_status = 'approved'
+         AND p.publication_status = 'published'`
+    );
+    return res.json({ success: true, filters: result.rows[0] });
+  } catch (error) {
+    console.error('Public catalogue filters could not be loaded:', error.message);
+    return res.status(503).json({ success: false, message: 'Catalogue filters are temporarily unavailable.' });
   }
 });
 
@@ -110,7 +217,7 @@ router.get('/:slug', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.description,
-              p.owner_type, p.language_code,
+              p.owner_type, p.language_code, p.cover_image_key,
               pv.id AS version_id, pv.version_label, pv.major_version,
               pv.price_minor, pv.currency_code, pv.is_free,
               COALESCE(
