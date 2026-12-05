@@ -460,6 +460,22 @@ function CreatorOnboardingPage() {
     return () => { active = false; };
   }, [language]);
 
+  useEffect(() => {
+    let active = true;
+    apiRequest('/api/creators/dashboard')
+      .then(result => {
+        if (!active || result.creator?.status !== 'rejected') return;
+        const creator = result.creator;
+        setPublicName(creator.public_name || '');
+        setCountryCode(creator.country_code || '');
+        setLanguage(creator.preferred_language || 'en');
+        setTimezone(creator.timezone || '');
+        setBiography(creator.biography || '');
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   if (isPending) return <div className="loading-screen"><div className="loader"/><p>Checking your sign-in…</p></div>;
   if (!session?.user) return <Navigate to="/sign-in" replace />;
   async function submit(event) {
