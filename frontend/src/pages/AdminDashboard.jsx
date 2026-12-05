@@ -325,7 +325,7 @@ export default function AdminDashboard() {
   }
 
   if (status === 'loading') return <div className="workspace-loading">Loading secure administration workspace…</div>;
-  if (status === 'forbidden') return <main className="workspace-message"><ShieldCheck size={32}/><h1>Administrator access required</h1><p>This account does not have an administrative role. Access is granted by an authorized platform administrator.</p><Link to="/">Return to HOW TO?</Link></main>;
+  if (status === 'forbidden') return <main id="main-content" tabIndex="-1" className="workspace-message"><ShieldCheck size={32}/><h1>Administrator access required</h1><p>This account does not have an administrative role. Access is granted by an authorized platform administrator.</p><Link to="/">Return to HOW TO?</Link></main>;
   if (status === 'error') return <main className="workspace-message"><h1>Admin workspace unavailable</h1><p>{error}</p><button className="button button-primary" onClick={() => window.location.reload()}>Try again</button></main>;
 
   const metrics = data.metrics || {};
@@ -340,8 +340,8 @@ export default function AdminDashboard() {
 
   return <div className="workspace-shell">
     <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> My company products</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
-    <main className="workspace-main" id="overview">
-      <header className="workspace-topbar"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
+    <main className="workspace-main" id="main-content" tabIndex="-1">
+      <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
         {canSeeCreatorMetrics && <Metric icon={Users} title="Creator accounts" value={count(metrics.creators)} detail="Across all application statuses"/>}
         {canSeeProductMetrics && <Metric icon={BookOpen} title="Tutorial products" value={count(metrics.products)} detail="Across moderation and publishing"/>}
