@@ -47,6 +47,21 @@ test('authenticated account endpoint rejects requests without a bearer token', a
   assert.equal(body.message, 'Authentication is required.');
 });
 
+test('creator agreement endpoint requires an authenticated applicant', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/agreement`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator onboarding requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/onboarding`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ publicName: 'Test Creator' }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
 test('creator tutorial API is mounted and protected by authentication', async () => {
   const response = await fetch(`${baseUrl}/api/creators/tutorials`);
   const body = await response.json();
