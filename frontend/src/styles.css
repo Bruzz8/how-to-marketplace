@@ -115,3 +115,9 @@ main[id="main-content"]{scroll-margin-top:24px}
 /* WCAG touch target sizing for primary navigation controls. */
 .mobile-menu-toggle{min-width:44px;min-height:44px;display:none;align-items:center;justify-content:center}
 @media(max-width:650px){.mobile-menu-toggle{display:inline-flex}.workspace-sidebar nav a{min-height:40px}}
+
+/* Prevent long user-generated content and media from widening small viewports. */
+img,video,canvas,svg{max-width:100%}
+.workspace-shell,.workspace-main,.workspace-panel,.workspace-topbar{min-width:0}
+.workspace-data-row,.workspace-data-row>span{overflow-wrap:anywhere}
+@media(max-width:360px){.header-inner{padding-left:14px;padding-right:14px}.auth-main{padding-left:16px;padding-right:16px}.workspace-main{padding-left:12px;padding-right:12px}.workspace-panel{padding:14px}.hero-section{padding-left:18px;padding-right:18px}}
