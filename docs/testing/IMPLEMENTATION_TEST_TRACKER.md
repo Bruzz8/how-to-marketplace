@@ -64,3 +64,15 @@ TEST QUEUE
    - robots.txt is served from the public website origin and advertises the sitemap path; private account/admin routes are not indexed.
    - Production canonical URLs use the configured public site origin, not localhost or a preview host.
    Evidence/CI/manual notes: backend social-preview metadata escaping test added. Full CI for the latest commits, live database sitemap generation, crawler inspection and production-domain verification remain pending.
+
+5. [NOT TESTED] Full accessibility audit and keyboard/screen-reader corrections.
+   Required checks:
+   - Global skip navigation moves keyboard users to the main landmark on home, auth, account, catalogue, product detail, creator, and admin routes, including loading and error states.
+   - Every navigation landmark has an accessible name; the mobile menu exposes expanded state, controlled navigation and Escape dismissal.
+   - Keyboard focus indicators remain visible and focusable targets are usable with keyboard alone.
+   - Form fields and search controls expose accessible names; status and validation feedback are announced.
+   - Product images have meaningful alternative text; decorative hero illustration is hidden from assistive technology.
+   - Financial data table headers are scoped and its horizontal scroll region is keyboard accessible.
+   - Reduced-motion preferences are respected and mobile navigation/touch targets meet the intended minimum sizing.
+   - Run an automated accessibility engine (axe/WAVE) and manual screen-reader/keyboard checks across supported routes; record and resolve all critical/serious findings.
+   Evidence/CI/manual notes: GitHub Actions run 47576537872 passed the new frontend accessibility smoke checks and production build; backend checks also passed. Automated smoke checks cover key landmarks, skip links, nav semantics, keyboard focus, reduced motion, selected labels and scrollable table. Full axe/WAVE and real screen-reader testing remain pending.
