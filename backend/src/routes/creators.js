@@ -122,6 +122,47 @@ router.post('/onboarding', authenticate, async (req, res) => {
   }
 });
 
+router.patch('/profile', authenticate, requireRole('creator'), async (req, res) => {
+  const publicName = typeof req.body.publicName === 'string' ? req.body.publicName.trim() : '';
+  const biography = typeof req.body.biography === 'string' ? req.body.biography.trim() : '';
+  const countryCode = typeof req.body.countryCode === 'string' && req.body.countryCode.trim() ? req.body.countryCode.trim().toUpperCase() : null;
+  const preferredLanguage = typeof req.body.preferredLanguage === 'string' ? req.body.preferredLanguage.trim().toLowerCase() : 'en';
+  const timezone = typeof req.body.timezone === 'string' && req.body.timezone.trim() ? req.body.timezone.trim() : null;
+  if (publicName.length < 2 || publicName.length > 160 || biography.length > 5000 ||
+      (countryCode && !/^[A-Z]{2}$/.test(countryCode)) ||
+      !/^[a-z]{2,12}(?:-[a-z0-9]{2,8})?$/.test(preferredLanguage) ||
+      (timezone && timezone.length > 80)) {
+    return res.status(400).json({ success: false, message: 'Check the public name, biography, country, language and time zone.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const updated = await client.query(
+      `UPDATE creator_profiles SET public_name = $2, biography = $3, country_code = $4,
+         preferred_language = $5, timezone = $6, updated_at = NOW()
+       WHERE user_id = $1 AND status = 'approved'
+       RETURNING id, public_name, biography, country_code, preferred_language, timezone, status`,
+      [req.user.id, publicName, biography || null, countryCode, preferredLanguage, timezone]
+    );
+    if (!updated.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ success: false, message: 'Only an approved creator can update their public profile.' });
+    }
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'creator.profile_updated', 'creator_profile', $2, 'Creator updated public profile details', $3::jsonb)`,
+      [req.user.id, updated.rows[0].id, JSON.stringify({ publicName, countryCode, preferredLanguage, timezone })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, creator: updated.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Creator profile update failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Your creator profile could not be updated.' });
+  } finally { if (client) client.release(); }
+});
+
 router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) => {
   try {
     const profileResult = await pool.query(
