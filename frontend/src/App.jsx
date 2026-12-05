@@ -5,7 +5,7 @@ import {
   GraduationCap, Library, LockKeyhole, LogOut, Menu, ShieldCheck,
   Sparkles, X
 } from 'lucide-react';
-import { apiRequest } from './lib/api';
+import { apiRequest, preflightEmail } from './lib/api';
 import { authClient, authConfigured } from './lib/auth';
 import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
@@ -242,14 +242,16 @@ function SignUpPage() {
     if (password !== confirm) { setError('Your passwords do not match.'); return; }
     setBusy(true);
     try {
+      // Validate syntax, disposable-domain status and DNS mail routing before creating the Neon Auth account.
+      const checkedEmail = await preflightEmail(email);
       const result = await authClient.signUp.email({
         name: name.trim(),
-        email: email.trim(),
+        email: checkedEmail.email,
         password,
         callbackURL: `${window.location.origin}/verify-email`,
       });
       if (result?.error) throw new Error(result.error.message || 'We could not create your account.');
-      navigate(`/verify-email?email=${encodeURIComponent(email.trim())}`, { replace: true });
+      navigate(`/verify-email?email=${encodeURIComponent(checkedEmail.email)}`, { replace: true });
     } catch (err) { setError(err.message || 'Registration failed. Please try again.'); }
     finally { setBusy(false); }
   }
@@ -323,7 +325,8 @@ function VerifyEmailPage() {
       });
       if (result?.error) throw new Error(result.error.message || 'We could not send a verification code.');
       setResent(true);
-      setStatus('success');
+      // Sending a code is not the same as verifying the email. Keep the form active.
+      setStatus('ready');
       setMessage('If this account can receive a verification code, Neon Auth has sent one. Check your inbox and spam folder.');
     } catch (error) {
       setStatus('error');
@@ -341,7 +344,7 @@ function VerifyEmailPage() {
       setMessage('Email-code verification is not available in the current authentication configuration.');
       return;
     }
-    if (!email.trim() || !/^\\d{4,10}$/.test(otp.trim())) {
+    if (!email.trim() || !/^\\d{6}$/.test(otp.trim())) {
       setStatus('error');
       setMessage('Enter your email address and the verification code from the email.');
       return;
@@ -350,7 +353,7 @@ function VerifyEmailPage() {
     try {
       const result = await authClient.emailOtp.verifyEmail({ email: email.trim(), otp: otp.trim() });
       if (result?.error) throw new Error(result.error.message || 'That verification code could not be accepted.');
-      setStatus('success');
+      setStatus('verified');
       setMessage('Your email address is verified. You can now sign in to HOW TO?.');
     } catch (error) {
       setStatus('error');
@@ -364,10 +367,10 @@ function VerifyEmailPage() {
     <form className="auth-form" onSubmit={verifyCode}>
       <AuthNotice type={status === 'error' ? 'error' : 'success'}>{message}</AuthNotice>
       <label htmlFor="verification-email">Email address</label>
-      <input id="verification-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required />
+      <input id="verification-email" type="email" autoComplete="email" value={email} onChange={event => { setEmail(event.target.value); setStatus('ready'); setMessage(''); }} required />
       <label htmlFor="verification-code">Verification code</label>
-      <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={event => setOtp(event.target.value.replace(/\\D/g, '').slice(0, 10))} placeholder="Enter the code from your email" required />
-      <button className="button button-primary button-full" type="submit" disabled={busy || status === 'success'}>{busy ? 'Verifying…' : 'Verify email'} <ArrowRight size={17} /></button>
+      <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={event => setOtp(event.target.value.replace(/\\D/g, '').slice(0, 6))} placeholder="Enter the code from your email" required />
+      <button className="button button-primary button-full" type="submit" disabled={busy || status === 'verified'}>{busy ? 'Verifying…' : 'Verify email'} <ArrowRight size={17} /></button>
     </form>
     <button className="button button-secondary button-full" type="button" onClick={resendCode} disabled={busy}>{busy ? 'Please wait…' : 'Send a new verification code'}</button>
     {resent && <p className="form-hint">For your security, request a new code only when needed. Older codes may stop working.</p>}
