@@ -92,6 +92,43 @@ test('creator lesson media removal is protected by creator authentication', asyn
   assert.equal((await response.json()).success, false);
 });
 
+test('creator pricing updates require creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/pricing`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ currencyCode: 'USD', priceMinor: 1200, isFree: false }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator version listing and creation require creator authentication', async () => {
+  const list = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/versions`);
+  assert.equal(list.status, 401);
+  const create = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/versions`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ majorVersion: 2, minorVersion: 0, patchVersion: 0 }),
+  });
+  assert.equal(create.status, 401);
+  assert.equal((await create.json()).success, false);
+});
+
+test('creator version editing and publication require creator authentication', async () => {
+  const edit = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/versions/00000000-0000-4000-8000-000000000002`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ majorVersion: 2, minorVersion: 0, patchVersion: 0 }),
+  });
+  assert.equal(edit.status, 401);
+  const publish = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/versions/00000000-0000-4000-8000-000000000002/publish`, { method: 'POST' });
+  assert.equal(publish.status, 401);
+  assert.equal((await publish.json()).success, false);
+});
+
+test('creator tutorial unpublishing requires creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/unpublish`, { method: 'POST' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
 test('creator tutorial submission endpoint is mounted and protected', async () => {
   const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/submit`, {
     method: 'POST',
