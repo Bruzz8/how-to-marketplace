@@ -3,7 +3,7 @@ const { verifyTransaction } = require('./paystack');
 const { enqueuePurchaseEmail } = require('./purchaseEmailOutbox');
 const crypto = require('node:crypto');
 
-function validateVerifiedTransaction(event, transaction) {
+function validateVerifiedTransaction(event, transaction, expectedOrder = null) {
   const data = event?.payload?.data || {};
   const expectedStatus = event.event_type === 'charge.success' ? 'success' : 'failed';
   if (!['charge.success', 'charge.failed'].includes(event.event_type)) {
@@ -20,6 +20,27 @@ function validateVerifiedTransaction(event, transaction) {
   }
   if (transaction.currency !== data.currency) {
     return { valid: false, reason: 'The verified currency does not match the signed event.' };
+  }
+  if (expectedOrder) {
+    const providerEmail = transaction.customer?.email;
+    const eventOrderId = data.metadata?.order_id;
+    const eventOrderReference = data.metadata?.order_reference;
+    const providerOrderId = transaction.metadata?.order_id;
+    const providerOrderReference = transaction.metadata?.order_reference;
+    if (typeof providerEmail !== 'string' ||
+        providerEmail.trim().toLowerCase() !== String(expectedOrder.customer_email).trim().toLowerCase()) {
+      return { valid: false, reason: 'The verified customer email does not match the stored order.' };
+    }
+    if (eventOrderId !== expectedOrder.order_id ||
+        eventOrderReference !== expectedOrder.order_reference ||
+        providerOrderId !== expectedOrder.order_id ||
+        providerOrderReference !== expectedOrder.order_reference) {
+      return { valid: false, reason: 'The verified order metadata does not match the stored order.' };
+    }
+    if (String(expectedOrder.total_minor) !== String(transaction.amount) ||
+        expectedOrder.currency_code !== transaction.currency) {
+      return { valid: false, reason: 'The verified transaction does not match the stored order total.' };
+    }
   }
   return { valid: true, status: expectedStatus };
 }
@@ -70,15 +91,28 @@ async function processPaystackWebhookEvents(database = pool, options = {}) {
       if (!validation.valid) throw new Error(validation.reason);
 
       const payment = await database.query(
-        `SELECT p.id, p.amount_minor, p.currency_code, p.status, o.status AS order_status
+        `SELECT p.id, p.amount_minor, p.currency_code, p.status, o.status AS order_status,
+                o.id AS order_id, o.order_reference, o.customer_email,
+                o.total_minor, o.currency_code AS order_currency
          FROM payments p JOIN orders o ON o.id = p.order_id
          WHERE p.provider = 'paystack' AND p.provider_reference = $1 LIMIT 1`,
         [data.reference]
       );
-      if (!payment.rowCount ||
-          String(payment.rows[0].amount_minor) !== String(data.amount) ||
-          payment.rows[0].currency_code !== data.currency) {
+      if (!payment.rowCount) {
         throw new Error('The verified provider transaction does not match a stored order.');
+      }
+      const storedOrder = payment.rows[0];
+      const orderValidation = validateVerifiedTransaction(event, transaction, {
+        order_id: storedOrder.order_id,
+        order_reference: storedOrder.order_reference,
+        customer_email: storedOrder.customer_email,
+        total_minor: storedOrder.total_minor,
+        currency_code: storedOrder.order_currency,
+      });
+      if (!orderValidation.valid ||
+          String(storedOrder.amount_minor) !== String(data.amount) ||
+          storedOrder.currency_code !== data.currency) {
+        throw new Error(orderValidation.reason || 'The verified provider transaction does not match the stored order.');
       }
 
       await database.query(
