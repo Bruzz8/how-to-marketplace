@@ -152,7 +152,7 @@ export default function CreatorTutorials() {
   const selectedProduct = products.find(product => product.id === selectedId);
   const canEditSelected = selectedProduct?.version_status === 'draft';
 
-  if (loading) return <div className="workspace-loading">Loading your tutorial studio…</div>;
+  if (loading) return <main id="main-content" tabIndex="-1" className="workspace-loading">Loading your tutorial studio…</main>;
 
   return <div className="workspace-shell">
     <aside className="workspace-sidebar">
