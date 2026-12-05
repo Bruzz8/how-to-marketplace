@@ -15,6 +15,9 @@ const money = formatMinorAmount;
 function CompanyProductEditor({ productId, categories, onSaved }) {
   const [product, setProduct] = useState(null);
   const [lessons, setLessons] = useState([]);
+  const [versions, setVersions] = useState([]);
+  const [versionForm, setVersionForm] = useState({ id: '', semantic: '', releaseNotes: '', currencyCode: 'USD', priceMinor: '0', isFree: true });
+  const [versionBusy, setVersionBusy] = useState(false);
   const [lessonMedia, setLessonMedia] = useState({});
   const [mediaBusy, setMediaBusy] = useState('');
   const [canEdit, setCanEdit] = useState(false);
@@ -47,6 +50,8 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
         setCategoryId(item.category_id || '');
         setLessons(result.lessons || []);
         setCanEdit(Boolean(result.canEdit));
+        const versionResult = await apiRequest('/api/admin/company-products/' + productId + '/versions');
+        if (active) setVersions(versionResult.versions || []);
         const mediaEntries = await Promise.all((result.lessons || []).map(async lesson => {
           try {
             const response = await apiRequest('/api/admin/company-products/' + productId + '/lessons/' + lesson.id + '/media');
@@ -78,6 +83,68 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  function editVersion(version) {
+    setVersionForm({
+      id: version.id,
+      semantic: `${version.major_version}.${version.minor_version}.${version.patch_version}`,
+      releaseNotes: version.release_notes || '',
+      currencyCode: version.currency_code || 'USD',
+      priceMinor: String(version.price_minor ?? 0),
+      isFree: Boolean(version.is_free),
+    });
+  }
+
+  function resetVersionForm() {
+    setVersionForm({ id: '', semantic: '', releaseNotes: '', currencyCode: 'USD', priceMinor: '0', isFree: true });
+  }
+
+  async function saveVersion(event) {
+    event.preventDefault();
+    setError('');
+    setNotice('');
+    const parts = versionForm.semantic.trim().split('.');
+    if (parts.length !== 3 || parts.some(part => !/^\\d+$/.test(part))) {
+      setError('Enter the version as major.minor.patch, for example 1.1.0.');
+      return;
+    }
+    const [majorVersion, minorVersion, patchVersion] = parts.map(Number);
+    setVersionBusy(true);
+    try {
+      const payload = {
+        majorVersion, minorVersion, patchVersion,
+        versionLabel: versionForm.semantic.trim(),
+        releaseNotes: versionForm.releaseNotes,
+        currencyCode: versionForm.currencyCode,
+        priceMinor: Number(versionForm.priceMinor),
+        isFree: versionForm.isFree,
+      };
+      await apiRequest('/api/admin/company-products/' + productId + '/versions' + (versionForm.id ? '/' + versionForm.id : ''), {
+        method: versionForm.id ? 'PATCH' : 'POST',
+        body: JSON.stringify(payload),
+      });
+      const refreshed = await apiRequest('/api/admin/company-products/' + productId + '/versions');
+      setVersions(refreshed.versions || []);
+      resetVersionForm();
+      setNotice(versionForm.id ? 'Draft version updated.' : 'New draft version created.');
+    } catch (err) {
+      setError(err.message || 'The product version could not be saved.');
+    } finally { setVersionBusy(false); }
+  }
+
+  async function archiveVersion(version) {
+    if (!window.confirm(`Archive draft version ${version.version_label}?`)) return;
+    setVersionBusy(true);
+    setError('');
+    try {
+      await apiRequest('/api/admin/company-products/' + productId + '/versions/' + version.id + '/archive', { method: 'POST' });
+      const refreshed = await apiRequest('/api/admin/company-products/' + productId + '/versions');
+      setVersions(refreshed.versions || []);
+      if (versionForm.id === version.id) resetVersionForm();
+      setNotice('Draft version archived. Published versions and existing customer entitlements are not changed.');
+    } catch (err) { setError(err.message || 'The version could not be archived.'); }
+    finally { setVersionBusy(false); }
   }
 
   async function uploadLessonFile(lesson, file) {
@@ -182,6 +249,27 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
       <div className="workspace-data-row"><span>Version and language<small>{product?.version_label || 'Version not created'} · {(languageCode || 'en').toUpperCase()}</small></span><strong>{product?.is_free ? 'Free' : product?.price_minor != null ? money(product.price_minor, product.currency_code || 'USD') : 'Price not set'}</strong></div>
       <h4>What customers will learn</h4>
       {lessons.length ? <ol>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <p>{lesson.introduction}</p>}</li>)}</ol> : <p className="workspace-empty">Add lessons to complete the customer preview.</p>}
+    </section>
+    <section className="workspace-panel" aria-labelledby="company-version-heading">
+      <div className="workspace-panel-heading"><div><span className="workspace-kicker">RELEASE MANAGEMENT</span><h3 id="company-version-heading">Product versions</h3></div></div>
+      {versions.map(version => <div className="workspace-data-row" key={version.id}>
+        <span><strong>{version.version_label}</strong><small>{version.status} · {version.is_free ? 'Free' : money(version.price_minor, version.currency_code)} · {version.lesson_count} lesson(s)</small></span>
+        {version.status === 'draft' && <div className="tutorial-form-actions"><button type="button" className="button button-secondary" disabled={versionBusy} onClick={() => editVersion(version)}>Edit</button><button type="button" className="button button-secondary" disabled={versionBusy} onClick={() => archiveVersion(version)}>Archive</button></div>}
+      </div>)}
+      {canEdit && <form className="tutorial-form" onSubmit={saveVersion}>
+        <h4>{versionForm.id ? 'Edit draft version' : 'Create a new version'}</h4>
+        <label htmlFor="company-version-semantic">Semantic version (major.minor.patch)</label>
+        <input id="company-version-semantic" value={versionForm.semantic} onChange={event => setVersionForm(current => ({ ...current, semantic: event.target.value }))} placeholder="1.1.0" required disabled={versionBusy}/>
+        <label htmlFor="company-version-notes">Release notes</label>
+        <textarea id="company-version-notes" rows="3" maxLength="10000" value={versionForm.releaseNotes} onChange={event => setVersionForm(current => ({ ...current, releaseNotes: event.target.value }))} disabled={versionBusy}/>
+        <label htmlFor="company-version-currency">Currency code</label>
+        <input id="company-version-currency" value={versionForm.currencyCode} onChange={event => setVersionForm(current => ({ ...current, currencyCode: event.target.value.toUpperCase() }))} minLength={3} maxLength={3} required disabled={versionBusy}/>
+        <label htmlFor="company-version-price">Price in minor units</label>
+        <input id="company-version-price" type="number" min="0" step="1" value={versionForm.priceMinor} onChange={event => setVersionForm(current => ({ ...current, priceMinor: event.target.value }))} required disabled={versionBusy || versionForm.isFree}/>
+        <label><input type="checkbox" checked={versionForm.isFree} onChange={event => setVersionForm(current => ({ ...current, isFree: event.target.checked, priceMinor: event.target.checked ? '0' : current.priceMinor === '0' ? '1' : current.priceMinor }))} disabled={versionBusy}/> This version is free</label>
+        <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={versionBusy}>{versionBusy ? 'Saving…' : versionForm.id ? 'Save version' : 'Create version'}</button>{versionForm.id && <button className="button button-secondary" type="button" onClick={resetVersionForm} disabled={versionBusy}>Cancel</button>}</div>
+        <p className="workspace-empty">New versions must be greater than existing versions. Published versions cannot be edited or archived here; customer purchases remain tied to their exact version.</p>
+      </form>}
     </section>
     <section className="tutorial-list-panel" aria-labelledby="company-edit-lessons-heading">
       <h3 id="company-edit-lessons-heading">Lessons in this product</h3>
