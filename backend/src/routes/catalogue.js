@@ -145,7 +145,7 @@ router.get('/', async (req, res) => {
       WHERE oi.product_id = p.id
     ) sales ON TRUE
   `;
-  const whereSql = `WHERE ${built.filters.join(' AND ')}`;
+  const whereSql = `WHERE ${built.filters.join(' AND ')} AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))`;
 
   try {
     const resultValues = [...built.values, limit, offset];
@@ -239,7 +239,8 @@ router.get('/filters', async (req, res) => {
          LIMIT 1
        ) pv ON TRUE
        WHERE p.moderation_status = 'approved'
-         AND p.publication_status = 'published'`
+         AND p.publication_status = 'published'
+         AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))`
     );
     return res.json({ success: true, filters: result.rows[0] });
   } catch (error) {
@@ -259,6 +260,7 @@ router.get('/sitemap.xml', async (req, res) => {
        WHERE p.moderation_status = 'approved'
          AND p.publication_status = 'published'
          AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.product_id = p.id AND pv.status = 'published')
+         AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))
        ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`
     );
     const urls = [
@@ -286,6 +288,7 @@ router.get('/share/:slug', async (req, res) => {
        FROM products p
        WHERE p.slug = $1 AND p.moderation_status = 'approved' AND p.publication_status = 'published'
          AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.product_id = p.id AND pv.status = 'published')
+         AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))
        LIMIT 1`,
       [slug]
     );
