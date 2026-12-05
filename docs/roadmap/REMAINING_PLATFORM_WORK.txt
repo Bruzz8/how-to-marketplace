@@ -62,8 +62,8 @@ C. CREATOR MARKETPLACE
 [ACTION REQUIRED] Owner to select an identity-verification provider and approve jurisdiction-specific KYC requirements before collecting or reviewing identity documents; the existing creator application review is not a substitute for verified KYC.
 [ACTION REQUIRED] Owner to select and onboard a payout provider and confirm supported payout countries/currencies before creator payout-account collection can be enabled.
 [COMPLETE] Creator agreement acceptance, versioning and acceptance records.
-[INCOMPLETE] Rich-media lesson authoring and editing.
-[INCOMPLETE] Complete creator product pricing, versioning and publishing.
+[COMPLETE] Rich-media lesson authoring and editing.
+[IN PROGRESS] Complete creator product pricing, versioning and publishing.
 [INCOMPLETE] Rejection feedback and resubmission workflow.
 [INCOMPLETE] Complete creator analytics and sales reporting.
 [INCOMPLETE] Creator profile management and public profile presentation.
@@ -192,6 +192,7 @@ CURRENT IMPLEMENTATION NOTE
 - Product detail presentation now lists every published product version, allows customers to select a version, displays that version's own price and lesson outline, and clearly states exact-version lifetime access and separate later major-version purchases. Currency formatting uses ISO currency precision rather than assuming every currency has two decimal places. Automated currency-format tests have been added; verification is tracked separately.
 - SEO foundations now include dynamic page titles/descriptions/canonical URLs, Open Graph and Twitter metadata, crawler-readable product share-preview HTML, a live sitemap generated from approved/published products and published versions, and crawler rules. Configure VITE_SITE_URL and production FRONTEND_URL to the public canonical site origin.
 - Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.
+- Creator lesson authoring now supports private authenticated image/video/PDF uploads, per-lesson media listing/removal, signature/type/size checks, creator ownership and draft-version enforcement, and audit events.
 - Creator applications now fetch the current published, language-appropriate creator agreement and require explicit acceptance of that exact version before onboarding; acceptance records capture user, document version, timestamp, IP and user agent. The legal agreement text itself still requires owner approval and publication.
 - Company publishing rules are centralized and unit-tested for moderation approval, title/descriptions, cover image, active category and at least one lesson in the selected version; the publish route reports missing requirements and performs status changes transactionally.
 - Company-owned products now have audited publish, unpublish and archive controls. Publishing a version checks company ownership, approved moderation status, newest semantic version, active category, product descriptions, cover image and at least one lesson; publishing and product status changes are committed together. Published versions are not destructively archived.
