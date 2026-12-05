@@ -371,10 +371,10 @@ function VerifyEmailPage() {
       <label htmlFor="verification-email">Email address</label>
       <input id="verification-email" type="email" autoComplete="email" value={email} onChange={event => { setEmail(event.target.value); setStatus('ready'); setMessage(''); }} required />
       <label htmlFor="verification-code">Verification code</label>
-      <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6))} placeholder="Enter the code from your email" required />
+      <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={event => setOtp(event.target.value.replace(/\D/g, '').slice(0, 6)); setStatus('ready'); setMessage('');} placeholder="Enter the code from your email" required />
       <button className="button button-primary button-full" type="submit" disabled={busy || status === 'verified'}>{busy ? 'Verifying…' : 'Verify email'} <ArrowRight size={17} /></button>
     </form>
-    <button className="button button-secondary button-full" type="button" onClick={resendCode} disabled={busy}>{busy ? 'Please wait…' : 'Send a new verification code'}</button>
+    <button className="button button-secondary button-full" type="button" onClick={resendCode} disabled={busy || status === 'verified'}>{busy ? 'Please wait…' : 'Send a new verification code'}</button>
     {resent && <p className="form-hint">For your security, request a new code only when needed. Older codes may stop working.</p>}
   </AuthLayout>;
 }
