@@ -115,6 +115,9 @@ export default function AdminDashboard() {
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [companyProducts, setCompanyProducts] = useState([]);
+  const [companyCategories, setCompanyCategories] = useState([]);
+  const [companyCategoryId, setCompanyCategoryId] = useState('');
+  const [companyLanguage, setCompanyLanguage] = useState('en');
   const [companyBusy, setCompanyBusy] = useState(false);
   const [companyError, setCompanyError] = useState('');
   const [companyNotice, setCompanyNotice] = useState('');
@@ -154,9 +157,13 @@ export default function AdminDashboard() {
         }
         if (result.permissions?.includes('company_products.manage')) {
           try {
-            const catalogue = await apiRequest('/api/admin/company-products');
+            const [catalogue, categoryResult] = await Promise.all([
+              apiRequest('/api/admin/company-products'),
+              apiRequest('/api/admin/company-products/categories'),
+            ]);
             if (active) {
               setCompanyProducts(catalogue.products || []);
+              setCompanyCategories(categoryResult.categories || []);
               if (catalogue.products?.length) setSelectedCompanyProduct(catalogue.products[0].id);
             }
           } catch (err) {
@@ -210,6 +217,8 @@ export default function AdminDashboard() {
           currencyCode: companyCurrency,
           priceMinor: companyIsFree ? 0 : Number(companyPriceMinor),
           isFree: companyIsFree,
+          categoryId: companyCategoryId || null,
+          languageCode: companyLanguage,
         }),
       });
       setCompanyProducts(current => [result.product ? {
@@ -324,6 +333,10 @@ export default function AdminDashboard() {
           <input id="company-product-short" value={companyShortDescription} onChange={event => setCompanyShortDescription(event.target.value)} maxLength={500} placeholder="A concise product summary"/>
           <label htmlFor="company-product-description">Full description</label>
           <textarea id="company-product-description" rows="4" maxLength={20000} value={companyDescription} onChange={event => setCompanyDescription(event.target.value)} placeholder="Explain what the learner will get."/>
+          <label htmlFor="company-product-category">Product category</label>
+          <select id="company-product-category" value={companyCategoryId} onChange={event => setCompanyCategoryId(event.target.value)}><option value="">Choose a category</option>{companyCategories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
+          <label htmlFor="company-product-language">Content language (ISO language code)</label>
+          <input id="company-product-language" value={companyLanguage} onChange={event => setCompanyLanguage(event.target.value.toLowerCase())} minLength={2} maxLength={12} required/>
           <label htmlFor="company-product-currency">Price currency (ISO 4217)</label>
           <input id="company-product-currency" value={companyCurrency} onChange={event => setCompanyCurrency(event.target.value.toUpperCase())} maxLength={3} minLength={3} required/>
           <label htmlFor="company-product-free"><input id="company-product-free" type="checkbox" checked={companyIsFree} onChange={event => setCompanyIsFree(event.target.checked)}/> This product is free</label>
