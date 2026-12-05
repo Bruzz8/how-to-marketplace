@@ -442,14 +442,31 @@ function CreatorOnboardingPage() {
   const [language, setLanguage] = useState('en');
   const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
   const [biography, setBiography] = useState('');
+  const [agreement, setAgreement] = useState(null);
+  const [agreementAccepted, setAgreementAccepted] = useState(false);
+  const [agreementLoading, setAgreementLoading] = useState(true);
+  const [agreementError, setAgreementError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setAgreementLoading(true);
+    setAgreementAccepted(false);
+    apiRequest('/api/creators/agreement?language=' + encodeURIComponent(language))
+      .then(result => { if (active) { setAgreement(result.agreement); setAgreementError(''); } })
+      .catch(err => { if (active) { setAgreement(null); setAgreementError(err.message || 'The current creator agreement is unavailable.'); } })
+      .finally(() => { if (active) setAgreementLoading(false); });
+    return () => { active = false; };
+  }, [language]);
+
   if (isPending) return <div className="loading-screen"><div className="loader"/><p>Checking your sign-in…</p></div>;
   if (!session?.user) return <Navigate to="/sign-in" replace />;
   async function submit(event) {
     event.preventDefault(); setError(''); setBusy(true);
     try {
-      await apiRequest('/api/creators/onboarding', { method: 'POST', body: JSON.stringify({ publicName, countryCode: countryCode || null, preferredLanguage: language, timezone: timezone || null, biography }) });
+      if (!agreement || !agreementAccepted) throw new Error('Read and accept the current creator agreement before applying.');
+      await apiRequest('/api/creators/onboarding', { method: 'POST', body: JSON.stringify({ publicName, countryCode: countryCode || null, preferredLanguage: language, timezone: timezone || null, biography, agreementId: agreement.id }) });
       navigate('/creator/dashboard', { replace: true });
     } catch (err) { setError(err.message || 'We could not submit your creator application.'); }
     finally { setBusy(false); }
@@ -461,7 +478,15 @@ function CreatorOnboardingPage() {
       <label htmlFor="creator-language">Preferred language</label><input id="creator-language" value={language} onChange={e => setLanguage(e.target.value)} maxLength={12} required placeholder="en"/>
       <label htmlFor="creator-timezone">Time zone</label><input id="creator-timezone" value={timezone} onChange={e => setTimezone(e.target.value)} maxLength={80} placeholder="e.g. Africa/Nairobi"/>
       <label htmlFor="creator-bio">Short biography (optional)</label><textarea id="creator-bio" value={biography} onChange={e => setBiography(e.target.value)} maxLength={5000} rows={4} placeholder="Describe your experience and the knowledge you want to share."/>
-      <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Submitting application…' : 'Submit creator application'} <ArrowRight size={17}/></button>
+      <section className="creator-agreement-panel" aria-labelledby="creator-agreement-heading">
+        <h3 id="creator-agreement-heading">Creator agreement</h3>
+        {agreementLoading ? <p role="status">Loading current agreement…</p> : agreement ? <>
+          <p><strong>{agreement.title}</strong> · Version {agreement.version}</p>
+          <pre>{agreement.content}</pre>
+          <label className="checkbox-label"><input type="checkbox" checked={agreementAccepted} onChange={event => setAgreementAccepted(event.target.checked)}/> I have read and agree to this creator agreement.</label>
+        </> : <AuthNotice>{agreementError || 'No current creator agreement is published. Applications are temporarily unavailable.'}</AuthNotice>}
+      </section>
+      <button className="button button-primary button-full" type="submit" disabled={busy || agreementLoading || !agreement || !agreementAccepted}>{busy ? 'Submitting application…' : 'Submit creator application'} <ArrowRight size={17}/></button>
     </form>
   </AuthLayout>;
 }
