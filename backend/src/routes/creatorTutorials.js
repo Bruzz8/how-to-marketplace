@@ -34,7 +34,7 @@ async function ownedDraftVersion(userId, productId) {
        AND cp.status = 'approved'
        AND p.owner_type = 'creator'
        AND p.publication_status <> 'archived'
-       AND p.moderation_status IN ('pending', 'approved', 'rejected')
+       AND p.moderation_status IN ('draft', 'pending', 'approved', 'rejected')
        AND pv.status = 'draft'
      ORDER BY pv.major_version DESC, pv.minor_version DESC, pv.patch_version DESC
      LIMIT 1`,
