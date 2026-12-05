@@ -133,3 +133,15 @@ TEST QUEUE
    - A published product can receive a new draft version and that draft's lessons/media remain editable.
    - All version lifecycle actions are permission-checked and audited.
    Evidence/CI/manual notes: version CRUD/lifecycle endpoints and admin controls added; API auth smoke tests added. Latest full CI and database-backed lifecycle checks are pending.
+
+
+11. [NOT TESTED] Company-owned product publish, unpublish and archive workflows.
+   Required checks:
+   - Publishing requires the latest semantic version, approved product status, active category, complete title/descriptions, cover image and at least one lesson.
+   - Failed validation leaves product/version statuses unchanged and returns the missing requirements.
+   - Successful publish atomically publishes the version and product, records timestamps and audit event.
+   - Unpublish removes the product from public catalogue without deleting published versions or customer entitlements.
+   - Archive is allowed only after unpublishing or while still draft; it preserves records and customer purchase history.
+   - Creators/customers and unauthorized admins cannot use these company product lifecycle endpoints.
+   - Frontend controls reflect server status and handle validation errors accessibly.
+   Evidence/CI/manual notes: API authentication smoke tests added; latest publication implementation awaits full CI and database-backed lifecycle tests.
