@@ -1,6 +1,31 @@
 const dns = require('node:dns').promises;
 const { domainToASCII } = require('node:url');
 
+const KNOWN_PROVIDER_TYPOS = new Map([
+  ['gmailc.com', 'gmail.com'],
+  ['gmai.com', 'gmail.com'],
+  ['gmial.com', 'gmail.com'],
+  ['gmal.com', 'gmail.com'],
+  ['gmil.com', 'gmail.com'],
+  ['gmaill.com', 'gmail.com'],
+  ['gmail.con', 'gmail.com'],
+  ['gmail.cm', 'gmail.com'],
+  ['hotmial.com', 'hotmail.com'],
+  ['hotmai.com', 'hotmail.com'],
+  ['hotmal.com', 'hotmail.com'],
+  ['hotmail.con', 'hotmail.com'],
+  ['outlok.com', 'outlook.com'],
+  ['outllok.com', 'outlook.com'],
+  ['outlook.con', 'outlook.com'],
+  ['yahho.com', 'yahoo.com'],
+  ['yaho.com', 'yahoo.com'],
+  ['yahooo.com', 'yahoo.com'],
+  ['yahoo.con', 'yahoo.com'],
+  ['iclould.com', 'icloud.com'],
+  ['icloud.con', 'icloud.com'],
+  ['protonmai.com', 'protonmail.com'],
+]);
+
 const DEFAULT_DISPOSABLE_DOMAINS = new Set([
   '10minutemail.com',
   '10minutemail.net',
@@ -88,6 +113,10 @@ function parseEmailAddress(value) {
   return { email, domain };
 }
 
+function getProviderTypoSuggestion(domain) {
+  return KNOWN_PROVIDER_TYPOS.get(domain) || null;
+}
+
 function isDisposableDomain(domain, extraDomains = '') {
   const blocked = new Set(DEFAULT_DISPOSABLE_DOMAINS);
   for (const entry of String(extraDomains).split(',')) {
@@ -128,6 +157,15 @@ async function validateEmailAddress(value, options = {}) {
     return { valid: false, reason: 'Enter a valid email address, such as name@example.com.' };
   }
 
+  const providerSuggestion = getProviderTypoSuggestion(parsed.domain);
+  if (providerSuggestion) {
+    return {
+      valid: false,
+      reason: 'That email provider domain looks mistyped. If you meant ' + providerSuggestion + ', correct the address and try again.',
+      suggestedDomain: providerSuggestion,
+    };
+  }
+
   const extraBlockedDomains = options.extraBlockedDomains ?? process.env.DISPOSABLE_EMAIL_DOMAINS ?? '';
   if (isDisposableDomain(parsed.domain, extraBlockedDomains)) {
     return { valid: false, reason: 'Temporary or disposable email addresses are not accepted. Use a permanent email address.' };
@@ -145,6 +183,7 @@ async function validateEmailAddress(value, options = {}) {
 module.exports = {
   parseEmailAddress,
   isDisposableDomain,
+  getProviderTypoSuggestion,
   hasMailRoute,
   validateEmailAddress,
 };
