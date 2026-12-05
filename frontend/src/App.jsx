@@ -13,7 +13,7 @@ import CreatorTutorials from './pages/CreatorTutorials';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
-const supportEmail = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
+const EMAIL_FORMAT_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/;\n\nconst supportEmail = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
 const validSupportEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail) ? supportEmail : '';
 
 function trustedSocialUrl(value, allowedHosts) {
@@ -199,7 +199,7 @@ function SignInPage() {
   if (!authConfigured) return <AuthLayout eyebrow="ACCOUNT ACCESS" title="Sign in" description="Access your HOW TO? account."><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
 
   async function handleSubmit(event) {
-    event.preventDefault(); setError(''); setBusy(true);
+    event.preventDefault(); setError('');\n    if (!EMAIL_FORMAT_RE.test(email.trim())) { setError('Enter a valid email address.'); return; }\n    setBusy(true);
     try {
       const result = await authClient.signIn.email({ email: email.trim(), password });
       if (result?.error) throw new Error(result.error.message || 'We could not sign you in.');
@@ -237,7 +237,7 @@ function SignUpPage() {
   if (!authConfigured) return <AuthLayout eyebrow="CREATE YOUR ACCOUNT" title="Apply as a creator." description="Create your creator sign-in and apply to publish practical learning resources."><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
 
   async function handleSubmit(event) {
-    event.preventDefault(); setError(''); setSuccess('');
+    event.preventDefault(); setError(''); setSuccess('');\n    if (!EMAIL_FORMAT_RE.test(email.trim())) { setError('Enter a valid email address.'); return; }
     if (password.length < 8) { setError('Use a password with at least 8 characters.'); return; }
     if (password !== confirm) { setError('Your passwords do not match.'); return; }
     setBusy(true);
