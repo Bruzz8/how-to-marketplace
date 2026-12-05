@@ -178,7 +178,7 @@ export default function CreatorTutorials() {
         </form> : <div className="workspace-notice" role="status"><ShieldCheck size={18}/><div><strong>{selectedProduct?.version_status === 'submitted' ? 'Under review' : 'This version is approved.'}</strong><p>{selectedProduct?.version_status === 'submitted' ? 'Your tutorial is approved and is awaiting the separate pricing and publishing controls.' : 'This version is approved for the next publishing step. Publishing and pricing controls are not available yet, so it remains private and cannot be purchased.'}</p></div></div>}
         <div className="lesson-list"><h3>Lessons in this tutorial</h3>
           {lessons.length ? lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}><span className="lesson-number">{index + 1}</span><div><strong>{lesson.title}</strong><p>{lesson.introduction || 'No introduction added.'}</p></div>{canEditSelected && lesson.version_status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editLesson(lesson)}>Edit</button>}</article>) : <p className="workspace-empty">No lessons yet. Add the first lesson using the editor above.</p>}
-          {canEditSelected && <button className="button button-primary" type="button" onClick={submitForReview} disabled={busy || lessons.length === 0}>{busy ? 'Submitting…' : 'Submit tutorial'}</button>}
+          {canEditSelected && selectedProduct?.moderation_status !== 'approved' && <button className="button button-primary" type="button" onClick={submitForReview} disabled={busy || lessons.length === 0}>{busy ? 'Submitting…' : 'Confirm trusted submission'}</button>}
         </div>
       </section>}
     </main>
