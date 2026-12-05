@@ -138,7 +138,7 @@ export default function CreatorTutorials() {
         <div><span className="workspace-kicker">CONTENT WORKSPACE</span><h1>Your tutorials</h1><p>Create structured learning resources and build them lesson by lesson.</p></div>
         <Link className="button button-secondary" to="/creator/dashboard">Back to overview</Link>
       </header>
-      <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Drafts are private and are not for sale.</strong><p>Each tutorial starts as a draft. Content moderation and publication are separate steps; nothing is published from this workspace.</p></div></div>
+      <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Trusted creator publishing.</strong><p>Your creator account has already been approved. New tutorial submissions are automatically approved under the trusted creator policy; drafts remain private until the publishing workflow is completed.</p></div></div>
       {error && <div className="workspace-feedback error" role="alert">{error}</div>}
       {notice && <div className="workspace-feedback success" role="status">{notice}</div>}
       <section className="workspace-panel tutorial-create-panel">
