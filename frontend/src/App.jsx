@@ -13,7 +13,9 @@ import CreatorTutorials from './pages/CreatorTutorials';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
-const EMAIL_FORMAT_RE = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/;\n\nconst supportEmail = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
+const EMAIL_FORMAT_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+const supportEmail = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
 const validSupportEmail = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(supportEmail) ? supportEmail : '';
 
 function trustedSocialUrl(value, allowedHosts) {
