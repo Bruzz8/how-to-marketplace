@@ -1,0 +1,190 @@
+const express = require('express');
+const crypto = require('node:crypto');
+const { pool } = require('../config/database');
+
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+function createCheckoutRouter(database = pool) {
+  const router = express.Router();
+
+  router.post('/orders', async (req, res) => {
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    const productId = typeof req.body?.productId === 'string' ? req.body.productId : '';
+    const productVersionId = typeof req.body?.productVersionId === 'string' ? req.body.productVersionId : '';
+    const idempotencyKey = req.get('idempotency-key') || '';
+
+    if (!EMAIL_PATTERN.test(email) || email.length > 254) {
+      return res.status(400).json({ success: false, message: 'Enter a valid email address for purchase access.' });
+    }
+    if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(productVersionId)) {
+      return res.status(400).json({ success: false, message: 'Choose a valid published product version.' });
+    }
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(idempotencyKey)) {
+      return res.status(400).json({ success: false, message: 'A valid checkout idempotency key is required. Please retry checkout.' });
+    }
+    if (!database) {
+      return res.status(503).json({ success: false, message: 'Checkout is temporarily unavailable.' });
+    }
+
+    let client;
+    let transactionOpen = false;
+    try {
+      client = await database.connect();
+      await client.query('BEGIN');
+      transactionOpen = true;
+
+      const existing = await client.query(
+        `SELECT o.id, o.order_reference, o.customer_email, o.currency_code,
+                o.subtotal_minor, o.processing_fee_minor, o.total_minor, o.status,
+                p.provider_reference, oi.product_id, oi.product_version_id
+         FROM orders o
+         JOIN order_items oi ON oi.order_id = o.id
+         JOIN payments p ON p.order_id = o.id
+         WHERE o.checkout_idempotency_key = $1
+         FOR UPDATE OF o`,
+        [idempotencyKey]
+      );
+
+      if (existing.rowCount) {
+        const order = existing.rows[0];
+        const sameRequest =
+          order.customer_email.toLowerCase() === email &&
+          order.product_id === productId &&
+          order.product_version_id === productVersionId;
+        await client.query('COMMIT');
+        transactionOpen = false;
+        if (!sameRequest) {
+          return res.status(409).json({ success: false, message: 'This checkout key was already used for different purchase details. Start a new checkout.' });
+        }
+        return res.status(200).json({
+          success: true,
+          reused: true,
+          order: {
+            id: order.id,
+            reference: order.order_reference,
+            status: order.status,
+            currencyCode: order.currency_code,
+            subtotalMinor: String(order.subtotal_minor),
+            processingFeeMinor: String(order.processing_fee_minor),
+            totalMinor: String(order.total_minor),
+          },
+          paymentReference: order.provider_reference,
+        });
+      }
+
+      const productResult = await client.query(
+        `SELECT p.id AS product_id, p.title, p.owner_type, p.creator_id,
+                pv.id AS product_version_id, pv.version_label,
+                pv.price_minor, pv.currency_code, pv.is_free
+         FROM products p
+         JOIN product_versions pv ON pv.product_id = p.id
+         WHERE p.id = $1
+           AND pv.id = $2
+           AND p.moderation_status = 'approved'
+           AND p.publication_status = 'published'
+           AND pv.status = 'published'
+         FOR SHARE OF p, pv`,
+        [productId, productVersionId]
+      );
+
+      if (!productResult.rowCount) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(404).json({ success: false, message: 'This product version is not currently available for purchase.' });
+      }
+
+      const product = productResult.rows[0];
+      const priceMinor = BigInt(product.price_minor);
+      if (product.is_free || priceMinor <= 0n) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(400).json({ success: false, message: 'This product is free and does not require paid checkout.' });
+      }
+      if (priceMinor > BigInt(Number.MAX_SAFE_INTEGER)) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(422).json({ success: false, message: 'This product price is outside the supported checkout range.' });
+      }
+
+      // Processing-fee policy has not yet been configured. Do not invent a
+      // fee or add an undisclosed amount to a customer's checkout.
+      const subtotalMinor = Number(priceMinor);
+      const processingFeeMinor = 0;
+      const totalMinor = subtotalMinor;
+      const creatorShareMinor = product.owner_type === 'creator'
+        ? Number((priceMinor * 80n) / 100n)
+        : 0;
+      const platformShareMinor = totalMinor - creatorShareMinor;
+      const reference = `HTO-${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
+
+      const orderResult = await client.query(
+        `INSERT INTO orders
+           (order_reference, checkout_idempotency_key, customer_email,
+            currency_code, subtotal_minor, processing_fee_minor, total_minor, status)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')
+         RETURNING id, order_reference, status, currency_code,
+                   subtotal_minor, processing_fee_minor, total_minor`,
+        [reference, idempotencyKey, email, product.currency_code, subtotalMinor, processingFeeMinor, totalMinor]
+      );
+      const order = orderResult.rows[0];
+
+      await client.query(
+        `INSERT INTO order_items
+           (order_id, product_id, product_version_id, product_title_snapshot,
+            version_label_snapshot, owner_type_snapshot, creator_id_snapshot,
+            unit_price_minor, quantity, line_total_minor, creator_share_minor,
+            platform_share_minor, currency_code)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, 1, $8, $9, $10, $11)`,
+        [
+          order.id, product.product_id, product.product_version_id,
+          product.title, product.version_label, product.owner_type,
+          product.creator_id, subtotalMinor, creatorShareMinor,
+          platformShareMinor, product.currency_code,
+        ]
+      );
+
+      await client.query(
+        `INSERT INTO payments
+           (order_id, provider, provider_reference, amount_minor, currency_code, status)
+         VALUES ($1, 'paystack', $2, $3, $4, 'pending')`,
+        [order.id, reference, totalMinor, product.currency_code]
+      );
+
+      await client.query('COMMIT');
+      transactionOpen = false;
+
+      return res.status(201).json({
+        success: true,
+        reused: false,
+        order: {
+          id: order.id,
+          reference: order.order_reference,
+          status: order.status,
+          currencyCode: order.currency_code,
+          subtotalMinor: String(order.subtotal_minor),
+          processingFeeMinor: String(order.processing_fee_minor),
+          totalMinor: String(order.total_minor),
+        },
+        paymentReference: reference,
+      });
+    } catch (error) {
+      if (client && transactionOpen) {
+        try { await client.query('ROLLBACK'); } catch (rollbackError) {
+          console.error('Checkout order rollback failed:', rollbackError.message);
+        }
+      }
+      if (error.code === '23505') {
+        return res.status(409).json({ success: false, message: 'This checkout is already being processed. Retry using the same checkout details.' });
+      }
+      console.error('Checkout order creation failed:', error.message);
+      return res.status(503).json({ success: false, message: 'We could not prepare your order. Please try again.' });
+    } finally {
+      if (client) client.release();
+    }
+  });
+
+  return router;
+}
+
+module.exports = { createCheckoutRouter };
