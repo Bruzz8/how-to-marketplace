@@ -231,3 +231,15 @@ TEST QUEUE
    - Suspended creator products/profiles disappear from catalogue, sitemap, share previews and public creator pages.
    - Creator dashboard remains read-only and clearly explains suspension; reinstatement restores creator operations and public visibility.
    Evidence/CI/manual notes: migration 017, admin endpoint/UI, creator read/write guards and public catalogue filters implemented; CI and PostgreSQL-backed permission tests pending.
+
+
+20. [NOT TESTED] Passwordless customer checkout and order review UI.
+   Required checks:
+   - Checkout loads only the selected published product/version and shows its exact price/currency.
+   - Customer can submit without a password account; no customer role or password is created.
+   - Email validation/preflight rejects malformed and known disposable addresses.
+   - Product/version availability is rechecked by the server using database-authoritative price.
+   - Order review clearly discloses final-sale/no-refund policy, exact-version lifetime access and any processing fee (currently not enabled or guessed).
+   - Idempotent retries do not create duplicate orders; mismatched reuse returns conflict.
+   - The UI never claims a charge or purchase access before verified payment fulfilment.
+   Evidence/CI/manual notes: CheckoutPage, Storefront version link and existing backend idempotency tests added; frontend CI and database-backed checkout verification pending.
