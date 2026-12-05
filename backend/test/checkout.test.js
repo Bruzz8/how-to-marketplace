@@ -191,3 +191,34 @@ test('checkout does not send free products through paid checkout', async () => {
   });
   assert.equal(database.state.orderInsertCount, 0);
 });
+
+test('Paystack initialization remains disabled until payment and fee policy are explicitly confirmed', async () => {
+  const previous = {
+    enabled: process.env.PAYMENTS_ENABLED,
+    fee: process.env.PAYMENT_FEE_POLICY_CONFIRMED,
+    secret: process.env.PAYSTACK_SECRET_KEY,
+    callback: process.env.PAYSTACK_CALLBACK_URL,
+  };
+  process.env.PAYMENTS_ENABLED = 'false';
+  process.env.PAYMENT_FEE_POLICY_CONFIRMED = 'false';
+  delete process.env.PAYSTACK_SECRET_KEY;
+  delete process.env.PAYSTACK_CALLBACK_URL;
+  try {
+    await withCheckout(createFakeDatabase(), async baseUrl => {
+      const response = await fetch(`${baseUrl}/api/checkout/orders/HTO-12345678901234567890123456789012/paystack/initialize`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'learner@example.com' }),
+      });
+      assert.equal(response.status, 503);
+      const body = await response.json();
+      assert.equal(body.success, false);
+      assert.match(body.message, /not enabled/i);
+    });
+  } finally {
+    if (previous.enabled === undefined) delete process.env.PAYMENTS_ENABLED; else process.env.PAYMENTS_ENABLED = previous.enabled;
+    if (previous.fee === undefined) delete process.env.PAYMENT_FEE_POLICY_CONFIRMED; else process.env.PAYMENT_FEE_POLICY_CONFIRMED = previous.fee;
+    if (previous.secret === undefined) delete process.env.PAYSTACK_SECRET_KEY; else process.env.PAYSTACK_SECRET_KEY = previous.secret;
+    if (previous.callback === undefined) delete process.env.PAYSTACK_CALLBACK_URL; else process.env.PAYSTACK_CALLBACK_URL = previous.callback;
+  }
+});
+
