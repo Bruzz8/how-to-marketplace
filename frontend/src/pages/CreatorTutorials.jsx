@@ -8,6 +8,11 @@ export default function CreatorTutorials() {
   const [categories, setCategories] = useState([]);
   const [selectedId, setSelectedId] = useState('');
   const [lessons, setLessons] = useState([]);
+  const [versions, setVersions] = useState([]);
+  const [pricing, setPricing] = useState({ currencyCode: 'USD', priceMinor: '0', isFree: true });
+  const [pricingBusy, setPricingBusy] = useState(false);
+  const [versionForm, setVersionForm] = useState({ id: '', semantic: '', releaseNotes: '' });
+  const [versionBusy, setVersionBusy] = useState(false);
   const [lessonMedia, setLessonMedia] = useState({});
   const [mediaBusy, setMediaBusy] = useState('');
   const [title, setTitle] = useState('');
@@ -64,9 +69,16 @@ export default function CreatorTutorials() {
   useEffect(() => {
     let active = true;
     if (!selectedId) { setLessons([]); return () => { active = false; }; }
-    apiRequest(`/api/creators/tutorials/${selectedId}/lessons`)
-      .then(result => { if (active) setLessons(result.lessons || []); })
-      .catch(err => { if (active) setError(err.message || 'Lessons could not be loaded.'); });
+    Promise.all([
+      apiRequest(`/api/creators/tutorials/${selectedId}/lessons`),
+      apiRequest(`/api/creators/tutorials/${selectedId}/versions`),
+    ]).then(([lessonResult, versionResult]) => {
+      if (!active) return;
+      setLessons(lessonResult.lessons || []);
+      setVersions(versionResult.versions || []);
+      const selected = (versionResult.versions || []).find(version => version.status === 'draft') || versionResult.versions?.[0];
+      if (selected) setPricing({ currencyCode: selected.currency_code || 'USD', priceMinor: String(selected.price_minor ?? 0), isFree: Boolean(selected.is_free) });
+    }).catch(err => { if (active) setError(err.message || 'Lessons and versions could not be loaded.'); });
     return () => { active = false; };
   }, [selectedId]);
 
@@ -141,6 +153,70 @@ export default function CreatorTutorials() {
       setNotice('Learning file removed.');
     } catch (err) { setError(err.message || 'The learning file could not be removed.'); }
     finally { setMediaBusy(''); }
+  }
+
+  async function savePricing(event) {
+    event.preventDefault();
+    setPricingBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest(`/api/creators/tutorials/${selectedId}/pricing`, {
+        method: 'PATCH',
+        body: JSON.stringify({ currencyCode: pricing.currencyCode, priceMinor: Number(pricing.priceMinor), isFree: pricing.isFree }),
+      });
+      const refreshed = await apiRequest('/api/creators/tutorials');
+      setProducts(refreshed.products || []);
+      setNotice('Draft version pricing saved.');
+    } catch (err) { setError(err.message || 'Pricing could not be saved.'); }
+    finally { setPricingBusy(false); }
+  }
+
+  function editVersion(version) {
+    setVersionForm({ id: version.id, semantic: `${version.major_version}.${version.minor_version}.${version.patch_version}`, releaseNotes: version.release_notes || '' });
+  }
+
+  async function saveVersion(event) {
+    event.preventDefault();
+    const parts = versionForm.semantic.trim().split('.');
+    if (parts.length !== 3 || parts.some(part => !/^\\d+$/.test(part))) {
+      setError('Enter the version as major.minor.patch, for example 2.0.0.');
+      return;
+    }
+    setVersionBusy(true); setError(''); setNotice('');
+    try {
+      const [majorVersion, minorVersion, patchVersion] = parts.map(Number);
+      const payload = { majorVersion, minorVersion, patchVersion, versionLabel: versionForm.semantic.trim(), releaseNotes: versionForm.releaseNotes };
+      if (versionForm.id) {
+        await apiRequest(`/api/creators/tutorials/${selectedId}/versions/${versionForm.id}`, { method: 'PATCH', body: JSON.stringify(payload) });
+        const refreshed = await apiRequest(`/api/creators/tutorials/${selectedId}/versions`);
+        setVersions(refreshed.versions || []);
+        setVersionForm({ id: '', semantic: '', releaseNotes: '' });
+        setNotice('Draft version details saved.');
+      } else {
+        await apiRequest(`/api/creators/tutorials/${selectedId}/versions`, { method: 'POST', body: JSON.stringify(payload) });
+        window.location.reload();
+      }
+    } catch (err) { setError(err.message || 'The product version could not be saved.'); }
+    finally { setVersionBusy(false); }
+  }
+
+  async function publishVersion() {
+    if (!window.confirm('Publish this version to the public catalogue?')) return;
+    setBusy(true); setError('');
+    try {
+      await apiRequest(`/api/creators/tutorials/${selectedId}/versions/${selectedProduct.version_id}/publish`, { method: 'POST' });
+      window.location.reload();
+    } catch (err) { setError(err.message || 'The version could not be published.'); }
+    finally { setBusy(false); }
+  }
+
+  async function unpublishTutorial() {
+    if (!window.confirm('Unpublish this tutorial from the public catalogue? Existing customer access will be preserved.')) return;
+    setBusy(true); setError('');
+    try {
+      await apiRequest(`/api/creators/tutorials/${selectedId}/unpublish`, { method: 'POST' });
+      window.location.reload();
+    } catch (err) { setError(err.message || 'The tutorial could not be unpublished.'); }
+    finally { setBusy(false); }
   }
 
   async function submitForReview() {
@@ -242,6 +318,30 @@ export default function CreatorTutorials() {
         <input id="creator-tutorial-cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy || !canEditSelected}/>
         <small>Minimum dimensions 320 × 180 pixels. Images are automatically optimized for storefront delivery.</small>
         {coverBusy && <p role="status">Uploading and optimizing cover image…</p>}
+      </section>}
+      {selectedId && <section className="workspace-panel">
+        <span className="workspace-kicker">PRICING & RELEASES</span><h2>Version pricing and publication</h2>
+        <div className="workspace-data-row"><span>Current version<small>{selectedProduct?.version_label || `v${selectedProduct?.major_version || 1}.${selectedProduct?.minor_version || 0}.${selectedProduct?.patch_version || 0}`} · {selectedProduct?.version_status || 'draft'}</small></span><strong>{selectedProduct?.is_free ? 'Free' : selectedProduct?.price_minor != null ? `${selectedProduct.currency_code} ${selectedProduct.price_minor} minor units` : 'Price not set'}</strong></div>
+        {canEditSelected && <form className="tutorial-form" onSubmit={savePricing}>
+          <h3>Set current draft price</h3>
+          <label htmlFor="creator-price-currency">Currency code</label><input id="creator-price-currency" value={pricing.currencyCode} onChange={event => setPricing(current => ({ ...current, currencyCode: event.target.value.toUpperCase() }))} minLength={3} maxLength={3} required disabled={pricingBusy}/>
+          <label htmlFor="creator-price-minor">Price in minor units</label><input id="creator-price-minor" type="number" min="0" step="1" value={pricing.priceMinor} onChange={event => setPricing(current => ({ ...current, priceMinor: event.target.value }))} required disabled={pricingBusy || pricing.isFree}/>
+          <label><input type="checkbox" checked={pricing.isFree} onChange={event => setPricing(current => ({ ...current, isFree: event.target.checked, priceMinor: event.target.checked ? '0' : current.priceMinor === '0' ? '1' : current.priceMinor }))} disabled={pricingBusy}/> This version is free</label>
+          <button className="button button-primary" type="submit" disabled={pricingBusy}>{pricingBusy ? 'Saving…' : 'Save pricing'}</button>
+          <small>Currency must be enabled for your merchant account before this version can be sold. Enter amounts in the currency's minor unit.</small>
+        </form>}
+        <div className="lesson-list"><h3>Version history</h3>
+          {versions.map(version => <div className="workspace-data-row" key={version.id}><span><strong>{version.version_label}</strong><small>{version.status} · {version.is_free ? 'Free' : `${version.currency_code} ${version.price_minor} minor units`} · {version.lesson_count} lesson(s)</small></span>{version.status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editVersion(version)}>Edit details</button>}</div>)}
+        </div>
+        {canEditSelected && <form className="tutorial-form" onSubmit={saveVersion}>
+          <h3>{versionForm.id ? 'Edit draft version' : 'Prepare a later version'}</h3>
+          <label htmlFor="creator-version-semantic">Version (major.minor.patch)</label><input id="creator-version-semantic" value={versionForm.semantic} onChange={event => setVersionForm(current => ({ ...current, semantic: event.target.value }))} placeholder="2.0.0" required disabled={versionBusy}/>
+          <label htmlFor="creator-version-notes">Release notes</label><textarea id="creator-version-notes" rows="3" maxLength={10000} value={versionForm.releaseNotes} onChange={event => setVersionForm(current => ({ ...current, releaseNotes: event.target.value }))} disabled={versionBusy}/>
+          <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={versionBusy}>{versionBusy ? 'Saving…' : versionForm.id ? 'Save version details' : 'Create later version'}</button>{versionForm.id && <button className="button button-secondary" type="button" onClick={() => setVersionForm({ id: '', semantic: '', releaseNotes: '' })}>Cancel</button>}</div>
+        </form>}
+        {selectedProduct?.moderation_status === 'approved' && selectedProduct?.version_status === 'draft' && <button className="button button-primary" type="button" onClick={publishVersion} disabled={busy}>Publish this version</button>}
+        {selectedProduct?.publication_status === 'published' && <button className="button button-secondary" type="button" onClick={unpublishTutorial} disabled={busy}>Unpublish tutorial</button>}
+        {selectedProduct?.moderation_status !== 'approved' && canEditSelected && <p className="workspace-empty">Confirm the trusted creator submission after your content is ready; pricing and publication unlock after that confirmation.</p>}
       </section>}
       {selectedId && <section className="workspace-panel tutorial-editor-panel" id="lesson-editor">
         <span className="workspace-kicker">LESSON BUILDER</span><h2>{editingLesson ? 'Edit lesson' : 'Add a lesson'}</h2>
