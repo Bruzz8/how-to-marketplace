@@ -145,3 +145,13 @@ TEST QUEUE
    - Creators/customers and unauthorized admins cannot use these company product lifecycle endpoints.
    - Frontend controls reflect server status and handle validation errors accessibly.
    Evidence/CI/manual notes: API authentication smoke tests added; latest publication implementation awaits full CI and database-backed lifecycle tests.
+
+
+12. [NOT TESTED] Company product/version publishing validation.
+   Required checks:
+   - Unit tests cover all publishing requirements and whitespace-only/missing data.
+   - Authenticated database integration verifies invalid publish attempts leave statuses unchanged.
+   - Valid publish updates version and product atomically and creates an audit event.
+   - Publishing a later major version leaves older published versions intact.
+   - Unpublish/archive flows preserve purchase history and existing access.
+   Evidence/CI/manual notes: pure validation tests and protected route tests added; CI and PostgreSQL-backed transaction tests pending.
