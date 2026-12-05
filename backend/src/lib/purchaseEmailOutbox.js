@@ -21,7 +21,7 @@ async function enqueuePurchaseEmail(client, orderId) {
      WHERE o.id = $1 AND o.status = 'paid'
        AND EXISTS (
          SELECT 1 FROM payments p
-         WHERE p.order_id = o.id AND p.status = 'successful'
+         WHERE p.order_id = o.id AND p.status = 'successful' AND p.verified_at IS NOT NULL
        )
      ON CONFLICT (order_id) DO NOTHING
      RETURNING id`,
@@ -91,7 +91,7 @@ async function loadPaidOrder(orderId) {
               '[]'::json
             ) AS items
      FROM orders o
-     JOIN payments p ON p.order_id = o.id AND p.status = 'successful'
+     JOIN payments p ON p.order_id = o.id AND p.status = 'successful' AND p.verified_at IS NOT NULL
      JOIN order_items oi ON oi.order_id = o.id
      WHERE o.id = $1 AND o.status = 'paid'
      GROUP BY o.id, p.id
