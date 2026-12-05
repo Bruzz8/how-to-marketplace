@@ -1,5 +1,6 @@
 const express = require('express');
 const { pool } = require('../config/database');
+const { PURCHASE_POLICY } = require('../lib/purchasePolicy');
 
 const router = express.Router();
 
@@ -139,7 +140,7 @@ router.get('/:slug', async (req, res) => {
        FROM lessons WHERE product_version_id = $1 ORDER BY display_order, created_at`,
       [product.version_id]
     );
-    return res.json({ success: true, product, lessons: lessons.rows });
+    return res.json({ success: true, product, lessons: lessons.rows, purchasePolicy: PURCHASE_POLICY });
   } catch (error) {
     console.error('Public product detail could not be loaded:', error.message);
     return res.status(503).json({ success: false, message: 'This product could not be loaded right now.' });
