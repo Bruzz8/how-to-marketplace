@@ -5,17 +5,18 @@ Working branch: feat/complete-marketplace-workflows
 Last updated: 2026-12-06
 
 PURPOSE
-This is the single tracked backlog of platform requirements that are not yet
-verified complete. Work through the items one by one. Do not mark an item
-COMPLETE merely because a database table, placeholder, mock, or UI shell exists.
-An item becomes COMPLETE only after its frontend and backend work (where
-applicable) is implemented and the relevant focused tests pass. Record any
-manual production setup as ACTION REQUIRED and tell the owner exactly what to do.
+This is the master implementation backlog. Work through items strictly from
+top to bottom, completing the first [INCOMPLETE] item before moving to the next.
+Mark an item COMPLETE as soon as its required implementation is finished; testing
+is tracked separately in docs/testing/IMPLEMENTATION_TEST_TRACKER.md. Do not
+confuse implementation completion with successful testing. Record manual
+production setup as ACTION REQUIRED and tell the owner exactly what to do.
 
 STATUS DEFINITIONS
-[INCOMPLETE] Not implemented or not sufficiently verified.
-[IN PROGRESS] Active implementation; not ready to claim complete.
-[COMPLETE] Implemented and verified.
+[INCOMPLETE] Implementation has not yet been completed.
+[IN PROGRESS] The specific item is actively being implemented.
+[COMPLETE] The required implementation is finished; testing status is recorded
+             separately in docs/testing/IMPLEMENTATION_TEST_TRACKER.md.
 [ACTION REQUIRED] Requires the owner's account, credentials, legal decision,
 provider onboarding, or production configuration.
 
@@ -133,6 +134,12 @@ H. ADMINISTRATION, ANALYTICS AND SUPPORT
 [INCOMPLETE] Creator payout operations dashboard.
 [INCOMPLETE] Customer access-support tools.
 [INCOMPLETE] Complete immutable admin audit trail for sensitive actions.
+[INCOMPLETE] Customer product/e-book request portal: customers can submit requests,
+             discover and support existing requests, and optionally receive an
+             update when a requested product becomes available; admins can review,
+             moderate, prioritize and update request status. Keep customer identity
+             and request-management controls private. Creators must have no access
+             to this portal, its requests, or its administration endpoints.
 [INCOMPLETE] Real platform-wide operational analytics.
 [INCOMPLETE] Real creator-scoped sales/performance analytics.
 [INCOMPLETE] Customer support tickets and conversation lifecycle.
@@ -182,20 +189,15 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
 CURRENT IMPLEMENTATION NOTE
 - Checkout order creation is implemented on the working branch with database-authoritative published product/version pricing, pending order/payment records, an idempotency key, and creator/platform share snapshots. Mock-database automated tests and CI backend checks are passing. Keep the item IN PROGRESS until the migration is applied and the endpoint is verified against the configured PostgreSQL database; payment initiation and fulfilment are still outstanding.
 
-WORK ORDER
-1. Checkout, payment verification and atomic fulfilment.
-2. Customer email access, customer library and protected reader.
-3. Creator/platform ledger and earnings balances.
-4. Payout onboarding, weekly payouts and early withdrawals.
-5. Product/creator workflows and media delivery.
-6. Admin operations, analytics, support and notifications.
-7. Reviews, trust, legal and internationalization.
-8. Security hardening, end-to-end testing and launch readiness.
+IMPLEMENTATION ORDER
+Follow the implementation backlog above strictly from its first item to its
+last item. Do not skip ahead based on the former work-order grouping.
 
 COMPLETION RULE
-Update this file after every focused implementation and verification. Mark only
-the specific verified items COMPLETE. If a test fails, leave the item INCOMPLETE
-and fix it before moving on. If a user action is required, mark ACTION REQUIRED,
+Update this file after each focused implementation. Mark only the specific item
+whose implementation is finished as COMPLETE, even if testing is still pending.
+Immediately add or update that item in the separate implementation test tracker.
+A failed test does not undo implementation completion; record the failure in the
+test tracker and fix it. If an owner action is required, mark ACTION REQUIRED,
 tell the owner exactly what to do, and resume once completed. Never report
-"zero incomplete" until every applicable item in this register is COMPLETE
-and all required production actions and end-to-end checks are verified.
+"zero incomplete" until every applicable implementation item is COMPLETE.
