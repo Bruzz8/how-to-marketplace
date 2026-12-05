@@ -18,6 +18,7 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
   const [versions, setVersions] = useState([]);
   const [versionForm, setVersionForm] = useState({ id: '', semantic: '', releaseNotes: '', currencyCode: 'USD', priceMinor: '0', isFree: true });
   const [versionBusy, setVersionBusy] = useState(false);
+  const [publicationBusy, setPublicationBusy] = useState(false);
   const [lessonMedia, setLessonMedia] = useState({});
   const [mediaBusy, setMediaBusy] = useState('');
   const [canEdit, setCanEdit] = useState(false);
@@ -85,6 +86,23 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
     } finally {
       setBusy(false);
     }
+  }
+
+  async function changePublication(action) {
+    const labels = { publish: 'Publish the latest draft version?', unpublish: 'Remove this product from the public catalogue?', archive: 'Archive this product? This action cannot be undone here.' };
+    if (!window.confirm(labels[action])) return;
+    setPublicationBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const endpoint = action === 'publish'
+        ? '/api/admin/company-products/' + productId + '/versions/' + product.version_id + '/publish'
+        : '/api/admin/company-products/' + productId + '/' + action;
+      await apiRequest(endpoint, { method: 'POST' });
+      window.location.reload();
+    } catch (err) {
+      setError(err.message || 'The publication status could not be changed.');
+    } finally { setPublicationBusy(false); }
   }
 
   function editVersion(version) {
@@ -228,6 +246,12 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
   return <section className="workspace-panel" aria-label="Company product editor">
     {error && <p className="workspace-feedback error" role="alert">{error}</p>}
     {notice && <p className="workspace-feedback success" role="status">{notice}</p>}
+    <div className="tutorial-form-actions" aria-label="Product publication controls">
+      <span className="workspace-finance-period">Status: {product?.publication_status || 'draft'}</span>
+      {product?.version_status === 'draft' && <button type="button" className="button button-primary" disabled={publicationBusy} onClick={() => changePublication('publish')}>Publish latest draft version</button>}
+      {product?.publication_status === 'published' && <button type="button" className="button button-secondary" disabled={publicationBusy} onClick={() => changePublication('unpublish')}>Unpublish</button>}
+      {['draft', 'unpublished'].includes(product?.publication_status) && <button type="button" className="button button-secondary" disabled={publicationBusy} onClick={() => changePublication('archive')}>Archive product</button>}
+    </div>
     <form className="tutorial-form" onSubmit={saveProduct} aria-labelledby="company-edit-heading">
       <h3 id="company-edit-heading">Edit selected company product</h3>
       <label htmlFor="company-edit-title">Product title</label>
