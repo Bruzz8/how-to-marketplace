@@ -155,3 +155,13 @@ TEST QUEUE
    - Publishing a later major version leaves older published versions intact.
    - Unpublish/archive flows preserve purchase history and existing access.
    Evidence/CI/manual notes: pure validation tests and protected route tests added; CI and PostgreSQL-backed transaction tests pending.
+
+
+13. [NOT TESTED] Creator agreement version display and acceptance.
+   Required checks:
+   - Authenticated applicants receive the latest published creator agreement in their preferred language, falling back to English.
+   - Missing published agreement blocks onboarding safely; the UI explains that applications are unavailable until the owner publishes the approved text.
+   - Onboarding rejects missing, stale, unpublished or wrong-document agreement IDs.
+   - Acceptance is stored against the exact legal document version with user ID, context, timestamp, IP and user agent.
+   - Creator application creation and acceptance record are committed in one transaction; failed onboarding does not leave orphan acceptances.
+   Evidence/CI/manual notes: acceptance endpoint and onboarding transaction implemented; legal text must be owner-approved and published before end-to-end onboarding verification.
