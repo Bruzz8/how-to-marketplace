@@ -1,5 +1,7 @@
 const { pool } = require('../config/database');
 const { verifyTransaction } = require('./paystack');
+const { enqueuePurchaseEmail } = require('./purchaseEmailOutbox');
+const crypto = require('node:crypto');
 
 function validateVerifiedTransaction(event, transaction) {
   const data = event?.payload?.data || {};
@@ -102,6 +104,132 @@ async function processPaystackWebhookEvents(database = pool, options = {}) {
 }
 
 
+function deriveAccessToken(purchaseId, secret = process.env.ACCESS_TOKEN_SECRET) {
+  if (typeof secret !== 'string' || secret.length < 32) {
+    throw new Error('ACCESS_TOKEN_SECRET must contain at least 32 characters before purchase access can be fulfilled.');
+  }
+  return crypto.createHmac('sha256', secret).update(`howto:purchase-access:${purchaseId}:v1`).digest('base64url');
+}
+
+async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
+  if (!database || options.enabled === false) return { fulfilled: 0, failed: 0 };
+  const secret = options.accessTokenSecret || process.env.ACCESS_TOKEN_SECRET;
+  if (typeof secret !== 'string' || secret.length < 32) {
+    throw new Error('ACCESS_TOKEN_SECRET must contain at least 32 characters before purchase access can be fulfilled.');
+  }
+  const candidates = await database.query(
+    `SELECT id FROM payment_webhook_events
+     WHERE provider = 'paystack' AND processing_status = 'processed'
+       AND payload->'verification'->>'status' = 'success'
+       AND COALESCE(payload->'fulfilment'->>'completed', 'false') <> 'true'
+     ORDER BY received_at, id LIMIT $1`,
+    [Number.isInteger(options.batchSize) ? Math.max(1, Math.min(options.batchSize, 25)) : 10]
+  );
+  const summary = { fulfilled: 0, failed: 0 };
+  for (const candidate of candidates.rows) {
+    const client = await database.connect();
+    try {
+      await client.query('BEGIN');
+      const eventResult = await client.query(
+        `SELECT id, payload FROM payment_webhook_events
+         WHERE id = $1 AND processing_status = 'processed'
+           AND payload->'verification'->>'status' = 'success'
+           AND COALESCE(payload->'fulfilment'->>'completed', 'false') <> 'true'
+         FOR UPDATE`,
+        [candidate.id]
+      );
+      if (!eventResult.rowCount) {
+        await client.query('ROLLBACK');
+        continue;
+      }
+      const eventData = eventResult.rows[0].payload?.data || {};
+      const reference = eventData.reference;
+      const paymentResult = await client.query(
+        `SELECT p.id AS payment_id, p.amount_minor, p.currency_code, p.status AS payment_status,
+                o.id AS order_id, o.status AS order_status, o.total_minor, o.currency_code AS order_currency
+         FROM payments p JOIN orders o ON o.id = p.order_id
+         WHERE p.provider = 'paystack' AND p.provider_reference = $1
+         FOR UPDATE OF p, o`,
+        [reference]
+      );
+      if (!paymentResult.rowCount) throw new Error('Verified payment does not match a stored order.');
+      const payment = paymentResult.rows[0];
+      if (String(payment.amount_minor) !== String(eventData.amount) ||
+          String(payment.total_minor) !== String(eventData.amount) ||
+          payment.currency_code !== eventData.currency ||
+          payment.order_currency !== eventData.currency) {
+        throw new Error('Verified payment amount or currency does not match the order.');
+      }
+      if (!['pending', 'successful'].includes(payment.payment_status) ||
+          !['pending', 'paid'].includes(payment.order_status)) {
+        throw new Error('The order is not in a fulfilment-eligible state.');
+      }
+      if (payment.payment_status === 'pending') {
+        await client.query(
+          `UPDATE payments SET status = 'successful', verified_at = NOW(), updated_at = NOW()
+           WHERE id = $1 AND status = 'pending'`,
+          [payment.payment_id]
+        );
+      }
+      if (payment.order_status === 'pending') {
+        await client.query(`UPDATE orders SET status = 'paid', updated_at = NOW() WHERE id = $1 AND status = 'pending'`, [payment.order_id]);
+      }
+      const items = await client.query(
+        `SELECT id, product_id, product_version_id, creator_id_snapshot
+         FROM order_items WHERE order_id = $1 ORDER BY created_at, id`,
+        [payment.order_id]
+      );
+      if (!items.rowCount) throw new Error('A verified order has no items; purchase access was not granted.');
+      for (const item of items.rows) {
+        const purchase = await client.query(
+          `INSERT INTO purchases (order_item_id, customer_email, product_id, product_version_id, entitlement_status)
+           SELECT oi.id, o.customer_email, oi.product_id, oi.product_version_id, 'active'
+           FROM order_items oi JOIN orders o ON o.id = oi.order_id
+           WHERE oi.id = $1
+           ON CONFLICT (order_item_id) DO NOTHING
+           RETURNING id`,
+          [item.id]
+        );
+        let purchaseId = purchase.rows[0]?.id;
+        if (!purchaseId) {
+          const existing = await client.query('SELECT id FROM purchases WHERE order_item_id = $1 FOR UPDATE', [item.id]);
+          if (!existing.rowCount) throw new Error('Purchase entitlement could not be confirmed.');
+          purchaseId = existing.rows[0].id;
+        }
+        const token = deriveAccessToken(purchaseId, secret);
+        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        await client.query(
+          `INSERT INTO access_tokens (purchase_id, token_hash)
+           VALUES ($1, $2) ON CONFLICT (token_hash) DO NOTHING`,
+          [purchaseId, tokenHash]
+        );
+        await client.query(
+          `INSERT INTO customer_access_email_outbox (purchase_id, recipient_email)
+           SELECT $1, customer_email FROM purchases WHERE id = $1
+           ON CONFLICT (purchase_id) DO NOTHING`,
+          [purchaseId]
+        );
+      }
+      await enqueuePurchaseEmail(client, payment.order_id);
+      await client.query(
+        `UPDATE payment_webhook_events
+         SET payload = payload || jsonb_build_object('fulfilment', jsonb_build_object('completed', true, 'completed_at', NOW()))
+         WHERE id = $1`,
+        [candidate.id]
+      );
+      await client.query('COMMIT');
+      summary.fulfilled += 1;
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      summary.failed += 1;
+      console.error('Verified payment fulfilment failed:', error.message);
+    } finally {
+      client.release();
+    }
+  }
+  return summary;
+}
+
 let workerTimer = null;
 let workerRunning = false;
 
@@ -110,7 +238,8 @@ function startPaystackWebhookWorker(options = {}) {
     process.env.PAYMENT_FEE_POLICY_CONFIRMED === 'true' &&
     Boolean(process.env.PAYSTACK_SECRET_KEY) &&
     Boolean(process.env.PAYSTACK_WEBHOOK_SECRET || process.env.PAYSTACK_SECRET_KEY) &&
-    Boolean(String(process.env.PAYSTACK_SUPPORTED_CURRENCIES || '').trim());
+    Boolean(String(process.env.PAYSTACK_SUPPORTED_CURRENCIES || '').trim()) &&
+    typeof process.env.ACCESS_TOKEN_SECRET === 'string' && process.env.ACCESS_TOKEN_SECRET.length >= 32;
   if (!enabled || workerTimer) return false;
   const intervalMs = Number.isInteger(options.intervalMs) ? Math.max(5000, options.intervalMs) : 15000;
   const run = async () => {
@@ -118,7 +247,8 @@ function startPaystackWebhookWorker(options = {}) {
     workerRunning = true;
     try {
       const summary = await processPaystackWebhookEvents(options.database || pool, options);
-      if (summary.claimed) console.log('Paystack webhook processing batch:', summary);
+      const fulfilment = await fulfilVerifiedPaystackEvents(options.database || pool, options);
+      if (summary.claimed || fulfilment.fulfilled || fulfilment.failed) console.log('Paystack webhook processing batch:', { ...summary, ...fulfilment });
     } catch (error) {
       console.error('Paystack webhook worker failed:', error.message);
     } finally { workerRunning = false; }
@@ -136,6 +266,8 @@ function stopPaystackWebhookWorker() {
 
 module.exports = {
   processPaystackWebhookEvents,
+  fulfilVerifiedPaystackEvents,
+  deriveAccessToken,
   validateVerifiedTransaction,
   startPaystackWebhookWorker,
   stopPaystackWebhookWorker,
