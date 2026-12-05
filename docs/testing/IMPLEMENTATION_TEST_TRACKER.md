@@ -25,10 +25,10 @@ TEST QUEUE
    - Unauthorized users cannot upload, replace or delete product cover images; creators cannot upload to another creator's or a company-owned product.
    - Cover images appear on both catalogue cards and product detail pages.
    - Existing storefront and product-management pages render images responsively.
-   Evidence/CI/manual notes: pending.
+   Evidence/CI/manual notes: GitHub Actions run 47573988479 passed backend syntax checks, migration preflight, all 45 backend tests, and the frontend production build. Database-backed result ordering/filter verification and manual responsive/keyboard checks remain pending.
 
 
-2. [NOT TESTED] Advanced sorting, filters and recommendations.
+2. [IN PROGRESS] Advanced sorting, filters and recommendations.
    Required checks:
    - Search combines correctly with category, language, publisher, free/paid and currency filters.
    - Filter facets list only languages and currencies available on published public products.
