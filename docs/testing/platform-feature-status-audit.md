@@ -21,7 +21,7 @@ HOW TO? is a global digital knowledge marketplace operated by **YB TECH COMPANY*
 
 Visitors can browse without signing in. Customers do not need a conventional customer password account: purchase access is delivered through secure verified-email links. A customer receives lifetime access to the exact product version purchased; a later major version is a separate purchase. Paid content is intended to be viewed on-platform, without ordinary downloads. Browser screenshot prevention cannot be guaranteed.
 
-Initial payment provider: Paystack. Storefront may display local-currency equivalents, but checkout must use a currency actually supported by the merchant/provider configuration. Processing fees are disclosed to and paid by the customer. Creator revenue policy: **80% creator / 20% HOW TO?**, subject to the agreed financial accounting and refund rules.
+Initial payment provider: Paystack. Storefront may display local-currency equivalents, but checkout must use a currency actually supported by the merchant/provider configuration. Processing fees are disclosed to and paid by the customer. Creator revenue policy: **80% creator / 20% HOW TO?**, with purchases treated as final and no refunds offered after payment.
 
 ## 2. Public storefront and discovery
 
@@ -72,7 +72,7 @@ Initial payment provider: Paystack. Storefront may display local-currency equiva
 | Trusted creator policy: once creator is approved, future content does not require repeated manual review | [x] | [x] | The trusted-creator submission policy is represented in code. |
 | Creator can edit rejected/draft work and see feedback | [~] | [~] | Some state handling exists; full end-to-end review/resubmission behavior requires verification. |
 | Set product price, release notes and publication state | [ ] | [ ] | Full creator pricing/version/publication workflow missing. |
-| Creator product analytics and sales reports | [~] | [~] | Dashboard shell exists; complete creator-scoped sales, conversion, refund and earnings reports not established. |
+| Creator product analytics and sales reports | [~] | [~] | Dashboard shell exists; complete creator-scoped sales, conversion and earnings reports not established. |
 
 ## 5. Customer checkout, payment and order lifecycle
 
@@ -122,22 +122,22 @@ Initial payment provider: Paystack. Storefront may display local-currency equiva
 | Payout provider integration and transfer confirmation | [ ] | [ ] | Missing. |
 | Failed payout recovery and traceability | [ ] | [ ] | Schema foundation only. |
 | Creator payout history and statements | [ ] | [ ] | Missing. |
-| Refund/chargeback ledger reversals | [ ] | [ ] | Missing. |
+| Payment-provider dispute/chargeback response (if raised externally) | [ ] | [ ] | Not implemented; this is not a customer refund feature. |
 
-## 8. Refunds, reviews, trust and legal operations
+## 8. Reviews, trust and legal operations
 
 | Requirement | Frontend | Backend | Audit finding |
 |---|---|---|---|
-| Refund request and admin decision workflow | [ ] | [ ] | Database design exists; application workflow missing. |
-| Chargeback/dispute handling | [ ] | [ ] | Missing. |
-| Revoke/adjust access after legally valid refund or chargeback | [ ] | [ ] | Missing. |
+| No-refund purchase policy clearly disclosed before checkout | [ ] | [ ] | Policy is agreed; customer-facing disclosure and acknowledgement are not implemented. |
 | Verified-purchase product reviews and ratings | [ ] | [ ] | Database design exists; application workflow missing. |
 | Creator/product reports and complaints | [ ] | [ ] | Not found as a complete workflow. |
 | Copyright infringement/takedown process | [ ] | [ ] | Missing. |
 | Creator suspension and reinstatement workflow | [~] | [~] | Governance foundations exist; full operational UI/API and access effects need implementation/verification. |
-| Terms, privacy policy, refund policy and cookie controls | [ ] | [ ] | Not found as complete public legal pages/consent flows. |
+| Terms, privacy policy and cookie controls | [ ] | [ ] | Not found as complete public legal pages/consent flows. |
 | Creator marketplace agreement and tax/legal disclosures | [ ] | [ ] | Missing. |
 
+**Purchase finality:** Once a customer pays for a product, the sale is final and the platform does not offer refunds. Do not build customer refund requests, admin refund approvals, refund processing, or refund-ledger reversal features. This does not remove the need to respond to a payment-provider or bank-initiated dispute/chargeback if one is raised externally.
+ 
 ## 9. Admin operations, analytics and support
 
 | Requirement | Frontend | Backend | Audit finding |
@@ -147,7 +147,7 @@ Initial payment provider: Paystack. Storefront may display local-currency equiva
 | Creator product moderation | [x] | [x] | Implemented. |
 | Company product management | [x] | [x] | Partial create/lesson workflow. |
 | Orders/payment operations | [~] | [~] | Dashboard references schema-backed metrics; no complete order/payment operations API. |
-| Refund management | [ ] | [ ] | Missing. |
+
 | Payout approvals/operations | [ ] | [ ] | Missing. |
 | User/customer management and access support | [ ] | [ ] | Missing. |
 | Audit trail | [~] | [~] | Audit writes and display exist for some actions; full coverage and review tools need verification. |
