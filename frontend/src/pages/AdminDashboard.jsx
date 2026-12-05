@@ -432,6 +432,8 @@ export default function AdminDashboard() {
   const [applications, setApplications] = useState([]);
   const [reviewNotes, setReviewNotes] = useState({});
   const [reviewBusy, setReviewBusy] = useState('');
+  const [creatorStatusBusy, setCreatorStatusBusy] = useState('');
+  const [creatorStatusNotes, setCreatorStatusNotes] = useState({});
   const [reviewError, setReviewError] = useState('');
   const [productApplications, setProductApplications] = useState([]);
   const [productReviewNotes, setProductReviewNotes] = useState({});
@@ -525,6 +527,25 @@ export default function AdminDashboard() {
     }
   }
 
+
+  async function changeCreatorStatus(creatorId, decision) {
+    const reason = (creatorStatusNotes[creatorId] || '').trim();
+    if (decision === 'suspend' && reason.length < 5) {
+      setReviewError('Add a clear suspension reason of at least 5 characters.');
+      return;
+    }
+    setReviewError('');
+    setCreatorStatusBusy(creatorId);
+    try {
+      const result = await apiRequest('/api/admin/creators/' + creatorId + '/suspension', {
+        method: 'PATCH',
+        body: JSON.stringify({ decision, reason }),
+      });
+      setApplications(current => current.map(item => item.id === creatorId ? { ...item, status: result.creator.status, suspension_reason: result.creator.suspension_reason } : item));
+      setCreatorStatusNotes(current => ({ ...current, [creatorId]: '' }));
+    } catch (err) { setReviewError(err.message || 'Creator access could not be changed.'); }
+    finally { setCreatorStatusBusy(''); }
+  }
 
   async function createCompanyProduct(event) {
     event.preventDefault();
@@ -715,6 +736,18 @@ export default function AdminDashboard() {
                 <button className="button button-secondary" disabled={Boolean(reviewBusy)} onClick={() => reviewApplication(application.id, 'rejected')}>Reject application</button>
               </div>
             </div>)}
+          {permissions.includes('creators.suspend') && applications.filter(item => ['approved', 'suspended'].includes(item.status)).length > 0 && <section className="creator-access-management" aria-label="Creator access management">
+            <h3>Approved creators and access status</h3>
+            {applications.filter(item => ['approved', 'suspended'].includes(item.status)).map(application => <div className="workspace-application" key={application.id}>
+              <div className="workspace-data-row"><span><strong>{application.public_name}</strong><small>{application.email}</small></span><span>{label(application.status)}</span></div>
+              {application.status === 'suspended' && application.suspension_reason && <p><strong>Suspension reason:</strong> {application.suspension_reason}</p>}
+              <label className="workspace-kicker" htmlFor={`creator-status-note-${application.id}`}>{application.status === 'approved' ? 'Reason for suspension' : 'Reinstatement note (optional)'}</label>
+              <textarea id={`creator-status-note-${application.id}`} rows="2" maxLength="2000" value={creatorStatusNotes[application.id] || ''} onChange={event => setCreatorStatusNotes(current => ({ ...current, [application.id]: event.target.value }))} placeholder={application.status === 'approved' ? 'Required before suspending this creator.' : 'Optional internal note.'}/>
+              {application.status === 'approved'
+                ? <button className="button button-secondary" type="button" disabled={Boolean(creatorStatusBusy)} onClick={() => changeCreatorStatus(application.id, 'suspend')}>{creatorStatusBusy === application.id ? 'Saving…' : 'Suspend creator'}</button>
+                : <button className="button button-primary" type="button" disabled={Boolean(creatorStatusBusy)} onClick={() => changeCreatorStatus(application.id, 'reinstate')}>{creatorStatusBusy === application.id ? 'Saving…' : 'Reinstate creator'}</button>}
+            </div>)}
+          </section>}
         </article>}
         {permissions.includes('products.moderate') && <article className="workspace-panel" id="product-review">
           <div className="workspace-panel-heading"><div><span className="workspace-kicker">CONTENT REVIEW</span><h2>Submitted tutorials</h2></div><strong>{productApplications.length} awaiting review</strong></div>
