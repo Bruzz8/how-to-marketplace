@@ -2,6 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate, requireRole, requirePermission } = require('../middleware/authenticate');
+const { uploadProductCover, deliveryUrl } = require('../lib/cloudinary');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -29,7 +30,7 @@ router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.description,
-              p.publication_status, p.created_at,
+              p.publication_status, p.cover_image_key, p.created_at,
               pv.id AS version_id, pv.version_label, pv.price_minor,
               pv.currency_code, pv.is_free, pv.status AS version_status,
               (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
@@ -45,7 +46,7 @@ router.get('/', async (req, res) => {
        ORDER BY p.updated_at DESC, p.created_at DESC
        LIMIT 200`
     );
-    return res.json({ success: true, products: result.rows });
+    return res.json({ success: true, products: result.rows.map(product => ({ ...product, cover_image_url: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null })) });
   } catch (error) {
     console.error('Company catalogue could not be loaded:', error.message);
     return res.status(503).json({ success: false, message: 'Company products are temporarily unavailable.' });
@@ -126,6 +127,67 @@ router.post('/', async (req, res) => {
     return res.status(503).json({ success: false, message: 'The company product draft could not be created.' });
   } finally {
     if (client) client.release();
+  }
+});
+
+router.post('/:productId/cover-image', async (req, res) => {
+  const { productId } = req.params;
+  const buffer = req.body;
+  const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
+  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
+  if (!UUID_PATTERN.test(productId)) {
+    return res.status(400).json({ success: false, message: 'A valid product is required.' });
+  }
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
+    return res.status(413).json({ success: false, message: 'Choose an image smaller than 5 MB.' });
+  }
+  const validSignature = Buffer.isBuffer(buffer) && (contentType === 'image/jpeg'
+    ? buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
+    : contentType === 'image/png'
+      ? buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
+      : contentType === 'image/webp'
+        ? buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
+        : false);
+  if (!allowedTypes.has(contentType) || !validSignature) {
+    return res.status(415).json({ success: false, message: 'Use a genuine JPEG, PNG or WebP image.' });
+  }
+
+  try {
+    const product = await pool.query(
+      `SELECT id FROM products
+       WHERE id = $1 AND owner_type = 'company' AND creator_id IS NULL
+         AND publication_status = 'draft'
+       LIMIT 1`,
+      [productId]
+    );
+    if (!product.rowCount) {
+      return res.status(404).json({ success: false, message: 'An editable company product draft was not found.' });
+    }
+    const uploaded = await uploadProductCover(buffer, contentType, productId);
+    await pool.query(
+      `UPDATE products SET cover_image_key = $2, updated_at = NOW()
+       WHERE id = $1 AND owner_type = 'company' AND publication_status = 'draft'`,
+      [productId, uploaded.publicId]
+    );
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.product_cover_uploaded', 'product', $2,
+               'Company product cover image uploaded and optimized', $3::jsonb)`,
+      [req.user.id, productId, JSON.stringify({ width: uploaded.width, height: uploaded.height, bytes: uploaded.bytes, format: uploaded.format })]
+    );
+    return res.status(200).json({
+      success: true,
+      coverImage: { url: uploaded.url, width: uploaded.width, height: uploaded.height, format: uploaded.format },
+    });
+  } catch (error) {
+    if (error.code === 'STORAGE_NOT_CONFIGURED') {
+      return res.status(503).json({ success: false, message: error.message });
+    }
+    if (error.code === 'IMAGE_DIMENSIONS_TOO_SMALL') {
+      return res.status(400).json({ success: false, message: error.message });
+    }
+    console.error('Company product cover upload failed:', error.message);
+    return res.status(502).json({ success: false, message: 'The cover image could not be uploaded. Please try again.' });
   }
 });
 

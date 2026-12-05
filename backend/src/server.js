@@ -23,6 +23,9 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
 }));
 
+// Product cover uploads are raw image bytes, isolated from the JSON API parser.
+app.use('/api/admin/company-products', express.raw({ type: 'image/*', limit: '5mb' }));
+app.use('/api/creators/tutorials', express.raw({ type: 'image/*', limit: '5mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/auth', authRoutes);
