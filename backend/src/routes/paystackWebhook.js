@@ -11,7 +11,7 @@ function createPaystackWebhookRouter(database = pool, options = {}) {
     }
     const secret = options.webhookSecret || process.env.PAYSTACK_WEBHOOK_SECRET || process.env.PAYSTACK_SECRET_KEY;
     if (!secret) return res.status(503).json({ success: false, message: 'Payment webhook verification is not configured.' });
-    if (!verifyWebhookSignature(req.body, req.headers, { webhookSecret: secret, now: options.now?.() })) {
+    if (!verifyWebhookSignature(req.body, req.headers, { webhookSecret: secret, now: typeof options.now === 'function' ? options.now() : options.now })) {
       return res.status(401).json({ success: false, message: 'Payment event signature is invalid or expired.' });
     }
 
