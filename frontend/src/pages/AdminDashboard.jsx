@@ -114,6 +114,19 @@ export default function AdminDashboard() {
   const [productReviewError, setProductReviewError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [companyProducts, setCompanyProducts] = useState([]);
+  const [companyBusy, setCompanyBusy] = useState(false);
+  const [companyError, setCompanyError] = useState('');
+  const [companyNotice, setCompanyNotice] = useState('');
+  const [companyTitle, setCompanyTitle] = useState('');
+  const [companyShortDescription, setCompanyShortDescription] = useState('');
+  const [companyDescription, setCompanyDescription] = useState('');
+  const [companyCurrency, setCompanyCurrency] = useState('USD');
+  const [companyPriceMinor, setCompanyPriceMinor] = useState('0');
+  const [companyIsFree, setCompanyIsFree] = useState(true);
+  const [selectedCompanyProduct, setSelectedCompanyProduct] = useState('');
+  const [companyLessonTitle, setCompanyLessonTitle] = useState('');
+  const [companyLessonContent, setCompanyLessonContent] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -137,6 +150,17 @@ export default function AdminDashboard() {
             if (active) setProductApplications(queue.products || []);
           } catch (err) {
             if (active) setProductReviewError(err.message || 'Submitted tutorials could not be loaded.');
+          }
+        }
+        if (result.permissions?.includes('company_products.manage')) {
+          try {
+            const catalogue = await apiRequest('/api/admin/company-products');
+            if (active) {
+              setCompanyProducts(catalogue.products || []);
+              if (catalogue.products?.length) setSelectedCompanyProduct(catalogue.products[0].id);
+            }
+          } catch (err) {
+            if (active) setCompanyError(err.message || 'Company products could not be loaded.');
           }
         }
       })
@@ -170,6 +194,69 @@ export default function AdminDashboard() {
     }
   }
 
+
+  async function createCompanyProduct(event) {
+    event.preventDefault();
+    setCompanyError('');
+    setCompanyNotice('');
+    setCompanyBusy(true);
+    try {
+      const result = await apiRequest('/api/admin/company-products', {
+        method: 'POST',
+        body: JSON.stringify({
+          title: companyTitle,
+          shortDescription: companyShortDescription,
+          description: companyDescription,
+          currencyCode: companyCurrency,
+          priceMinor: companyIsFree ? 0 : Number(companyPriceMinor),
+          isFree: companyIsFree,
+        }),
+      });
+      setCompanyProducts(current => [result.product ? {
+        ...result.product,
+        version_id: result.version.id,
+        version_label: result.version.version_label,
+        price_minor: result.version.price_minor,
+        currency_code: result.version.currency_code,
+        is_free: result.version.is_free,
+        version_status: result.version.status,
+        lesson_count: 0,
+      } : result.product, ...current]);
+      setSelectedCompanyProduct(result.product.id);
+      setCompanyTitle('');
+      setCompanyShortDescription('');
+      setCompanyDescription('');
+      setCompanyNotice('Company product draft created. Add its lesson content below; it is not yet published or available for purchase.');
+    } catch (err) {
+      setCompanyError(err.message || 'Company product could not be created.');
+    } finally {
+      setCompanyBusy(false);
+    }
+  }
+
+  async function addCompanyLesson(event) {
+    event.preventDefault();
+    if (!selectedCompanyProduct) return;
+    setCompanyError('');
+    setCompanyNotice('');
+    setCompanyBusy(true);
+    try {
+      const result = await apiRequest(`/api/admin/company-products/${selectedCompanyProduct}/lessons`, {
+        method: 'POST',
+        body: JSON.stringify({ title: companyLessonTitle, content: companyLessonContent }),
+      });
+      setCompanyProducts(current => current.map(product => product.id === selectedCompanyProduct
+        ? { ...product, lesson_count: Number(product.lesson_count || 0) + 1 }
+        : product));
+      setCompanyLessonTitle('');
+      setCompanyLessonContent('');
+      setCompanyNotice(`Lesson "${result.lesson.title}" saved to the company product draft.`);
+    } catch (err) {
+      setCompanyError(err.message || 'The lesson could not be saved.');
+    } finally {
+      setCompanyBusy(false);
+    }
+  }
 
   async function reviewProduct(productId, decision) {
     const notes = (productReviewNotes[productId] || '').trim();
@@ -214,7 +301,7 @@ export default function AdminDashboard() {
   const canSeeAudit = permissions.includes('audit.read');
 
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> My company products</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="overview">
       <header className="workspace-topbar"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
@@ -224,6 +311,41 @@ export default function AdminDashboard() {
         {canSeeSupport && <Metric icon={Headset} title="Support tickets" value={count(metrics.supportTickets)} detail="Across all ticket statuses"/>}
       </section>
       {canSeeFinance && <FinancialAnalytics financial={metrics.financial} payouts={metrics.payouts} />}
+      {permissions.includes('company_products.manage') && <section className="workspace-panel tutorial-create-panel" id="company-products">
+        <div className="workspace-panel-heading"><div><span className="workspace-kicker">YB HOW TO? COMPANY CATALOGUE</span><h2>My company products</h2></div><strong>{companyProducts.length} drafts / products</strong></div>
+        <p className="workspace-empty">This catalogue belongs to the company, not external creators. Company products do not enter creator moderation. New products remain private drafts until the separate publishing and checkout workflows are completed.</p>
+        {companyError && <p className="workspace-feedback error" role="alert">{companyError}</p>}
+        {companyNotice && <p className="workspace-feedback success" role="status">{companyNotice}</p>}
+        <h3>Create a company product</h3>
+        <form className="tutorial-form" onSubmit={createCompanyProduct}>
+          <label htmlFor="company-product-title">Product title</label>
+          <input id="company-product-title" value={companyTitle} onChange={event => setCompanyTitle(event.target.value)} minLength={4} maxLength={220} required placeholder="e.g. Complete beginner's guide to web development"/>
+          <label htmlFor="company-product-short">Short description</label>
+          <input id="company-product-short" value={companyShortDescription} onChange={event => setCompanyShortDescription(event.target.value)} maxLength={500} placeholder="A concise product summary"/>
+          <label htmlFor="company-product-description">Full description</label>
+          <textarea id="company-product-description" rows="4" maxLength={20000} value={companyDescription} onChange={event => setCompanyDescription(event.target.value)} placeholder="Explain what the learner will get."/>
+          <label htmlFor="company-product-currency">Price currency (ISO 4217)</label>
+          <input id="company-product-currency" value={companyCurrency} onChange={event => setCompanyCurrency(event.target.value.toUpperCase())} maxLength={3} minLength={3} required/>
+          <label htmlFor="company-product-free"><input id="company-product-free" type="checkbox" checked={companyIsFree} onChange={event => setCompanyIsFree(event.target.checked)}/> This product is free</label>
+          {!companyIsFree && <><label htmlFor="company-product-price">Price in minor currency units (smallest unit, e.g. USD cents)</label><input id="company-product-price" type="number" min="1" step="1" value={companyPriceMinor} onChange={event => setCompanyPriceMinor(event.target.value)} required/></>}
+          <button className="button button-primary" type="submit" disabled={companyBusy}>{companyBusy ? 'Saving…' : 'Create company product draft'}</button>
+        </form>
+        <div className="tutorial-list-panel">
+          <h3>Company catalogue</h3>
+          {companyProducts.length ? <div className="tutorial-list">{companyProducts.map(product => <button type="button" key={product.id} className={selectedCompanyProduct === product.id ? 'tutorial-list-item selected' : 'tutorial-list-item'} onClick={() => setSelectedCompanyProduct(product.id)}>
+            <span><strong>{product.title}</strong><small>{product.lesson_count || 0} lessons · {product.currency_code || 'USD'} {product.is_free ? 'Free' : product.price_minor} · {product.publication_status || 'draft'}</small></span>
+            <span className="tutorial-state">{product.version_status || 'draft'}</span>
+          </button>)}</div> : <p className="workspace-empty">No company products yet. Create your first product above.</p>}
+        </div>
+        {selectedCompanyProduct && <form className="tutorial-form" onSubmit={addCompanyLesson}>
+          <h3>Add lesson content to the selected product</h3>
+          <label htmlFor="company-lesson-title">Lesson title</label>
+          <input id="company-lesson-title" value={companyLessonTitle} onChange={event => setCompanyLessonTitle(event.target.value)} minLength={2} maxLength={220} required/>
+          <label htmlFor="company-lesson-content">Lesson content</label>
+          <textarea id="company-lesson-content" value={companyLessonContent} onChange={event => setCompanyLessonContent(event.target.value)} rows="8" maxLength={50000} required placeholder="Write the lesson content here."/>
+          <button className="button button-primary" type="submit" disabled={companyBusy}>{companyBusy ? 'Saving…' : 'Save lesson'}</button>
+        </form>}
+      </section>}
       <section className="workspace-grid">
         {canSeeCreatorMetrics &&         <article className="workspace-panel" id="creators"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR OPERATIONS</span><h2>Creator applications</h2></div></div>{(metrics.creators || []).length ? metrics.creators.map(row => <div className="workspace-data-row" key={row.status}><span>{label(row.status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No creator records yet.</p>}</article>}
         {permissions.includes('creators.review') && <article className="workspace-panel" id="creator-review">
