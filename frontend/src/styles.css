@@ -151,3 +151,30 @@ img,video,canvas,svg{max-width:100%}
   max-width: 100%;
   min-height: 44px;
 }
+
+
+.company-product-preview {
+  display: grid;
+  gap: 0.8rem;
+}
+.company-product-preview > img {
+  display: block;
+  width: min(100%, 760px);
+  max-height: 340px;
+  object-fit: cover;
+  border-radius: 0.9rem;
+}
+.company-product-preview > h2,
+.company-product-preview > p,
+.company-product-preview > h4,
+.company-product-preview > ol {
+  margin: 0;
+}
+.company-product-preview ol {
+  display: grid;
+  gap: 0.8rem;
+  padding-left: 1.35rem;
+}
+.company-product-preview li p {
+  margin: 0.25rem 0 0;
+}
