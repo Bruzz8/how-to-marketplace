@@ -34,6 +34,15 @@ async function claimNextEmail() {
   const client = await pool.connect();
   try {
     await client.query('BEGIN');
+    await client.query(
+      `UPDATE purchase_email_outbox
+       SET status = CASE WHEN attempt_count >= $1 THEN 'dead' ELSE 'failed' END,
+           next_attempt_at = NOW(), updated_at = NOW(),
+           last_error = COALESCE(last_error, 'Recovered after a worker interruption.')
+       WHERE status = 'processing'
+         AND updated_at < NOW() - INTERVAL '10 minutes'`,
+      [MAX_ATTEMPTS]
+    );
     const result = await client.query(
       `WITH candidate AS (
          SELECT id
