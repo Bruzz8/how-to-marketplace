@@ -9,6 +9,7 @@ const authRoutes = require('./routes/auth');
 const creatorRoutes = require('./routes/creators');
 const creatorTutorialRoutes = require('./routes/creatorTutorials');
 const adminRoutes = require('./routes/admin');
+const { startPurchaseEmailWorker, stopPurchaseEmailWorker } = require('./lib/purchaseEmailOutbox');
 const companyProductRoutes = require('./routes/companyProducts');
 
 const app = express();
@@ -96,11 +97,13 @@ let server;
 if (require.main === module) {
   server = app.listen(PORT, () => {
     console.log(`HOW TO? API running on port ${server.address().port}`);
+    startPurchaseEmailWorker();
   });
 
   async function shutdown() {
     console.log('Shutting down HOW TO? API...');
 
+    stopPurchaseEmailWorker();
     server.close(async () => {
       if (pool) {
         await pool.end();
