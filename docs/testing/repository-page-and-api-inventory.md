@@ -21,7 +21,7 @@ This inventory is based on the complete tracked source tree, not assumptions bas
 | `/creator/onboarding` | Creator application | Implemented |
 | `/creator/dashboard` | Creator overview | Partial: current product/sales/balance/payout summary only; no payout actions, full analytics or profile/settings suite |
 | `/creator/tutorials` | Tutorial draft and lesson editor | Partial: text lessons and trusted submission; no media, full version/pricing/publish lifecycle |
-| `/admin` | Admin overview and current review tools | Partial: creator/product review, basic company product creation, overview and financial summaries; no complete commerce, refund, payout, customer-support or settings operations |
+| `/admin` | Admin overview and current review tools | Partial: creator/product review, basic company product creation, overview and financial summaries; no complete commerce, no-refund policy, payout, customer-support or settings operations |
 | `*` | Not-found page | Implemented |
 
 ### Frontend pages/workflows not found as routes/components
@@ -32,7 +32,7 @@ This inventory is based on the complete tracked source tree, not assumptions bas
 - Product preview/authoring for rich media.
 - Company product editor, version manager and publishing controls.
 - Creator payout setup, withdrawal request and payout history actions.
-- Admin order detail, payment exception, refund, dispute and payout management.
+- Admin order detail, payment exception, payment-dispute and payout management.
 - Support ticket centre and message thread.
 - Notification centre/preferences.
 - Reviews, ratings, reports and takedown screens.
@@ -53,7 +53,7 @@ This inventory is based on the complete tracked source tree, not assumptions bas
 | `/api/health` | Basic API health | Operational readiness, dependency checks and alerting |
 | `/api/health/database` | Database connectivity check | Monitoring/alerting and recovery workflow |
 
-No HTTP route was found for checkout creation, Paystack webhook processing, order confirmation, purchase/access-token exchange, protected lesson delivery, customer library, refunds, payouts, support tickets, product reviews, notifications, privacy requests or media upload/delivery.
+No HTTP route was found for checkout creation, Paystack webhook processing, order confirmation, purchase/access-token exchange, protected lesson delivery, customer library, payouts, support tickets, product reviews, notifications, privacy requests or media upload/delivery.
 
 ## Backend services and middleware found
 
@@ -70,7 +70,7 @@ No HTTP route was found for checkout creation, Paystack webhook processing, orde
 Migrations include schemas for commerce/access, creator finances/payouts, reviews/trust, notifications/support, admin governance/legal documents, analytics/reporting, internationalization, security/privacy and file-scanning/audit. These are **schema foundations only** where no corresponding service, route, screen, worker or test exists.
 
 In particular, schema existence must not be reported as implementation of:
-- orders/payments/refunds/purchases/access tokens;
+- orders/payments/purchases/access tokens;
 - creator/platform ledger postings and payouts;
 - reviews, moderation reports and copyright complaints;
 - notifications and support conversations;
