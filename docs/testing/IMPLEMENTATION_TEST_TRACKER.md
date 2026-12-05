@@ -53,3 +53,14 @@ TEST QUEUE
    - Missing or unpublished versions are never offered for selection.
    - Version selection remains usable with keyboard navigation and at mobile widths.
    Evidence/CI/manual notes: currency unit tests added in backend/test/money.test.js. New commits are not yet associated with a GitHub Actions run; database-backed product detail verification and browser/manual checks remain pending.
+
+4. [NOT TESTED] SEO metadata, canonical URLs, social previews and sitemap.
+   Required checks:
+   - Catalogue and product detail routes update title, description, canonical URL, Open Graph and Twitter metadata accurately.
+   - Product share-preview HTML returns crawler-readable metadata without executing or reflecting untrusted HTML.
+   - Social preview links redirect human visitors to the canonical product page while bots can read metadata.
+   - Sitemap is valid XML and includes only approved, published products that have at least one published version.
+   - Sitemap includes the canonical home/catalogue URLs and valid last-modified timestamps where available.
+   - robots.txt is served from the public website origin and advertises the sitemap path; private account/admin routes are not indexed.
+   - Production canonical URLs use the configured public site origin, not localhost or a preview host.
+   Evidence/CI/manual notes: backend social-preview metadata escaping test added. Full CI for the latest commits, live database sitemap generation, crawler inspection and production-domain verification remain pending.
