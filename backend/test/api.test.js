@@ -229,8 +229,16 @@ test('catalogue rejects invalid publisher and price filter values', () => {
 });
 
 test('product social preview HTML safely escapes metadata and provides canonical Open Graph tags', () => {
-  const previous = process.env.FRONTEND_URL;
+  const previous = {
+    frontend: process.env.FRONTEND_URL,
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME,
+    apiKey: process.env.CLOUDINARY_API_KEY,
+    apiSecret: process.env.CLOUDINARY_API_SECRET,
+  };
   process.env.FRONTEND_URL = 'https://howto.example';
+  process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+  process.env.CLOUDINARY_API_KEY = 'test-key';
+  process.env.CLOUDINARY_API_SECRET = 'test-secret';
   try {
     const html = productShareHtml({
       title: 'Learn <script>alert(1)</script>',
@@ -245,7 +253,9 @@ test('product social preview HTML safely escapes metadata and provides canonical
     assert.match(html, /rel="canonical" href="https:\/\/howto\.example\/products\/learn-basics"/);
     assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
   } finally {
-    if (previous === undefined) delete process.env.FRONTEND_URL;
-    else process.env.FRONTEND_URL = previous;
+    if (previous.frontend === undefined) delete process.env.FRONTEND_URL; else process.env.FRONTEND_URL = previous.frontend;
+    if (previous.cloudName === undefined) delete process.env.CLOUDINARY_CLOUD_NAME; else process.env.CLOUDINARY_CLOUD_NAME = previous.cloudName;
+    if (previous.apiKey === undefined) delete process.env.CLOUDINARY_API_KEY; else process.env.CLOUDINARY_API_KEY = previous.apiKey;
+    if (previous.apiSecret === undefined) delete process.env.CLOUDINARY_API_SECRET; else process.env.CLOUDINARY_API_SECRET = previous.apiSecret;
   }
 });
