@@ -20,6 +20,7 @@ export default function CreatorTutorials() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
+  const [coverBusy, setCoverBusy] = useState(false);
 
   async function loadProducts() {
     const result = await apiRequest('/api/creators/tutorials');
@@ -74,6 +75,32 @@ export default function CreatorTutorials() {
     finally { setBusy(false); }
   }
 
+
+  async function uploadCover(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !selectedId) return;
+    if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError('Choose a JPEG, PNG or WebP image smaller than 5 MB.');
+      return;
+    }
+    setError(''); setNotice(''); setCoverBusy(true);
+    try {
+      const result = await apiRequest(`/api/creators/tutorials/${selectedId}/cover-image`, {
+        method: 'POST',
+        headers: { 'Content-Type': file.type },
+        body: file,
+      });
+      setProducts(current => current.map(product => product.id === selectedId
+        ? { ...product, cover_image_url: result.coverImage.url }
+        : product));
+      setNotice('Tutorial cover image uploaded and optimized.');
+    } catch (err) {
+      setError(err.message || 'The cover image could not be uploaded.');
+    } finally {
+      setCoverBusy(false);
+    }
+  }
 
   async function submitForReview() {
     if (!selectedId || !lessons.length) {
@@ -167,6 +194,14 @@ export default function CreatorTutorials() {
           </button>)}
         </div> : <p className="workspace-empty">You have not created a tutorial yet. Start with a draft above.</p>}
       </section>
+      {selectedId && <section className="workspace-panel">
+        <span className="workspace-kicker">PRODUCT PRESENTATION</span><h2>Tutorial cover image</h2>
+        {selectedProduct?.cover_image_url && <img src={selectedProduct.cover_image_url} alt={`Cover for ${selectedProduct.title}`} style={{ display: 'block', width: '100%', maxWidth: 520, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12, marginBottom: 14 }}/>}
+        <label htmlFor="creator-tutorial-cover">Upload JPEG, PNG or WebP (maximum 5 MB)</label>
+        <input id="creator-tutorial-cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy || !canEditSelected}/>
+        <small>Minimum dimensions 320 × 180 pixels. Images are automatically optimized for storefront delivery.</small>
+        {coverBusy && <p role="status">Uploading and optimizing cover image…</p>}
+      </section>}
       {selectedId && <section className="workspace-panel tutorial-editor-panel" id="lesson-editor">
         <span className="workspace-kicker">LESSON BUILDER</span><h2>{editingLesson ? 'Edit lesson' : 'Add a lesson'}</h2>
         {selectedProduct?.moderation_status === 'rejected' && selectedProduct.moderation_notes && <div className="workspace-feedback error" role="note"><strong>Reviewer feedback:</strong> {selectedProduct.moderation_notes}</div>}
