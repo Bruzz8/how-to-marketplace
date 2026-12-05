@@ -65,6 +65,15 @@ test('creator tutorial submission endpoint is mounted and protected', async () =
   assert.equal(body.message, 'Authentication is required.');
 });
 
+test('company product catalogue API is mounted and protected', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products`);
+  const body = await response.json();
+
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+  assert.equal(body.message, 'Authentication is required.');
+});
+
 test('admin product moderation queue is mounted and protected', async () => {
   const response = await fetch(`${baseUrl}/api/admin/products/queue`);
   const body = await response.json();
