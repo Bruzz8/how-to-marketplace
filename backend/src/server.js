@@ -15,6 +15,7 @@ const catalogueRoutes = require('./routes/catalogue');
 const { createCheckoutRouter } = require('./routes/checkout');
 const { createPaystackWebhookRouter } = require('./routes/paystackWebhook');
 const { startPaystackWebhookWorker, stopPaystackWebhookWorker } = require('./lib/paystackWebhookProcessor');
+const { startCustomerAccessEmailWorker, stopCustomerAccessEmailWorker } = require('./lib/customerAccessEmailOutbox');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -110,6 +111,7 @@ if (require.main === module) {
     console.log(`HOW TO? API running on port ${server.address().port}`);
     startPurchaseEmailWorker();
     startPaystackWebhookWorker();
+    startCustomerAccessEmailWorker();
   });
 
   async function shutdown() {
@@ -117,6 +119,7 @@ if (require.main === module) {
 
     stopPurchaseEmailWorker();
     stopPaystackWebhookWorker();
+    stopCustomerAccessEmailWorker();
     server.close(async () => {
       if (pool) {
         await pool.end();
