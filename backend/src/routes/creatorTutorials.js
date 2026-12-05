@@ -2,7 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
-const { uploadProductCover, deliveryUrl } = require('../lib/cloudinary');
+const { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia } = require('../lib/cloudinary');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -361,6 +361,114 @@ router.get('/:productId/lessons', async (req, res) => {
   } catch (error) {
     console.error('Creator lesson list failed:', error.message);
     res.status(503).json({ success: false, message: 'Lessons are temporarily unavailable.' });
+  }
+});
+
+
+const CREATOR_MEDIA_TYPES = new Map([
+  ['image/jpeg', { type: 'image', max: 10 * 1024 * 1024 }],
+  ['image/png', { type: 'image', max: 10 * 1024 * 1024 }],
+  ['image/webp', { type: 'image', max: 10 * 1024 * 1024 }],
+  ['video/mp4', { type: 'video', max: 100 * 1024 * 1024 }],
+  ['video/webm', { type: 'video', max: 100 * 1024 * 1024 }],
+  ['application/pdf', { type: 'document', max: 20 * 1024 * 1024 }],
+]);
+
+function validCreatorMedia(buffer, contentType) {
+  if (!Buffer.isBuffer(buffer)) return false;
+  if (contentType === 'image/jpeg') return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
+  if (contentType === 'image/png') return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
+  if (contentType === 'image/webp') return buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
+  if (contentType === 'video/mp4') return buffer.length >= 12 && buffer.toString('ascii', 4, 8) === 'ftyp';
+  if (contentType === 'video/webm') return buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
+  if (contentType === 'application/pdf') return buffer.length >= 5 && buffer.toString('ascii', 0, 5) === '%PDF-';
+  return false;
+}
+
+router.get('/:productId/lessons/:lessonId/media', async (req, res) => {
+  const { productId, lessonId } = req.params;
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(lessonId)) return res.status(400).json({ success: false, message: 'Valid tutorial and lesson IDs are required.' });
+  try {
+    const version = await ownedDraftVersion(req.user.id, productId);
+    if (!version) return res.status(404).json({ success: false, message: 'Editable tutorial draft not found.' });
+    const result = await pool.query(
+      `SELECT lm.id, lm.media_type, lm.original_filename, lm.content_type, lm.size_bytes, lm.display_order, lm.caption, lm.created_at
+       FROM lesson_media lm JOIN lessons l ON l.id = lm.lesson_id
+       WHERE l.id = $1 AND l.product_version_id = $2 ORDER BY lm.display_order, lm.created_at`,
+      [lessonId, version.version_id]
+    );
+    return res.json({ success: true, media: result.rows });
+  } catch (error) {
+    console.error('Creator lesson media listing failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Learning files are temporarily unavailable.' });
+  }
+});
+
+router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
+  const { productId, lessonId } = req.params;
+  const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
+  const policy = CREATOR_MEDIA_TYPES.get(contentType);
+  const buffer = req.body;
+  let filename = String(req.get('x-file-name') || 'learning-material');
+  try { filename = decodeURIComponent(filename); } catch { filename = 'learning-material'; }
+  filename = filename.replace(/[\\r\\n\\0]/g, '').split(/[\\\\/]/).pop().slice(0, 255) || 'learning-material';
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(lessonId)) return res.status(400).json({ success: false, message: 'Valid tutorial and lesson IDs are required.' });
+  if (!policy || !Buffer.isBuffer(buffer) || buffer.length < 1 || buffer.length > policy.max) return res.status(413).json({ success: false, message: 'Unsupported file or file exceeds its allowed size.' });
+  if (!validCreatorMedia(buffer, contentType)) return res.status(415).json({ success: false, message: 'The file content does not match its declared format.' });
+  let uploaded;
+  try {
+    const version = await ownedDraftVersion(req.user.id, productId);
+    if (!version) return res.status(404).json({ success: false, message: 'Editable tutorial draft not found.' });
+    const lesson = await pool.query('SELECT id FROM lessons WHERE id = $1 AND product_version_id = $2', [lessonId, version.version_id]);
+    if (!lesson.rowCount) return res.status(404).json({ success: false, message: 'Lesson not found in your editable tutorial draft.' });
+    uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.type, filename);
+    const order = await pool.query('SELECT COALESCE(MAX(display_order), 0)::int + 1 AS next_order FROM lesson_media WHERE lesson_id = $1', [lessonId]);
+    const saved = await pool.query(
+      `INSERT INTO lesson_media (lesson_id, media_type, storage_key, original_filename, content_type, size_bytes, display_order)
+       VALUES ($1, $2, $3, $4, $5, $6, $7)
+       RETURNING id, media_type, original_filename, content_type, size_bytes, display_order, created_at`,
+      [lessonId, policy.type, uploaded.publicId, filename, contentType, buffer.length, order.rows[0].next_order]
+    );
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'creator.lesson_media_uploaded', 'lesson_media', $2, 'Creator uploaded private lesson media', $3::jsonb)`,
+      [req.user.id, saved.rows[0].id, JSON.stringify({ productId, lessonId, mediaType: policy.type, bytes: buffer.length })]
+    );
+    return res.status(201).json({ success: true, media: saved.rows[0] });
+  } catch (error) {
+    if (uploaded?.publicId) {
+      try { await deleteLessonMedia(uploaded.publicId, policy.type); } catch (cleanupError) { console.error('Creator media orphan cleanup failed:', cleanupError.message); }
+    }
+    if (error.code === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ success: false, message: error.message });
+    console.error('Creator lesson media upload failed:', error.message);
+    return res.status(502).json({ success: false, message: 'The learning file could not be uploaded.' });
+  }
+});
+
+router.delete('/:productId/lessons/:lessonId/media/:mediaId', async (req, res) => {
+  const { productId, lessonId, mediaId } = req.params;
+  if (![productId, lessonId, mediaId].every(id => UUID_PATTERN.test(id))) return res.status(400).json({ success: false, message: 'Valid tutorial, lesson and file IDs are required.' });
+  try {
+    const version = await ownedDraftVersion(req.user.id, productId);
+    if (!version) return res.status(404).json({ success: false, message: 'Editable tutorial draft not found.' });
+    const media = await pool.query(
+      `SELECT lm.id, lm.storage_key, lm.media_type FROM lesson_media lm
+       JOIN lessons l ON l.id = lm.lesson_id
+       WHERE lm.id = $1 AND l.id = $2 AND l.product_version_id = $3`,
+      [mediaId, lessonId, version.version_id]
+    );
+    if (!media.rowCount) return res.status(404).json({ success: false, message: 'Learning file not found in your editable tutorial draft.' });
+    await deleteLessonMedia(media.rows[0].storage_key, media.rows[0].media_type);
+    await pool.query('DELETE FROM lesson_media WHERE id = $1', [mediaId]);
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'creator.lesson_media_deleted', 'lesson_media', $2, 'Creator removed private lesson media', $3::jsonb)`,
+      [req.user.id, mediaId, JSON.stringify({ productId, lessonId })]
+    );
+    return res.json({ success: true });
+  } catch (error) {
+    console.error('Creator lesson media removal failed:', error.message);
+    return res.status(502).json({ success: false, message: 'The learning file could not be removed safely.' });
   }
 });
 
