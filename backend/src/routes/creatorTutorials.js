@@ -278,6 +278,44 @@ router.post('/:productId/versions', async (req, res) => {
   } finally { if (client) client.release(); }
 });
 
+router.patch('/:productId/versions/:versionId', async (req, res) => {
+  const { productId, versionId } = req.params;
+  const major = Number(req.body.majorVersion);
+  const minor = Number(req.body.minorVersion ?? 0);
+  const patch = Number(req.body.patchVersion ?? 0);
+  const versionLabel = typeof req.body.versionLabel === 'string' ? req.body.versionLabel.trim() : `${major}.${minor}.${patch}`;
+  const releaseNotes = typeof req.body.releaseNotes === 'string' ? req.body.releaseNotes.trim() : '';
+  if (![productId, versionId].every(id => UUID_PATTERN.test(id)) || !Number.isSafeInteger(major) || major < 1 ||
+      !Number.isSafeInteger(minor) || minor < 0 || !Number.isSafeInteger(patch) || patch < 0 ||
+      !versionLabel || versionLabel.length > 80 || releaseNotes.length > 10000) {
+    return res.status(400).json({ success: false, message: 'Enter valid semantic version details and release notes.' });
+  }
+  try {
+    const creator = await getApprovedCreator(req.user.id);
+    if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
+    const result = await pool.query(
+      `UPDATE product_versions pv SET major_version = $3, minor_version = $4, patch_version = $5,
+         version_label = $6, release_notes = $7, updated_at = NOW()
+       FROM products p WHERE pv.product_id = p.id AND p.id = $1 AND p.creator_id = $2
+         AND p.owner_type = 'creator' AND pv.id = $8 AND pv.status = 'draft'
+         AND NOT EXISTS (SELECT 1 FROM product_versions other WHERE other.product_id = p.id
+           AND other.id <> pv.id AND other.major_version = $3 AND other.minor_version = $4 AND other.patch_version = $5)
+       RETURNING pv.id, pv.major_version, pv.minor_version, pv.patch_version, pv.version_label, pv.release_notes`,
+      [productId, creator.creator.id, major, minor, patch, versionLabel, releaseNotes || null, versionId]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: 'Only your draft version can be edited, and its semantic version must be unique.' });
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'creator.product_version_updated', 'product_version', $2, 'Creator updated draft version details', $3::jsonb)`,
+      [req.user.id, versionId, JSON.stringify({ productId, version: versionLabel })]
+    );
+    return res.json({ success: true, version: result.rows[0] });
+  } catch (error) {
+    console.error('Creator version update failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The draft version could not be updated.' });
+  }
+});
+
 router.post('/:productId/versions/:versionId/publish', async (req, res) => {
   const { productId, versionId } = req.params;
   if (![productId, versionId].every(id => UUID_PATTERN.test(id))) return res.status(400).json({ success: false, message: 'Valid tutorial and version IDs are required.' });
@@ -420,7 +458,7 @@ router.post('/:productId/submit', async (req, res) => {
        JOIN creator_profiles cp ON cp.id = p.creator_id
        JOIN product_versions pv ON pv.product_id = p.id
        WHERE p.id = $1 AND cp.user_id = $2 AND cp.status = 'approved'
-         AND p.owner_type = 'creator' AND p.publication_status = 'draft'
+         AND p.owner_type = 'creator' AND p.publication_status <> 'archived'
          AND pv.status = 'draft'
        ORDER BY pv.major_version DESC, pv.minor_version DESC, pv.patch_version DESC
        LIMIT 1
@@ -573,6 +611,7 @@ router.get('/:productId/lessons', async (req, res) => {
        JOIN products p ON p.id = pv.product_id
        JOIN creator_profiles cp ON cp.id = p.creator_id
        WHERE p.id = $1 AND cp.user_id = $2 AND p.owner_type = 'creator'
+         AND pv.id = (SELECT id FROM product_versions WHERE product_id = p.id ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1)
        ORDER BY l.display_order`,
       [req.params.productId, req.user.id]
     );
