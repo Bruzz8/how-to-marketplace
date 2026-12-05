@@ -1,0 +1,97 @@
+import { useEffect, useState } from 'react';
+import { Link, useParams } from 'react-router-dom';
+import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag } from 'lucide-react';
+
+const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
+const pageStyle = { maxWidth: 1180, margin: '0 auto', padding: '36px 22px 80px' };
+const panelStyle = { background: '#fff', border: '1px solid #e6ebf2', borderRadius: 18, padding: 22, boxShadow: '0 8px 28px rgba(16,36,62,.05)' };
+const buttonStyle = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, padding: '12px 17px', borderRadius: 10, background: '#246bfd', color: '#fff', textDecoration: 'none', border: 0, fontWeight: 700, cursor: 'pointer' };
+const mutedStyle = { color: '#65748b', lineHeight: 1.65 };
+const money = product => product.is_free ? 'Free' : new Intl.NumberFormat(undefined, { style: 'currency', currency: product.currency_code || 'USD' }).format(Number(product.price_minor || 0) / 100);
+
+async function publicRequest(path) {
+  const response = await fetch(`${API_BASE_URL}/api/catalogue${path}`, { headers: { Accept: 'application/json' } });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) throw new Error(payload.message || 'The catalogue request failed.');
+  return payload;
+}
+
+function StoreHeader() {
+  return <header style={{ borderBottom: '1px solid #e9edf3', background: '#fff' }}><div style={{ ...pageStyle, paddingTop: 18, paddingBottom: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}><Link to="/" style={{ color: '#10243e', fontWeight: 900, fontSize: 20, textDecoration: 'none' }}>HOW TO<span style={{ color: '#246bfd' }}>?</span></Link><nav aria-label="Store navigation" style={{ display: 'flex', gap: 16, alignItems: 'center' }}><Link to="/catalogue" style={{ color: '#246bfd', fontWeight: 700 }}>Discover</Link><Link to="/sign-in" style={{ color: '#10243e' }}>Sign in</Link></nav></div></header>;
+}
+
+function CataloguePage() {
+  const [products, setProducts] = useState([]);
+  const [categories, setCategories] = useState([]);
+  const [search, setSearch] = useState('');
+  const [category, setCategory] = useState('');
+  const [page, setPage] = useState(1);
+  const [pagination, setPagination] = useState({ pages: 1, total: 0 });
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    publicRequest('/categories').then(data => { if (active) setCategories(data.categories || []); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    let active = true;
+    setStatus('loading'); setError('');
+    const params = new URLSearchParams({ page: String(page), limit: '12' });
+    if (search.trim()) params.set('search', search.trim());
+    if (category) params.set('category', category);
+    publicRequest(`/?${params.toString()}`)
+      .then(data => { if (active) { setProducts(data.products || []); setPagination(data.pagination || { pages: 1, total: 0 }); setStatus('ready'); } })
+      .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
+    return () => { active = false; };
+  }, [page, search, category]);
+
+  return <><StoreHeader/><main style={pageStyle}>
+    <div style={{ marginBottom: 28 }}><div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.4, fontSize: 12 }}>THE HOW TO? LIBRARY</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '10px 0' }}>Find knowledge that moves you.</h1><p style={mutedStyle}>Explore practical tutorials and guides from HOW TO? and approved independent creators.</p></div>
+    <section aria-label="Search learning products" style={{ ...panelStyle, display: 'grid', gridTemplateColumns: 'minmax(0,2fr) minmax(180px,1fr)', gap: 12, marginBottom: 26 }}>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px' }}><Search size={18}/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>Search products</span><input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search tutorials and guides" style={{ width: '100%', border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
+      <label style={{ display: 'grid', gap: 5, color: '#65748b', fontSize: 13 }}>Category<select value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} style={{ padding: 12, borderRadius: 10, border: '1px solid #dce3ed', background: '#fff', color: '#10243e' }}><option value="">All categories</option>{categories.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label>
+    </section>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 16 }}><h2 style={{ color: '#10243e', margin: 0 }}>Explore learning</h2><span style={mutedStyle}>{pagination.total} published product(s)</span></div>
+    {status === 'loading' && <p role="status" style={mutedStyle}>Loading the catalogue…</p>}
+    {status === 'error' && <div role="alert" style={{ ...panelStyle, color: '#9b2525' }}>{error} <button style={{ ...buttonStyle, marginLeft: 12 }} onClick={() => setPage(value => value)}>Try again</button></div>}
+    {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>No published products yet</h3><p style={mutedStyle}>New tutorials and guides will appear here when they are published.</p></div>}
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 18 }}>
+      {products.map(product => <article key={product.id} style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>{(product.categories || []).map(item => <span key={item.id} style={{ background: '#eef4ff', color: '#2458ae', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{item.name}</span>)}</div>
+        <h3 style={{ color: '#10243e', fontSize: 20, margin: 0 }}>{product.title}</h3>
+        <p style={{ ...mutedStyle, margin: 0, flex: 1 }}>{product.short_description || product.description || 'A practical learning resource.'}</p>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><strong style={{ color: '#10243e', fontSize: 18 }}>{money(product)}</strong><span style={{ color: '#65748b', fontSize: 12 }}>{product.owner_type === 'company' ? 'HOW TO? original' : 'Creator resource'}</span></div>
+        <Link to={`/products/${encodeURIComponent(product.slug)}`} style={buttonStyle}>View details <ArrowRight size={16}/></Link>
+      </article>)}
+    </div>
+    {pagination.pages > 1 && <nav aria-label="Catalogue pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 28 }}><button style={{ ...buttonStyle, opacity: page <= 1 ? .5 : 1 }} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span aria-live="polite">Page {page} of {pagination.pages}</span><button style={buttonStyle} disabled={page >= pagination.pages} onClick={() => setPage(value => value + 1)}>Next</button></nav>}
+  </main></>;
+}
+
+function ProductDetailPage() {
+  const { slug } = useParams();
+  const [data, setData] = useState(null);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    setStatus('loading');
+    publicRequest(`/${encodeURIComponent(slug)}`)
+      .then(result => { if (active) { setData(result); setStatus('ready'); } })
+      .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
+    return () => { active = false; };
+  }, [slug]);
+  return <><StoreHeader/><main style={pageStyle}><Link to="/catalogue" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> Back to catalogue</Link>
+    {status === 'loading' && <p role="status">Loading product…</p>}
+    {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
+    {status === 'ready' && data && <><section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}><div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'A HOW TO? ORIGINAL' : 'INDEPENDENT CREATOR'}</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1><p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p><div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: 16, marginTop: 26 }}><strong style={{ fontSize: 26, color: '#10243e' }}>{money(data.product)}</strong><span style={mutedStyle}>Version {data.product.version_label} · Lifetime access to this purchased version</span><button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Secure checkout is being implemented next"><ShoppingBag size={17}/> Purchase — coming next</button></div></section>
+      <section style={{ ...panelStyle, marginTop: 20 }}><h2 style={{ color: '#10243e' }}>What you’ll learn</h2><p style={mutedStyle}>This resource contains {data.lessons.length} structured lesson(s).</p><ol style={{ paddingLeft: 22, lineHeight: 2 }}>{data.lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}</li>)}</ol><p style={mutedStyle}>Lesson content is available after purchase and entitlement verification.</p></section></>}
+  </main></>;
+}
+
+export default function StorefrontPage() {
+  return window.location.pathname.startsWith('/products/') ? <ProductDetailPage/> : <CataloguePage/>;
+}
