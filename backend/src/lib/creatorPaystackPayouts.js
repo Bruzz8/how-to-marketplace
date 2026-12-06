@@ -138,12 +138,12 @@ async function initiateApprovedPaystackPayout(database, payoutId, options = {}) 
     try {
       await failureClient.query('BEGIN');
       await failureClient.query(
-        "UPDATE payout_attempts\\n         SET status = CASE WHEN $2 THEN 'failed' ELSE 'pending' END,\\n             failure_reason = $3\\n         WHERE id = $1 AND status = 'pending'",
+        "UPDATE payout_attempts\n         SET status = CASE WHEN $2 THEN 'failed' ELSE 'pending' END,\n             failure_reason = $3\n         WHERE id = $1 AND status = 'pending'",
         [attempt.id, definiteProviderRejection, String(error.message || 'Paystack transfer request failed').slice(0, 1000)]
       );
       if (definiteProviderRejection) {
         const failed = await failureClient.query(
-          "UPDATE payouts SET status = 'failed', updated_at = NOW()\\n           WHERE id = $1 AND status = 'processing' RETURNING id",
+          "UPDATE payouts SET status = 'failed', updated_at = NOW()\n           WHERE id = $1 AND status = 'processing' RETURNING id",
           [payoutId]
         );
         if (failed.rowCount) await enqueuePayoutStatusNotification(failureClient, payoutId, 'failed', attempt.id);
@@ -154,6 +154,7 @@ async function initiateApprovedPaystackPayout(database, payoutId, options = {}) 
       console.error('Payout transfer failure could not be recorded:', recordError.message);
     } finally { failureClient.release(); }
     throw error;
-  }}
+  }
+}
 
 module.exports = { initiateApprovedPaystackPayout };
