@@ -955,5 +955,18 @@ Required checks:
 - Verify ClamAV INSTREAM integration accepts clean files, rejects malware detections, and fails closed when the scanner is unavailable or times out in production.
 - Verify every company and creator cover/lesson upload is scanned before Cloudinary storage and no database record or orphaned private asset remains after a failed upload transaction.
 - Verify production scanner configuration is private-network-only and ClamAV StreamMaxLength/MaxFileSize permit the maximum supported upload size.
-- Verify authorization, draft ownership, audit events, private authenticated lesson storage and normal upload journeys for company and creator roles.
+- Verify authorization, draft ownership, audit events, private authenticated lesson storage, normal company/creator journeys, and the separate 40-per-hour authenticated-account upload limits.
 Evidence/CI/manual notes: shared validation and ClamAV integration committed on feat/advanced-catalogue-discovery. Focused scanner tests and latest backend/frontend CI are running; live ClamAV/Cloudinary upload tests and owner production scanner setup remain pending. Do not mark TESTED yet.
+
+
+[IN PROGRESS] Protected media storage and signed/authorized delivery.
+Required checks:
+- Verify lesson assets are uploaded to Cloudinary as authenticated/private resources and public catalogue covers remain separate.
+- Verify the browser never receives a Cloudinary private-media URL or storage key; media is streamed only through the customer-access API.
+- Verify each media request requires a valid, unexpired, non-revoked HttpOnly session cookie and an active entitlement for the exact purchased product version and verified email.
+- Verify cross-origin and cross-site cookie-bearing media requests are rejected unless they originate from the configured storefront origin.
+- Verify one valid byte range is forwarded, multi-range input is not forwarded, valid 206 responses preserve Content-Range, and unsatisfiable ranges return 416.
+- Verify redirects from the private media origin are rejected, stream errors/aborted clients are handled safely, and private responses use no-store, inline disposition and nosniff headers.
+- Verify malformed cookies fail closed and expired/revoked sessions, other customers, other purchases and unpublished/unowned media cannot retrieve assets.
+- Verify real Cloudinary authenticated delivery, video playback/range seeking, PDF/image display, browser cache behavior and cross-origin production deployment.
+Evidence/CI/manual notes: protected Cloudinary storage and server-side media streaming already existed; current hardening adds trusted-origin checks, redirect rejection, stream-pipeline error handling and explicit 416 range responses. Focused tests and GitHub Actions are pending; live Cloudinary/browser/device checks remain pending.
