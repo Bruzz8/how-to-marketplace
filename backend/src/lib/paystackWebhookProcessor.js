@@ -275,6 +275,27 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
       summary.fulfilled += 1;
     } catch (error) {
       try { await client.query('ROLLBACK'); } catch (_) {}
+      try {
+        await client.query(
+          `UPDATE payment_webhook_events
+           SET last_error = $2,
+               payload = payload || jsonb_build_object(
+                 'fulfilment',
+                 COALESCE(payload->'fulfilment', '{}'::jsonb) ||
+                   jsonb_build_object(
+                     'last_error', $2::text,
+                     'last_attempt_at', NOW(),
+                     'attempts', COALESCE(NULLIF(payload->'fulfilment'->>'attempts', '')::int, 0) + 1
+                   )
+               )
+           WHERE id = $1 AND processing_status = 'processed'
+             AND payload->'verification'->>'status' = 'success'
+             AND COALESCE(payload->'fulfilment'->>'completed', 'false') <> 'true'`,
+          [candidate.id, String(error.message || 'Verified payment fulfilment failed').slice(0, 1000)]
+        );
+      } catch (recordError) {
+        console.error('Payment fulfilment exception could not be recorded:', recordError.message);
+      }
       summary.failed += 1;
       console.error('Verified payment fulfilment failed:', error.message);
     } finally {
