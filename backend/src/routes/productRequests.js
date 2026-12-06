@@ -160,7 +160,8 @@ function createAdminProductRequestRouter(pool) {
   router.use(authenticate, requireRole('super_admin', 'platform_admin', 'content_moderator'), requirePermission('products.moderate'));
 
   router.get('/', async (req, res) => {
-    const status = typeof req.query.status === 'string' && STATUSES.has(req.query.status) ? req.query.status : '';
+    if (req.query.status !== undefined && (typeof req.query.status !== 'string' || !STATUSES.has(req.query.status))) return res.status(400).json({ success: false, message: 'Choose a valid product request status.' });
+    const status = typeof req.query.status === 'string' ? req.query.status : '';
     try {
       const result = await pool.query(
         `SELECT r.id, r.request_reference, r.customer_email, r.title, r.description,
