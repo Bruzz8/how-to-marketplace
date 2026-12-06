@@ -177,6 +177,15 @@ test('privacy API uses explicit consent categories and supports withdrawal as a 
   assert.match(source, /typeof req.body\?\.isGranted !== 'boolean'/);
   assert.match(source, /INSERT INTO privacy_consents/);
   assert.match(source, /INSERT INTO data_subject_requests/);
+  assert.match(source, /router\.get\('\/requests'/);
+  assert.match(source, /router\.get\('\/requests\/:reference'/);
+  assert.match(source, /privacy\.request_status_changed/);
+  const adminPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminPrivacyRequestsPage.jsx'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '../../frontend/src/App.jsx'), 'utf8');
+  const dashboard = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminDashboard.jsx'), 'utf8');
+  assert.match(adminPage, /api\/admin\/privacy\/requests/);
+  assert.match(app, /path="\/admin\/privacy"/);
+  assert.match(dashboard, /privacy\.manage/);
 });
 
 test('privacy administration permission is limited to platform administrators', () => {
