@@ -1,6 +1,7 @@
 const express = require('express');
 const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
+const { requestEarlyWithdrawal } = require('../lib/creatorPayouts');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -161,6 +162,30 @@ router.patch('/profile', authenticate, requireRole('creator'), async (req, res) 
     console.error('Creator profile update failed:', error.message);
     return res.status(503).json({ success: false, message: 'Your creator profile could not be updated.' });
   } finally { if (client) client.release(); }
+});
+
+
+router.post('/payouts/early-withdrawal', authenticate, requireRole('creator'), async (req, res) => {
+  const amountMinor = typeof req.body?.amountMinor === 'string' || typeof req.body?.amountMinor === 'number'
+    ? String(req.body.amountMinor).trim()
+    : '';
+  const currencyCode = typeof req.body?.currencyCode === 'string' ? req.body.currencyCode.trim().toUpperCase() : '';
+  const idempotencyKey = req.get('Idempotency-Key') || '';
+  try {
+    const result = await requestEarlyWithdrawal(pool, req.user.id, amountMinor, currencyCode, idempotencyKey);
+    return res.status(result.duplicate ? 200 : 201).json({
+      success: true,
+      payout: result.payout,
+      message: 'Your withdrawal request is recorded and the amount is reserved. Transfer will proceed after payout destination verification and provider processing are enabled.',
+    });
+  } catch (error) {
+    const status = Number.isInteger(error.status) ? error.status : 503;
+    if (status >= 500) console.error('Creator early withdrawal request failed:', error.message);
+    return res.status(status).json({
+      success: false,
+      message: status >= 500 ? 'Your withdrawal request is temporarily unavailable. Please try again later.' : error.message,
+    });
+  }
 });
 
 router.get('/dashboard', authenticate, requireRole('creator'), async (req, res) => {
