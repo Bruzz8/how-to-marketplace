@@ -92,10 +92,10 @@ E. CUSTOMER PURCHASE ACCESS AND LEARNING READER
 [COMPLETE] Secure email-link access and token exchange.
 [COMPLETE] Hashed, expiring, one-time/revocable access token handling.
 [COMPLETE] Customer library showing purchased products and versions.
-[INCOMPLETE] Protected e-book/tutorial reader.
+[IN PROGRESS] Protected e-book/tutorial reader (text lesson reader implemented; media delivery remains).
 [INCOMPLETE] Enforce lifetime entitlement to exact purchased version.
 [INCOMPLETE] Later major versions remain separately purchasable.
-[INCOMPLETE] Protected lesson and media delivery authorization.
+[IN PROGRESS] Protected lesson and media delivery authorization (text lesson authorization implemented; media authorization remains).
 [INCOMPLETE] Avoid ordinary direct downloads of protected content where technically
              feasible; document browser screenshot limitations honestly.
 [INCOMPLETE] Resend/recover access links safely.
