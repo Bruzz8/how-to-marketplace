@@ -47,7 +47,10 @@ async function enqueueCreatorSaleNotification(client, item) {
      RETURNING id`,
     [item.creator_id_snapshot, title, message, sourceEventKey]
   );
-  return { queued: result.rowCount === 1 };
+  if (result.rowCount === 1) return { queued: true, duplicate: false };
+  const existing = await client.query('SELECT id FROM notifications WHERE source_event_key = $1 LIMIT 1', [sourceEventKey]);
+  if (existing.rowCount) return { queued: false, duplicate: true };
+  throw new Error('Creator account could not be resolved for the verified sale.');
 }
 
 function buildNotificationEmail(notification, frontendUrl = process.env.FRONTEND_URL) {
@@ -192,8 +195,9 @@ async function runWorkerCycle() {
 
 function startNotificationEmailWorker() {
   if (workerTimer) return;
-  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
-    console.warn('Notification email worker is not started: configure RESEND_API_KEY and EMAIL_FROM.');
+  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM || !process.env.FRONTEND_URL) {
+    console.warn('Notification email worker is not started: configure RESEND_API_KEY, EMAIL_FROM and FRONTEND_URL.');
+    setWorkerEnabled(pool, 'notification_email', false).catch(error => console.error('Could not disable notification email worker status:', error.message));
     return;
   }
   setWorkerEnabled(pool, 'notification_email', true).catch(error => console.error('Could not update notification email worker status:', error.message));
