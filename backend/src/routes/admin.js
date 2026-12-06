@@ -1250,6 +1250,16 @@ router.patch('/users/:userId/status', requireRole('super_admin', 'platform_admin
       await client.query('ROLLBACK');
       return res.status(404).json({ success: false, message: 'User not found.' });
     }
+    const privilegedRole = await client.query(
+      `SELECT r.code FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id
+       WHERE ura.user_id = $1 AND ura.revoked_at IS NULL
+         AND r.code IN ('super_admin', 'platform_admin') LIMIT 1`,
+      [userId]
+    );
+    if (privilegedRole.rowCount && !req.user.roles.includes('super_admin')) {
+      await client.query('ROLLBACK');
+      return res.status(403).json({ success: false, message: 'Only a super administrator can change another platform administrator account.' });
+    }
     if (status !== 'active') {
       const protectedAdmin = await client.query(
         `SELECT 1 FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id
