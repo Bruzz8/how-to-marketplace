@@ -272,6 +272,66 @@ router.post('/reviews/:reviewId/reports', async (req, res) => {
   }
 });
 
+// Copyright notices are stored for human review; submission never automatically removes content.
+router.post('/copyright-notices', async (req, res) => {
+  const sessionToken = readCookie(req);
+  const claimantName = typeof req.body?.claimantName === 'string' ? req.body.claimantName.trim() : '';
+  const claimantEmail = typeof req.body?.claimantEmail === 'string' ? req.body.claimantEmail.trim().toLowerCase() : '';
+  const rightsOwnerName = typeof req.body?.rightsOwnerName === 'string' ? req.body.rightsOwnerName.trim() : '';
+  const targetType = typeof req.body?.targetType === 'string' ? req.body.targetType : '';
+  const targetId = typeof req.body?.targetId === 'string' ? req.body.targetId : '';
+  const workDescription = typeof req.body?.workDescription === 'string' ? req.body.workDescription.trim() : '';
+  const infringingUrl = typeof req.body?.infringingUrl === 'string' ? req.body.infringingUrl.trim() : '';
+  const targetTypes = new Set(['product', 'product_version', 'lesson', 'media', 'creator']);
+  let parsedUrl;
+  try { parsedUrl = new URL(infringingUrl); } catch { parsedUrl = null; }
+  if (!sessionToken) return res.status(401).json({ success: false, message: 'Open your secure purchase access link before submitting a copyright notice.' });
+  if (claimantName.length < 2 || claimantName.length > 180 || rightsOwnerName.length < 2 || rightsOwnerName.length > 180) {
+    return res.status(400).json({ success: false, message: 'Enter the claimant and copyright owner names (2–180 characters each).' });
+  }
+  if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(claimantEmail) || claimantEmail.length > 254) {
+    return res.status(400).json({ success: false, message: 'Enter a valid claimant contact email.' });
+  }
+  if (!targetTypes.has(targetType) || !UUID_PATTERN.test(targetId)) return res.status(400).json({ success: false, message: 'Choose the exact public content being reported.' });
+  if (workDescription.length < 20 || workDescription.length > 5000) return res.status(400).json({ success: false, message: 'Describe the copyrighted work in 20–5,000 characters.' });
+  if (!parsedUrl || !['https:', 'http:'].includes(parsedUrl.protocol) || parsedUrl.username || parsedUrl.password || infringingUrl.length > 2000) {
+    return res.status(400).json({ success: false, message: 'Enter the public URL where the allegedly infringing material appears.' });
+  }
+  if (req.body?.goodFaithConfirmed !== true || req.body?.authorityConfirmed !== true) {
+    return res.status(400).json({ success: false, message: 'Confirm the good-faith belief and your authority to submit this notice.' });
+  }
+  if (!pool) return res.status(503).json({ success: false, message: 'Copyright notice intake is temporarily unavailable.' });
+  try {
+    const reporter = await pool.query(
+      `SELECT customer_email FROM customer_access_sessions
+       WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW() LIMIT 1`,
+      [hashAccessToken(sessionToken)]
+    );
+    if (!reporter.rowCount) return res.status(401).json({ success: false, message: 'Your purchase access session has expired.' });
+    const targetSql = {
+      product: `SELECT id FROM products WHERE id = $1 AND moderation_status = 'approved' AND publication_status = 'published'`,
+      creator: `SELECT id FROM creator_profiles WHERE id = $1 AND status = 'approved'`,
+      product_version: `SELECT pv.id FROM product_versions pv JOIN products p ON p.id = pv.product_id WHERE pv.id = $1 AND pv.status = 'published' AND p.moderation_status = 'approved' AND p.publication_status = 'published'`,
+      lesson: `SELECT l.id FROM lessons l JOIN product_versions pv ON pv.id = l.product_version_id JOIN products p ON p.id = pv.product_id WHERE l.id = $1 AND pv.status = 'published' AND p.moderation_status = 'approved' AND p.publication_status = 'published'`,
+      media: `SELECT lm.id FROM lesson_media lm JOIN lessons l ON l.id = lm.lesson_id JOIN product_versions pv ON pv.id = l.product_version_id JOIN products p ON p.id = pv.product_id WHERE lm.id = $1 AND pv.status = 'published' AND p.moderation_status = 'approved' AND p.publication_status = 'published'`,
+    };
+    const target = await pool.query(targetSql[targetType], [targetId]);
+    if (!target.rowCount) return res.status(404).json({ success: false, message: 'The reported public content could not be found.' });
+    const inserted = await pool.query(
+      `INSERT INTO copyright_notices
+       (reporter_email, claimant_name, claimant_email, rights_owner_name, target_type, target_id,
+        copyrighted_work_description, infringing_location_url, good_faith_confirmed, authority_confirmed)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE, TRUE)
+       RETURNING id, status, created_at`,
+      [reporter.rows[0].customer_email, claimantName, claimantEmail, rightsOwnerName, targetType, targetId, workDescription, parsedUrl.href]
+    );
+    return res.status(201).json({ success: true, notice: inserted.rows[0], message: 'Your notice has been received for human review. Content is not automatically removed when a notice is submitted.' });
+  } catch (error) {
+    console.error('Copyright notice submission failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Your copyright notice could not be submitted.' });
+  }
+});
+
 return router;
 }
 
