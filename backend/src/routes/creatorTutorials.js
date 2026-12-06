@@ -686,7 +686,8 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
     if (uploaded?.publicId) {
       try { await deleteLessonMedia(uploaded.publicId, policy.mediaType); } catch (cleanupError) { console.error('Creator media orphan cleanup failed:', cleanupError.message); }
     }
-    if (error.code === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ success: false, message: error.message });
+    if (error.code === 'UPLOAD_SCANNER_UNAVAILABLE' || error.code === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ success: false, message: error.message });
+    if (error.code === 'MALWARE_DETECTED') return res.status(422).json({ success: false, message: error.message });
     console.error('Creator lesson media upload failed:', error.message);
     return res.status(502).json({ success: false, message: 'The learning file could not be uploaded.' });
   } finally { if (client) client.release(); }
