@@ -24,6 +24,7 @@ import AdminAnalyticsPage from './pages/AdminAnalyticsPage';
 import AdminJobsPage from './pages/AdminJobsPage';
 import AdminUsersPage from './pages/AdminUsersPage';
 import CookieConsentManager from './CookieConsentManager';
+import PlatformAnnouncement from './components/PlatformAnnouncement';
 import CheckoutPage from './pages/CheckoutPage';
 import PaymentStatusPage from './pages/PaymentStatusPage';
 import CreatorTutorials from './pages/CreatorTutorials';
@@ -155,6 +156,7 @@ function HomePage() {
   return (
     <>
       <Header />
+      <PlatformAnnouncement />
       <main id="main-content" tabIndex="-1">
         <section className="hero-section">
           <div className="hero-copy">
