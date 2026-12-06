@@ -38,6 +38,8 @@ assert.match(paymentStatus, /useLanguage/);
 assert.match(paymentStatus, /LanguageSwitcher/);
 assert.match(checkout, /checkout\.finalPurchasePolicy/);
 assert.match(checkout, /checkout\.emailPlaceholder/);
+assert.match(checkout, /locale=\$\{encodeURIComponent\(locale\)\}/);
+assert.match(checkout, /data\.selectedVersion\.currency_code/);
 assert.match(support, /support\.supportOrderPlaceholder/);
 assert.match(privacy, /privacy\.privacyDescriptionPlaceholder/);
 assert.match(storefront, /store\.searchFilters/);
