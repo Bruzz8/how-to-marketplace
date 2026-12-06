@@ -323,7 +323,7 @@ router.patch('/creators/:creatorId/suspension', requirePermission('creators.susp
       message: decision === 'suspend'
         ? 'A creator account was suspended following an administrator review. Check the moderation record for the documented reason.'
         : 'A previously suspended creator account was reinstated after administrator review.',
-      actionUrl: '/admin/creators',
+      actionUrl: '/admin',
     });
     await client.query('COMMIT');
     return res.json({ success: true, creator: updated.rows[0] });
