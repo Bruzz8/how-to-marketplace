@@ -297,17 +297,19 @@ Implemented on the feature branch:
 - Creator early-withdrawal requests with idempotency, account locking and balanced ledger reservations.
 - Initial Paystack Kenya mobile-money recipient onboarding, behind PAYSTACK_PAYOUTS_ENABLED and server-side credentials.
 - A guarded Paystack KES transfer/verification API adapter with separate PAYSTACK_PAYOUT_TRANSFERS_ENABLED and PAYSTACK_PAYOUT_LIVE_ENABLED environment gates.
-- Internal approved-payout orchestration that requires an admin-approved payout, an existing ledger reservation and an active Paystack destination; it records a payout attempt before calling Paystack, reuses the same reference after ambiguous network errors, and leaves reserved funds intact after failures. It is not yet invoked by an admin queue or worker.
+- Admin-approved payout orchestration with durable attempt references, same-reference retry after ambiguous network failures, and new attempts only after definitive failure review and re-approval.
+- Finance-admin payout queue, approval and explicit send controls with audit records.
+- Signed transfer webhook persistence, provider API verification, reserved-to-paid settlement, failed-transfer traceability without automatic release of reserved funds, and paid-to-available correction after confirmed reversals.
+- Creator payout history and currency-separated statements, including paginated individual payout records and provider-attempt details.
 
-Not yet implemented or verified:
-- Transfer webhook reconciliation and ledger settlement/reversal after Paystack confirms final outcomes.
-- Admin payout approval/operations queue.
-- Failed transfer retry/recovery and creator payout statements.
-- Real PostgreSQL concurrency/reconciliation tests and Paystack sandbox recipient registration.
-- Merchant Transfers eligibility, identity/KYC provider selection and jurisdiction-specific approval.
-- Settlement/release policy for moving pending earnings to available.
+Implemented but not yet production-verified:
+- Real PostgreSQL concurrency, locking, immutable-ledger trigger and reconciliation tests.
+- Paystack sandbox recipient onboarding, transfer execution, signed webhook delivery, ambiguous timeout behavior and failure/reversal end-to-end tests.
+- Creator statement ownership/isolation against real database records and browser/device accessibility testing.
+- Merchant Transfers eligibility, identity/KYC provider selection and jurisdiction-specific approval remain owner decisions.
+- Settlement/release policy for moving pending earnings to available remains unapproved and must not be guessed.
 
-No live payout transfers are enabled by destination onboarding.
+No live payout transfers are enabled by default; no real money has been sent.
 
 ## 14. CONFIRMED CREATOR WITHDRAWAL POLICY
 
