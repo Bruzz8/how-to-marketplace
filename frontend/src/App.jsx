@@ -296,7 +296,7 @@ function SignUpPage() {
     event.preventDefault(); setError(''); setSuccess('');
     if (!EMAIL_FORMAT_RE.test(email.trim())) { setError('Enter a valid email address.'); return; }
     if (password.length < 8) { setError('Use a password with at least 8 characters.'); return; }
-    if (password !== confirm) { setError('Your passwords do not match.'); return; }
+    if (password !== confirm) { setError(t('auth.passwordMismatch')); return; }
     setBusy(true);
     try {
       // Validate syntax, disposable-domain status and DNS mail routing before creating the Neon Auth account.
@@ -339,26 +339,27 @@ function ForgotPasswordPage() {
     try {
       const result = await authClient.requestPasswordReset({ email: email.trim(), redirectTo: `${window.location.origin}/reset-password` });
       if (result?.error) throw new Error(result.error.message || 'We could not send a reset email.');
-      setSuccess('If an account exists for this email, password reset instructions will be sent.');
+      setSuccess(t('auth.resetSent'));
     } catch (err) { setError(err.message || 'We could not process that request.'); }
     finally { setBusy(false); }
   }
 
   return <AuthLayout eyebrow={t("auth.accountRecovery")} title={t("auth.getBackIn")} description={t("auth.recoveryDescription")} alternate={<>{t("auth.rememberPassword")} <Link to="/sign-in">{t("auth.backToSignIn")} <ArrowRight size={14} /></Link></>}>
-    <form className="auth-form" onSubmit={handleSubmit}><AuthNotice>{error}</AuthNotice><AuthNotice type="success">{success}</AuthNotice><label htmlFor="reset-email">{t("auth.email")}</label><input id="reset-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required /><button className="button button-primary button-full" disabled={busy || !authConfigured}>{busy ? 'Sending…' : 'Send reset instructions'} <ArrowRight size={17} /></button></form>
+    <form className="auth-form" onSubmit={handleSubmit}><AuthNotice>{error}</AuthNotice><AuthNotice type="success">{success}</AuthNotice><label htmlFor="reset-email">{t("auth.email")}</label><input id="reset-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required /><button className="button button-primary button-full" disabled={busy || !authConfigured}>{busy ? t('auth.sending') : t('auth.sendReset')} <ArrowRight size={17} /></button></form>
   </AuthLayout>;
 }
 
 
 
 function VerifyEmailPage() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
   const emailFromUrl = searchParams.get('email') || '';
   const [email, setEmail] = useState(emailFromUrl);
   const [otp, setOtp] = useState('');
   const [status, setStatus] = useState('ready');
-  const [message, setMessage] = useState('Enter the verification code sent to your email address.');
+  const [message, setMessage] = useState('');
   const [busy, setBusy] = useState(false);
   const [resent, setResent] = useState(false);
 
@@ -368,12 +369,12 @@ function VerifyEmailPage() {
     setStatus('ready');
     if (!authConfigured || !authClient?.emailOtp?.sendVerificationOtp) {
       setStatus('error');
-      setMessage('Email-code verification is not available in the current authentication configuration.');
+      setMessage(t('auth.authUnavailable'));
       return;
     }
     if (!email.trim()) {
       setStatus('error');
-      setMessage('Enter the email address you used to register.');
+      setMessage(t('auth.enterEmail'));
       return;
     }
     setBusy(true);
@@ -386,7 +387,7 @@ function VerifyEmailPage() {
       setResent(true);
       // Sending a code is not the same as verifying the email. Keep the form active.
       setStatus('ready');
-      setMessage('If this account can receive a verification code, Neon Auth has sent one. Check your inbox and spam folder.');
+      setMessage(t('auth.codeSent'));
     } catch (error) {
       setStatus('error');
       setMessage(error.message || 'We could not send a verification code. Please try again later.');
@@ -405,7 +406,7 @@ function VerifyEmailPage() {
     }
     if (!email.trim() || !/^\d{6}$/.test(otp.trim())) {
       setStatus('error');
-      setMessage('Enter your email address and the verification code from the email.');
+      setMessage(t('auth.enterEmailCode'));
       return;
     }
     setBusy(true);
@@ -414,27 +415,27 @@ function VerifyEmailPage() {
       if (result?.error) throw new Error(result.error.message || 'That verification code could not be accepted.');
       navigate('/sign-in', {
         replace: true,
-        state: { verificationNotice: 'Your email address has been verified successfully. You can now sign in to HOW TO?.' },
+        state: { verificationNotice: t('auth.emailVerified') },
       });
     } catch (error) {
       setStatus('error');
-      setMessage(error.message || 'That code is invalid or expired. Request a new code and try again.');
+      setMessage(error.message || t('auth.invalidCode'));
     } finally {
       setBusy(false);
     }
   }
 
-  return <AuthLayout eyebrow="EMAIL VERIFICATION" title="Verify your email." description="Enter the one-time verification code sent by Neon Auth. Codes expire, so use the latest email you received." alternate={<>Already verified? <Link to="/sign-in">Continue to sign in <ArrowRight size={14} /></Link></>}>
+  return <AuthLayout eyebrow={t("auth.emailVerification")} title={t("auth.verifyYourEmail")} description={t("auth.oneTimeCodeDesc")} alternate={<>{t('auth.alreadyVerified')} <Link to="/sign-in">{t('auth.continueSignIn')} <ArrowRight size={14} /></Link></>}>
     <form className="auth-form" onSubmit={verifyCode}>
       <AuthNotice type={status === 'error' ? 'error' : 'success'}>{message}</AuthNotice>
-      <label htmlFor="verification-email">Email address</label>
+      <label htmlFor="verification-email">{t('auth.email')}</label>
       <input id="verification-email" type="email" autoComplete="email" value={email} onChange={event => { setEmail(event.target.value); setStatus('ready'); setMessage(''); }} required />
-      <label htmlFor="verification-code">Verification code</label>
-      <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={event => { setOtp(event.target.value.replace(/\D/g, '').slice(0, 6)); setStatus('ready'); setMessage(''); }} placeholder="Enter the code from your email" required />
-      <button className="button button-primary button-full" type="submit" disabled={busy || status === 'verified'}>{busy ? 'Verifying…' : 'Verify email'} <ArrowRight size={17} /></button>
+      <label htmlFor="verification-code">{t('auth.verificationCode')}</label>
+      <input id="verification-code" inputMode="numeric" autoComplete="one-time-code" value={otp} onChange={event => { setOtp(event.target.value.replace(/\D/g, '').slice(0, 6)); setStatus('ready'); setMessage(''); }} placeholder={t("auth.enterCode")} required />
+      <button className="button button-primary button-full" type="submit" disabled={busy || status === 'verified'}>{busy ? t('auth.verifying') : t('auth.verifyEmail')} <ArrowRight size={17} /></button>
     </form>
-    <button className="button button-secondary button-full" type="button" onClick={resendCode} disabled={busy || status === 'verified'}>{busy ? 'Please wait…' : 'Send a new verification code'}</button>
-    {resent && <p className="form-hint">For your security, request a new code only when needed. Older codes may stop working.</p>}
+    <button className="button button-secondary button-full" type="button" onClick={resendCode} disabled={busy || status === 'verified'}>{busy ? t('auth.pleaseWait') : t('auth.sendNewCode')}</button>
+    {resent && <p className="form-hint">{t('auth.resendSafety')}</p>}
   </AuthLayout>;
 }
 
@@ -454,15 +455,15 @@ function ResetPasswordPage() {
     event.preventDefault();
     setError('');
     setSuccess('');
-    if (!authConfigured || !authClient) { setError('Authentication is not configured. Please try again later.'); return; }
-    if (!token) { setError('This password reset link is missing its token. Request a new reset email.'); return; }
+    if (!authConfigured || !authClient) { setError(t('auth.authUnavailable')); return; }
+    if (!token) { setError(t('auth.resetTokenMissing')); return; }
     if (password.length < 8) { setError('Use a password with at least 8 characters.'); return; }
     if (password !== confirm) { setError('Your passwords do not match.'); return; }
 
     setBusy(true);
     try {
       await authClient.resetPassword({ newPassword: password, token });
-      setSuccess('Your password has been updated. You can now sign in with your new password.');
+      setSuccess(t('auth.passwordUpdated'));
     } catch (err) {
       setError(err.message || 'This reset link may have expired. Request a new one and try again.');
     } finally {
@@ -470,16 +471,16 @@ function ResetPasswordPage() {
     }
   }
 
-  return <AuthLayout eyebrow="SECURE ACCOUNT RECOVERY" title="Choose a new password." description="Create a strong password you have not used on another service." alternate={<>Need another reset link? <Link to="/forgot-password">Request a new one <ArrowRight size={14} /></Link></>}>
+  return <AuthLayout eyebrow={t('auth.resetEyebrow')} title={t('auth.chooseNewPassword')} description={t('auth.strongPassword')} alternate={<>{t('auth.needReset')} <Link to="/forgot-password">{t('auth.requestNewReset')} <ArrowRight size={14} /></Link></>}>
     <form className="auth-form" onSubmit={handleSubmit}>
       <AuthNotice>{error}</AuthNotice>
       <AuthNotice type="success">{success}</AuthNotice>
-      <label htmlFor="new-password">New password</label>
+      <label htmlFor="new-password">{t('auth.newPassword')}</label>
       <div className="password-field"><input id="new-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} required /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide new password' : 'Show new password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? t('auth.hide') : t('auth.show')}</button></div>
-      <label htmlFor="confirm-new-password">Confirm new password</label>
+      <label htmlFor="confirm-new-password">{t('auth.confirmPassword')}</label>
       <div className="password-field"><input id="confirm-new-password" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={confirm} onChange={e => setConfirm(e.target.value)} required /><button type="button" className="password-toggle" aria-label={showConfirm ? 'Hide confirmation password' : 'Show confirmation password'} aria-pressed={showConfirm} onClick={() => setShowConfirm(!showConfirm)}>{showConfirm ? 'Hide' : 'Show'}</button></div>
-      <button className="button button-primary button-full" type="submit" disabled={busy || !authConfigured || Boolean(success)}>{busy ? 'Updating password…' : 'Update password'} <ArrowRight size={17} /></button>
-      {success && <Link className="button button-secondary button-full" to="/sign-in">Continue to sign in</Link>}
+      <button className="button button-primary button-full" type="submit" disabled={busy || !authConfigured || Boolean(success)}>{busy ? t('auth.updatingPassword') : t('auth.updatePassword')} <ArrowRight size={17} /></button>
+      {success && <Link className="button button-secondary button-full" to="/sign-in">{t('auth.continueSignIn')}</Link>}
     </form>
   </AuthLayout>;
 }
@@ -608,7 +609,7 @@ function AccountPage() {
     window.location.assign('/');
   }
 
-  return <div className="account-page"><header className="account-header"><Brand /><LanguageSwitcher/><Link className="notification-account-link" to="/notifications">{t("nav.notifications")}</Link><button className="button button-secondary signout-button" onClick={signOut}><LogOut size={16} /> Sign out</button></header><main id="main-content" tabIndex="-1" className="account-content"><div className="eyebrow">{t('account.yourAccount')}</div><h1>{t('account.welcome')}{profile?.displayName || authUser.name ? `, ${profile?.displayName || authUser.name}` : ''}.</h1><p className="account-lead">{t('account.lead')}</p>{status === 'error' ? <><AuthNotice>{error} The backend account connection needs attention before we can load your account profile.</AuthNotice>{errorDetails && <section className="account-card" aria-label="Connection diagnostics"><div><h2>Connection diagnostics</h2><div className="account-meta"><span>HTTP status: {errorDetails.status}</span>{errorDetails.requestUrl && <span>Requested: {errorDetails.requestUrl}</span>}{errorDetails.responseUrl && <span>Response URL: {errorDetails.responseUrl}</span>}{errorDetails.contentType && <span>Response type: {errorDetails.contentType}</span>}{errorDetails.responsePreview && <span>Response preview: {errorDetails.responsePreview}</span>}</div></div></section>}</> : status === 'ready' ? <section className="account-card"><div className="account-card-icon"><CheckCircle2 size={23} /></div><div><h2>{t('account.connected')}</h2><p>{profile?.email || authUser.email}</p><div className="account-meta"><span>Account status: {profile?.accountStatus || t('account.active')}</span><span>Access roles: {(profile?.roles || []).join(', ') || 'Not assigned'}</span></div></div></section> : null}<section className="empty-library"><div className="empty-library-icon"><Library size={25} /></div><h2>{t('account.learningLibrary')}</h2><p>{t('account.libraryDesc')}</p><span className="coming-soon">{t('account.libraryStatus')}</span></section></main></div>;
+  return <div className="account-page"><header className="account-header"><Brand /><LanguageSwitcher/><Link className="notification-account-link" to="/notifications">{t("nav.notifications")}</Link><button className="button button-secondary signout-button" onClick={signOut}><LogOut size={16} /> {t('account.signOut')}</button></header><main id="main-content" tabIndex="-1" className="account-content"><div className="eyebrow">{t('account.yourAccount')}</div><h1>{t('account.welcome')}{profile?.displayName || authUser.name ? `, ${profile?.displayName || authUser.name}` : ''}.</h1><p className="account-lead">{t('account.lead')}</p>{status === 'error' ? <><AuthNotice>{error} The backend account connection needs attention before we can load your account profile.</AuthNotice>{errorDetails && <section className="account-card" aria-label="Connection diagnostics"><div><h2>Connection diagnostics</h2><div className="account-meta"><span>HTTP status: {errorDetails.status}</span>{errorDetails.requestUrl && <span>Requested: {errorDetails.requestUrl}</span>}{errorDetails.responseUrl && <span>Response URL: {errorDetails.responseUrl}</span>}{errorDetails.contentType && <span>Response type: {errorDetails.contentType}</span>}{errorDetails.responsePreview && <span>Response preview: {errorDetails.responsePreview}</span>}</div></div></section>}</> : status === 'ready' ? <section className="account-card"><div className="account-card-icon"><CheckCircle2 size={23} /></div><div><h2>{t('account.connected')}</h2><p>{profile?.email || authUser.email}</p><div className="account-meta"><span>Account status: {profile?.accountStatus || t('account.active')}</span><span>Access roles: {(profile?.roles || []).join(', ') || 'Not assigned'}</span></div></div></section> : null}<section className="empty-library"><div className="empty-library-icon"><Library size={25} /></div><h2>{t('account.learningLibrary')}</h2><p>{t('account.libraryDesc')}</p><span className="coming-soon">{t('account.libraryStatus')}</span></section></main></div>;
 }
 
 function NotFound() {
