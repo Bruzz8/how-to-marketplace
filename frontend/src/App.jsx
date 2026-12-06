@@ -10,6 +10,7 @@ import { authClient, authConfigured } from './lib/auth';
 import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
 import CreatorProfilePage from './pages/CreatorProfilePage';
+import LegalDocumentPage from './pages/LegalDocumentPage';
 import CheckoutPage from './pages/CheckoutPage';
 import PaymentStatusPage from './pages/PaymentStatusPage';
 import CreatorTutorials from './pages/CreatorTutorials';
@@ -129,6 +130,7 @@ function Footer() {
       <div className="footer-main">
         <div><Brand light /><p>Practical knowledge. Clear guidance.<br />Skills that move you forward.</p></div>
         <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Apply as a creator</Link><Link to="/sign-in">Sign in</Link></div>
+        <div className="footer-links"><span>Policies</span><Link to="/legal/terms_of_service">Terms and conditions</Link><Link to="/legal/privacy_policy">Privacy policy</Link><Link to="/legal/content_policy">Content policy</Link><Link to="/legal/cookie_policy">Cookie policy</Link><Link to="/legal/refund_policy">No-refund policy</Link></div>
         <div className="footer-links footer-contact"><span>Talk to our team</span>{validSupportEmail && <a href={`mailto:${validSupportEmail}`}>Email support</a>}{socialContacts.map(contact => <a key={contact.label} href={contact.url} target="_blank" rel="noopener noreferrer">{contact.label}</a>)}<a href="/#how-it-works">How it works</a>{!validSupportEmail && socialContacts.length === 0 && <small>Our contact channels will appear here soon.</small>}</div>
       </div>
       <div className="footer-bottom"><span>© {new Date().getFullYear()} YB TECH COMPANY. All rights reserved.</span><span>Built for curious minds, everywhere.</span></div>
@@ -574,6 +576,7 @@ export default function App() {
     <Route path="/catalogue" element={<StorefrontPage />} />
     <Route path="/products/:slug" element={<StorefrontPage />} />
 <Route path="/creators/:creatorId" element={<CreatorProfilePage />} />
+    <Route path="/legal/:documentType" element={<LegalDocumentPage />} />
 <Route path="/checkout" element={<CheckoutPage />} />
     <Route path="/payment/status" element={<PaymentStatusPage />} />
     <Route path="/access" element={<CustomerAccessPage />} />
