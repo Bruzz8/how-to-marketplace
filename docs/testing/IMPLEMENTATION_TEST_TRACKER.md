@@ -769,3 +769,12 @@ TEST QUEUE
    - Creator dashboard shows product-level performance, daily sales and ledger balances with honest empty states.
    Evidence/CI/manual notes: Existing GET /api/creators/dashboard queries the authenticated creator profile and scopes product sales, payouts, balances, daily trends and item sales to that profile; it uses paid-order snapshots and currency grouping. CreatorDashboard renders gross creator sales, sales by tutorial, 30-day daily sales and earnings by currency. Added creator analytics scope/currency contract tests. GitHub Actions run 47646706660 passed PostgreSQL migrations, backend tests and frontend production build on commit cd814416ec9357eb449ab61ae27914d20b0be916. Real multi-creator database isolation and browser/device verification remain pending.
 
+71. [NOT TESTED] Background-job monitoring, retries and alerting.
+   Required checks:
+   - Worker run history records start/finish, duration, claimed/succeeded/failed counts, heartbeat and last error for purchase email, customer access email, Paystack webhook/fulfilment and optional weekly payout scheduler.
+   - Consecutive failures create deduplicated warning/critical alerts visible to jobs.manage administrators.
+   - Email outboxes and payment charge webhook events retain bounded automatic retry/backoff and stale-processing recovery; authorized manual retry resets only allow-listed failed/dead records and requires a reason/audit event.
+   - Worker alerts can be acknowledged with a note and an audit event; queue status and recent runs are visible in the admin dashboard.
+   - Payout transfer execution is never retried automatically or requeued from the generic worker UI; payout retries continue through finance review/re-approval.
+   Evidence/CI/manual notes: Added migration 038_worker_monitoring.sql, shared workerMonitoring helper, cycle instrumentation in purchase-email/customer-access-email/Paystack/weekly payout workers, worker_jobs/run/alert tables, jobs.manage permission, admin queue/retry/alert APIs and AdminJobsPage. Manual retries are restricted to failed/dead email outbox rows and failed Paystack charge events, with transactional audit entries; payout transfers are excluded. GitHub Actions run 47647658240 passed backend checks, PostgreSQL migration/API tests and frontend production build on commit 1d24ae657a3a228a7269bf2cb53b2d4de5f92518. Live email provider failures, process-kill stale recovery, operational alert delivery and production worker monitoring remain pending.
+
