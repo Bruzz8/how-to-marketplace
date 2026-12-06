@@ -672,8 +672,8 @@ router.patch('/reports/:reportType/:reportId', requirePermission('products.moder
   if (!['content', 'review'].includes(reportType) || !UUID_PATTERN.test(reportId)) {
     return res.status(400).json({ success: false, message: 'Choose a valid report.' });
   }
-  if (!['reviewing', 'resolved', 'dismissed'].includes(decision)) {
-    return res.status(400).json({ success: false, message: 'Choose reviewing, resolved or dismissed.' });
+  if (!['reviewing', 'resolved', 'dismissed', 'hide_content', 'suspend_creator'].includes(decision)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid moderation action.' });
   }
   if (reason.length < 5 || reason.length > 2000) {
     return res.status(400).json({ success: false, message: 'Provide a moderation reason between 5 and 2,000 characters.' });
@@ -683,7 +683,7 @@ router.patch('/reports/:reportType/:reportId', requirePermission('products.moder
     client = await pool.connect();
     await client.query('BEGIN');
     const table = reportType === 'content' ? 'content_reports' : 'review_reports';
-    const current = await client.query(`SELECT id, status FROM ${table} WHERE id = $1 FOR UPDATE`, [reportId]);
+    const current = await client.query(`SELECT * FROM ${table} WHERE id = $1 FOR UPDATE`, [reportId]);
     if (!current.rowCount) {
       await client.query('ROLLBACK');
       return res.status(404).json({ success: false, message: 'Report not found.' });
@@ -692,26 +692,94 @@ router.patch('/reports/:reportType/:reportId', requirePermission('products.moder
       await client.query('ROLLBACK');
       return res.status(409).json({ success: false, message: 'This report has already been resolved or dismissed.' });
     }
+    const report = current.rows[0];
+    let moderatedTarget = null;
+    let moderationTargetType = 'report';
+    let moderationTargetId = reportId;
+    let moderationAction = decision === 'dismissed' ? 'report_dismissed' : 'other';
+    let reportStatus = decision;
+    if (decision === 'hide_content') {
+      if (reportType === 'review') {
+        const hidden = await client.query(
+          `UPDATE product_reviews SET status = 'hidden', updated_at = NOW()
+           WHERE id = $1 AND status = 'published' RETURNING id`,
+          [report.review_id]
+        );
+        if (!hidden.rowCount) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ success: false, message: 'The review is no longer published.' });
+        }
+        moderationTargetType = 'review';
+        moderationTargetId = report.review_id;
+        moderationAction = 'hidden';
+      } else if (report.target_type !== 'creator') {
+        const product = await client.query(
+          `SELECT p.id FROM products p
+           LEFT JOIN product_versions pv ON pv.product_id = p.id
+           LEFT JOIN lessons l ON l.product_version_id = pv.id
+           LEFT JOIN lesson_media lm ON lm.lesson_id = l.id
+           WHERE (p.id = $1 AND $2 = 'product')
+              OR (pv.id = $1 AND $2 = 'product_version')
+              OR (l.id = $1 AND $2 = 'lesson')
+              OR (lm.id = $1 AND $2 = 'media')
+           LIMIT 1 FOR UPDATE OF p`,
+          [report.target_id, report.target_type]
+        );
+        if (!product.rowCount) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({ success: false, message: 'The reported product is no longer available.' });
+        }
+        await client.query(
+          `UPDATE products SET moderation_status = 'suspended', publication_status = 'unpublished', updated_at = NOW()
+           WHERE id = $1`, [product.rows[0].id]
+        );
+        moderationTargetType = 'product';
+        moderationTargetId = product.rows[0].id;
+        moderationAction = 'hidden';
+      } else {
+        await client.query('ROLLBACK');
+        return res.status(400).json({ success: false, message: 'Use the creator suspension action for creator reports.' });
+      }
+      reportStatus = 'resolved';
+    }
+    if (decision === 'suspend_creator') {
+      if (reportType !== 'content' || report.target_type !== 'creator' || !req.user.permissions.includes('creators.suspend')) {
+        await client.query('ROLLBACK');
+        return res.status(403).json({ success: false, message: 'Creator suspension permission is required for this report.' });
+      }
+      const suspended = await client.query(
+        `UPDATE creator_profiles SET status = 'suspended', suspension_reason = $2,
+           suspended_at = NOW(), reviewed_by = $3, reviewed_at = NOW(), updated_at = NOW()
+         WHERE id = $1 AND status = 'approved' RETURNING id`,
+        [report.target_id, reason, req.user.id]
+      );
+      if (!suspended.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(409).json({ success: false, message: 'The creator is no longer in an approved state.' });
+      }
+      moderationTargetType = 'creator';
+      moderationTargetId = report.target_id;
+      moderationAction = 'suspended';
+      reportStatus = 'resolved';
+    }
     const updated = reportType === 'content'
       ? await client.query(
-          `UPDATE content_reports
-           SET status = $2, assigned_to = $3,
-               resolved_at = CASE WHEN $2 IN ('resolved', 'dismissed') THEN NOW() ELSE NULL END
+          `UPDATE content_reports SET status = $2, assigned_to = $3,
+             resolved_at = CASE WHEN $2 IN ('resolved', 'dismissed') THEN NOW() ELSE NULL END
            WHERE id = $1 RETURNING id, status, target_type, target_id`,
-          [reportId, decision, req.user.id]
+          [reportId, reportStatus, req.user.id]
         )
       : await client.query(
-          `UPDATE review_reports
-           SET status = $2, reviewed_by = $3,
-               reviewed_at = CASE WHEN $2 IN ('resolved', 'dismissed') THEN NOW() ELSE NULL END
+          `UPDATE review_reports SET status = $2, reviewed_by = $3,
+             reviewed_at = CASE WHEN $2 IN ('resolved', 'dismissed') THEN NOW() ELSE NULL END
            WHERE id = $1 RETURNING id, status, review_id`,
-          [reportId, decision, req.user.id]
+          [reportId, reportStatus, req.user.id]
         );
     await client.query(
       `INSERT INTO moderation_actions
          (moderator_id, target_type, target_id, action, reason, internal_notes)
-       VALUES ($1, 'report', $2, $3, $4, $5)`,
-      [req.user.id, reportId, decision === 'dismissed' ? 'report_dismissed' : 'other', reason, JSON.stringify({ reportType, decision })]
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [req.user.id, moderationTargetType, moderationTargetId, moderationAction, reason, JSON.stringify({ reportType, decision, reportId })]
     );
     await client.query(
       `INSERT INTO audit_logs
