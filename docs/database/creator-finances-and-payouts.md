@@ -37,10 +37,12 @@ Account types:
 
 Examples:
 - Payment processor clearing account.
+- Company-owned product revenue account.
 - Creator pending payable account.
 - Creator available payable account.
 - Creator payout clearing account.
 - Platform commission revenue account.
+- Company-owned product revenue account (separate from creator commission).
 - Customer processing-fee clearing account.
 
 Rules:
