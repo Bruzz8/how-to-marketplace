@@ -157,11 +157,11 @@ async function runWorkerCycle() {
       }
       const failures = await pool.query(
         `SELECT COUNT(*)::int AS count FROM purchase_email_outbox
-         WHERE status IN ('failed', 'dead') AND updated_at >= $1`,
+         WHERE status IN ('failed', 'dead', 'bounced', 'complained', 'suppressed') AND updated_at >= $1`,
         [cycleStartedAt]
       );
       const failed = Number(failures.rows[0]?.count || 0);
-      return { claimed: succeeded + failed, succeeded, failed, lastError: failed ? 'Purchase notification email delivery failed; inspect the outbox row for its retry state.' : null };
+      return { claimed: succeeded + failed, succeeded, failed, lastError: failed ? 'Purchase email delivery needs review; inspect its outbox state and Resend event history.' : null };
     });
   } catch (error) {
     console.error('Purchase email worker cycle failed:', error.message);
