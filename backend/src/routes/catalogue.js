@@ -2,6 +2,7 @@ const express = require('express');
 const { pool } = require('../config/database');
 const { PURCHASE_POLICY } = require('../lib/purchasePolicy');
 const { deliveryUrl } = require('../lib/cloudinary');
+const { listSupportedLocales } = require('../lib/supportedLocales');
 
 const router = express.Router();
 
@@ -196,6 +197,16 @@ router.get('/', async (req, res) => {
   } catch (error) {
     console.error('Public catalogue could not be loaded:', error.message);
     return res.status(503).json({ success: false, message: 'The learning catalogue is temporarily unavailable.' });
+  }
+});
+
+router.get('/languages', async (req, res) => {
+  try {
+    const languages = await listSupportedLocales(pool);
+    return res.json({ success: true, languages });
+  } catch (error) {
+    console.error('Catalogue language lookup failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Supported languages could not be loaded.' });
   }
 });
 
