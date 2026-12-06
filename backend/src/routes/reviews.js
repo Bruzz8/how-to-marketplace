@@ -164,8 +164,11 @@ router.post('/products/:productId/reviews/:reviewId/response', authenticate, req
   if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(reviewId)) return res.status(400).json({ success: false, message: 'A valid product review is required.' });
   if (responseText.length < 2 || responseText.length > 2000) return res.status(400).json({ success: false, message: 'Creator responses must be between 2 and 2,000 characters.' });
   if (!pool) return res.status(503).json({ success: false, message: 'Reviews are temporarily unavailable.' });
+  let client;
   try {
-    const updated = await pool.query(
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const updated = await client.query(
       `UPDATE product_reviews r
        SET creator_response = $3, creator_responded_at = NOW(), updated_at = NOW()
        FROM products p
@@ -176,17 +179,22 @@ router.post('/products/:productId/reviews/:reviewId/response', authenticate, req
        RETURNING r.id, r.creator_response, r.creator_responded_at`,
       [reviewId, productId, responseText, req.user.id]
     );
-    if (!updated.rowCount) return res.status(404).json({ success: false, message: 'This published review is not available for a response on your product.' });
-    await pool.query(
+    if (!updated.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'This published review is not available for a response on your product.' });
+    }
+    await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
        VALUES ($1, 'user', 'review.creator_response_added', 'product_review', $2, 'Creator responded to a verified-purchase review', $3::jsonb)`,
       [req.user.id, reviewId, JSON.stringify({ productId })]
     );
+    await client.query('COMMIT');
     return res.json({ success: true, review: updated.rows[0] });
   } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     console.error('Creator review response failed:', error.message);
     return res.status(503).json({ success: false, message: 'The creator response could not be saved.' });
-  }
+  } finally { if (client) client.release(); }
 });
 
 return router;
