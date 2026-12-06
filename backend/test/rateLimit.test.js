@@ -16,7 +16,7 @@ function response() {
 test('rate limiter allows requests within the configured window', async () => {
   const pool = { query: async () => ({ rows: [{ request_count: 2, retry_after_seconds: 42 }] }) };
   const limiter = createRateLimiter({
-    pool, scope: 'auth', windowMs: 60000, maxRequests: 5,
+    pool, scope: 'auth', windowMs: 60000, maxRequests: 5, hashSecret: 'test-secret-that-is-long-enough', hashSecret: 'test-secret-that-is-long-enough',
     keyGenerator: () => '203.0.113.8',
   });
   const res = response();
@@ -30,7 +30,7 @@ test('rate limiter allows requests within the configured window', async () => {
 
 test('rate limiter rejects requests over the limit with Retry-After', async () => {
   const pool = { query: async () => ({ rows: [{ request_count: 6, retry_after_seconds: 17 }] }) };
-  const limiter = createRateLimiter({ pool, scope: 'checkout', windowMs: 60000, maxRequests: 5 });
+  const limiter = createRateLimiter({ pool, scope: 'checkout', windowMs: 60000, maxRequests: 5, hashSecret: 'test-secret-that-is-long-enough' });
   const res = response();
   let continued = false;
   await limiter({ socket: {} }, res, () => { continued = true; });
