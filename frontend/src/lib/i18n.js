@@ -1142,6 +1142,9 @@ export const messages = {
     'creatorTutorials.versionPrivate': "Private draft",
   },
 
+    'creatorTutorials.currencyNote': "Display-currency estimates do not change the product price or checkout currency.",
+    'creatorTutorials.underReview': "Under review",
+
   sw: {
     'language.label': 'Lugha ya kiolesura',
     'creatorDash.loading': "Inaandaa eneo lako la ubunifu…",
@@ -2277,6 +2280,9 @@ export const messages = {
     'creatorTutorials.trustedSubmissionHint': "Kuwasilisha kunathibitisha kuwa mafunzo haya yako tayari kwa wanafunzi na yanafuata makubaliano ya wabunifu.",
     'creatorTutorials.versionApproved': "Yameidhinishwa",
     'creatorTutorials.versionPrivate': "Rasimu ya faragha",
+
+    'creatorTutorials.currencyNote': "Makadirio ya sarafu ya kuonyesha hayabadili bei ya bidhaa wala sarafu ya malipo.",
+    'creatorTutorials.underReview': "Inasubiri ukaguzi",
 
   },
 };
