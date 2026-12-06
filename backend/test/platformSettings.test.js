@@ -38,11 +38,27 @@ test('settings migration seeds only the four supported operational controls', ()
 test('admin settings UI shows audited operational controls and read-only provider readiness', () => {
   assert.match(page, /\/api\/admin\/settings/);
   assert.match(page, /Reason for this change/);
-  assert.match(page, /Save privacy choices|Save creator applications/);
+  assert.match(page, /Save ' \+ item\.title\.toLowerCase\(\)/);
   assert.match(page, /Runtime and provider readiness/);
   assert.match(page, /Secret keys are never displayed or editable/);
   assert.match(page, /Paystack checkout credentials/);
   assert.match(page, /Live payout transfers/);
   assert.match(dashboard, /\/admin\/settings/);
   assert.match(app, /\/admin\/settings/);
+});
+
+test('creator applications and customer support controls are enforced by backend routes', () => {
+  assert.match(creators.result.content, /creator_applications_enabled/);
+  assert.match(creators.result.content, /New creator applications are temporarily closed/);
+  assert.match(support.result.content, /support_tickets_enabled/g);
+  assert.match(support.result.content, /New support tickets are temporarily disabled/);
+  assert.match(support.result.content, /Customer replies are temporarily disabled/);
+});
+
+test('public storefront announcement is rendered from the public configuration API', () => {
+  const component = fs.readFileSync(path.join(__dirname, '../../frontend/src/components/PlatformAnnouncement.jsx'), 'utf8');
+  const publicRoute = fs.readFileSync(path.join(__dirname, '../src/routes/platformConfig.js'), 'utf8');
+  assert.match(component, /\/api\/platform\/config/);
+  assert.match(component, /storefront_announcement/);
+  assert.match(publicRoute, /'storefront_announcement'/);
 });
