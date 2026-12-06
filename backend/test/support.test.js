@@ -12,6 +12,7 @@ function makePool() {
     state,
     async query(sql, values = []) {
       state.queries.push({ sql, values });
+      if (sql.includes('SELECT setting_value FROM platform_settings')) return { rowCount: 1, rows: [{ setting_value: true }] };
       if (sql.includes('SELECT customer_email FROM customer_access_sessions')) return { rowCount: 1, rows: [{ customer_email: 'buyer@example.com' }] };
       if (sql.includes('FROM support_tickets t') && sql.includes('LEFT JOIN LATERAL')) return { rowCount: state.tickets.length, rows: state.tickets };
       if (sql.includes('FROM support_tickets WHERE ticket_reference')) return { rowCount: state.tickets.length ? 1 : 0, rows: state.tickets.slice(0, 1).map(t => ({ id: t.id, ticket_reference: t.ticket_reference, subject: t.subject, category: t.category, status: t.status, created_at: t.created_at })) };
