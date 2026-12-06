@@ -168,6 +168,7 @@ function ProductReviews({ slug }) {
           <div aria-label={review.rating + ' out of 5 stars'} style={{ color: '#a66a00', fontWeight: 800 }}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)} <span style={{ color: '#65748b', fontWeight: 500 }}>{review.rating}/5 · Verified purchaser</span></div>
           {review.title && <h3 style={{ color: '#10243e', margin: '8px 0' }}>{review.title}</h3>}
           {review.review_text && <p style={mutedStyle}>{review.review_text}</p>}
+          <ContentReportForm targetType="review" targetId={review.id} targetLabel="review"/>
           {review.creator_response && <div style={{ background: '#f4f7fb', borderRadius: 10, padding: 12 }}><strong>Creator response</strong><p style={{ ...mutedStyle, marginBottom: 0 }}>{review.creator_response}</p></div>}
         </article>)}
       </div> : <p style={mutedStyle}>No reviews yet. Verified purchasers can share their experience from their learning library.</p>}
