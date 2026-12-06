@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { ArrowLeft, Bell, Check, CheckCheck, Inbox, RefreshCw } from 'lucide-react';
 import { apiRequest } from '../lib/api';
+import { LanguageSwitcher } from '../lib/LanguageContext';
 
 function formatDate(value) {
   const date = new Date(value);
@@ -83,7 +84,7 @@ export default function NotificationCenterPage() {
     <div className="notification-page">
       <header className="notification-page-header">
         <Link className="brand" to="/" aria-label="HOW TO? home"><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link>
-        <Link className="notification-account-link" to="/account">My account</Link>
+        <div className="notification-header-actions"><LanguageSwitcher/><Link className="notification-account-link" to="/account">My account</Link></div>
       </header>
       <main id="main-content" tabIndex="-1" className="notification-main">
         <Link className="notification-back" to="/account"><ArrowLeft size={16}/> Back to account</Link>
