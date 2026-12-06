@@ -159,7 +159,7 @@ I. EMAIL, NOTIFICATIONS AND MARKETING
 [COMPLETE] Creator sale and earning notifications.
 [COMPLETE] Payout status notifications.
 [COMPLETE] Admin security and moderation alerts.
-[INCOMPLETE] In-app notification centre.
+[COMPLETE] In-app notification centre.
 [INCOMPLETE] Production email delivery verification and bounce/retry handling.
 [INCOMPLETE] Automated social publishing (only if retained as an agreed platform
              requirement; do not block core commerce on optional marketing).
