@@ -99,6 +99,55 @@ function createCustomerAccessRouter(database) {
     }
   });
 
+  router.get('/library/:purchaseId/lessons', async (req, res) => {
+    const sessionToken = readCookie(req, COOKIE_NAME);
+    const purchaseId = String(req.params.purchaseId || '');
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(purchaseId)) {
+      return res.status(400).json({ success: false, message: 'A valid purchase is required.' });
+    }
+    if (!sessionToken || !database) {
+      return res.status(sessionToken ? 503 : 401).json({ success: false, message: 'Open your secure purchase access link to continue.' });
+    }
+    try {
+      const tokenHash = hashAccessToken(sessionToken);
+      const purchase = await database.query(
+        `SELECT pu.id AS purchase_id, pu.product_version_id,
+                oi.product_title_snapshot, oi.version_label_snapshot
+         FROM customer_access_sessions s
+         JOIN purchases pu ON pu.id = s.purchase_id
+         JOIN order_items oi ON oi.id = pu.order_item_id
+         WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
+           AND pu.id = $2 AND pu.entitlement_status = 'active'`,
+        [tokenHash, purchaseId]
+      );
+      if (!purchase.rowCount) {
+        return res.status(404).json({ success: false, message: 'This purchase is not available in your learning library.' });
+      }
+      const lessons = await database.query(
+        `SELECT id, title, introduction, lesson_type, content,
+                display_order, estimated_minutes
+         FROM lessons WHERE product_version_id = $1
+         ORDER BY display_order ASC, id ASC`,
+        [purchase.rows[0].product_version_id]
+      );
+      await database.query('UPDATE customer_access_sessions SET last_used_at = NOW() WHERE token_hash = $1', [tokenHash]);
+      res.set('Cache-Control', 'no-store, private');
+      res.set('Pragma', 'no-cache');
+      return res.status(200).json({
+        success: true,
+        product: {
+          purchaseId: purchase.rows[0].purchase_id,
+          title: purchase.rows[0].product_title_snapshot,
+          version: purchase.rows[0].version_label_snapshot,
+        },
+        lessons: lessons.rows,
+      });
+    } catch (error) {
+      console.error('Protected lesson content request failed:', error.message);
+      return res.status(500).json({ success: false, message: 'Lesson content is temporarily unavailable.' });
+    }
+  });
+
   router.post('/sign-out', async (req, res) => {
     const sessionToken = readCookie(req, COOKIE_NAME);
     if (sessionToken && database) {
