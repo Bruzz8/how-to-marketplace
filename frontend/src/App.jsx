@@ -486,11 +486,13 @@ function ResetPasswordPage() {
 }
 
 function CreatorOnboardingPage() {
+  const { t } = useLanguage();
   const { session, isPending } = useContext(AuthContext);
   const navigate = useNavigate();
   const [publicName, setPublicName] = useState(session?.user?.name || '');
   const [countryCode, setCountryCode] = useState('');
   const [language, setLanguage] = useState('en');
+  const [languageOptions, setLanguageOptions] = useState([]);
   const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
   const [biography, setBiography] = useState('');
   const [agreement, setAgreement] = useState(null);
@@ -499,6 +501,12 @@ function CreatorOnboardingPage() {
   const [agreementError, setAgreementError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/api/catalogue/languages').then(result => { if (active) setLanguageOptions(result.languages || []); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -542,7 +550,7 @@ function CreatorOnboardingPage() {
     <form className="auth-form" onSubmit={submit}><AuthNotice>{error}</AuthNotice>
       <label htmlFor="creator-public-name">Public creator name</label><input id="creator-public-name" value={publicName} onChange={e => setPublicName(e.target.value)} minLength={2} maxLength={160} required placeholder="Name shown to learners"/>
       <label htmlFor="creator-country">Country code (optional)</label><input id="creator-country" value={countryCode} onChange={e => setCountryCode(e.target.value.toUpperCase())} maxLength={2} placeholder="e.g. KE, GB, US"/>
-      <label htmlFor="creator-language">Preferred language</label><input id="creator-language" value={language} onChange={e => setLanguage(e.target.value)} maxLength={12} required placeholder="en"/>
+      <label htmlFor="creator-language">{t('creator.preferredLanguage')}</label><select id="creator-language" value={language} onChange={e => setLanguage(e.target.value)} required>{languageOptions.map(option => <option key={option.locale_code} value={option.locale_code}>{option.native_name} · {option.language_name}</option>)}</select><p className="field-hint">{t('creator.preferredLanguageHint')}</p>
       <label htmlFor="creator-timezone">Time zone</label><input id="creator-timezone" value={timezone} onChange={e => setTimezone(e.target.value)} maxLength={80} placeholder="e.g. Africa/Nairobi"/>
       <label htmlFor="creator-bio">Short biography (optional)</label><textarea id="creator-bio" value={biography} onChange={e => setBiography(e.target.value)} maxLength={5000} rows={4} placeholder="Describe your experience and the knowledge you want to share."/>
       <section className="creator-agreement-panel" aria-labelledby="creator-agreement-heading">
