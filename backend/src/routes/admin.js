@@ -306,7 +306,7 @@ router.patch('/creators/:creatorId/suspension', requirePermission('creators.susp
            reinstated_at = CASE WHEN $2 = 'approved' THEN NOW() ELSE reinstated_at END,
            reviewed_by = $4, reviewed_at = NOW(), updated_at = NOW()
        WHERE id = $1
-       RETURNING id, public_name, status, suspension_reason, suspended_at, reinstated_at`,
+       RETURNING id, public_name, status, suspension_reason, suspended_at, reinstated_at, updated_at`,
       [creatorId, decision === 'suspend' ? 'suspended' : 'approved', decision === 'suspend' ? reason : null, req.user.id]
     );
     await client.query(
@@ -316,6 +316,15 @@ router.patch('/creators/:creatorId/suspension', requirePermission('creators.susp
         decision === 'suspend' ? `Creator suspended: ${reason}` : 'Creator reinstated after suspension',
         JSON.stringify({ decision, reason: reason || null })]
     );
+    await enqueueAdminAlert(client, {
+      audience: 'moderation',
+      sourceEventKey: 'creator_status:' + updated.rows[0].id + ':' + updated.rows[0].status + ':' + String(new Date(updated.rows[0].updated_at).getTime()),
+      title: decision === 'suspend' ? 'Creator account suspended' : 'Creator account reinstated',
+      message: decision === 'suspend'
+        ? 'A creator account was suspended following an administrator review. Check the moderation record for the documented reason.'
+        : 'A previously suspended creator account was reinstated after administrator review.',
+      actionUrl: '/admin/creators',
+    });
     await client.query('COMMIT');
     return res.json({ success: true, creator: updated.rows[0] });
   } catch (error) {
