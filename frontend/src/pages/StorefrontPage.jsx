@@ -14,6 +14,95 @@ const buttonStyle = { display: 'inline-flex', alignItems: 'center', justifyConte
 const mutedStyle = { color: '#65748b', lineHeight: 1.65 };
 const controlStyle = { width: '100%', minWidth: 0, padding: '11px 12px', borderRadius: 10, border: '1px solid #dce3ed', background: '#fff', color: '#10243e', font: 'inherit' };
 const money = (product, locale = 'en') => product.is_free ? 'Free' : formatMinorAmount(product.price_minor, product.currency_code || 'USD', locale);
+
+function readDisplayCurrency() {
+  try { return window.localStorage.getItem('howto.displayCurrency') || ''; }
+  catch { return ''; }
+}
+
+function useReferencePricing(sourceCurrencies) {
+  const [displayCurrency, setDisplayCurrency] = useState(readDisplayCurrency);
+  const [currencies, setCurrencies] = useState([]);
+  const [rates, setRates] = useState({});
+  const sourceKey = [...new Set(sourceCurrencies.filter(code => /^[A-Z]{3}$/.test(String(code || ''))))].sort().join(',');
+
+  useEffect(() => {
+    let active = true;
+    fetch(\`\${API_BASE_URL}/api/exchange-rates/currencies\`, { headers: { Accept: 'application/json' } })
+      .then(async response => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok || payload.success !== true) throw new Error('Currency metadata unavailable');
+        return payload.currencies || [];
+      })
+      .then(items => {
+        if (!active) return;
+        setCurrencies(items);
+        setDisplayCurrency(current => current && items.some(item => item.currency_code === current) ? current : '');
+      })
+      .catch(() => { if (active) setCurrencies([]); });
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    try {
+      if (displayCurrency) window.localStorage.setItem('howto.displayCurrency', displayCurrency);
+      else window.localStorage.removeItem('howto.displayCurrency');
+    } catch {}
+  }, [displayCurrency]);
+
+  useEffect(() => {
+    let active = true;
+    const codes = sourceKey.split(',').filter(code => code && code !== displayCurrency);
+    if (!displayCurrency || !codes.length) {
+      setRates({});
+      return () => { active = false; };
+    }
+    setRates({});
+    Promise.all(codes.map(async code => {
+      try {
+        const response = await fetch(\`\${API_BASE_URL}/api/exchange-rates?base=\${encodeURIComponent(code)}&quote=\${encodeURIComponent(displayCurrency)}\`, { headers: { Accept: 'application/json' } });
+        const payload = await response.json().catch(() => ({}));
+        return response.ok && payload.success === true ? [code, payload] : null;
+      } catch { return null; }
+    })).then(entries => {
+      if (active) setRates(Object.fromEntries(entries.filter(Boolean)));
+    });
+    return () => { active = false; };
+  }, [sourceKey, displayCurrency]);
+
+  return { displayCurrency, setDisplayCurrency, currencies, rates };
+}
+
+function ReferenceCurrencyPicker({ pricing, t }) {
+  return <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>
+    {t('store.displayCurrency')}
+    <select aria-label={t('store.displayCurrency')} value={pricing.displayCurrency} onChange={event => pricing.setDisplayCurrency(event.target.value)} style={controlStyle}>
+      <option value="">{t('store.originalCurrency')}</option>
+      {pricing.currencies.map(item => <option key={item.currency_code} value={item.currency_code}>{item.currency_code} — {item.currency_name}</option>)}
+    </select>
+  </label>;
+}
+
+function ApproximatePrice({ item, pricing, locale, t }) {
+  const source = String(item.currency_code || '').toUpperCase();
+  const target = pricing.displayCurrency;
+  if (!target || target === source) return null;
+  const reference = pricing.rates[source];
+  if (!reference || reference.stale) return <small style={{ ...mutedStyle, fontSize: 11 }}>{t('store.rateUnavailable')}</small>;
+  const sourceMeta = pricing.currencies.find(currency => currency.currency_code === source);
+  const targetMeta = pricing.currencies.find(currency => currency.currency_code === target);
+  if (!sourceMeta || !targetMeta) return null;
+  const sourceMinor = Number(item.price_minor);
+  const convertedMinor = Math.round(sourceMinor * Number(reference.rate) * (10 ** (Number(targetMeta.decimal_places) - Number(sourceMeta.decimal_places))));
+  if (!Number.isSafeInteger(convertedMinor) || convertedMinor < 0) return null;
+  const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(reference.effectiveAt));
+  return <div style={{ display: 'grid', gap: 3 }}>
+    <small style={{ color: '#2458ae', fontWeight: 700 }}>{t('store.approximatePrice')}: {formatMinorAmount(String(convertedMinor), target, locale)}</small>
+    <small style={{ ...mutedStyle, fontSize: 11 }}>{t('store.rateAsOf').replace('{date}', date).replace('{source}', reference.source)}</small>
+    <small style={{ ...mutedStyle, fontSize: 11 }}>{t('store.rateDisclosure')}</small>
+  </div>;
+}
+
 const versionName = version => version.version_label || `${version.major_version}.${version.minor_version}.${version.patch_version}`;
 function setSeoMetadata({ title, description, canonical, image, type = 'website' }) {
   if (typeof document === 'undefined') return;
@@ -77,6 +166,7 @@ function CataloguePage() {
   const [pagination, setPagination] = useState({ pages: 1, total: 0 });
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
+  const pricing = useReferencePricing(products.map(product => product.currency_code));
 
   useEffect(() => {
     let active = true;
@@ -135,6 +225,7 @@ function CataloguePage() {
         <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>{t('store.publisher')}<select aria-label={t('store.publisher')} value={ownerType} onChange={e => { setOwnerType(e.target.value); setPage(1); }} style={controlStyle}><option value="">{t('store.allPublishers')}</option><option value="company">{t('store.originals')}</option><option value="creator">{t('store.independentCreators')}</option></select></label>
         <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>{t('store.price')}<select aria-label={t('store.price')} value={priceType} onChange={e => { setPriceType(e.target.value); setPage(1); }} style={controlStyle}><option value="">{t('store.allPrices')}</option><option value="free">{t('store.free')}</option><option value="paid">{t('store.paid')}</option></select></label>
         <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>{t('store.currency')}<select aria-label={t('store.currency')} value={currency} onChange={e => { setCurrency(e.target.value); setPage(1); }} style={controlStyle}><option value="">{t('store.allCurrencies')}</option>{facets.currencies.map(code => <option key={code} value={code}>{code}</option>)}</select></label>
+        <ReferenceCurrencyPicker pricing={pricing} t={t}/>
         <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>{t('store.sortBy')}<select aria-label={t('store.sortBy')} value={sort} onChange={e => { setSort(e.target.value); setPage(1); }} style={controlStyle}><option value="recommended">{t('store.recommendedSales')}</option><option value="newest">{t('store.newest')}</option><option value="oldest">{t('store.oldest')}</option><option value="title_asc">{t('store.titleAZ')}</option><option value="price_low" disabled={!currency}>{t('store.priceLow')}</option><option value="price_high" disabled={!currency}>{t('store.priceHigh')}</option></select></label>
       </div>
       {(sort === 'price_low' || sort === 'price_high') && <p role="status" style={{ ...mutedStyle, fontSize: 12, marginBottom: 0 }}>{t('store.currencyCompare').replace('{currency}', currency)}</p>}
@@ -150,6 +241,7 @@ function CataloguePage() {
         <h3 style={{ color: '#10243e', fontSize: 20, margin: 0 }}>{product.title}</h3>
         <p style={{ ...mutedStyle, margin: 0, flex: 1 }}>{product.short_description || product.description || t('store.practicalResource')}</p>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><strong style={{ color: '#10243e', fontSize: 18 }}>{money(product, locale)}</strong><span style={{ color: '#65748b', fontSize: 12 }}>{product.owner_type === 'company' ? t('store.originals') : t('store.creatorResource')}</span></div>
+        <ApproximatePrice item={product} pricing={pricing} locale={locale} t={t}/>
         <Link to={`/products/${encodeURIComponent(product.slug)}`} style={buttonStyle}>{t('store.viewDetails')} <ArrowRight size={16}/></Link>
       </article>)}
     </div>
@@ -193,7 +285,7 @@ function ProductReviews({ slug }) {
   </section>;
 }
 
-function ProductPresentation({ data }) {
+function ProductPresentation({ data, pricing }) {
   const { t, locale } = useLanguage();
   const [shareStatus, setShareStatus] = useState('');
   useEffect(() => { const product = data.product; setSeoMetadata({ title: product.title + ' | HOW TO?', description: String(product.short_description || product.description || 'Explore this practical learning resource on HOW TO?').slice(0, 300), canonical: siteCanonical('/products/' + encodeURIComponent(product.slug)), image: product.cover_image_url || '', type: 'product' }); }, [data]);
@@ -220,7 +312,8 @@ function ProductPresentation({ data }) {
             {versions.map(version => <option key={version.id} value={version.id}>{t('store.version')} {versionName(version)} · {money(version, locale)}</option>)}
           </select>
         </label>
-        <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>{t('store.selectedPrice')}</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion, locale)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>{t('store.version')} {versionName(selectedVersion)}</span></div>
+        <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>{t('store.selectedPrice')}</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion, locale)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>{t('store.version')} {versionName(selectedVersion)}</span><ApproximatePrice item={selectedVersion} pricing={pricing} locale={locale} t={t}/></div>
+        <ReferenceCurrencyPicker pricing={pricing} t={t}/>
         <button type="button" onClick={async () => {
           const shareUrl = API_BASE_URL + '/api/catalogue/share/' + encodeURIComponent(data.product.slug);
           try {
@@ -255,6 +348,7 @@ function ProductDetailPage() {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
+  const pricing = useReferencePricing(data ? (data.versions || []).map(version => version.currency_code).concat(data.product?.currency_code || []) : []);
   useEffect(() => {
     let active = true;
     setStatus('loading');
@@ -266,7 +360,7 @@ function ProductDetailPage() {
   return <><StoreHeader/><main id="main-content" tabIndex="-1" style={pageStyle}><Link to="/catalogue" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> {t('store.backCatalogue')}</Link>
     {status === 'loading' && <p role="status">{t('store.loadingProduct')}</p>}
     {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
-    {status === 'ready' && data && <ProductPresentation key={data.product.id} data={data}/>}
+    {status === 'ready' && data && <ProductPresentation key={data.product.id} data={data} pricing={pricing}/>}
   </main></>;
 }
 
