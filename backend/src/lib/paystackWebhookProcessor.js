@@ -3,6 +3,7 @@ const { createOneTimeAccessToken } = require('./customerAccessTokens');
 const { verifyTransaction } = require('./paystack');
 const { processPaystackTransferWebhookEvents } = require('./paystackTransferWebhookProcessor');
 const { enqueuePurchaseEmail } = require('./purchaseEmailOutbox');
+const { runMonitoredCycle, setWorkerEnabled } = require('./workerMonitoring');
 const { postCreatorSaleLedgerTransaction, postCompanySaleLedgerTransaction } = require('./creatorLedger');
 const crypto = require('node:crypto');
 
@@ -479,27 +480,38 @@ function startPaystackWebhookWorker(options = {}) {
     workerRunning = true;
     try {
       const database = options.database || pool;
-      const transferSummary = await processPaystackTransferWebhookEvents(database, options);
-      const summary = await processPaystackWebhookEvents(database, options);
-      const fulfilment = await fulfilVerifiedPaystackEvents(database, options);
-      const reconciliation = await reconcileStalePaystackPayments(database, options);
-      const reconciledEvents = reconciliation.queued
-        ? await processPaystackWebhookEvents(database, options)
-        : { claimed: 0, verified: 0, failed: 0, ignored: 0 };
-      const reconciledFulfilment = reconciledEvents.verified
-        ? await fulfilVerifiedPaystackEvents(database, options)
-        : { fulfilled: 0, failed: 0 };
-      if (summary.claimed || fulfilment.fulfilled || fulfilment.failed || transferSummary.claimed || transferSummary.processed || transferSummary.failed ||
-          reconciliation.checked || reconciledFulfilment.fulfilled) {
-        console.log('Paystack webhook processing batch:', {
-          ...summary, ...fulfilment, transferSummary, ...reconciliation,
-          reconciledEvents, reconciledFulfilment,
-        });
-      }
+      await runMonitoredCycle(database, 'paystack_webhook', async () => {
+        const transferSummary = await processPaystackTransferWebhookEvents(database, options);
+        const summary = await processPaystackWebhookEvents(database, options);
+        const fulfilment = await fulfilVerifiedPaystackEvents(database, options);
+        const reconciliation = await reconcileStalePaystackPayments(database, options);
+        const reconciledEvents = reconciliation.queued
+          ? await processPaystackWebhookEvents(database, options)
+          : { claimed: 0, verified: 0, failed: 0, ignored: 0 };
+        const reconciledFulfilment = reconciledEvents.verified
+          ? await fulfilVerifiedPaystackEvents(database, options)
+          : { fulfilled: 0, failed: 0 };
+        const failed = Number(transferSummary.failed || 0) + Number(summary.failed || 0) +
+          Number(fulfilment.failed || 0) + Number(reconciledEvents.failed || 0) +
+          Number(reconciledFulfilment.failed || 0);
+        const claimed = Number(transferSummary.claimed || 0) + Number(summary.claimed || 0) +
+          Number(reconciliation.checked || 0) + Number(reconciledEvents.claimed || 0);
+        const succeeded = Number(transferSummary.processed || 0) + Number(summary.verified || 0) +
+          Number(fulfilment.fulfilled || 0) + Number(reconciledEvents.verified || 0) +
+          Number(reconciledFulfilment.fulfilled || 0);
+        if (claimed || succeeded || failed) {
+          console.log('Paystack webhook processing batch:', {
+            ...summary, ...fulfilment, transferSummary, ...reconciliation,
+            reconciledEvents, reconciledFulfilment,
+          });
+        }
+        return { claimed, succeeded, failed, lastError: failed ? 'Paystack webhook or fulfilment processing failed; inspect failed event rows.' : null };
+      });
     } catch (error) {
       console.error('Paystack webhook worker failed:', error.message);
     } finally { workerRunning = false; }
   };
+  setWorkerEnabled(options.database || pool, 'paystack_webhook', true).catch(error => console.error('Could not update Paystack worker status:', error.message));
   workerTimer = setInterval(run, intervalMs);
   if (typeof workerTimer.unref === 'function') workerTimer.unref();
   run();
@@ -509,6 +521,7 @@ function startPaystackWebhookWorker(options = {}) {
 function stopPaystackWebhookWorker() {
   if (workerTimer) clearInterval(workerTimer);
   workerTimer = null;
+  setWorkerEnabled(pool, 'paystack_webhook', false).catch(error => console.error('Could not update Paystack worker status:', error.message));
 }
 
 module.exports = {
