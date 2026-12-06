@@ -81,7 +81,7 @@ function createCustomerAccessRouter(database) {
       success: true,
       message: "If those details match an active purchase, we'll email a fresh secure access link shortly.",
     };
-    if (!/^[^\\s@]+@[^\\s@]+\\.[^\\s@]{2,}$/.test(email) || email.length > 254 ||
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(email) || email.length > 254 ||
         !/^HTO-[A-F0-9]{24,64}$/.test(orderReference)) {
       return res.status(202).json(genericResponse);
     }
