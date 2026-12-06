@@ -439,6 +439,10 @@ export default function AdminDashboard() {
   const [productReviewNotes, setProductReviewNotes] = useState({});
   const [productReviewBusy, setProductReviewBusy] = useState('');
   const [productReviewError, setProductReviewError] = useState('');
+  const [moderationReports, setModerationReports] = useState([]);
+  const [moderationReportError, setModerationReportError] = useState('');
+  const [moderationReportNotes, setModerationReportNotes] = useState({});
+  const [moderationReportBusy, setModerationReportBusy] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [companyProducts, setCompanyProducts] = useState([]);
@@ -487,6 +491,14 @@ export default function AdminDashboard() {
             if (active) setProductApplications(queue.products || []);
           } catch (err) {
             if (active) setProductReviewError(err.message || 'Submitted tutorials could not be loaded.');
+          }
+        }
+        if (result.permissions?.includes('products.moderate')) {
+          try {
+            const queue = await apiRequest('/api/admin/reports');
+            if (active) setModerationReports(queue.reports || []);
+          } catch (err) {
+            if (active) setModerationReportError(err.message || 'Moderation reports could not be loaded.');
           }
         }
         if (result.permissions?.includes('company_products.manage')) {
@@ -665,6 +677,26 @@ export default function AdminDashboard() {
     }
   }
 
+  async function moderateReport(report, decision) {
+    const reason = String(moderationReportNotes[report.report_type + ':' + report.id] || '').trim();
+    if (reason.length < 5) {
+      setModerationReportError('Add a moderation reason of at least 5 characters.');
+      return;
+    }
+    const key = report.report_type + ':' + report.id;
+    setModerationReportError('');
+    setModerationReportBusy(key);
+    try {
+      await apiRequest(`/api/admin/reports/${report.report_type}/${report.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision, reason }),
+      });
+      setModerationReports(current => current.filter(item => item.id !== report.id || item.report_type !== report.report_type));
+    } catch (err) {
+      setModerationReportError(err.message || 'The report could not be updated.');
+    } finally { setModerationReportBusy(''); }
+  }
+
   async function reviewPaymentException(eventId) {
     const note = (paymentReviewNotes[eventId] || '').trim();
     if (note.length < 5) {
@@ -746,7 +778,7 @@ export default function AdminDashboard() {
   const canSeeAudit = permissions.includes('audit.read');
 
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> My company products</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> Payment exceptions</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canManagePayouts && <a href="#creator-payouts"><CreditCard size={17}/> Creator payouts</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <><a href="#product-review"><BookOpen size={17}/> Content review</a><a href="#moderation-reports"><ShieldCheck size={17}/> Trust & safety</a></>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> My company products</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> Payment exceptions</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canManagePayouts && <a href="#creator-payouts"><CreditCard size={17}/> Creator payouts</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="main-content" tabIndex="-1">
       <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
@@ -868,6 +900,26 @@ export default function AdminDashboard() {
               <button className="button button-secondary" disabled={Boolean(productReviewBusy)} onClick={() => reviewProduct(product.id, 'rejected')}>Return for changes</button>
             </div>
           </div>) : <p className="workspace-empty">No tutorials are currently awaiting moderation.</p>}
+        </article>}
+        {permissions.includes('products.moderate') && <article className="workspace-panel" id="moderation-reports">
+          <div className="workspace-panel-heading"><div><span className="workspace-kicker">TRUST & SAFETY</span><h2>Product, creator and review reports</h2></div><strong>{moderationReports.length} open report(s)</strong></div>
+          <p className="workspace-footnote">Review each report on its merits. Every moderation decision requires a reason and is recorded in the moderation history and admin audit trail.</p>
+          {moderationReportError && <p className="workspace-feedback error" role="alert">{moderationReportError}</p>}
+          {moderationReports.length ? moderationReports.map(report => {
+            const key = report.report_type + ':' + report.id;
+            return <div className="workspace-application" key={key}>
+              <div className="workspace-data-row"><span><strong>{label(report.target_type)} report · {label(report.reason)}</strong><small>{report.reporter_email || 'Verified customer'} · {new Date(report.created_at).toLocaleString()}</small></span><strong>{label(report.status)}</strong></div>
+              <p>{report.details || 'No additional details supplied.'}</p>
+              <small className="workspace-muted">Target: {report.target_id} · Report type: {report.report_type}</small>
+              <label className="workspace-kicker" htmlFor={'moderation-report-note-' + key}>Internal moderation reason</label>
+              <textarea id={'moderation-report-note-' + key} rows="2" maxLength="2000" value={moderationReportNotes[key] || ''} onChange={event => setModerationReportNotes(current => ({ ...current, [key]: event.target.value }))} placeholder="Record the review and decision rationale." />
+              <div className="workspace-review-actions">
+                <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'reviewing')}>Assign / reviewing</button>
+                <button className="button button-primary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'resolved')}>Resolve report</button>
+                <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'dismissed')}>Dismiss report</button>
+              </div>
+            </div>;
+          }) : <p className="workspace-empty">No open product, creator or review reports.</p>}
         </article>}
         {canSeeProductMetrics && <article className="workspace-panel" id="products"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CATALOGUE HEALTH</span><h2>Content moderation</h2></div></div>{(metrics.products || []).length ? metrics.products.map((row,i) => <div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No products have been submitted yet.</p>}</article>}
         {canSeePayments && <article className="workspace-panel"><div className="workspace-panel-heading"><div><span className="workspace-kicker">PAYMENT OPERATIONS</span><h2>Payment activity</h2></div></div>{(metrics.payments || []).length ? metrics.payments.map((row,i) => <div className="workspace-data-row" key={row.status + row.currency_code + i}><span>{label(row.status)} · {row.currency_code}</span><strong>{row.count} · {money(row.amount_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No payment records yet.</p>}</article>}
