@@ -10,8 +10,8 @@ CREATE TABLE creator_payout_destinations (
     provider_bank_code VARCHAR(40) NOT NULL,
     masked_account VARCHAR(32) NOT NULL,
     account_last4 CHAR(4) NOT NULL,
-    verification_status VARCHAR(20) NOT NULL DEFAULT 'active'
-        CHECK (verification_status IN ('active', 'inactive', 'failed')),
+    provider_status VARCHAR(20) NOT NULL DEFAULT 'active'
+        CHECK (provider_status IN ('active', 'inactive', 'failed')),
     creator_confirmed_at TIMESTAMPTZ NOT NULL,
     created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
@@ -19,7 +19,7 @@ CREATE TABLE creator_payout_destinations (
 
 CREATE UNIQUE INDEX creator_payout_destination_one_active_currency
     ON creator_payout_destinations(creator_id, provider, currency_code)
-    WHERE verification_status = 'active';
+    WHERE provider_status = 'active';
 
 CREATE INDEX creator_payout_destinations_creator_idx
     ON creator_payout_destinations(creator_id, created_at DESC);
