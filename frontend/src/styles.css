@@ -349,3 +349,114 @@ img,video,canvas,svg{max-width:100%}
     grid-template-columns: 1fr;
   }
 }
+
+
+.payment-status-page {
+  min-height: 100vh;
+  background: #f5f8ff;
+}
+.payment-status-content {
+  width: min(760px, calc(100% - 2rem));
+  margin: 0 auto;
+  padding: 2rem 0 4rem;
+}
+.payment-status-card {
+  margin-top: 1.25rem;
+  padding: clamp(1.25rem, 4vw, 2.25rem);
+  border: 1px solid #e1e8f2;
+  border-radius: 1rem;
+  background: #fff;
+  box-shadow: 0 14px 38px rgba(16, 36, 62, 0.06);
+}
+.payment-status-card h1 {
+  margin: 0.75rem 0 0.5rem;
+  color: #10243e;
+  font-size: clamp(1.8rem, 5vw, 2.5rem);
+}
+.payment-status-intro,
+.payment-status-footnote {
+  color: #596b82;
+  line-height: 1.65;
+}
+.payment-status-icon {
+  display: grid;
+  place-items: center;
+  width: 3.75rem;
+  height: 3.75rem;
+  margin-top: 1.25rem;
+  border-radius: 50%;
+  background: #eef3fb;
+  color: #254c80;
+}
+.payment-status-paid {
+  color: #167348;
+  background: #e8f7ef;
+}
+.payment-status-failed,
+.payment-status-cancelled {
+  color: #9a3b35;
+  background: #fff0ee;
+}
+.payment-status-form {
+  display: grid;
+  gap: 0.65rem;
+  margin-top: 1.5rem;
+}
+.payment-status-form label {
+  margin-top: 0.35rem;
+  color: #24364d;
+  font-weight: 650;
+}
+.payment-status-form input {
+  width: 100%;
+  min-height: 48px;
+  padding: 0.75rem 0.85rem;
+  border: 1px solid #cbd5e1;
+  border-radius: 0.65rem;
+  background: #fff;
+  color: #172b45;
+  font: inherit;
+}
+.payment-status-form input:focus-visible {
+  outline: 3px solid rgba(36, 107, 253, 0.28);
+  outline-offset: 2px;
+  border-color: #246bfd;
+}
+.payment-status-form .button {
+  justify-content: center;
+  min-height: 48px;
+  margin-top: 0.6rem;
+}
+.payment-status-result {
+  display: grid;
+  gap: 0.85rem;
+  margin-top: 1.5rem;
+  padding: 1rem;
+  border: 1px solid #dce5f0;
+  border-radius: 0.8rem;
+  background: #f8faff;
+}
+.payment-status-note {
+  display: flex;
+  align-items: flex-start;
+  gap: 0.55rem;
+  margin: 0;
+  color: #43566f;
+  line-height: 1.6;
+}
+.payment-status-note svg {
+  flex: 0 0 auto;
+  margin-top: 0.15rem;
+}
+.payment-status-footnote {
+  margin: 1.25rem 0 0;
+  font-size: 0.88rem;
+}
+@media (max-width: 480px) {
+  .payment-status-content {
+    width: calc(100% - 1.25rem);
+  }
+  .payment-status-card {
+    padding: 1rem;
+  }
+}
