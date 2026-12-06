@@ -493,12 +493,13 @@ test('product social preview HTML safely escapes metadata and provides canonical
     const html = productShareHtml({
       title: 'Learn <script>alert(1)</script>',
       slug: 'learn-basics',
-      short_description: 'A useful guide & practical tutorial.',
+      short_description: 'A   useful\n guide & practical tutorial.',
       cover_image_key: 'products/cover',
     });
     assert.match(html, /<title>Learn &lt;script&gt;alert\(1\)&lt;\/script&gt; \| HOW TO\?<\/title>/);
     assert.match(html, /property="og:title"/);
     assert.match(html, /property="og:description"/);
+    assert.match(html, /content="A useful guide &amp; practical tutorial\."/);
     assert.match(html, /property="og:image"/);
     assert.match(html, /rel="canonical" href="https:\/\/howto\.example\/products\/learn-basics"/);
     assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
