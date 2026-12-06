@@ -157,7 +157,7 @@ I. EMAIL, NOTIFICATIONS AND MARKETING
 [COMPLETE] Verified purchase notification to ybhowto@gmail.com.
 [COMPLETE] Customer purchase/access email delivery.
 [COMPLETE] Creator sale and earning notifications.
-[INCOMPLETE] Payout status notifications.
+[COMPLETE] Payout status notifications.
 [INCOMPLETE] Admin security and moderation alerts.
 [INCOMPLETE] In-app notification centre.
 [INCOMPLETE] Production email delivery verification and bounce/retry handling.
