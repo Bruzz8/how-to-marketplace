@@ -13,11 +13,24 @@ export default function PrivacyControlsPage() {
   const { t, locale } = useLanguage();
   const [choices, setChoices] = useState(INITIAL);
   const [consentHistory, setConsentHistory] = useState([]);
+  const [requestHistory, setRequestHistory] = useState([]);
   const [requestType, setRequestType] = useState('access');
   const [description, setDescription] = useState('');
   const [notice, setNotice] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
+
+  async function loadRequestHistory() {
+    try {
+      let response = await fetch('/api/customer-access/privacy/requests', { credentials: 'include' });
+      let result = await response.json().catch(() => ({}));
+      if (response.status === 401) result = await apiRequest('/api/privacy/requests');
+      else if (!response.ok) throw new Error(result.message || t('privacy.requestError'));
+      setRequestHistory(result.requests || []);
+    } catch {
+      setRequestHistory([]);
+    }
+  }
 
   useEffect(() => {
     try {
@@ -38,6 +51,7 @@ export default function PrivacyControlsPage() {
       }
     }
     loadConsents();
+    loadRequestHistory();
     return () => { active = false; };
   }, []);
 
@@ -100,6 +114,7 @@ export default function PrivacyControlsPage() {
       } else if (!response.ok) throw new Error(result.message || t('privacy.requestError'));
       setNotice(result.message || t('privacy.requestReceived') + ' ' + (result.request?.request_reference || t('privacy.pending')));
       setDescription('');
+      await loadRequestHistory();
     } catch (err) {
       setError(err.message || t('privacy.identityRequired'));
     } finally { setBusy(false); }
@@ -124,6 +139,18 @@ export default function PrivacyControlsPage() {
     <section aria-labelledby="consent-history-heading" style={{ marginTop: 22, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
       <h2 id="consent-history-heading" style={{ color: '#10243e' }}>{t('privacy.history')}</h2>
       {consentHistory.length ? consentHistory.map(item => <div key={item.consent_type} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, borderTop: '1px solid #e6ebf2', padding: '10px 0' }}><span>{t(CONSENT_LABELS[item.consent_type] || 'privacy.otherConsent')}</span><strong>{item.is_granted ? t('privacy.granted') : t('privacy.notGranted')} · {new Date(item.recorded_at).toLocaleString(locale)}</strong></div>) : <p style={{ color: '#65748b' }}>{t('privacy.historyEmpty')}</p>}
+    </section>
+    <section aria-labelledby="privacy-request-history-heading" style={{ marginTop: 22, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
+      <h2 id="privacy-request-history-heading" style={{ color: '#10243e' }}>{t('privacy.requestHistory')}</h2>
+      {requestHistory.length ? requestHistory.map(item => <article key={item.request_reference} style={{ borderTop: '1px solid #e6ebf2', padding: '12px 0', display: 'grid', gap: 5 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 8 }}>
+          <strong>{item.request_reference}</strong>
+          <span>{t(({ received: 'privacy.statusReceived', identity_verification: 'privacy.statusVerification', in_progress: 'privacy.statusInProgress', completed: 'privacy.statusCompleted', rejected: 'privacy.statusRejected', cancelled: 'privacy.statusCancelled' })[item.status] || 'privacy.statusReceived')}</span>
+        </div>
+        <span>{t(({ access: 'privacy.requestAccess', correction: 'privacy.requestCorrection', deletion: 'privacy.requestDeletion', portability: 'privacy.requestPortability', restriction: 'privacy.requestRestriction', objection: 'privacy.requestObjection', other: 'privacy.requestOther' })[item.request_type] || 'privacy.requestOther')}</span>
+        <small style={{ color: '#65748b' }}>{new Date(item.received_at).toLocaleString(locale)}</small>
+        {item.resolution_notes && <p style={{ margin: 0, color: '#43536a' }}>{item.resolution_notes}</p>}
+      </article>) : <p style={{ color: '#65748b' }}>{t('privacy.noRequests')}</p>}
     </section>
     <form aria-labelledby="privacy-request-heading" onSubmit={submitRequest} style={{ display: 'grid', gap: 10, marginTop: 22, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
       <h2 id="privacy-request-heading" style={{ color: '#10243e', marginTop: 0 }}>{t('privacy.requestTitle')}</h2>
