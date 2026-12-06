@@ -231,18 +231,20 @@ Rules:
 
 ## 9. WEEKLY PAYOUT WORKFLOW
 
-1. Identify creators with eligible available balances.
-2. Check account and payout eligibility.
-3. Apply legitimate holds and adjustments.
-4. Calculate payout amounts by currency.
-5. Generate a draft payout batch.
-6. Reconcile the batch against ledger balances.
-7. Authorize the batch.
-8. Execute provider transfers.
-9. Verify each transfer outcome.
-10. Post completed payouts to the ledger.
-11. Update creator payout history.
+1. Identify creators with positive available balances, separately by currency.
+2. Lock each creator/currency available account and re-read its ledger balance.
+3. Reserve the exact available amount through a balanced ledger transfer to creator_reserved.
+4. Generate an idempotent draft weekly payout batch and linked payout records.
+5. Reconcile the batch against ledger balances.
+6. Authorize the batch through the admin operations workflow.
+7. Verify payout destination eligibility.
+8. Execute provider transfers after provider integration is enabled.
+9. Verify each transfer outcome and preserve every attempt.
+10. Post confirmed payout completion to the ledger.
+11. Update creator payout history and statements.
 12. Notify creators of results.
+
+The weekly batch-preparation worker uses UTC Monday-Sunday periods and remains disabled unless PAYOUT_SCHEDULER_ENABLED=true. It prepares drafts and reserves available funds; it does not transfer money.
 
 ## 10. FINAL-SALE POLICY AND DISPUTES
 
