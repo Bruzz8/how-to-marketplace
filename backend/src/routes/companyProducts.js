@@ -795,6 +795,7 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
   if (!validation.valid) return res.status(validation.status).json({ success: false, message: 'Unsupported file, invalid file content or file exceeds its allowed size.' });
   const caption = typeof req.query.caption === 'string' ? req.query.caption.trim().slice(0, 500) : null;
   let client;
+  let uploaded;
   try {
     client = await pool.connect();
     await client.query('BEGIN');
@@ -810,7 +811,7 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
       return res.status(404).json({ success: false, message: 'An editable lesson in a company product draft was not found.' });
     }
     await scanBuffer(buffer);
-    const uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.mediaType, filename);
+    uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.mediaType, filename);
     const order = await client.query('SELECT COALESCE(MAX(display_order), 0)::int + 1 AS next_order FROM lesson_media WHERE lesson_id = $1', [lessonId]);
     const saved = await client.query(
       `INSERT INTO lesson_media (lesson_id, media_type, storage_key, original_filename, content_type, size_bytes, display_order, caption)
@@ -827,6 +828,9 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
     return res.status(201).json({ success: true, media: saved.rows[0] });
   } catch (error) {
     if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    if (uploaded?.publicId) {
+      try { await deleteLessonMedia(uploaded.publicId, policy.mediaType); } catch (cleanupError) { console.error('Company media orphan cleanup failed:', cleanupError.message); }
+    }
     console.error('Company lesson media upload failed:', error.message);
     const status = ['STORAGE_NOT_CONFIGURED', 'UPLOAD_SCANNER_UNAVAILABLE'].includes(error.code) ? 503 : error.code === 'MALWARE_DETECTED' ? 422 : 502;
     return res.status(status).json({ success: false, message: ['STORAGE_NOT_CONFIGURED', 'UPLOAD_SCANNER_UNAVAILABLE', 'MALWARE_DETECTED'].includes(error.code) ? error.message : 'The learning file could not be uploaded.' });
