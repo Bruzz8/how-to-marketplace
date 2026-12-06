@@ -15,7 +15,4 @@ CREATE INDEX IF NOT EXISTS data_subject_requests_assigned_idx
   ON data_subject_requests(assigned_to, status, received_at)
   WHERE assigned_to IS NOT NULL;
 
-CREATE INDEX IF NOT EXISTS data_subject_requests_reference_idx
-  ON data_subject_requests(request_reference);
-
 COMMIT;
