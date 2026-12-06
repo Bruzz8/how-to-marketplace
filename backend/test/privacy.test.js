@@ -124,6 +124,11 @@ test('privacy requests require a verified identity and are recorded for human ve
     const detail = await fetch(base + '/api/customer-access/privacy/requests/' + result.request.request_reference, { headers: { cookie: 'howto_access=verified-session' } });
     assert.equal(detail.status, 200);
     assert.equal((await detail.json()).request.status, 'received');
+    const requesterQueries = pool.state.queries.filter(query => query.sql.includes('FROM data_subject_requests'));
+    assert.ok(requesterQueries.length >= 2);
+    assert.ok(requesterQueries.every(query => !query.sql.includes('resolution_notes')), 'internal review notes must not be exposed to requesters');
+    const unknown = await fetch(base + '/api/customer-access/privacy/requests/HTP-BBBBBBBBBBBBBBBBBBBBBBBB', { headers: { cookie: 'howto_access=verified-session' } });
+    assert.equal(unknown.status, 404);
     const denied = await fetch(base + '/api/customer-access/privacy/requests/' + result.request.request_reference);
     assert.equal(denied.status, 401);
   });
