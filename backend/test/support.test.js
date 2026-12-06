@@ -7,12 +7,12 @@ const path = require('node:path');
 const { createCustomerSupportRouter } = require('../src/routes/support');
 
 function makePool() {
-  const state = { tickets: [], messages: [], queries: [] };
+  const state = { tickets: [], messages: [], queries: [], supportEnabled: true };
   const pool = {
     state,
     async query(sql, values = []) {
       state.queries.push({ sql, values });
-      if (sql.includes('SELECT setting_value FROM platform_settings')) return { rowCount: 1, rows: [{ setting_value: true }] };
+      if (sql.includes('SELECT setting_value FROM platform_settings')) return { rowCount: 1, rows: [{ setting_value: state.supportEnabled }] };
       if (sql.includes('SELECT customer_email FROM customer_access_sessions')) return { rowCount: 1, rows: [{ customer_email: 'buyer@example.com' }] };
       if (sql.includes('FROM support_tickets t') && sql.includes('LEFT JOIN LATERAL')) return { rowCount: state.tickets.length, rows: state.tickets };
       if (sql.includes('FROM support_tickets WHERE ticket_reference')) return { rowCount: state.tickets.length ? 1 : 0, rows: state.tickets.slice(0, 1).map(t => ({ id: t.id, ticket_reference: t.ticket_reference, subject: t.subject, category: t.category, status: t.status, created_at: t.created_at })) };
@@ -114,4 +114,24 @@ test('customer access assistance is permission-gated, audited and never exposes 
   assert.match(adminPage, /Reissue secure access link/);
   assert.match(adminPage, /Revoke active sessions/);
   assert.match(adminPage, /Raw access tokens are never displayed/);
+});
+
+test('disabled support setting blocks new customer tickets and replies without deleting ticket history', async () => {
+  const pool = makePool();
+  pool.state.supportEnabled = false;
+  pool.state.tickets.push({ id: '123e4567-e89b-42d3-a456-426614174000', ticket_reference: 'HTS-ABC', customer_email: 'buyer@example.com', subject: 'Access issue', category: 'purchase_access', status: 'open', created_at: new Date().toISOString() });
+  await withServer(pool, async base => {
+    const create = await fetch(base + '/api/customer-access/support/tickets', {
+      method: 'POST', headers: { cookie: 'howto_access=token', 'content-type': 'application/json' },
+      body: JSON.stringify({ subject: 'Another issue', message: 'Please help with this issue.', category: 'general' }),
+    });
+    assert.equal(create.status, 403);
+    const reply = await fetch(base + '/api/customer-access/support/tickets/HTS-ABC/messages', {
+      method: 'POST', headers: { cookie: 'howto_access=token', 'content-type': 'application/json' },
+      body: JSON.stringify({ message: 'Here is an update.' }),
+    });
+    assert.equal(reply.status, 403);
+    assert.equal(pool.state.tickets.length, 1);
+    assert.equal(pool.state.messages.length, 0);
+  });
 });
