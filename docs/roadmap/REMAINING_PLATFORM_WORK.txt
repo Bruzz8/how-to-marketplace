@@ -100,7 +100,7 @@ E. CUSTOMER PURCHASE ACCESS AND LEARNING READER
              feasible through private authenticated storage, server-side authorized streaming,
              inline delivery and no-store headers; document browser screenshot limitations honestly.
 [COMPLETE] Resend/recover access links safely.
-[INCOMPLETE] Purchase history and customer access-support workflow.
+[COMPLETE] Purchase history and customer access-support workflow (configure VITE_SUPPORT_EMAIL to enable monitored support links).
 [COMPLETE] Tests proving unauthorized users cannot access protected content.
 
 F. CREATOR EARNINGS, LEDGER AND PAYOUTS
@@ -189,6 +189,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
+- The customer learning library now acts as purchase history: it displays the immutable purchased product/version snapshots, order reference, purchase date, amount/currency and entitlement status for all purchases associated with the verified email. Inactive entitlements remain visible as history but cannot open lessons/media. When VITE_SUPPORT_EMAIL is configured to a monitored address, each purchase card offers a prefilled access-support email link. Backend query/API tests and frontend build passed; live database/browser verification and owner confirmation of the support mailbox remain pending.
 - Customer access links now carry the one-time token in the URL fragment, so the token is not sent in the HTTP request URL or normal referrer headers. The /access/recover flow accepts purchase email and order reference, responds generically to avoid purchase enumeration, limits each hashed lookup to three requests per 30 minutes, revokes unused prior links, and queues a newly encrypted one-time token. The customer-access email worker can deliver existing purchase/recovery messages even while new checkout is disabled. Automated verification is tracked separately; live email-provider delivery remains pending.
 - Customer purchase access now creates a verified-email-scoped session: the library can list all active purchases for that verified email, while lesson and media requests still check that the selected purchase belongs to the same verified email and exact purchased version. Existing sessions are backfilled by migration 024. Private media is streamed through the API from authenticated Cloudinary assets; only a single byte range is forwarded, and responses are inline/no-store. Browser screenshot and screen-recording limitations remain disclosed. Real Cloudinary, production-cookie, live database and browser/device verification remain pending in the test tracker.
 - Catalogue discovery now supports server-validated category, language, publisher, free/paid and currency filters; newest, oldest, title and currency-scoped price sorting; and a transparent recommendation order based on actual paid purchases with recency as the tie-breaker. Available language/currency filter options are derived from published catalogue data. Testing is tracked separately and remains pending.
