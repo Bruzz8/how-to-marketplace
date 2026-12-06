@@ -141,6 +141,24 @@ test('PostgreSQL enforces real ledger balance, currency, immutability and idempo
       }
     });
 
+    await t.test('audit log records reject update and delete at the PostgreSQL trigger level', async () => {
+      const inserted = await client.query(
+        `INSERT INTO audit_logs (actor_type, action, entity_type, description, correlation_id)
+         VALUES ('system', 'ci.audit_immutability', 'ci_test', 'Audit immutability integration test', $1)
+         RETURNING id`,
+        [crypto.randomUUID()]
+      );
+      const auditId = inserted.rows[0].id;
+      await assert.rejects(
+        client.query('UPDATE audit_logs SET description = description || \' changed\' WHERE id = $1', [auditId]),
+        /immutable and cannot be changed or deleted/i
+      );
+      await assert.rejects(
+        client.query('DELETE FROM audit_logs WHERE id = $1', [auditId]),
+        /immutable and cannot be changed or deleted/i
+      );
+    });
+
     await t.test('concurrent duplicate idempotency key creates exactly one ledger transaction', async () => {
       const key = `ci-concurrent-${suffix}`;
       await client.query('BEGIN');
