@@ -460,3 +460,18 @@ img,video,canvas,svg{max-width:100%}
     padding: 1rem;
   }
 }
+
+
+.payout-statement-summary,.payout-history-list{margin-top:18px}
+.payout-statement-summary h3,.payout-history-list h3{font-size:13px;letter-spacing:-.1px;margin:0 0 8px;color:#24364d}
+.payout-history-row{align-items:flex-start}
+.payout-history-row>span{flex:1;min-width:0}
+.payout-history-row>strong{white-space:nowrap}
+.payout-attempt-details{margin-top:8px;font-size:11px;color:#475467}
+.payout-attempt-details summary{cursor:pointer;font-weight:650;padding:4px 0}
+.payout-attempt-row{border-left:2px solid #dce5f2;padding:7px 0 7px 10px;margin-top:6px}
+.payout-attempt-row small{overflow-wrap:anywhere}
+.payout-failure-reason{color:#9b3d35!important}
+.payout-history-pagination{display:flex;align-items:center;justify-content:space-between;gap:10px;flex-wrap:wrap;margin-top:14px}
+.payout-history-pagination>span{font-size:11px;color:#667085}
+@media(max-width:420px){.payout-history-row{align-items:flex-start;gap:8px}.payout-history-row>strong{font-size:11px}.payout-history-pagination{align-items:stretch}.payout-history-pagination .button{flex:1}.payout-history-pagination>span{width:100%;text-align:center;order:3}}

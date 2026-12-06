@@ -37,7 +37,7 @@ export default function CreatorDashboard() {
 
   useEffect(() => {
     let active = true;
-    if (refreshKey > 0) setRefreshing(true);
+    setRefreshing(true);
     Promise.all([
       apiRequest('/api/creators/dashboard'),
       apiRequest(`/api/creators/payouts/statement?page=${payoutPage}&pageSize=20`)
@@ -225,7 +225,7 @@ export default function CreatorDashboard() {
         </form>}{availableBalances.length === 0 && <p className="workspace-empty">No earnings are currently available to withdraw. Pending and reserved earnings cannot be withdrawn.</p>}<div className="payout-statement-summary" aria-label="Payout statement totals by currency">
             <h3>Statement summary by currency</h3>
             {(payoutStatement?.statements || []).length ? payoutStatement.statements.map(row => <div className="workspace-data-row" key={row.currency_code}>
-              <span><strong>{row.currency_code}</strong><small>Total requested {formatMinorAmount(row.total_requested_minor, row.currency_code)} · In progress {formatMinorAmount(row.in_progress_minor, row.currency_code)} · Failed and held for review {formatMinorAmount(row.failed_held_minor, row.currency_code)} · Cancelled {formatMinorAmount(row.cancelled_minor, row.currency_code)}</small></span>
+              <span><strong>{row.currency_code} · {row.payout_count} payout(s)</strong><small>Total requested {formatMinorAmount(row.total_requested_minor, row.currency_code)} · In progress {formatMinorAmount(row.in_progress_minor, row.currency_code)} · Failed and held for review {formatMinorAmount(row.failed_held_minor, row.currency_code)} · Cancelled {formatMinorAmount(row.cancelled_minor, row.currency_code)}</small></span>
               <strong>Paid {formatMinorAmount(row.paid_minor, row.currency_code)}</strong>
             </div>) : <p className="workspace-empty">Your currency-separated payout statement will appear when a payout is recorded.</p>}
           </div>
@@ -241,7 +241,7 @@ export default function CreatorDashboard() {
                   <summary>{payout.attempts.length} provider attempt{payout.attempts.length === 1 ? '' : 's'}</summary>
                   {payout.attempts.map(attempt => <div className="payout-attempt-row" key={attempt.id}>
                     <strong>Attempt {attempt.attempt_number} · {label(attempt.status)}</strong>
-                    <small>{attempt.provider} · {attempt.provider_reference || 'No provider reference'} · {new Date(attempt.attempted_at).toLocaleString()}</small>
+                    <small>{attempt.provider} · {attempt.provider_reference || 'No provider reference'} · Started {new Date(attempt.attempted_at).toLocaleString()}{attempt.completed_at ? ` · Completed ${new Date(attempt.completed_at).toLocaleString()}` : ''}</small>
                     {attempt.failure_reason && <small className="payout-failure-reason">Failure: {attempt.failure_reason}</small>}
                   </div>)}
                 </details>}
