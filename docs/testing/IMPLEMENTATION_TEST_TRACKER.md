@@ -503,3 +503,13 @@ TEST QUEUE
    - No query adds different currencies together or applies an implicit exchange rate.
    - Balances reconcile to underlying immutable ledger entries, including reversals/adjustments if later authorized.
    Evidence/CI/manual notes: Added migration 029 with financial_account_balances and creator_financial_balances views. Static schema tests verify ledger-derived balance expressions and grouping by creator_id/currency_code. GitHub Actions run 47632392004 passed backend checks, migration preflight and API tests. Real PostgreSQL sample-ledger reconciliation and cross-currency isolation checks remain pending.
+
+
+46. [NOT TESTED] Pending, available, reserved and paid earnings calculations.
+   Required checks:
+   - Balance calculations derive from ledger entries and account normal-balance rules.
+   - Creator sale credits initially increase pending earnings only.
+   - Pending-to-available and available-to-reserved transfers change only the intended currency/account balances and remain balanced.
+   - Available funds exclude pending and reserved amounts; paid totals are not counted as withdrawable.
+   - Each creator/currency balance reconciles independently.
+   Evidence/CI/manual notes: Migrations 028-029 provide creator earnings attribution and ledger-derived creator_financial_balances for pending, available, reserved and paid amounts. GitHub Actions run 47632392004 passed backend checks, migration preflight and schema/API tests. Real PostgreSQL ledger reconciliation and future settlement/hold transfer tests remain pending. The settlement release/hold policy is not yet approved and must not be guessed.
