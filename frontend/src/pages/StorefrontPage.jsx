@@ -190,7 +190,7 @@ function CataloguePage() {
     let active = true;
     setStatus('loading');
     setError('');
-    const params = new URLSearchParams({ page: String(page), limit: '12', sort });
+    const params = new URLSearchParams({ page: String(page), limit: '12', sort, locale });
     if (search.trim()) params.set('search', search.trim());
     if (category) params.set('category', category);
     if (language) params.set('language', language);
@@ -206,7 +206,7 @@ function CataloguePage() {
       })
       .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
     return () => { active = false; };
-  }, [page, search, category, language, ownerType, priceType, currency, sort, refresh]);
+  }, [page, search, category, language, ownerType, priceType, currency, sort, refresh, locale]);
 
   const activeFilterCount = [search.trim(), category, language, ownerType, priceType, currency].filter(Boolean).length;
   const clearFilters = () => {
@@ -270,7 +270,7 @@ function ProductReviews({ slug }) {
       .then(payload => { if (active) { setData(payload); setStatus('ready'); } })
       .catch(() => { if (active) setStatus('error'); });
     return () => { active = false; };
-  }, [slug]);
+  }, [slug, locale]);
 
   return <section style={{ ...panelStyle, marginTop: 20 }} aria-labelledby="product-reviews-heading">
     <h2 id="product-reviews-heading" style={{ color: '#10243e' }}>{t('store.learnerReviews')}</h2>
@@ -350,7 +350,7 @@ function ProductPresentation({ data, pricing }) {
 }
 
 function ProductDetailPage() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { slug } = useParams();
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
@@ -359,7 +359,7 @@ function ProductDetailPage() {
   useEffect(() => {
     let active = true;
     setStatus('loading');
-    publicRequest(`/${encodeURIComponent(slug)}`)
+    publicRequest(`/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`)
       .then(result => { if (active) { setData(result); setStatus('ready'); } })
       .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
     return () => { active = false; };
