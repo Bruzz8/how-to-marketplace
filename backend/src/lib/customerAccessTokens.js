@@ -26,7 +26,7 @@ function decryptAccessToken(encryptedToken, secret) {
   const parts = String(encryptedToken || '').split('.');
   if (parts.length !== 3) throw new Error('Stored access link payload is invalid.');
   const [iv, authTag, ciphertext] = parts.map(part => Buffer.from(part, 'base64url'));
-  if (iv.length !== 12 || authTag.length !== 16 || ciphertext.length !== 32) {
+  if (iv.length !== 12 || authTag.length !== 16 || ciphertext.length !== 43) {
     throw new Error('Stored access link payload is invalid.');
   }
   const decipher = crypto.createDecipheriv('aes-256-gcm', getSecret(secret), iv);
