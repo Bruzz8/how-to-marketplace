@@ -5,6 +5,8 @@ const express = require('express');
 const { createCustomerAccessRouter } = require('../src/routes/customerAccess');
 const { hashAccessToken } = require('../src/lib/customerAccessTokens');
 
+const PURCHASE_ID = '123e4567-e89b-42d3-a456-426614174000';
+
 function createDatabase() {
   const state = { consumed: false, sessionHash: null, queries: [] };
   return {
@@ -16,7 +18,7 @@ function createDatabase() {
           if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
           if (sql.includes('FROM access_tokens at')) {
             if (state.consumed || values[0] !== hashAccessToken('a'.repeat(43))) return { rowCount: 0, rows: [] };
-            return { rowCount: 1, rows: [{ access_token_id: 'access-token-1', purchase_id: 'purchase-1' }] };
+            return { rowCount: 1, rows: [{ access_token_id: 'access-token-1', purchase_id: PURCHASE_ID }] };
           }
           if (sql.includes('UPDATE access_tokens SET consumed_at')) {
             state.consumed = true;
@@ -33,10 +35,18 @@ function createDatabase() {
     },
     async query(sql, values = []) {
       state.queries.push({ sql, values });
+      if (sql.includes('FROM customer_access_sessions s') && sql.includes('AND pu.id = $2')) {
+        return values[0] === state.sessionHash && values[1] === PURCHASE_ID
+          ? { rowCount: 1, rows: [{ purchase_id: PURCHASE_ID, product_version_id: 'version-1', product_title_snapshot: 'A useful tutorial', version_label_snapshot: '1.0.0' }] }
+          : { rowCount: 0, rows: [] };
+      }
       if (sql.includes('FROM customer_access_sessions s')) {
         return values[0] === state.sessionHash
-          ? { rowCount: 1, rows: [{ purchase_id: 'purchase-1', product_title_snapshot: 'A useful tutorial', version_label_snapshot: '1.0.0' }] }
+          ? { rowCount: 1, rows: [{ purchase_id: PURCHASE_ID, product_title_snapshot: 'A useful tutorial', version_label_snapshot: '1.0.0' }] }
           : { rowCount: 0, rows: [] };
+      }
+      if (sql.includes('FROM lessons WHERE product_version_id')) {
+        return { rowCount: 1, rows: [{ id: 'lesson-1', title: 'Getting started', content: 'Welcome to the lesson.', display_order: 1 }] };
       }
       if (sql.includes('UPDATE customer_access_sessions SET last_used_at')) return { rowCount: 1, rows: [] };
       if (sql.includes('UPDATE customer_access_sessions SET revoked_at')) return { rowCount: 1, rows: [] };
@@ -91,5 +101,27 @@ test('customer library requires and honours the hashed session cookie', async ()
     assert.equal(response.status, 200);
     assert.equal(payload.purchases[0].product_title_snapshot, 'A useful tutorial');
     assert.equal(database.state.sessionHash, hashAccessToken(decodeURIComponent(cookie.split('=')[1])));
+  });
+});
+
+
+test('protected lesson content is scoped to the exact active purchase version', async () => {
+  const database = createDatabase();
+  await withServer(database, async baseUrl => {
+    const exchange = await fetch(`${baseUrl}/api/customer-access/exchange`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'a'.repeat(43) }),
+    });
+    const cookie = exchange.headers.get('set-cookie').split(';')[0];
+    const response = await fetch(`${baseUrl}/api/customer-access/library/${PURCHASE_ID}/lessons`, { headers: { cookie } });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.product.version, '1.0.0');
+    assert.equal(payload.lessons[0].content, 'Welcome to the lesson.');
+    assert.equal(response.headers.get('cache-control'), 'no-store, private');
+
+    const otherPurchase = await fetch(`${baseUrl}/api/customer-access/library/123e4567-e89b-42d3-a456-426614174001/lessons`, { headers: { cookie } });
+    assert.equal(otherPurchase.status, 404);
   });
 });
