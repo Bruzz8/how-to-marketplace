@@ -25,6 +25,7 @@ function createNotificationsRouter(database, authMiddleware = authenticate) {
   });
 
   router.get('/', async (req, res) => {
+    if (![ [req.query.page, 1, 100000], [req.query.pageSize, 10, 50] ].every(([value, min, max]) => value === undefined || (typeof value === 'string' && /^\\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max))) return res.status(400).json({ success: false, message: 'Notification pagination values are invalid.' });
     const page = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
     const pageSize = Math.max(10, Math.min(50, Number.parseInt(req.query.pageSize, 10) || 20));
     try {
