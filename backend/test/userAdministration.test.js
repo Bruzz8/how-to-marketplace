@@ -7,13 +7,16 @@ test('user account administration is permission-gated, self-protecting and audit
   const admin = fs.readFileSync(path.join(__dirname, '../src/routes/admin.js'), 'utf8');
   const auth = fs.readFileSync(path.join(__dirname, '../src/middleware/authenticate.js'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminUsersPage.jsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(admin, /router\.get\('\/users', requirePermission\('users\.read'\)/);
   assert.match(admin, /router\.patch\('\/users\/:userId\/status', requireRole\('super_admin', 'platform_admin'\), requirePermission\('users\.manage'\)/);
   assert.match(admin, /You cannot suspend or close your own active admin account/);
   assert.match(admin, /The last active super administrator cannot be suspended or closed/);
   assert.match(admin, /user\.account_status_changed/);
   assert.match(auth, /if \(user\.account_status !== 'active'\)/);
-  assert.match(page, /User and account administration/);
+  assert.match(page, /t\('userAdmin\.title'\)/);
+  assert.match(translations, /'userAdmin\.title':\s*"User and account administration"/);
+  assert.match(translations, /'userAdmin\.title':\s*"Usimamizi wa watumiaji na akaunti"/);
 });
 
 test('only super administrators can grant or revoke restricted operational roles', () => {
@@ -26,6 +29,7 @@ test('only super administrators can grant or revoke restricted operational roles
   assert.doesNotMatch(roleGrant, /super_admin|platform_admin|'creator'/);
   assert.match(admin, /user\.role_granted/);
   assert.match(admin, /user\.role_revoked/);
-  assert.match(page, /Grant operational role/);
-  assert.match(page, /Creator roles are assigned only through approved creator onboarding/);
+  assert.match(page, /t\('userAdmin\.grantRoleTitle'\)/);
+  assert.match(page, /t\('userAdmin\.description'\)/);
+  assert.match(translations, /Creator roles are assigned only through approved creator onboarding/);
 });
