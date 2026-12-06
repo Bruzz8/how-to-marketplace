@@ -68,13 +68,12 @@ export default function AdminLegalDocumentsPage() {
   async function edit(documentId) {
     setBusy(true); setError(''); setNotice('');
     try {
-      // The list intentionally excludes full document text; a selected draft is
-      // loaded through a dedicated detail request when available.
-      const item = documents.find(document => document.id === documentId);
-      if (!item) return;
+      const result = await apiRequest('/api/legal/admin/documents/' + documentId);
+      const item = result.document;
       setSelectedId(item.id);
-      setForm(current => ({ ...current, documentType: item.document_type, version: item.version, languageCode: item.language_code, title: item.title, content: '' }));
-      setError('Draft text is not included in the list response. Create a fresh version with the approved complete text.');
+      setForm({ documentType: item.document_type, version: item.version, languageCode: item.language_code, title: item.title, content: item.content });
+    } catch (err) {
+      setError(err.message || 'The legal document draft could not be loaded.');
     } finally { setBusy(false); }
   }
 
