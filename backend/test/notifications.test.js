@@ -40,6 +40,35 @@ test('creator sale notification is tied to the creator account and idempotent or
   assert.doesNotMatch(values[2], /buyer@example\.com/);
 });
 
+test('duplicate creator sale enqueue is harmless while missing creator ownership fails safely', async () => {
+  const duplicate = await enqueueCreatorSaleNotification({
+    async query(sql) {
+      if (sql.includes('INSERT INTO notifications')) return { rowCount: 0, rows: [] };
+      if (sql.includes('SELECT id FROM notifications')) return { rowCount: 1, rows: [{ id: 'existing-notification' }] };
+      throw new Error('Unexpected duplicate check query: ' + sql);
+    },
+  }, {
+    id: 'order-item-1',
+    creator_id_snapshot: '123e4567-e89b-42d3-a456-426614174000',
+    product_title_snapshot: 'Creator photography course',
+    creator_share_minor: '96000',
+    currency_code: 'KES',
+  });
+  assert.deepEqual(duplicate, { queued: false, duplicate: true });
+  await assert.rejects(() => enqueueCreatorSaleNotification({
+    async query(sql) {
+      if (sql.includes('INSERT INTO notifications') || sql.includes('SELECT id FROM notifications')) return { rowCount: 0, rows: [] };
+      throw new Error('Unexpected missing-owner query: ' + sql);
+    },
+  }, {
+    id: 'order-item-2',
+    creator_id_snapshot: '123e4567-e89b-42d3-a456-426614174001',
+    product_title_snapshot: 'Orphaned creator course',
+    creator_share_minor: '96000',
+    currency_code: 'KES',
+  }), /Creator account could not be resolved/);
+});
+
 test('creator sale email safely escapes notification content and restricts action links to the platform origin', () => {
   const message = buildNotificationEmail({
     recipient_email: 'creator@example.com',
