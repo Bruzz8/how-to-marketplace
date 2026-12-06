@@ -199,7 +199,7 @@ function createCustomerAccessRouter(database) {
       const deliveryUrl = authenticatedLessonMediaUrl(media.storage_key, media.media_type, media.content_type);
       const range = String(req.get('range') || '');
       const headers = {};
-      if (/^bytes=\d*-\d*(,\d*-\d*)*$/.test(range) && range.length <= 120) headers.Range = range;
+      if (/^bytes=(?:\d+-\d*|-\d+)$/.test(range) && range.length <= 120) headers.Range = range;
       const controller = new AbortController();
       res.on('close', () => controller.abort());
       const upstream = await fetch(deliveryUrl, { headers, signal: controller.signal });
