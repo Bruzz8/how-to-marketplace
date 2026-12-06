@@ -17,6 +17,7 @@ const { createPaystackWebhookRouter } = require('./routes/paystackWebhook');
 const { startPaystackWebhookWorker, stopPaystackWebhookWorker } = require('./lib/paystackWebhookProcessor');
 const { startCustomerAccessEmailWorker, stopCustomerAccessEmailWorker } = require('./lib/customerAccessEmailOutbox');
 const { createCustomerAccessRouter } = require('./routes/customerAccess');
+const { startWeeklyPayoutScheduler, stopWeeklyPayoutScheduler } = require('./lib/weeklyPayouts');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -116,6 +117,7 @@ if (require.main === module) {
     startPurchaseEmailWorker();
     startPaystackWebhookWorker();
     startCustomerAccessEmailWorker();
+    startWeeklyPayoutScheduler(pool);
   });
 
   async function shutdown() {
@@ -124,6 +126,7 @@ if (require.main === module) {
     stopPurchaseEmailWorker();
     stopPaystackWebhookWorker();
     stopCustomerAccessEmailWorker();
+    stopWeeklyPayoutScheduler();
     server.close(async () => {
       if (pool) {
         await pool.end();
