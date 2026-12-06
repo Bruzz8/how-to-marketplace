@@ -65,7 +65,7 @@ router.get('/', async (req, res) => {
     const creator = await getApprovedCreator(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
-      `SELECT p.id, p.title, p.slug, p.short_description, p.moderation_status,
+      `SELECT p.id, p.title, p.slug, p.short_description, p.description, p.language_code, p.moderation_status,
               p.moderation_notes, p.publication_status, p.cover_image_key, p.created_at, pv.id AS version_id,
               pv.major_version, pv.minor_version, pv.patch_version, pv.version_label,
               pv.price_minor, pv.currency_code, pv.is_free, pv.status AS version_status,
