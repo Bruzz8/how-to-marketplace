@@ -21,6 +21,7 @@ const { createCustomerAccessRouter } = require('./routes/customerAccess');
 const { createReviewRouter } = require('./routes/reviews');
 const legalRoutes = require('./routes/legal');
 const { createPrivacyRouter } = require('./routes/privacy');
+const { startNotificationEmailWorker, stopNotificationEmailWorker } = require('./lib/notifications');
 const { createCustomerSupportRouter, createAdminSupportRouter } = require('./routes/support');
 const { createOrderOperationsRouter } = require('./routes/orderOperations');
 const { createCustomerAccessAdminRouter } = require('./routes/customerAccessAdmin');
@@ -140,6 +141,7 @@ if (require.main === module) {
     startPurchaseEmailWorker();
     startPaystackWebhookWorker();
     startCustomerAccessEmailWorker();
+    startNotificationEmailWorker();
     startWeeklyPayoutScheduler(pool);
   });
 
@@ -149,6 +151,7 @@ if (require.main === module) {
     stopPurchaseEmailWorker();
     stopPaystackWebhookWorker();
     stopCustomerAccessEmailWorker();
+    stopNotificationEmailWorker();
     stopWeeklyPayoutScheduler();
     server.close(async () => {
       if (pool) {
