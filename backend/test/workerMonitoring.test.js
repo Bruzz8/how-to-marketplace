@@ -22,7 +22,7 @@ test('worker monitoring records successful and failed cycles with heartbeat and 
   const success = await runMonitoredCycle(database, 'purchase_email', async () => ({ claimed: 3, succeeded: 3, failed: 0 }));
   assert.equal(success.succeeded, 3);
   assert.ok(database.queries.some(q => q.sql.includes("status = 'running'")));
-  assert.ok(database.queries.some(q => q.sql.includes("status = 'succeeded'")));
+  assert.ok(database.queries.some(q => q.sql.includes('UPDATE worker_job_runs') && q.values[1] === 'succeeded'));
   await runMonitoredCycle(database, 'purchase_email', async () => ({ claimed: 2, succeeded: 1, failed: 1, lastError: 'SMTP delivery failed' }));
   assert.ok(database.queries.some(q => q.sql.includes('worker_job_alerts')));
 });
