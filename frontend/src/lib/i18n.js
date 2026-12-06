@@ -6,6 +6,7 @@ export const UI_LANGUAGES = [
 export const messages = {
   en: {
     'language.label': 'Interface language',
+    'language.saveError': 'Language changed on this device, but your account preference could not be saved.',
     'nav.discover': 'Discover',
     'nav.howItWorks': 'How it works',
     'nav.forCreators': 'For creators',
@@ -414,6 +415,7 @@ export const messages = {
   },
   sw: {
     'language.label': 'Lugha ya kiolesura',
+    'language.saveError': 'Lugha imebadilishwa kwenye kifaa hiki, lakini mapendeleo ya akaunti hayakuweza kuhifadhiwa.',
     'nav.discover': 'Gundua',
     'nav.howItWorks': 'Jinsi inavyofanya kazi',
     'nav.forCreators': 'Kwa wabunifu',
