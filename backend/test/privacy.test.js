@@ -185,6 +185,8 @@ test('privacy API uses explicit consent categories and supports withdrawal as a 
   assert.match(source, /router\.get\('\/requests'/);
   assert.match(source, /router\.get\('\/requests\/:reference'/);
   assert.match(source, /privacy\.request_status_changed/);
+  const requesterRoutes = source.slice(0, source.indexOf('function createPrivacyAdminRouter'));
+  assert.doesNotMatch(requesterRoutes, /resolution_notes/, 'internal review notes must never be selected by requester endpoints');
   const adminPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminPrivacyRequestsPage.jsx'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '../../frontend/src/App.jsx'), 'utf8');
   const dashboard = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminDashboard.jsx'), 'utf8');
