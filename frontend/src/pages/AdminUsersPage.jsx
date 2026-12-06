@@ -100,7 +100,7 @@ export default function AdminUsersPage() {
         <form onSubmit={event => { event.preventDefault(); setQuery(search.trim()); }} style={{ display: 'grid', gap: 8 }}>
           <label htmlFor="user-search">{t('userAdmin.searchLabel')}</label><input id="user-search" value={search} onChange={e => setSearch(e.target.value)} placeholder={t('userAdmin.searchPlaceholder')}/>
           <label htmlFor="user-status-filter">{t('userAdmin.accountStatus')}</label><select id="user-status-filter" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">{t('userAdmin.allStatuses')}</option>{STATUSES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'userAdmin.unknownStatus')}</option>)}</select>
-          <button type="submit">{t('userAdmin.searchPlaceholder')}</button>
+          <button type="submit">{t('userAdmin.search')}</button>
         </form>
         {loading && <p role="status">{t('userAdmin.loading')}</p>}
         {users.map(user => <button key={user.id} type="button" onClick={() => openUser(user.id)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: 12, marginTop: 8, border: selected?.id === user.id ? '2px solid #246bfd' : '1px solid #e6ebf2', borderRadius: 10, background: '#fff', color: '#10243e' }}>
