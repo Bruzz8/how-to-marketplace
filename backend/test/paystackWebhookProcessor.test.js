@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { processPaystackWebhookEvents, reconcileStalePaystackPayments, validateVerifiedTransaction } = require('../src/lib/paystackWebhookProcessor');
+const { fulfilVerifiedPaystackEvents, processPaystackWebhookEvents, reconcileStalePaystackPayments, validateVerifiedTransaction } = require('../src/lib/paystackWebhookProcessor');
 
 const successEvent = {
   id: 'event-1',
@@ -231,4 +231,51 @@ test('pending provider outcome remains pending and only advances bounded reconci
   assert.match(database.state.updates[0].sql, /last_provider_check_at = NOW\(\)/);
   assert.match(database.state.updates[0].sql, /provider_check_attempts = provider_check_attempts \+ 1/);
   assert.doesNotMatch(database.state.updates[0].sql, /SET status =/);
+});
+
+
+test('late verified success for an abandoned order is recorded for admin review without fulfilment', async () => {
+  const state = { statements: [] };
+  const database = {
+    async query(sql, values = []) {
+      state.statements.push({ sql, values });
+      if (sql.includes('SELECT id FROM payment_webhook_events')) {
+        return { rowCount: 1, rows: [{ id: 'event-late-success' }] };
+      }
+      throw new Error('Unexpected root fulfilment query: ' + sql);
+    },
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          state.statements.push({ sql, values });
+          if (/^\\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+          if (sql.includes('SELECT id, payload FROM payment_webhook_events')) {
+            return { rowCount: 1, rows: [{ id: 'event-late-success', payload: {
+              data: { reference: 'HTO-ORDER-123', amount: 1200, currency: 'KES' },
+            } }] };
+          }
+          if (sql.includes('FROM payments p JOIN orders o')) {
+            return { rowCount: 1, rows: [{
+              payment_id: 'payment-1', amount_minor: '1200', currency_code: 'KES',
+              payment_status: 'abandoned', order_id: 'order-1', order_status: 'cancelled',
+              total_minor: '1200', order_currency: 'KES',
+            }] };
+          }
+          if (sql.includes('UPDATE payment_webhook_events') && sql.includes('last_error = $2')) {
+            return { rowCount: 1, rows: [] };
+          }
+          throw new Error('Unexpected transaction query: ' + sql);
+        },
+        release() {},
+      };
+    },
+  };
+  const result = await fulfilVerifiedPaystackEvents(database, {
+    accessTokenSecret: 'test-access-token-secret-that-is-long-enough',
+  });
+  assert.deepEqual(result, { fulfilled: 0, failed: 1 });
+  const exception = state.statements.find(item => item.sql.includes('last_error = $2'));
+  assert.ok(exception, 'the unfulfillable late success should be recorded for admin review');
+  assert.match(exception.sql, /fulfilment/);
+  assert.equal(state.statements.some(item => item.sql.includes('INSERT INTO purchases')), false);
 });
