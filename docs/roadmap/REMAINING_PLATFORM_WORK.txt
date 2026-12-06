@@ -173,7 +173,7 @@ J. INTERNATIONALIZATION
 
 K. SECURITY, RELIABILITY AND LAUNCH READINESS
 [COMPLETE] API rate limiting and abuse protection across sensitive endpoints.
-[INCOMPLETE] Secure file upload validation, scanning and storage policies.
+[IN PROGRESS] Secure file upload validation, scanning and storage policies.
 [INCOMPLETE] Protected media storage and signed/authorized delivery.
 [INCOMPLETE] Privacy/data export and deletion request workflows.
 [INCOMPLETE] Full request validation and authorization review.
@@ -247,3 +247,5 @@ tell the owner exactly what to do, and resume once completed. Never report
 "zero incomplete" until every applicable implementation item is COMPLETE.
 
 - Section K, API rate limiting: added migration 045 and PostgreSQL-backed atomic fixed-window counters shared across API instances. Authentication (12/15 min), checkout (20/min), customer access (30/min), and the general API (300/min) have separate scopes. Responses include standard RateLimit headers and Retry-After on 429; identifier values are HMAC-SHA256 digests rather than raw IP addresses, stale counters are cleaned after 24 hours, and database failures fail closed with 503. Trusted proxy hops are opt-in through TRUST_PROXY_HOPS. Focused tests were added; CI and live PostgreSQL migration/runtime verification remain pending in the test tracker.
+
+- Section K, secure uploads: added a shared file-signature/type/size validator, filename sanitization and ClamAV INSTREAM malware scanning for company and creator cover/lesson uploads. Production uploads fail closed if ClamAV is not configured or reachable; clean files proceed to the existing Cloudinary storage policies. Focused unit tests and GitHub Actions are running. Live ClamAV/Cloudinary verification and production scanner configuration remain pending.
