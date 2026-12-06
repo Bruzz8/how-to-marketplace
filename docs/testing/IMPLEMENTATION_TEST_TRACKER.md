@@ -391,7 +391,7 @@ TEST QUEUE
    - Session cookie is HttpOnly, SameSite=Lax, scoped to customer-access endpoints and expires after 30 days.
    - Sign-out revokes the server-side session; expired/revoked sessions cannot read the library.
    - Concurrent token exchange cannot create multiple valid sessions from the same one-time link.
-   Evidence/CI/manual notes: Added migration 023, AES-256-GCM encrypted outbox token storage, SHA-256 token/session hashes, atomic one-time exchange and revocable HttpOnly sessions. Backend CI run 47630114513 passed migration preflight and all 115 then-discovered tests; dedicated exchange/session integration tests were added in commit 9c84b0c and still require a fresh CI run. Production-domain cookie, expiry timing and live database concurrency checks remain pending.
+   Evidence/CI/manual notes: Added migration 023, AES-256-GCM encrypted outbox token storage, SHA-256 token/session hashes, atomic one-time exchange and revocable HttpOnly sessions. GitHub Actions run 47630483540 passed migration preflight and all 118 backend tests, including dedicated one-time exchange, replay rejection, HttpOnly cookie and hashed-session library tests. Production-domain cookie, expiry timing and live database concurrency checks remain pending. Production-domain cookie, expiry timing and live database concurrency checks remain pending.
 
 
 36. [NOT TESTED] Customer learning library and exact-version purchase listing.
@@ -402,4 +402,17 @@ TEST QUEUE
    - Product and exact purchased version identifiers are returned for reader navigation.
    - No customer can enumerate another customer's purchases by changing identifiers or query parameters.
    - Empty, expired-session and database-error states are clear and accessible on mobile and desktop.
-   Evidence/CI/manual notes: Added protected /api/customer-access/library endpoint and customer-facing /library page displaying exact purchased version snapshots. Backend CI run 47630114513 passed the API contract checks and frontend production build; dedicated access-session tests were added in commit 9c84b0c and still require a fresh CI run. Database-backed entitlement isolation and browser/device checks remain pending.
+   Evidence/CI/manual notes: Added protected /api/customer-access/library endpoint and customer-facing /library page displaying exact purchased version snapshots. GitHub Actions run 47630483540 passed 118 backend tests, including a focused test proving lesson content is scoped to the exact active purchase version. The reader UI has been added; the latest frontend production build is still running. Database-backed entitlement isolation and browser/device checks remain pending.
+
+
+37. [NOT TESTED] Protected purchased-version tutorial reader.
+   Required checks:
+   - Only a valid customer access session can request lesson content.
+   - The purchase must belong to that session and have an active entitlement.
+   - Lesson content is fetched only from the exact product_version_id recorded on the purchase; later versions are never substituted.
+   - Lesson order, title, introduction, type, estimated time and content render correctly.
+   - Untrusted lesson content is rendered as text, not executed as arbitrary HTML or script.
+   - Content responses use private no-store cache directives and do not expose storage keys or public media URLs.
+   - A customer cannot read lessons for another purchase by changing the URL identifier.
+   - Loading, empty, expired-session and error states remain accessible and responsive.
+   Evidence/CI/manual notes: Added session-protected exact-purchase lesson endpoint and customer reader page. Backend run 47630483540 passed 118 tests, including exact-purchase lesson authorization and cross-purchase denial. Frontend production build and browser/manual reading workflow verification are pending. Protected private-media delivery is tracked separately and is not yet implemented.
