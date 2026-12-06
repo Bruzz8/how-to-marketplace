@@ -14,6 +14,9 @@ const adminDashboard = read('src/pages/AdminDashboard.jsx');
 const customerAccess = read('src/pages/CustomerAccessPages.jsx');
 const paymentStatus = read('src/pages/PaymentStatusPage.jsx');
 const productRequests = read('src/pages/ProductRequestsPage.jsx');
+const checkout = read('src/pages/CheckoutPage.jsx');
+const support = read('src/pages/SupportPage.jsx');
+const privacy = read('src/pages/PrivacyControlsPage.jsx');
 
 assert.match(language, /preferredLanguage/);
 assert.match(language, /preferredTimezone|timezone/);
@@ -33,6 +36,12 @@ assert.match(productRequests, /\/api\/catalogue\/languages/);
 assert.match(productRequests, /LanguageSwitcher/);
 assert.match(paymentStatus, /useLanguage/);
 assert.match(paymentStatus, /LanguageSwitcher/);
+assert.match(checkout, /checkout\.finalPurchasePolicy/);
+assert.match(checkout, /checkout\.emailPlaceholder/);
+assert.match(support, /support\.supportOrderPlaceholder/);
+assert.match(privacy, /privacy\.privacyDescriptionPlaceholder/);
+assert.match(storefront, /store\.searchFilters/);
+assert.match(storefront, /store\.cataloguePages/);
 
 assert.match(customerAccess, /toLocaleString\(locale, \{ dateStyle: 'medium', timeStyle: 'short', timeZone: timezone \}\)/);
 assert.match(creatorDashboard, /toLocaleString\(locale, \{ timeZone: timezone \}\)/);
