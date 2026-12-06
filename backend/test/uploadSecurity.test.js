@@ -49,18 +49,20 @@ test('production uploads fail closed when no malware scanner is configured', asy
   }
 });
 
-test('ClamAV INSTREAM clean response is accepted', async () => {
+test('ClamAV INSTREAM clean response is accepted after the complete file is streamed', async () => {
+  const payload = Buffer.alloc(200 * 1024, 0x61);
+  let receivedBytes = 0;
   const server = net.createServer(socket => {
-    socket.on('data', data => {
-      if (data.includes(Buffer.from('INSTREAM\0'))) socket.end(Buffer.from('stream: OK\0'));
-    });
+    socket.on('data', data => { receivedBytes += data.length; });
+    socket.on('end', () => socket.end(Buffer.from('stream: OK\0')));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
-    const result = await scanBuffer(Buffer.from('safe fixture'), {
-      host: '127.0.0.1', port: server.address().port, timeoutMs: 2000,
+    const result = await scanBuffer(payload, {
+      host: '127.0.0.1', port: server.address().port, timeoutMs: 5000,
     });
     assert.deepEqual(result, { scanned: true, clean: true });
+    assert.ok(receivedBytes >= payload.length, 'the scanner must receive the complete file before it can report clean');
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
