@@ -5,6 +5,8 @@ import { LanguageSwitcher, useLanguage } from '../lib/LanguageContext';
 
 const STATUSES = ['received', 'identity_verification', 'in_progress', 'completed', 'rejected', 'cancelled'];
 const NEXT_STATUSES = ['identity_verification', 'in_progress', 'completed', 'rejected', 'cancelled'];
+const STATUS_KEYS = { received: 'privacy.statusReceived', identity_verification: 'privacy.statusVerification', in_progress: 'privacy.statusInProgress', completed: 'privacy.statusCompleted', rejected: 'privacy.statusRejected', cancelled: 'privacy.statusCancelled' };
+const TYPE_KEYS = { access: 'privacy.requestAccess', correction: 'privacy.requestCorrection', deletion: 'privacy.requestDeletion', portability: 'privacy.requestPortability', restriction: 'privacy.requestRestriction', objection: 'privacy.requestObjection', other: 'privacy.requestOther' };
 const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, character => character.toUpperCase());
 
 export default function AdminPrivacyRequestsPage() {
@@ -78,25 +80,25 @@ export default function AdminPrivacyRequestsPage() {
         <label htmlFor="privacy-status-filter">{t('privacyAdmin.filter')}</label>
         <select id="privacy-status-filter" value={statusFilter} onChange={event => setStatusFilter(event.target.value)}>
           <option value="">{t('privacyAdmin.allStatuses')}</option>
-          {STATUSES.map(value => <option key={value} value={value}>{label(value)}</option>)}
+          {STATUSES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'privacy.statusReceived')}</option>)}
         </select>
         {loading && <p role="status">{t('privacyAdmin.loading')}</p>}
         {requests.length ? requests.map(item => <button key={item.id} type="button" onClick={() => selectRequest(item)} aria-pressed={selectedId === item.id}
           style={{ display: 'block', width: '100%', textAlign: 'left', padding: 12, marginTop: 8, border: selectedId === item.id ? '2px solid #246bfd' : '1px solid #e6ebf2', borderRadius: 10, background: '#fff', color: '#10243e' }}>
           <strong>{item.request_type.replaceAll('_', ' ')}</strong>
           <small style={{ display: 'block', color: '#65748b' }}>{item.request_reference} · {item.requester_email}</small>
-          <small style={{ display: 'block', color: '#65748b' }}>{label(item.status)} · {new Date(item.received_at).toLocaleString(locale)}</small>
+          <small style={{ display: 'block', color: '#65748b' }}>{t(STATUS_KEYS[item.status] || 'privacy.statusReceived')} · {new Date(item.received_at).toLocaleString(locale)}</small>
         </button>) : !loading ? <p>{t('privacyAdmin.empty')}</p> : null}
       </section>
       <section aria-label={t('privacyAdmin.detail')} style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
         {!selected ? <p>{t('privacyAdmin.select')}</p> : <>
           <span style={{ color: '#65748b', fontSize: 12 }}>{selected.request_reference}</span>
-          <h2 style={{ color: '#10243e', margin: '4px 0' }}>{label(selected.request_type)}</h2>
+          <h2 style={{ color: '#10243e', margin: '4px 0' }}>{t(TYPE_KEYS[selected.request_type] || 'privacy.requestOther')}</h2>
           <p>{selected.requester_email}</p>
           <p style={{ whiteSpace: 'pre-wrap' }}>{selected.description || t('privacyAdmin.noDetails')}</p>
           <p style={{ color: '#65748b' }}>{t('privacyAdmin.received')}: {new Date(selected.received_at).toLocaleString(locale)}</p>
           {selected.status === 'completed' || selected.status === 'rejected' || selected.status === 'cancelled'
-            ? <p><strong>{label(selected.status)}</strong>{selected.resolution_notes ? ': ' + selected.resolution_notes : ''}</p>
+            ? <p><strong>{t(STATUS_KEYS[selected.status] || 'privacy.statusReceived')}</strong>{selected.resolution_notes ? ': ' + selected.resolution_notes : ''}</p>
             : <form onSubmit={updateRequest} style={{ display: 'grid', gap: 10, borderTop: '1px solid #e6ebf2', paddingTop: 14 }}>
               <label htmlFor="privacy-next-status">{t('privacyAdmin.nextStatus')}</label>
               <select id="privacy-next-status" value={nextStatus} onChange={event => setNextStatus(event.target.value)}>
