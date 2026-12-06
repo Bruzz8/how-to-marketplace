@@ -483,7 +483,7 @@ img,video,canvas,svg{max-width:100%}
 .notification-page{min-height:100vh;background:#f5f7fb;color:#17263c}
 .notification-page-header{height:76px;padding:0 max(22px,calc((100% - 1120px)/2));display:flex;align-items:center;justify-content:space-between;background:#fff;border-bottom:1px solid var(--line)}
 .notification-account-link{font-size:12px;font-weight:700;color:#315fae}
-.notification-main{width:min(100% - 40px,920px);margin:0 auto;padding:42px 0 70px}
+.notification-main{width:calc(100% - 40px);max-width:920px;margin:0 auto;padding:42px 0 70px}
 .notification-back{display:inline-flex;align-items:center;gap:7px;color:#64748b;font-size:12px;font-weight:650;margin-bottom:27px}
 .notification-back:hover,.notification-open-link:hover{color:var(--blue)}
 .notification-heading{display:flex;align-items:flex-end;justify-content:space-between;gap:20px;margin-bottom:25px}
