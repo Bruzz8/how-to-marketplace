@@ -5,7 +5,8 @@ function createRateLimiter({
   scope,
   windowMs,
   maxRequests,
-  keyGenerator = req => req.socket?.remoteAddress || 'unknown',
+  keyGenerator = req => req.ip || req.socket?.remoteAddress || 'unknown',
+  hashSecret = process.env.RATE_LIMIT_HASH_SECRET || process.env.DATABASE_URL,
 }) {
   if (!pool || typeof pool.query !== 'function') {
     throw new TypeError('A PostgreSQL pool is required for rate limiting.');
@@ -20,6 +21,12 @@ function createRateLimiter({
     throw new TypeError('maxRequests must be a positive integer.');
   }
 
+  if (typeof hashSecret !== 'string' || hashSecret.length < 16) {
+    throw new Error('RATE_LIMIT_HASH_SECRET or DATABASE_URL must provide a stable secret of at least 16 characters.');
+  }
+
+  let requestsSinceCleanup = 0;
+
   return async function rateLimitMiddleware(req, res, next) {
     let identifier;
     try {
@@ -30,7 +37,7 @@ function createRateLimiter({
 
     // Persist only a one-way digest; never store raw IP addresses or user identifiers.
     const identifierHash = crypto
-      .createHash('sha256')
+      .createHmac('sha256', hashSecret)
       .update(identifier)
       .digest('hex');
 
@@ -60,6 +67,13 @@ function createRateLimiter({
            )))::integer) AS retry_after_seconds`,
         [scope, identifierHash, windowMs]
       );
+
+      requestsSinceCleanup += 1;
+      if (requestsSinceCleanup >= 1000) {
+        requestsSinceCleanup = 0;
+        pool.query("DELETE FROM public.api_rate_limit_counters WHERE updated_at < NOW() - INTERVAL '24 hours'")
+          .catch(error => console.error('Rate-limit counter cleanup failed:', error.message));
+      }
 
       const count = Number(result.rows?.[0]?.request_count);
       const retryAfter = Number(result.rows?.[0]?.retry_after_seconds) || 1;
