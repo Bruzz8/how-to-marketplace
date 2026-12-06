@@ -268,7 +268,7 @@ function createAdminSupportRouter(pool) {
     try {
       client = await pool.connect();
       await client.query('BEGIN');
-      const ticket = await client.query('SELECT id, status, customer_email FROM support_tickets WHERE id = $1 FOR UPDATE', [ticketId]);
+      const ticket = await client.query('SELECT id, status, customer_email, ticket_reference FROM support_tickets WHERE id = $1 FOR UPDATE', [ticketId]);
       if (!ticket.rowCount) {
         await client.query('ROLLBACK');
         return res.status(404).json({ success: false, message: 'Support ticket not found.' });
@@ -294,7 +294,7 @@ function createAdminSupportRouter(pool) {
         await client.query(
           `INSERT INTO notifications (recipient_email, notification_type, title, message, action_url, delivery_channel)
            VALUES ($1, 'support.reply', 'Support replied to your ticket', 'A support agent has replied to your support ticket.', $2, 'email')`,
-          [ticket.rows[0].customer_email, '/support/' + ticketId]
+          [ticket.rows[0].customer_email, '/support/' + ticket.rows[0].ticket_reference]
         );
       }
       await client.query('COMMIT');
