@@ -1,16 +1,16 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const crypto = require('node:crypto');
 const {
   buildCustomerAccessEmail,
   processOneCustomerAccessEmail,
 } = require('../src/lib/customerAccessEmailOutbox');
-const { deriveAccessToken } = require('../src/lib/paystackWebhookProcessor');
+const { createOneTimeAccessToken } = require('../src/lib/customerAccessTokens');
 
 const SECRET = 'customer-access-test-secret-with-at-least-32-characters';
 
 function createAccessEmailDatabase(options = {}) {
   const state = { queries: [], sentUpdates: [], failureUpdates: [] };
+  const accessLink = createOneTimeAccessToken(SECRET);
   return {
     state,
     async connect() {
@@ -35,10 +35,7 @@ function createAccessEmailDatabase(options = {}) {
     async query(sql, values = []) {
       state.queries.push({ sql, values });
       if (sql.includes('FROM purchases pu')) {
-        const token = deriveAccessToken('purchase-1', SECRET);
-        const tokenHash = options.invalidToken
-          ? 'invalid-token-hash'
-          : crypto.createHash('sha256').update(token).digest('hex');
+        const tokenHash = options.invalidToken ? 'invalid-token-hash' : accessLink.tokenHash;
         return {
           rowCount: 1,
           rows: [{
@@ -51,6 +48,7 @@ function createAccessEmailDatabase(options = {}) {
             version_label_snapshot: '2.1.0',
             order_reference: 'HTO-ORDER-123',
             token_hash: tokenHash,
+            encrypted_access_token: accessLink.encryptedToken,
           }],
         };
       }
