@@ -2,7 +2,7 @@ const { pool } = require('../config/database');
 const { createOneTimeAccessToken } = require('./customerAccessTokens');
 const { verifyTransaction } = require('./paystack');
 const { enqueuePurchaseEmail } = require('./purchaseEmailOutbox');
-const { postCreatorSaleLedgerTransaction } = require('./creatorLedger');
+const { postCreatorSaleLedgerTransaction, postCompanySaleLedgerTransaction } = require('./creatorLedger');
 const crypto = require('node:crypto');
 
 function validateVerifiedTransaction(event, transaction, expectedOrder = null) {
@@ -258,6 +258,10 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
         }
         if (item.owner_type_snapshot === 'creator') {
           await postCreatorSaleLedgerTransaction(client, item);
+        } else if (item.owner_type_snapshot === 'company') {
+          await postCompanySaleLedgerTransaction(client, item);
+        } else {
+          throw new Error('Order item is missing a valid immutable owner type snapshot.');
         }
         const accessLink = createOneTimeAccessToken(secret);
         await client.query(
