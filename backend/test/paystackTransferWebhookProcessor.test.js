@@ -45,6 +45,8 @@ function fakeDatabase(options = {}) {
             state.payoutStatus = values[0] || (sql.includes("status = 'paid'") ? 'paid' : 'failed');
             return { rowCount: 1, rows: [] };
           }
+          if (sql.includes('FROM payouts p') && sql.includes('JOIN creator_profiles cp')) return { rowCount: 1, rows: [{ id: payout.id, creator_id: payout.creator_id, payout_reference: 'PAYOUT-TEST', amount_minor: payout.amount_minor, currency_code: payout.currency_code, user_id: 'creator-user-1', email: 'creator@example.com' }] };
+          if (sql.includes('INSERT INTO notifications')) return { rowCount: 1, rows: [{ id: 'notification-1' }] };
           if (sql.includes('INSERT INTO audit_logs')) return { rowCount: 1, rows: [] };
           if (sql.includes('UPDATE payment_webhook_events')) return { rowCount: 1, rows: [] };
           throw new Error('Unexpected test query: ' + sql);
