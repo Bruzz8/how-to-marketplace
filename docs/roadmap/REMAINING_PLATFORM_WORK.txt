@@ -120,7 +120,7 @@ F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 [COMPLETE] Ledger balancing, idempotency and reconciliation tests.
 
 G. REVIEWS, TRUST AND LEGAL
-[INCOMPLETE] Verified-purchase reviews and ratings.
+[COMPLETE] Verified-purchase reviews and ratings.
 [INCOMPLETE] Product/creator reporting and moderation workflow.
 [INCOMPLETE] Copyright infringement reporting and takedown process.
 [INCOMPLETE] Public terms and conditions.
