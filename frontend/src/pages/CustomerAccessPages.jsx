@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, Library, LockKeyhole, LogOut } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
@@ -35,14 +35,13 @@ function AccessShell({ eyebrow, title, children }) {
 }
 
 export function CustomerAccessPage() {
-  const [params] = useSearchParams();
   const navigate = useNavigate();
   const [status, setStatus] = useState('verifying');
   const [error, setError] = useState('');
 
   useEffect(() => {
     let active = true;
-    const token = params.get('token') || '';
+    const token = new URLSearchParams(window.location.hash.slice(1)).get('token') || '';
     if (!token) {
       setStatus('invalid');
       setError('This access link is missing its secure token. Open the latest access email you received.');
@@ -59,7 +58,7 @@ export function CustomerAccessPage() {
       setStatus('invalid');
     });
     return () => { active = false; };
-  }, [navigate, params]);
+  }, [navigate]);
 
   return (
     <AccessShell eyebrow="SECURE PURCHASE ACCESS" title={status === 'verifying' ? 'Verifying your access…' : 'We could not open this link.'}>
