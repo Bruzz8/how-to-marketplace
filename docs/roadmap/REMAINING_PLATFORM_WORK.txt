@@ -164,9 +164,9 @@ I. EMAIL, NOTIFICATIONS AND MARKETING
 [NOT REQUIRED] Automated social publishing is optional marketing automation, not an agreed launch requirement; keep it outside core launch scope unless the owner explicitly adds it later.
 
 J. INTERNATIONALIZATION
-[INCOMPLETE] Language selector and translated interface.
-[INCOMPLETE] Localized product content and language metadata UX.
-[INCOMPLETE] Live exchange-rate source, timestamps and conversion disclosure.
+[IN PROGRESS] Language selector and translated interface.
+[IN PROGRESS] Localized product content and language metadata UX.
+[IN PROGRESS] Live exchange-rate source, timestamps and conversion disclosure.
 [INCOMPLETE] Checkout currency validation against actual merchant/provider setup.
 [INCOMPLETE] Timezone-aware scheduling, payout timing and receipts.
 [INCOMPLETE] End-to-end international customer experience and locale tests.
