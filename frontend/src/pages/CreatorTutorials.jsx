@@ -4,14 +4,11 @@ import { ArrowLeft, BookOpen, Plus, Save, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { formatMinorAmount } from '../lib/money';
 import { LanguageSwitcher, useLanguage } from '../lib/LanguageContext';
-import { LanguageSwitcher, useLanguage } from '../lib/LanguageContext';
 
 export default function CreatorTutorials() {
   const { t } = useLanguage();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
-  const [languageOptions, setLanguageOptions] = useState([]);
-  const [languageCode, setLanguageCode] = useState('en');
   const [languageOptions, setLanguageOptions] = useState([]);
   const [languageCode, setLanguageCode] = useState('en');
   const [selectedId, setSelectedId] = useState('');
@@ -63,12 +60,10 @@ export default function CreatorTutorials() {
       apiRequest('/api/creators/tutorials'),
       apiRequest('/api/creators/tutorials/categories'),
       apiRequest('/api/catalogue/languages'),
-      apiRequest('/api/catalogue/languages'),
     ]).then(([tutorialResult, categoryResult, languageResult]) => {
       if (!active) return;
       setProducts(tutorialResult.products || []);
       setCategories(categoryResult.categories || []);
-      setLanguageOptions(languageResult.languages || []);
       setLanguageOptions(languageResult.languages || []);
       if (tutorialResult.products?.length) setSelectedId(tutorialResult.products[0].id);
       setLoading(false);
