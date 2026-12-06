@@ -140,9 +140,9 @@ async function listKenyanMobileMoneyProviders(options = {}) {
 }
 
 function normalizeKenyanMobileNumber(value) {
-  const digits = String(value || '').replace(/[\\s()-]/g, '').replace(/^\\+/, '');
-  const local = digits.startsWith('254') ? `0${digits.slice(3)}` : digits;
-  if (!/^0[17]\\d{8}$/.test(local)) {
+  const digits = String(value || '').replace(/[\s()-]/g, '').replace(/^\+/, '');
+  const local = digits.startsWith('254') ? \`0\${digits.slice(3)}\` : digits;
+  if (!/^0[17]\d{8}$/.test(local)) {
     throw new TypeError('Enter a valid Kenyan mobile number, including its leading 07 or 01.');
   }
   return local;
@@ -150,7 +150,7 @@ function normalizeKenyanMobileNumber(value) {
 
 async function createKenyanMobileMoneyRecipient(input, options = {}) {
   if (!input || typeof input !== 'object') throw new TypeError('Payout recipient details are required.');
-  const name = typeof input.name === 'string' ? input.name.trim().replace(/\\s+/g, ' ') : '';
+  const name = typeof input.name === 'string' ? input.name.trim().replace(/\s+/g, ' ') : '';
   const bankCode = typeof input.bankCode === 'string' ? input.bankCode.trim() : '';
   if (name.length < 2 || name.length > 160 || /[<>]/.test(name)) {
     throw new TypeError('Enter the recipient name as registered with the mobile-money provider.');
