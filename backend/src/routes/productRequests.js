@@ -43,7 +43,7 @@ function createCustomerProductRequestRouter(pool) {
          LEFT JOIN products p ON p.id = r.linked_product_id
          LEFT JOIN product_request_support s ON s.request_id = r.id
          WHERE r.is_public = TRUE AND r.status IN ('under_review', 'planned', 'in_progress', 'available')
-         GROUP BY r.id
+         GROUP BY r.id, p.slug, p.title
          ORDER BY CASE r.status WHEN 'in_progress' THEN 0 WHEN 'planned' THEN 1 WHEN 'under_review' THEN 2 ELSE 3 END,
                   supporter_count DESC, r.created_at DESC
          LIMIT 100`
