@@ -111,7 +111,7 @@ Rules:
 
 ## 5. CREATOR EARNINGS LIFECYCLE
 
-The `creator_financial_balances` view exposes pending, available, reserved and paid balances by creator and currency, derived from `financial_account_balances` and immutable ledger entries.
+The `creator_financial_balances` view exposes pending, available, reserved and paid balances by creator and currency, derived from `financial_account_balances` and immutable ledger entries. Verified creator sales initially credit pending earnings. Only explicit balanced ledger transfers may release funds to available or reserve them; no settlement delay or hold policy is assumed until the owner approves it.
 
 Earnings should be divided into meaningful balance states.
 
