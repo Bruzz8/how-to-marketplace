@@ -3,10 +3,14 @@ import { Link } from 'react-router-dom';
 import { ArrowLeft, BookOpen, Plus, Save, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { formatMinorAmount } from '../lib/money';
+import { LanguageSwitcher, useLanguage } from '../lib/LanguageContext';
 
 export default function CreatorTutorials() {
+  const { t } = useLanguage();
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
+  const [languageOptions, setLanguageOptions] = useState([]);
+  const [languageCode, setLanguageCode] = useState('en');
   const [selectedId, setSelectedId] = useState('');
   const [lessons, setLessons] = useState([]);
   const [versions, setVersions] = useState([]);
@@ -55,10 +59,12 @@ export default function CreatorTutorials() {
     Promise.all([
       apiRequest('/api/creators/tutorials'),
       apiRequest('/api/creators/tutorials/categories'),
-    ]).then(([tutorialResult, categoryResult]) => {
+      apiRequest('/api/catalogue/languages'),
+    ]).then(([tutorialResult, categoryResult, languageResult]) => {
       if (!active) return;
       setProducts(tutorialResult.products || []);
       setCategories(categoryResult.categories || []);
+      setLanguageOptions(languageResult.languages || []);
       if (tutorialResult.products?.length) setSelectedId(tutorialResult.products[0].id);
       setLoading(false);
     }).catch(err => {
@@ -88,7 +94,7 @@ export default function CreatorTutorials() {
     try {
       const result = await apiRequest('/api/creators/tutorials', {
         method: 'POST',
-        body: JSON.stringify({ title, shortDescription, description, categoryId: categoryId || null, languageCode: 'en' }),
+        body: JSON.stringify({ title, shortDescription, description, categoryId: categoryId || null, languageCode }),
       });
       setProducts(current => [ { ...result.product, version_id: result.version.id, major_version: 1, minor_version: 0, patch_version: 0, version_status: 'draft', lesson_count: 0 }, ...current ]);
       setSelectedId(result.product.id);
@@ -280,7 +286,7 @@ export default function CreatorTutorials() {
     </aside>
     <main id="main-content" tabIndex="-1" className="workspace-main creator-tutorials-main">
       <header className="workspace-topbar">
-        <div><span className="workspace-kicker">CONTENT WORKSPACE</span><h1>Your tutorials</h1><p>Create structured learning resources and build them lesson by lesson.</p></div>
+        <div><span className="workspace-kicker">CONTENT WORKSPACE</span><h1>Your tutorials</h1><p>Create structured learning resources and build them lesson by lesson.</p></div><LanguageSwitcher/>
         <Link className="button button-secondary" to="/creator/dashboard">Back to overview</Link>
       </header>
       <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Trusted creator publishing.</strong><p>Your creator account has already been approved. New tutorial submissions are automatically approved under the trusted creator policy; drafts remain private until the publishing workflow is completed.</p></div></div>
@@ -295,6 +301,12 @@ export default function CreatorTutorials() {
           <input id="tutorial-short" value={shortDescription} onChange={e => setShortDescription(e.target.value)} maxLength={500} placeholder="A clear one-sentence summary"/>
           <label htmlFor="tutorial-description">Full description</label>
           <textarea id="tutorial-description" value={description} onChange={e => setDescription(e.target.value)} maxLength={20000} rows={4} placeholder="What will learners understand or be able to do?"/>
+          <label htmlFor="tutorial-language">{t('creator.contentLanguage')}</label>
+          <select id="tutorial-language" value={languageCode} onChange={event => setLanguageCode(event.target.value)} required>
+            {languageOptions.map(language => <option key={language.locale_code} value={language.locale_code}>{language.native_name} · {language.language_name}</option>)}
+            {!languageOptions.length && <option value="en">{t('creator.noLanguageOptions')}</option>}
+          </select>
+          <p className="field-hint">{t('creator.contentLanguageHint')}</p>
           <label htmlFor="tutorial-category">Category (optional)</label>
           <select id="tutorial-category" value={categoryId} onChange={e => setCategoryId(e.target.value)}>
             <option value="">Choose a category later</option>
@@ -307,7 +319,7 @@ export default function CreatorTutorials() {
         <span className="workspace-kicker">YOUR CONTENT</span><h2>Saved tutorials</h2>
         {products.length ? <div className="tutorial-list">
           {products.map(product => <button type="button" key={product.id} className={selectedId === product.id ? 'tutorial-list-item selected' : 'tutorial-list-item'} onClick={() => setSelectedId(product.id)}>
-            <span><strong>{product.title}</strong><small>{product.lesson_count || 0} lessons · v{product.major_version || 1}.{product.minor_version || 0}.{product.patch_version || 0}</small></span>
+            <span><strong>{product.title}</strong><small>{product.language_code?.toUpperCase() || 'EN'} · {product.lesson_count || 0} lessons · v{product.major_version || 1}.{product.minor_version || 0}.{product.patch_version || 0}</small></span>
             <span className="tutorial-state">{String(product.version_status || 'draft').replaceAll('_', ' ')} · {String(product.moderation_status || 'pending').replaceAll('_', ' ')}</span>
           </button>)}
         </div> : <p className="workspace-empty">You have not created a tutorial yet. Start with a draft above.</p>}
