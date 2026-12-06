@@ -540,12 +540,16 @@ TEST QUEUE
    Evidence/CI/manual notes: Added migration 031, backend/src/lib/creatorPayouts.js, POST /api/creators/payouts/early-withdrawal and the creator dashboard request form. Tests cover successful reservation, insufficient balance, no available account, idempotency, and input validation. Publishing suspension does not block withdrawal of earnings that are already available; pending and reserved funds remain ineligible. Frontend money-check validates USD/KES/JPY minor-unit conversion and invalid precision. GitHub Actions run 47633835225 passed backend checks, migration preflight and API tests on the current implementation; the frontend production build was still running at the time of this note. A prior eligibility-guard regression was caught by CI and corrected to preserve access to already-available earnings even when publishing is suspended. Real PostgreSQL concurrent withdrawal tests, dashboard browser testing and verified payout-destination/provider processing remain pending.
 
 
-49. [NOT TESTED] Payout destination onboarding and verification.
+49. [NOT TESTED] Paystack creator payout destination onboarding.
    Required checks:
-   - Owner selects a payout provider and confirms the provider's merchant onboarding requirements.
-   - Supported creator payout countries, currencies and transfer rails are explicitly approved before account collection.
-   - Destination details are collected securely, never exposed to other creators or placed in frontend logs.
-   - Provider-side destination verification/KYC status is authoritative and audited.
-   - Unverified destinations cannot receive payout transfers.
-   - Data retention, encryption, access control and deletion rules are reviewed for the chosen provider and jurisdictions.
-   Evidence/CI/manual notes: Implementation is blocked by the owner decision recorded in the master roadmap. Do not invent a payout provider, supported countries/currencies, KYC fields or provider credentials. Once the provider and supported scope are selected, implement and test the provider-specific onboarding flow.
+   - Only authenticated creator accounts can list providers, read, create or deactivate their own payout destination.
+   - Setup remains disabled unless the owner enables PAYSTACK_PAYOUTS_ENABLED and configures server-side Paystack credentials.
+   - Initial supported scope is Kenya/KES mobile money only; provider options are fetched from Paystack and inactive/unknown provider codes are rejected.
+   - Kenyan mobile numbers normalize safely from local or +254 format; malformed and non-Kenyan numbers are rejected.
+   - Creator must explicitly confirm ownership of the destination number before recipient registration.
+   - Paystack recipient creation is tested in sandbox/test mode; no live transfer is initiated during destination onboarding.
+   - Only the Paystack recipient code, masked account number, last four digits and provider metadata are stored; full phone number is not persisted in application tables or returned to the browser.
+   - A recipient code already linked to another creator cannot be claimed by a second creator.
+   - Replacing or removing a destination is transactional and audited; payout requests remain blocked from transfer until an eligible active destination and admin/provider execution controls exist.
+   - Paystack recipient active status is not represented as identity/KYC verification; identity-verification provider and legal requirements remain separate owner decisions.
+   Evidence/CI/manual notes: Added migration 032, Paystack Kenya mobile-money provider/recipient adapter, protected creator payout-destination routes and creator dashboard setup UI. Unit tests cover Kenyan number normalization, provider filtering, recipient payload construction and unsupported provider rejection; API smoke tests cover unauthenticated access. Initial CI run 47635237135 caught four failures in the new number-normalization/URL assertions; fixes were committed and latest run is pending. Database-backed ownership collision/replacement tests, Paystack sandbox recipient registration, browser/device testing and owner confirmation of Transfers eligibility remain pending.
