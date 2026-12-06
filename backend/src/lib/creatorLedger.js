@@ -153,11 +153,16 @@ async function postCompanySaleLedgerTransaction(client, item) {
   if (!transaction.rowCount) return { posted: false, duplicate: true };
 
   const transactionId = transaction.rows[0].id;
-  await client.query(
-    `INSERT INTO ledger_entries (transaction_id, account_id, entry_type, amount_minor)
-     VALUES ($1, $2, 'debit', $3), ($1, $4, 'credit', $3)`,
-    [transactionId, paymentClearingAccountId, totalMinor.toString(), companyRevenueAccountId]
-  );
+  for (const entry of [
+    { accountId: paymentClearingAccountId, entryType: 'debit' },
+    { accountId: companyRevenueAccountId, entryType: 'credit' },
+  ]) {
+    await client.query(
+      `INSERT INTO ledger_entries (transaction_id, account_id, entry_type, amount_minor)
+       VALUES ($1, $2, $3, $4)`,
+      [transactionId, entry.accountId, entry.entryType, totalMinor.toString()]
+    );
+  }
   return { posted: true, transactionId, entryCount: 2 };
 }
 
