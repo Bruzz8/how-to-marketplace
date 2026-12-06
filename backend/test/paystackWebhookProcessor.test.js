@@ -248,7 +248,7 @@ test('late verified success for an abandoned order is recorded for admin review 
       return {
         async query(sql, values = []) {
           state.statements.push({ sql, values });
-          if (/^\\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+          if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
           if (sql.includes('SELECT id, payload FROM payment_webhook_events')) {
             return { rowCount: 1, rows: [{ id: 'event-late-success', payload: {
               data: { reference: 'HTO-ORDER-123', amount: 1200, currency: 'KES' },
@@ -337,7 +337,7 @@ test('verified successful payment fulfils exact-version access and both email ou
       return {
         async query(sql, values = []) {
           statements.push({ sql, values });
-          if (/^\\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+          if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
           if (sql.includes('SELECT id, payload FROM payment_webhook_events')) {
             return { rowCount: 1, rows: [{
               id: 'event-success',
@@ -408,7 +408,7 @@ test('a fulfilment insert failure rolls back payment, order and entitlement chan
       return {
         async query(sql, values = []) {
           statements.push({ sql, values });
-          if (/^\\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+          if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
           if (sql.includes('SELECT id, payload FROM payment_webhook_events')) {
             return { rowCount: 1, rows: [{
               id: 'event-rollback',
