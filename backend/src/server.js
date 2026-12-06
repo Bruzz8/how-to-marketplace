@@ -25,6 +25,7 @@ const { createCustomerSupportRouter, createAdminSupportRouter } = require('./rou
 const { createOrderOperationsRouter } = require('./routes/orderOperations');
 const { createCustomerAccessAdminRouter } = require('./routes/customerAccessAdmin');
 const { createCustomerProductRequestRouter, createAdminProductRequestRouter } = require('./routes/productRequests');
+const { createPlatformConfigRouter } = require('./routes/platformConfig');
 const { startWeeklyPayoutScheduler, stopWeeklyPayoutScheduler } = require('./lib/weeklyPayouts');
 
 const app = express();
@@ -66,6 +67,7 @@ app.use('/api/admin/customer-access', createCustomerAccessAdminRouter(pool));
 app.use('/api/product-requests', createCustomerProductRequestRouter(pool));
 app.use('/api/customer-access/product-requests', createCustomerProductRequestRouter(pool));
 app.use('/api/admin/product-requests', createAdminProductRequestRouter(pool));
+app.use('/api/platform/config', createPlatformConfigRouter(pool));
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
