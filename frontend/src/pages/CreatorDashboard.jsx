@@ -24,6 +24,13 @@ export default function CreatorDashboard() {
   const [withdrawalNotice, setWithdrawalNotice] = useState('');
   const [withdrawalError, setWithdrawalError] = useState('');
   const [withdrawalIdempotencyKey, setWithdrawalIdempotencyKey] = useState(createIdempotencyKey);
+  const [payoutProviders, setPayoutProviders] = useState([]);
+  const [payoutDestination, setPayoutDestination] = useState(null);
+  const [payoutDestinationForm, setPayoutDestinationForm] = useState({ accountHolderName: '', phoneNumber: '', providerCode: 'MPESA', confirmOwnership: false });
+  const [payoutDestinationBusy, setPayoutDestinationBusy] = useState(false);
+  const [payoutDestinationNotice, setPayoutDestinationNotice] = useState('');
+  const [payoutDestinationError, setPayoutDestinationError] = useState('');
+  const [payoutSetupOpen, setPayoutSetupOpen] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -78,6 +85,62 @@ export default function CreatorDashboard() {
     }
   }
 
+  async function openPayoutSetup() {
+    setPayoutDestinationBusy(true);
+    setPayoutDestinationError('');
+    setPayoutDestinationNotice('');
+    try {
+      const [options, current] = await Promise.all([
+        apiRequest('/api/creators/payout-destinations/options'),
+        apiRequest('/api/creators/payout-destinations'),
+      ]);
+      setPayoutProviders(options.providers || []);
+      setPayoutDestination(current.destination || null);
+      setPayoutDestinationForm(value => ({ ...value, providerCode: options.providers?.some(item => item.code === value.providerCode) ? value.providerCode : options.providers?.[0]?.code || '' }));
+      setPayoutSetupOpen(true);
+    } catch (err) {
+      setPayoutDestinationError(err.message || 'Payout destination setup is not available yet.');
+      setPayoutSetupOpen(true);
+    } finally {
+      setPayoutDestinationBusy(false);
+    }
+  }
+
+  async function savePayoutDestination(event) {
+    event.preventDefault();
+    setPayoutDestinationBusy(true);
+    setPayoutDestinationError('');
+    setPayoutDestinationNotice('');
+    try {
+      const result = await apiRequest('/api/creators/payout-destinations/mobile-money', {
+        method: 'PUT',
+        body: JSON.stringify(payoutDestinationForm),
+      });
+      setPayoutDestination(result.destination);
+      setPayoutDestinationForm(value => ({ ...value, phoneNumber: '', confirmOwnership: false }));
+      setPayoutDestinationNotice('Your Paystack payout destination has been registered.');
+    } catch (err) {
+      setPayoutDestinationError(err.message || 'Your payout destination could not be saved.');
+    } finally {
+      setPayoutDestinationBusy(false);
+    }
+  }
+
+  async function removePayoutDestination() {
+    setPayoutDestinationBusy(true);
+    setPayoutDestinationError('');
+    setPayoutDestinationNotice('');
+    try {
+      await apiRequest('/api/creators/payout-destinations', { method: 'DELETE' });
+      setPayoutDestination(null);
+      setPayoutDestinationNotice('Your payout destination has been deactivated.');
+    } catch (err) {
+      setPayoutDestinationError(err.message || 'Your payout destination could not be removed.');
+    } finally {
+      setPayoutDestinationBusy(false);
+    }
+  }
+
   async function signOut() {
     await authClient?.signOut();
     window.location.assign('/');
@@ -113,7 +176,29 @@ export default function CreatorDashboard() {
         <article className="workspace-panel" id="performance"><span className="workspace-kicker">PRODUCT PERFORMANCE</span><h2>Sales by tutorial and currency</h2>{(metrics.productSales || []).length ? metrics.productSales.map(row => <div className="workspace-data-row" key={row.product_id + row.currency_code}><span><strong>{row.product_title_snapshot}</strong><small>{row.items_sold} paid item(s) · {row.currency_code} · gross {formatMinorAmount(row.gross_sales_minor, row.currency_code)}</small></span><strong>{formatMinorAmount(row.creator_share_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">Product-level performance will appear after your first verified paid sale.</p>}</article>
         <article className="workspace-panel"><span className="workspace-kicker">30-DAY TREND</span><h2>Daily paid sales</h2>{(metrics.dailySales || []).length ? metrics.dailySales.slice(-30).map(row => <div className="workspace-data-row" key={String(row.day) + row.currency_code}><span>{new Date(row.day).toLocaleDateString()} · {row.currency_code}<small>{row.items_sold} paid item(s)</small></span><strong>{formatMinorAmount(row.creator_share_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">Daily sales trends will appear after verified paid orders.</p>}</article>
         <article className="workspace-panel"><span className="workspace-kicker">LEDGER BALANCES</span><h2>Earnings by currency</h2>{(metrics.balances || []).length ? metrics.balances.map(row=><div className="workspace-data-row" key={row.currency_code + row.account_purpose}><span>{label(row.account_purpose)} · {row.currency_code}</span><strong>{formatMinorAmount(row.balance_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">Balances will appear when verified sales are posted to your financial ledger.</p>}</article>
-        <article className="workspace-panel" id="payouts"><span className="workspace-kicker">PAYOUT HISTORY</span><h2>Withdrawals and weekly payouts</h2>{withdrawalNotice && <p className="workspace-feedback success" role="status">{withdrawalNotice}</p>}{withdrawalError && <p className="workspace-feedback error" role="alert">{withdrawalError}</p>}{availableBalances.length > 0 && <form className="tutorial-form" onSubmit={requestEarlyWithdrawal}>
+        <article className="workspace-panel" id="payouts"><span className="workspace-kicker">PAYOUT HISTORY</span><h2>Withdrawals and weekly payouts</h2>
+          <section className="payout-destination-section" aria-labelledby="payout-destination-heading">
+            <h3 id="payout-destination-heading">Paystack payout destination</h3>
+            {payoutDestination ? <div className="workspace-data-row"><span>{label(payoutDestination.provider)} · {label(payoutDestination.provider_bank_code)} · {payoutDestination.currency_code}<small>{payoutDestination.masked_account} · {label(payoutDestination.verification_status)}</small></span><button type="button" className="button button-secondary" onClick={removePayoutDestination} disabled={payoutDestinationBusy}>Remove destination</button></div> : <p className="workspace-empty">No payout destination has been registered yet.</p>}
+            {payoutDestinationNotice && <p className="workspace-feedback success" role="status">{payoutDestinationNotice}</p>}
+            {payoutDestinationError && <p className="workspace-feedback error" role="alert">{payoutDestinationError}</p>}
+            {!payoutSetupOpen && <button type="button" className="button button-secondary" onClick={openPayoutSetup} disabled={payoutDestinationBusy}>{payoutDestinationBusy ? 'Loading…' : payoutDestination ? 'Change payout destination' : 'Set up payout destination'}</button>}
+            {payoutSetupOpen && <form className="tutorial-form" onSubmit={savePayoutDestination}>
+              <p className="workspace-footnote">Initial Paystack payout setup supports Kenyan mobile-money destinations in KES. Confirm the number carefully: Paystack does not resolve Kenyan mobile-money account ownership before recipient creation.</p>
+              <label htmlFor="payout-account-holder">Account holder name</label>
+              <input id="payout-account-holder" value={payoutDestinationForm.accountHolderName} onChange={event => setPayoutDestinationForm(value => ({ ...value, accountHolderName: event.target.value }))} minLength={2} maxLength={160} autoComplete="name" required />
+              <label htmlFor="payout-provider">Mobile-money provider</label>
+              <select id="payout-provider" value={payoutDestinationForm.providerCode} onChange={event => setPayoutDestinationForm(value => ({ ...value, providerCode: event.target.value }))} required>
+                {payoutProviders.map(provider => <option key={provider.code} value={provider.code}>{provider.name}</option>)}
+              </select>
+              <label htmlFor="payout-phone">Mobile-money phone number</label>
+              <input id="payout-phone" type="tel" inputMode="tel" autoComplete="tel" value={payoutDestinationForm.phoneNumber} onChange={event => setPayoutDestinationForm(value => ({ ...value, phoneNumber: event.target.value }))} placeholder="07XXXXXXXX or +2547XXXXXXXX" required />
+              <label className="workspace-checkbox"><input type="checkbox" checked={payoutDestinationForm.confirmOwnership} onChange={event => setPayoutDestinationForm(value => ({ ...value, confirmOwnership: event.target.checked }))} required /> I confirm this number belongs to me and can receive my creator payouts.</label>
+              <button className="button button-primary" type="submit" disabled={payoutDestinationBusy}>{payoutDestinationBusy ? 'Saving…' : 'Register payout destination'}</button>
+              <button className="button button-secondary" type="button" onClick={() => setPayoutSetupOpen(false)} disabled={payoutDestinationBusy}>Close</button>
+            </form>}
+          </section>
+          {withdrawalNotice && <p className="workspace-feedback success" role="status">{withdrawalNotice}</p>}{withdrawalError && <p className="workspace-feedback error" role="alert">{withdrawalError}</p>}{availableBalances.length > 0 && <form className="tutorial-form" onSubmit={requestEarlyWithdrawal}>
           <label htmlFor="withdrawal-currency">Currency</label>
           <select id="withdrawal-currency" value={withdrawalCurrency || availableBalances[0].currency_code} onChange={event => { setWithdrawalCurrency(event.target.value); setWithdrawalAmount(''); setWithdrawalIdempotencyKey(createIdempotencyKey()); }}>
             {availableBalances.map(row => <option key={row.currency_code} value={row.currency_code}>{row.currency_code} · Available {formatMinorAmount(row.balance_minor, row.currency_code)}</option>)}
