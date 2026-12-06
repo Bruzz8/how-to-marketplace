@@ -6,6 +6,7 @@ const path = require('node:path');
 test('creator analytics are scoped to the authenticated creator and keep money currency-separated', () => {
   const routes = fs.readFileSync(path.join(__dirname, '../src/routes/creators.js'), 'utf8');
   const dashboard = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/CreatorDashboard.jsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   const start = routes.indexOf("router.get('/dashboard'");
   const end = routes.indexOf('\n});', start) + 4;
   const route = routes.slice(start, end);
@@ -17,9 +18,11 @@ test('creator analytics are scoped to the authenticated creator and keep money c
   assert.match(route, /productSales/);
   assert.match(route, /dailySales/);
   assert.match(route, /balances/);
-  assert.match(dashboard, /SALES PERFORMANCE/);
-  assert.match(dashboard, /Sales by tutorial and currency/);
-  assert.match(dashboard, /Daily paid sales/);
-  assert.match(dashboard, /Earnings by currency/);
-  assert.match(dashboard, /never combined into misleading cross-currency figures/);
+  assert.match(dashboard, /t\('creatorDashboard\.salesPerformance'\)/);
+  assert.match(dashboard, /t\('creatorDashboard\.salesByTutorial'\)/);
+  assert.match(dashboard, /t\('creatorDashboard\.dailyPaidSales'\)/);
+  assert.match(dashboard, /t\('creatorDashboard\.earningsByCurrency'\)/);
+  assert.match(translations, /'creatorDashboard\.salesPerformance':\s*"SALES PERFORMANCE"/);
+  assert.match(translations, /'creatorDashboard\.salesPerformance':\s*"UTENDAJI WA MAUZO"/);
+  assert.match(translations, /never combined into misleading cross-currency figures/);
 });
