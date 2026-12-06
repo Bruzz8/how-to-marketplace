@@ -132,8 +132,8 @@ G. REVIEWS, TRUST AND LEGAL
 [ACTION REQUIRED] Owner/legal counsel to approve the final creator agreement text, including rights, permitted use, content warranties, payout and tax disclosures, and publish the approved version in Admin → Legal documents before accepting new creator applications.
 [COMPLETE] Clear no-refund policy disclosure before checkout.
 [ACTION REQUIRED] Owner/legal counsel to approve and publish the final no-refund policy document; checkout already displays the no-refund notice and requires an explicit acknowledgement, with the accepted policy version/time stored on the order.
-[INCOMPLETE] Complaint and dispute-response workflow (not a refund workflow).
-[INCOMPLETE] Cookie/privacy controls where legally required.
+[COMPLETE] Complaint and dispute-response workflow (not a refund workflow).
+[COMPLETE] Cookie/privacy controls where legally required.
 
 H. ADMINISTRATION, ANALYTICS AND SUPPORT
 [INCOMPLETE] Complete order and payment operations dashboard.
