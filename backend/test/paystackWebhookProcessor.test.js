@@ -274,6 +274,9 @@ test('late verified success for an abandoned order is recorded for admin review 
     accessTokenSecret: 'test-access-token-secret-that-is-long-enough',
   });
   assert.deepEqual(result, { fulfilled: 0, failed: 1 });
+  const candidateQuery = state.statements.find(item => item.sql.includes('SELECT id FROM payment_webhook_events'));
+  assert.match(candidateQuery.sql, /fulfilment.*attempts/);
+  assert.match(candidateQuery.sql, /< 24/);
   const exception = state.statements.find(item => item.sql.includes('last_error = $2'));
   assert.ok(exception, 'the unfulfillable late success should be recorded for admin review');
   assert.match(exception.sql, /fulfilment/);
