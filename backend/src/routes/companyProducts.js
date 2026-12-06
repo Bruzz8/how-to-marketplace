@@ -821,7 +821,7 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
        VALUES ($1, 'user', 'company.lesson_media_uploaded', 'lesson_media', $2, 'Private learning material uploaded', $3::jsonb)`,
-      [req.user.id, saved.rows[0].id, JSON.stringify({ productId, lessonId, mediaType: policy.type, bytes: buffer.length })]
+      [req.user.id, saved.rows[0].id, JSON.stringify({ productId, lessonId, mediaType: policy.mediaType, bytes: buffer.length })]
     );
     await client.query('COMMIT');
     return res.status(201).json({ success: true, media: saved.rows[0] });
