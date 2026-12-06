@@ -143,6 +143,7 @@ test('notification schema supports durable idempotent source events and delivery
   const schema = fs.readFileSync(path.join(__dirname, '../../database/migrations/006_notifications_and_support.sql'), 'utf8');
   assert.match(migration, /ADD COLUMN IF NOT EXISTS source_event_key/);
   assert.match(migration, /UNIQUE INDEX IF NOT EXISTS notifications_source_event_key_idx/);
+  assert.match(migration, /'notification_email'/);
   assert.match(schema, /CREATE TABLE notifications/);
   assert.match(schema, /CREATE TABLE notification_deliveries/);
   assert.match(schema, /UNIQUE \(notification_id, channel, attempt_number\)/);
