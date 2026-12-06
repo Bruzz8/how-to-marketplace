@@ -76,7 +76,7 @@ test('Resend route rejects invalid signatures before database access', async () 
     await withServer(database, async base => {
       const body = Buffer.from(JSON.stringify({ type: 'email.bounced', data: { email_id: 'resend-email-2' } }));
       const timestamp = String(Math.floor(Date.now() / 1000));
-      const response = await fetch(base, {
+      const response = await fetch(base + '/api/email/resend/webhook', {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...sign(body, 'resend-event-2', timestamp), 'svix-signature': 'v1,invalid' },
         body,
@@ -96,7 +96,7 @@ test('Resend route fails closed when the webhook signing secret is missing', asy
   const database = makeDatabase();
   try {
     await withServer(database, async base => {
-      const response = await fetch(base, {
+      const response = await fetch(base + '/api/email/resend/webhook', {
         method: 'POST',
         headers: { 'content-type': 'application/json' },
         body: JSON.stringify({ type: 'email.delivered', data: { email_id: 'resend-email-3' } }),
