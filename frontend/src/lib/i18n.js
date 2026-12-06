@@ -1281,6 +1281,7 @@ export const messages = {
     'admin.translationQueueEmpty': "No product translations are awaiting review.",
     'admin.translationRejectReason': "Add clear feedback of at least 5 characters before rejecting a translation.",
     'admin.translationReviewError': "The product translation review could not be completed.",
+    'store.rateUpdated': "Rate retrieved {date}",
   },
 
   sw: {
@@ -2562,6 +2563,7 @@ export const messages = {
     'admin.translationQueueEmpty': "Hakuna tafsiri za bidhaa zinazosubiri ukaguzi.",
     'admin.translationRejectReason': "Ongeza maoni wazi yenye angalau herufi 5 kabla ya kukataa tafsiri.",
     'admin.translationReviewError': "Ukaguzi wa tafsiri ya bidhaa haukuweza kukamilishwa.",
+    'store.rateUpdated': "Kiwango kilipatikana {date}",
   },
 };
 
