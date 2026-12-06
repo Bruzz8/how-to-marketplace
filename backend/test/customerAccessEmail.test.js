@@ -72,7 +72,7 @@ test('customer access email escapes customer/product-controlled HTML and states 
     product_title_snapshot: '<img src=x onerror=alert(1)>',
     version_label_snapshot: '<script>alert(1)</script>',
     order_reference: '<b>ORDER</b>',
-  }, 'https://learn.example/access?token=opaque');
+  }, 'https://learn.example/access#token=opaque');
   assert.equal(message.to, 'learner@example.com');
   assert.doesNotMatch(message.html, /<img src=x/);
   assert.doesNotMatch(message.html, /<script>/);
@@ -93,7 +93,7 @@ test('customer access email worker verifies stored token hash before sending a s
   });
   assert.equal(result, true);
   assert.equal(delivered.to, 'learner@example.com');
-  assert.match(delivered.html, /https:\/\/learn\.example\/access\?token=/);
+  assert.match(delivered.html, /https:\/\/learn\.example\/access#token=/);
   assert.match(delivered.text, /HTO-ORDER-123/);
   assert.equal(database.state.sentUpdates.length, 1);
   assert.equal(database.state.failureUpdates.length, 0);
