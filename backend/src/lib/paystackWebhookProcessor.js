@@ -176,6 +176,7 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
      WHERE provider = 'paystack' AND processing_status = 'processed'
        AND payload->'verification'->>'status' = 'success'
        AND COALESCE(payload->'fulfilment'->>'completed', 'false') <> 'true'
+       AND COALESCE(NULLIF(payload->'fulfilment'->>'attempts', '')::int, 0) < 24
      ORDER BY received_at, id LIMIT $1`,
     [Number.isInteger(options.batchSize) ? Math.max(1, Math.min(options.batchSize, 25)) : 10]
   );
