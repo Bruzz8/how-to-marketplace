@@ -919,3 +919,15 @@ TEST QUEUE
    - Verify customer purchase-history/receipt timestamps display in the customer's saved time zone and selected locale.
    - Verify invalid/missing time-zone preferences fall back safely and test daylight-saving transitions and cross-device preference persistence.
    Evidence/CI/manual notes: LanguageContext loads and saves IANA time-zone preferences separately from language. Weekly batch preparation remains an idempotent UTC Monday–Sunday draft process and does not transfer funds. Creator payout history, provider attempts, admin operation/review timestamps and customer purchase-history receipt timestamps use locale-aware formatting with the saved time zone. The creator payout history explains the UTC batch boundary and local timestamp display. GitHub Actions runs 47678132645 and 47678177369 passed backend checks/API tests and frontend production build for admin and customer receipt formatting. Manual DST, saved-preference persistence, cross-device and real-browser checks remain outstanding; roadmap item is COMPLETE — AWAITING TESTING.
+
+
+86. [NOT TESTED] End-to-end international storefront, locale switching and translated-content fallback.
+   Required checks:
+   - Browser-test English/Kiswahili switching on public catalogue, product detail, creator profile, customer product requests, payment status, customer library, creator dashboard and admin workspace.
+   - Verify language selection persists after refresh/login and does not overwrite the saved IANA time zone; verify the reverse is also true.
+   - Verify translated product title/short description/description appear only after moderator approval and fall back to original text for pending, rejected or unavailable translations.
+   - Verify original product language filters remain independent from the viewer's interface/display locale.
+   - Verify approximate reference currency never changes product price, order currency or provider charge currency; stale/unavailable rates suppress the estimate and retain disclosure.
+   - Verify purchase receipt and payout/admin timestamps format correctly in representative IANA zones, including daylight-saving transitions.
+   - Verify keyboard navigation, screen-reader labels, responsive layouts and locale-specific text wrapping at mobile, tablet and desktop widths.
+   Evidence/CI/manual notes: Added frontend/scripts/internationalization-check.mjs to the production build. It checks cross-surface language preference, locale-aware storefront queries and conversion disclosure, product request language options, payment status language controls, and saved-time-zone formatting for creator payout, admin and customer purchase-history timestamps. This is an integration contract check, not a substitute for real browser E2E or fluent-language QA. Current run 47678565793 is verifying the new build gate. Browser/device, DST, accessibility and manual locale tests remain outstanding; keep the roadmap end-to-end item INCOMPLETE until those checks pass.
