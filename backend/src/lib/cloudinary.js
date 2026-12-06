@@ -118,4 +118,30 @@ async function deleteLessonMedia(publicId, mediaType) {
   return result.result;
 }
 
-module.exports = { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia };
+
+function authenticatedLessonMediaUrl(publicId, mediaType, contentType) {
+  const { cloudName, apiSecret } = cloudinaryConfiguration();
+  const extensions = {
+    'image/jpeg': 'jpg',
+    'image/png': 'png',
+    'image/webp': 'webp',
+    'video/mp4': 'mp4',
+    'video/webm': 'webm',
+    'application/pdf': 'pdf',
+  };
+  const extension = extensions[contentType];
+  const resourceType = mediaResourceType(mediaType);
+  if (!extension || !['image', 'video', 'document'].includes(mediaType) ||
+      typeof publicId !== 'string' || !/^how-to\/products\/[0-9a-f-]{36}\/lessons\/[0-9a-f-]{36}\/(image|video|document)\/asset-[a-f0-9]{24}$/.test(publicId)) {
+    throw new Error('Stored learning media reference is invalid.');
+  }
+  const signedPath = `${publicId}.${extension}`;
+  const signature = crypto.createHash('sha1')
+    .update(signedPath + apiSecret, 'utf8')
+    .digest('base64url')
+    .slice(0, 8);
+  const encodedPublicId = publicId.split('/').map(encodeURIComponent).join('/');
+  return `https://res.cloudinary.com/${encodeURIComponent(cloudName)}/${resourceType}/authenticated/s--${signature}--/${encodedPublicId}.${extension}`;
+}
+
+module.exports = { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia, authenticatedLessonMediaUrl };
