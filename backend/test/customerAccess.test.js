@@ -40,7 +40,7 @@ function createDatabase() {
         return values[0] === state.sessionHash && values[1] === PURCHASE_ID
           ? { rowCount: 1, rows: [{
               storage_key: `how-to/products/123e4567-e89b-42d3-a456-426614174000/lessons/123e4567-e89b-42d3-a456-426614174001/document/asset-0123456789abcdef01234567`,
-              media_type: 'document', content_type: 'application/pdf', original_filename: 'lesson.pdf',
+              media_type: 'document', content_type: 'application/pdf', original_filename: '../lesson\nrésumé.pdf',
             }] }
           : { rowCount: 0, rows: [] };
       }
@@ -204,6 +204,10 @@ test('private lesson media is streamed only through an active purchase session',
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('content-type'), 'application/pdf');
       assert.match(response.headers.get('content-disposition'), /^inline/);
+      assert.match(response.headers.get('content-disposition'), /filename\*=UTF-8''/);
+      assert.match(response.headers.get('content-disposition'), /%C3%A9/);
+      assert.doesNotMatch(response.headers.get('content-disposition'), /[\r\n]/);
+      assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
       assert.match(response.headers.get('cache-control'), /no-store/);
       assert.equal(await response.text(), 'private-pdf-content');
       assert.equal(forwardedRange, null, 'multi-range requests must not be forwarded as a single media response');
