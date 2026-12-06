@@ -142,6 +142,58 @@ export function CustomerAccessRecoveryPage() {
   );
 }
 
+function PurchaseReviewForm({ purchase }) {
+  const [rating, setRating] = useState('5');
+  const [title, setTitle] = useState('');
+  const [reviewText, setReviewText] = useState('');
+  const [review, setReview] = useState(null);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  useEffect(() => {
+    let active = true;
+    customerAccessRequest('/reviews/purchases/' + encodeURIComponent(purchase.purchase_id))
+      .then(result => { if (active) { setReview(result.review || null); setStatus('ready'); } })
+      .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
+    return () => { active = false; };
+  }, [purchase.purchase_id]);
+
+  async function submit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setError('');
+    try {
+      const result = await customerAccessRequest('/reviews/purchases/' + encodeURIComponent(purchase.purchase_id), {
+        method: 'POST',
+        body: JSON.stringify({ rating: Number(rating), title, reviewText }),
+      });
+      setReview(result.review);
+    } catch (err) {
+      setError(err.message || 'Your review could not be submitted.');
+    } finally { setBusy(false); }
+  }
+
+  if (status === 'loading') return <p role="status">Checking review status…</p>;
+  if (status === 'error') return <p role="alert">{error}</p>;
+  if (review) return <div className="account-meta"><span>Review submitted · {review.rating}/5</span>{review.title && <strong>{review.title}</strong>}</div>;
+
+  return <form onSubmit={submit} style={{ display: 'grid', gap: 9, marginTop: 16, paddingTop: 14, borderTop: '1px solid #e6ebf2' }}>
+    <h3 style={{ margin: 0, color: '#10243e', fontSize: 16 }}>Rate this purchase</h3>
+    <label htmlFor={'review-rating-' + purchase.purchase_id}>Your rating</label>
+    <select id={'review-rating-' + purchase.purchase_id} value={rating} onChange={event => setRating(event.target.value)} required>
+      <option value="5">5 · Excellent</option><option value="4">4 · Very good</option><option value="3">3 · Good</option><option value="2">2 · Fair</option><option value="1">1 · Poor</option>
+    </select>
+    <label htmlFor={'review-title-' + purchase.purchase_id}>Review title (optional)</label>
+    <input id={'review-title-' + purchase.purchase_id} value={title} onChange={event => setTitle(event.target.value)} maxLength={180} />
+    <label htmlFor={'review-text-' + purchase.purchase_id}>Your experience</label>
+    <textarea id={'review-text-' + purchase.purchase_id} value={reviewText} onChange={event => setReviewText(event.target.value)} maxLength={5000} rows={3} placeholder="What did you find useful?" />
+    {error && <p role="alert">{error}</p>}
+    <button className="button button-secondary" type="submit" disabled={busy || (!title.trim() && !reviewText.trim())}>{busy ? 'Submitting…' : 'Submit verified-purchase review'}</button>
+    <small>One review is allowed per purchase. Reviews are linked to the exact version you bought.</small>
+  </form>;
+}
+
 export function CustomerLibraryPage() {
   const [purchases, setPurchases] = useState([]);
   const [status, setStatus] = useState('loading');
@@ -196,6 +248,7 @@ export function CustomerLibraryPage() {
               {canAccess
                 ? <Link className="button button-primary" to={`/library/${purchase.purchase_id}`}>Open tutorial <ArrowRight size={16}/></Link>
                 : <p role="status">Your purchase is recorded, but this entitlement is not currently active.</p>}
+              {canAccess && <PurchaseReviewForm purchase={purchase} />}
               {supportHref && <p><a href={supportHref}>Contact access support</a></p>}
             </div>
           </article>;
