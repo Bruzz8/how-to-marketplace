@@ -139,6 +139,26 @@ async function reconcileUnmatchedResendEvents(database, emailId) {
   } finally { client.release(); }
 }
 
+async function enqueueEmailDeliveryAdminAlert(client, messageId, eventType) {
+  const eventHash = crypto.createHash('sha256').update(messageId).digest('hex');
+  await client.query(
+    `INSERT INTO notifications
+       (recipient_user_id, recipient_email, notification_type, title, message,
+        action_url, delivery_channel, status, source_event_key)
+     SELECT DISTINCT u.id, CASE WHEN u.email_verified_at IS NOT NULL THEN u.email END,
+            'admin_email_delivery_alert', 'Email delivery requires review',
+            'Resend reported an email delivery ' || $2 || '. Review the delivery event and recipient record before any manual retry.',
+            '/admin/jobs', 'both', 'pending', 'resend_delivery:' || $1 || ':' || u.id::text
+     FROM app_users u
+     JOIN user_role_assignments ura ON ura.user_id = u.id AND ura.revoked_at IS NULL
+     JOIN roles r ON r.id = ura.role_id
+     WHERE u.account_status = 'active' AND r.code = ANY($3::text[])
+     ON CONFLICT (source_event_key) WHERE source_event_key IS NOT NULL DO NOTHING
+     RETURNING id`,
+    [eventHash, eventType, ['super_admin', 'platform_admin']]
+  );
+}
+
 async function processResendWebhook(database, messageId, event) {
   if (!database || !messageId || !event || typeof event.type !== 'string') {
     throw new Error('Resend webhook event is invalid.');
@@ -168,6 +188,9 @@ async function processResendWebhook(database, messageId, event) {
     if (EVENT_STATUS[event.type] && emailId) {
       affected = await applyResendDeliveryEvent(client, emailId, event.type);
       processingStatus = affected ? 'applied' : 'unmatched';
+      if (['email.bounced', 'email.complained', 'email.suppressed'].includes(event.type)) {
+        await enqueueEmailDeliveryAdminAlert(client, messageId, event.type);
+      }
     }
     await client.query(
       `UPDATE email_delivery_events SET processing_status = $2, processed_at = NOW()
