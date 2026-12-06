@@ -32,6 +32,7 @@ const { createCustomerProductRequestRouter, createAdminProductRequestRouter } = 
 const { createPlatformConfigRouter } = require('./routes/platformConfig');
 const { startWeeklyPayoutScheduler, stopWeeklyPayoutScheduler } = require('./lib/weeklyPayouts');
 const { startExchangeRateWorker } = require('./lib/exchangeRates');
+const { createExchangeRatesRouter } = require('./routes/exchangeRates');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -77,6 +78,7 @@ app.use('/api/product-requests', createCustomerProductRequestRouter(pool));
 app.use('/api/customer-access/product-requests', createCustomerProductRequestRouter(pool));
 app.use('/api/admin/product-requests', createAdminProductRequestRouter(pool));
 app.use('/api/platform/config', createPlatformConfigRouter(pool));
+app.use('/api/exchange-rates', createExchangeRatesRouter(pool));
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
