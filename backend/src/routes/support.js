@@ -61,8 +61,13 @@ function createCustomerSupportRouter(pool) {
   });
 
   router.post('/tickets', async (req, res) => {
-    const enabled = await pool.query("SELECT setting_value FROM platform_settings WHERE setting_key = 'support_tickets_enabled'");
-    if (enabled.rows[0]?.setting_value === false) return res.status(403).json({ success: false, message: 'New support tickets are temporarily disabled.' });
+    try {
+      const enabled = await pool.query("SELECT setting_value FROM platform_settings WHERE setting_key = 'support_tickets_enabled'");
+      if (enabled.rows[0]?.setting_value === false) return res.status(403).json({ success: false, message: 'New support tickets are temporarily disabled.' });
+    } catch (error) {
+      console.error('Support availability check failed:', error.message);
+      return res.status(503).json({ success: false, message: 'Customer support is temporarily unavailable.' });
+    }
     const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     const category = typeof req.body?.category === 'string' ? req.body.category : 'general';
@@ -135,6 +140,13 @@ function createCustomerSupportRouter(pool) {
   });
 
   router.post('/tickets/:reference/messages', async (req, res) => {
+    try {
+      const enabled = await pool.query("SELECT setting_value FROM platform_settings WHERE setting_key = 'support_tickets_enabled'");
+      if (enabled.rows[0]?.setting_value === false) return res.status(403).json({ success: false, message: 'Customer replies are temporarily disabled.' });
+    } catch (error) {
+      console.error('Support reply availability check failed:', error.message);
+      return res.status(503).json({ success: false, message: 'Customer support is temporarily unavailable.' });
+    }
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     if (message.length < 2 || message.length > 10000) return res.status(400).json({ success: false, message: 'Messages must be between 2 and 10,000 characters.' });
     if (!pool) return res.status(503).json({ success: false, message: 'Customer support is temporarily unavailable.' });
