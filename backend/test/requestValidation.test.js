@@ -16,20 +16,23 @@ test('admin audit, analytics and user routes reject malformed query filters and 
   assert.match(source, /req\.query\.search !== undefined/);
 });
 
-test('support and product-request administration reject invalid status filters instead of broadening the result set', () => {
-  for (const file of ['support.js', 'productRequests.js']) {
+test('support, product-request, order and notification list filters reject malformed values', () => {
+  for (const file of ['support.js', 'productRequests.js', 'orderOperations.js']) {
     const source = read(file);
     assert.match(source, /req\.query\.status !== undefined/);
-    assert.match(source, /typeof req\.query\.status !== 'string'/);
-    assert.match(source, /!STATUSES\.has\(req\.query\.status\)/);
   }
-});
-
+  const support = read('support.js');
+  const requests = read('productRequests.js');
+  assert.match(support, /typeof req\.query\.status !== 'string'/);
+  assert.match(requests, /typeof req\.query\.status !== 'string'/);
+  assert.match(support, /!STATUSES\.has\(req\.query\.status\)/);
+  assert.match(requests, /!STATUSES\.has\(req\.query\.status\)/);
   const orders = read('orderOperations.js');
   const notifications = read('notifications.js');
-  assert.match(orders, /req\.query\.status !== undefined/);
   assert.match(orders, /req\.query\.pageSize/);
   assert.match(notifications, /req\.query\.pageSize/);
+  assert.match(orders, /Number\.isSafeInteger\(Number\(value\)\)/);
+  assert.match(notifications, /Number\.isSafeInteger\(Number\(value\)\)/);
 });
 
 test('administrative route modules retain authentication, role and permission gates', () => {
