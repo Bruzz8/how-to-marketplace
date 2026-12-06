@@ -971,3 +971,16 @@ Required checks:
 - Verify malformed cookies fail closed and expired/revoked sessions, other customers, other purchases and unpublished/unowned media cannot retrieve assets.
 - Verify real Cloudinary authenticated delivery, video playback/range seeking, PDF/image display, browser cache behavior and cross-origin production deployment.
 Evidence/CI/manual notes: protected Cloudinary storage and server-side media streaming already existed; current hardening adds trusted-origin checks, redirect rejection, stream-pipeline error handling and explicit 416 range responses. Focused tests and GitHub Actions are pending; live Cloudinary/browser/device checks remain pending.
+
+
+[IN PROGRESS] Privacy/data export and deletion request workflows.
+Required checks:
+- Verify privacy requests are created only for a verified signed-in account or an active verified-email purchase session; never accept an email address supplied by the requester as proof of identity.
+- Verify request history and detail are scoped to the authenticated account/email and cannot reveal another customer's references or notes.
+- Verify privacy administration routes require both super_admin/platform_admin role and privacy.manage permission; the permission migration must grant access only to those roles.
+- Verify administrators can move requests through identity verification and in-progress states, record resolution notes, and close completed/rejected/cancelled requests only once.
+- Verify every administrative status change is transactionally audited and terminal requests cannot be reopened through the normal workflow.
+- Verify export/portability requests are handled through identity-verified review and securely delivered without exposing public file URLs or credentials.
+- Verify deletion requests trigger a documented retention/legal-hold review; financial/order/payment ledger records must not be automatically erased by the request endpoint.
+- Verify account and customer-session privacy request history appears in the privacy controls UI, and authorized administrators can use the privacy queue.
+Evidence/CI/manual notes: migration 046, requester status endpoints, permission-gated admin queue/status workflow, audit logging, frontend request history and admin review page committed on feat/advanced-catalogue-discovery. GitHub Actions backend tests and frontend build are queued behind an earlier long-running backend job; do not mark TESTED until the run completes and real-account browser review is performed.
