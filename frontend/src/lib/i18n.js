@@ -1235,6 +1235,8 @@ export const messages = {
     'paymentStatus.stateFailed': "Failed",
     'paymentStatus.stateAbandoned': "Abandoned",
     'paymentStatus.stateCancelled': "Cancelled",
+    'library.amountUnavailable': "Amount unavailable",
+    'library.dateUnavailable': "Date unavailable",
   },
 
   sw: {
@@ -2469,6 +2471,8 @@ export const messages = {
     'paymentStatus.stateFailed': "Yameshindwa",
     'paymentStatus.stateAbandoned': "Yameachwa",
     'paymentStatus.stateCancelled': "Yameghairiwa",
+    'library.amountUnavailable': "Kiasi hakipatikani",
+    'library.dateUnavailable': "Tarehe haipatikani",
   },
 };
 
