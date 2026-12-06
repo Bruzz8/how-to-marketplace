@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { initiatePaystackTransfer } = require('./paystack');
+const { enqueuePayoutStatusNotification } = require('./notifications');
 
 function payoutError(status, message) {
   const error = new Error(message);
@@ -91,6 +92,7 @@ async function initiateApprovedPaystackPayout(database, payoutId, options = {}) 
       "UPDATE payouts SET status = 'processing', updated_at = NOW() WHERE id = $1",
       [payout.id]
     );
+    await enqueuePayoutStatusNotification(client, payout.id, 'processing', attempt.id);
     await client.query(
       "INSERT INTO audit_logs\n         (actor_type, action, entity_type, entity_id, description, after_data)\n       VALUES ('system', 'payout.paystack_transfer_started', 'payout', $1,\n               'An approved creator payout was submitted to Paystack using a traceable transfer reference',\n               $2::jsonb)",
       [payout.id, JSON.stringify({
@@ -132,18 +134,26 @@ async function initiateApprovedPaystackPayout(database, payoutId, options = {}) 
     };
   } catch (error) {
     const definiteProviderRejection = Number.isInteger(error.status) && error.status >= 400 && error.status < 500;
-    await database.query(
-      "UPDATE payout_attempts\n       SET status = CASE WHEN $2 THEN 'failed' ELSE 'pending' END,\n           failure_reason = $3\n       WHERE id = $1 AND status = 'pending'",
-      [attempt.id, definiteProviderRejection, String(error.message || 'Paystack transfer request failed').slice(0, 1000)]
-    );
-    if (definiteProviderRejection) {
-      await database.query(
-        "UPDATE payouts SET status = 'failed', updated_at = NOW()\n         WHERE id = $1 AND status = 'processing'",
-        [payoutId]
+    const failureClient = await database.connect();
+    try {
+      await failureClient.query('BEGIN');
+      await failureClient.query(
+        "UPDATE payout_attempts\\n         SET status = CASE WHEN $2 THEN 'failed' ELSE 'pending' END,\\n             failure_reason = $3\\n         WHERE id = $1 AND status = 'pending'",
+        [attempt.id, definiteProviderRejection, String(error.message || 'Paystack transfer request failed').slice(0, 1000)]
       );
-    }
+      if (definiteProviderRejection) {
+        const failed = await failureClient.query(
+          "UPDATE payouts SET status = 'failed', updated_at = NOW()\\n           WHERE id = $1 AND status = 'processing' RETURNING id",
+          [payoutId]
+        );
+        if (failed.rowCount) await enqueuePayoutStatusNotification(failureClient, payoutId, 'failed', attempt.id);
+      }
+      await failureClient.query('COMMIT');
+    } catch (recordError) {
+      try { await failureClient.query('ROLLBACK'); } catch (_) {}
+      console.error('Payout transfer failure could not be recorded:', recordError.message);
+    } finally { failureClient.release(); }
     throw error;
-  }
-}
+  }}
 
 module.exports = { initiateApprovedPaystackPayout };
