@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
 const { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia } = require('../lib/cloudinary');
+const { isSupportedLocale } = require('../lib/supportedLocales');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -98,6 +99,9 @@ router.post('/', async (req, res) => {
   }
   if (shortDescription.length > 500 || description.length > 20000 || languageCode.length < 2 || languageCode.length > 12) {
     return res.status(400).json({ success: false, message: 'Check the description and language fields.' });
+  }
+  if (!await isSupportedLocale(pool, languageCode)) {
+    return res.status(400).json({ success: false, message: 'Choose a supported content language.' });
   }
   if (categoryId && !UUID_PATTERN.test(categoryId)) {
     return res.status(400).json({ success: false, message: 'Choose a valid category.' });
