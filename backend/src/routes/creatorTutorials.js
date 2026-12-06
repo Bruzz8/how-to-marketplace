@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
 const { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia } = require('../lib/cloudinary');
+const { validateUpload, sanitizeFilename, scanBuffer, UPLOAD_POLICIES } = require('../lib/uploadSecurity');
 const { isSupportedLocale } = require('../lib/supportedLocales');
 
 const router = express.Router();
@@ -422,25 +423,21 @@ router.post('/:productId/cover-image', async (req, res) => {
   const { productId } = req.params;
   const buffer = req.body;
   const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
-  const validSignature = contentType === 'image/jpeg'
-    ? Buffer.isBuffer(buffer) && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
-    : contentType === 'image/png'
-      ? Buffer.isBuffer(buffer) && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-      : contentType === 'image/webp'
-        ? Buffer.isBuffer(buffer) && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
-        : false;
   if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
-  if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
-    return res.status(413).json({ success: false, message: 'Choose an image smaller than 5 MB.' });
-  }
-  if (!validSignature) return res.status(415).json({ success: false, message: 'Use a genuine JPEG, PNG or WebP image.' });
+  const validation = validateUpload(buffer, contentType, { maxBytes: 5 * 1024 * 1024 });
+  if (!validation.valid) return res.status(validation.status).json({ success: false, message: 'Use a genuine JPEG, PNG or WebP image smaller than 5 MB.' });
   try {
     const draft = await ownedDraftVersion(req.user.id, productId);
     if (!draft) return res.status(404).json({ success: false, message: 'An editable tutorial draft was not found.' });
+    await scanBuffer(buffer);
     const uploaded = await uploadProductCover(buffer, contentType, productId);
     await pool.query('UPDATE products SET cover_image_key = $2, updated_at = NOW() WHERE id = $1 AND owner_type = \'creator\'', [productId, uploaded.publicId]);
     return res.json({ success: true, coverImage: { url: uploaded.url, width: uploaded.width, height: uploaded.height, format: uploaded.format } });
   } catch (error) {
+    if (error.code === 'UPLOAD_SCANNER_UNAVAILABLE') return res.status(503).json({ success: false, message: error.message });
+    if (error.code === 'MALWARE_DETECTED') return res.status(422).json({ success: false, message: error.message });
+    if (error.code === 'UPLOAD_SCANNER_UNAVAILABLE') return res.status(503).json({ success: false, message: error.message });
+    if (error.code === 'MALWARE_DETECTED') return res.status(422).json({ success: false, message: error.message });
     if (error.code === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ success: false, message: error.message });
     if (error.code === 'IMAGE_DIMENSIONS_TOO_SMALL') return res.status(400).json({ success: false, message: error.message });
     console.error('Creator tutorial cover upload failed:', error.message);
@@ -631,25 +628,7 @@ router.get('/:productId/lessons', async (req, res) => {
 });
 
 
-const CREATOR_MEDIA_TYPES = new Map([
-  ['image/jpeg', { type: 'image', max: 10 * 1024 * 1024 }],
-  ['image/png', { type: 'image', max: 10 * 1024 * 1024 }],
-  ['image/webp', { type: 'image', max: 10 * 1024 * 1024 }],
-  ['video/mp4', { type: 'video', max: 100 * 1024 * 1024 }],
-  ['video/webm', { type: 'video', max: 100 * 1024 * 1024 }],
-  ['application/pdf', { type: 'document', max: 20 * 1024 * 1024 }],
-]);
 
-function validCreatorMedia(buffer, contentType) {
-  if (!Buffer.isBuffer(buffer)) return false;
-  if (contentType === 'image/jpeg') return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
-  if (contentType === 'image/png') return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-  if (contentType === 'image/webp') return buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
-  if (contentType === 'video/mp4') return buffer.length >= 12 && buffer.toString('ascii', 4, 8) === 'ftyp';
-  if (contentType === 'video/webm') return buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
-  if (contentType === 'application/pdf') return buffer.length >= 5 && buffer.toString('ascii', 0, 5) === '%PDF-';
-  return false;
-}
 
 router.get('/:productId/lessons/:lessonId/media', async (req, res) => {
   const { productId, lessonId } = req.params;
@@ -673,14 +652,12 @@ router.get('/:productId/lessons/:lessonId/media', async (req, res) => {
 router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
   const { productId, lessonId } = req.params;
   const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
-  const policy = CREATOR_MEDIA_TYPES.get(contentType);
+  const policy = UPLOAD_POLICIES[contentType];
   const buffer = req.body;
-  let filename = String(req.get('x-file-name') || 'learning-material');
-  try { filename = decodeURIComponent(filename); } catch { filename = 'learning-material'; }
-  filename = filename.replace(/[\\r\\n\\0]/g, '').split(/[\\\\/]/).pop().slice(0, 255) || 'learning-material';
+  const filename = sanitizeFilename(req.get('x-file-name') || 'learning-material');
   if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(lessonId)) return res.status(400).json({ success: false, message: 'Valid tutorial and lesson IDs are required.' });
-  if (!policy || !Buffer.isBuffer(buffer) || buffer.length < 1 || buffer.length > policy.max) return res.status(413).json({ success: false, message: 'Unsupported file or file exceeds its allowed size.' });
-  if (!validCreatorMedia(buffer, contentType)) return res.status(415).json({ success: false, message: 'The file content does not match its declared format.' });
+  const validation = validateUpload(buffer, contentType);
+  if (!validation.valid) return res.status(validation.status).json({ success: false, message: 'Unsupported file, invalid file content or file exceeds its allowed size.' });
   let uploaded;
   let client;
   try {
@@ -688,7 +665,8 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
     if (!version) return res.status(404).json({ success: false, message: 'Editable tutorial draft not found.' });
     const lesson = await pool.query('SELECT id FROM lessons WHERE id = $1 AND product_version_id = $2', [lessonId, version.version_id]);
     if (!lesson.rowCount) return res.status(404).json({ success: false, message: 'Lesson not found in your editable tutorial draft.' });
-    uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.type, filename);
+    await scanBuffer(buffer);
+    uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.mediaType, filename);
     client = await pool.connect();
     await client.query('BEGIN');
     const order = await client.query('SELECT COALESCE(MAX(display_order), 0)::int + 1 AS next_order FROM lesson_media WHERE lesson_id = $1', [lessonId]);
