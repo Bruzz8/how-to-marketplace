@@ -121,7 +121,7 @@ F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 
 G. REVIEWS, TRUST AND LEGAL
 [COMPLETE] Verified-purchase reviews and ratings.
-[INCOMPLETE] Product/creator reporting and moderation workflow.
+[COMPLETE] Product/creator reporting and moderation workflow.
 [INCOMPLETE] Copyright infringement reporting and takedown process.
 [INCOMPLETE] Public terms and conditions.
 [INCOMPLETE] Privacy policy and data-consent workflows.
