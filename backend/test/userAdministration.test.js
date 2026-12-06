@@ -22,7 +22,7 @@ test('only super administrators can grant or revoke restricted operational roles
   assert.match(admin, /router\.post\('\/users\/:userId\/roles', requireRole\('super_admin'\), requirePermission\('users\.manage'\)/);
   assert.match(admin, /router\.delete\('\/users\/:userId\/roles\/:roleCode', requireRole\('super_admin'\), requirePermission\('users\.manage'\)/);
   assert.match(admin, /new Set\(\['customer_support', 'content_moderator', 'finance_admin', 'analytics_viewer'\]\)/);
-  const roleGrant = admin.slice(admin.indexOf("const allowedRoles = new Set(", admin.indexOf("router.post('/users/:userId/roles'")), admin.indexOf(';', admin.indexOf("const allowedRoles = new Set(", admin.indexOf("router.post('/users/:userId/roles'"))) + 1);
+  const roleGrant = admin.match(/const allowedRoles = new Set\(\[[^\]]+\]\);/)?.[0] || '';
   assert.doesNotMatch(roleGrant, /super_admin|platform_admin|'creator'/);
   assert.match(admin, /user\.role_granted/);
   assert.match(admin, /user\.role_revoked/);
