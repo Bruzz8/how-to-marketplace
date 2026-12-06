@@ -1,0 +1,95 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const { createServer } = require('node:http');
+const express = require('express');
+const { createCustomerAccessRouter } = require('../src/routes/customerAccess');
+const { hashAccessToken } = require('../src/lib/customerAccessTokens');
+
+function createDatabase() {
+  const state = { consumed: false, sessionHash: null, queries: [] };
+  return {
+    state,
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          state.queries.push({ sql, values });
+          if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+          if (sql.includes('FROM access_tokens at')) {
+            if (state.consumed || values[0] !== hashAccessToken('a'.repeat(43))) return { rowCount: 0, rows: [] };
+            return { rowCount: 1, rows: [{ access_token_id: 'access-token-1', purchase_id: 'purchase-1' }] };
+          }
+          if (sql.includes('UPDATE access_tokens SET consumed_at')) {
+            state.consumed = true;
+            return { rowCount: 1, rows: [] };
+          }
+          if (sql.includes('INSERT INTO customer_access_sessions')) {
+            state.sessionHash = values[1];
+            return { rowCount: 1, rows: [] };
+          }
+          throw new Error('Unexpected access transaction query: ' + sql);
+        },
+        release() {},
+      };
+    },
+    async query(sql, values = []) {
+      state.queries.push({ sql, values });
+      if (sql.includes('FROM customer_access_sessions s')) {
+        return values[0] === state.sessionHash
+          ? { rowCount: 1, rows: [{ purchase_id: 'purchase-1', product_title_snapshot: 'A useful tutorial', version_label_snapshot: '1.0.0' }] }
+          : { rowCount: 0, rows: [] };
+      }
+      if (sql.includes('UPDATE customer_access_sessions SET last_used_at')) return { rowCount: 1, rows: [] };
+      if (sql.includes('UPDATE customer_access_sessions SET revoked_at')) return { rowCount: 1, rows: [] };
+      throw new Error('Unexpected access query: ' + sql);
+    },
+  };
+}
+
+async function withServer(database, run) {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/customer-access', createCustomerAccessRouter(database));
+  const server = createServer(app);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try { await run(`http://127.0.0.1:${server.address().port}`); }
+  finally { await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+}
+
+test('customer access email token exchanges once for an HttpOnly session cookie', async () => {
+  const database = createDatabase();
+  await withServer(database, async baseUrl => {
+    const response = await fetch(`${baseUrl}/api/customer-access/exchange`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'a'.repeat(43) }),
+    });
+    assert.equal(response.status, 200);
+    assert.match(response.headers.get('set-cookie'), /HttpOnly/i);
+    assert.match(response.headers.get('set-cookie'), /SameSite=Lax/i);
+    assert.equal(database.state.consumed, true);
+
+    const replay = await fetch(`${baseUrl}/api/customer-access/exchange`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'a'.repeat(43) }),
+    });
+    assert.equal(replay.status, 400);
+  });
+});
+
+test('customer library requires and honours the hashed session cookie', async () => {
+  const database = createDatabase();
+  await withServer(database, async baseUrl => {
+    const exchange = await fetch(`${baseUrl}/api/customer-access/exchange`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ token: 'a'.repeat(43) }),
+    });
+    const cookie = exchange.headers.get('set-cookie').split(';')[0];
+    const response = await fetch(`${baseUrl}/api/customer-access/library`, { headers: { cookie } });
+    const payload = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(payload.purchases[0].product_title_snapshot, 'A useful tutorial');
+    assert.equal(database.state.sessionHash, hashAccessToken(decodeURIComponent(cookie.split('=')[1])));
+  });
+});
