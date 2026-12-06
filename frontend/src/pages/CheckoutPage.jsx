@@ -112,14 +112,14 @@ export default function CheckoutPage() {
           <h2>{data.product.title}</h2>
           <p>{data.product.short_description || data.product.description}</p>
           <div className="workspace-data-row"><span>{t('checkout.selectedVersion')}<small>{data.selectedVersion.version_label}</small></span><strong>{formatMinorAmount(data.selectedVersion.price_minor, data.selectedVersion.currency_code, locale)}</strong></div>
-          <div className="workspace-data-row"><span>{t('checkout.subtotal')}</span><strong>{formatMinorAmount(data.selectedVersion.price_minor, data.selectedVersion.currency_code)}</strong></div>
-          <div className="workspace-data-row"><span>{t('checkout.processingFee')}</span><strong>Not applied</strong></div>
+          <div className="workspace-data-row"><span>{t('checkout.subtotal')}</span><strong>{formatMinorAmount(data.selectedVersion.price_minor, data.selectedVersion.currency_code, locale)}</strong></div>
+          <div className="workspace-data-row"><span>{t('checkout.processingFee')}</span><strong>{t('checkout.notApplied')}</strong></div>
           <p className="workspace-empty">{t('checkout.paymentDisabled')}</p>
           <p className="checkout-policy">{t('store.finalPurchases')}</p>
           <p className="workspace-empty">{t('store.exactVersionAccess')}</p>
         </section>
         <section className="workspace-panel">
-          <span className="workspace-kicker">CUSTOMER DETAILS</span>
+          <span className="workspace-kicker">{t("checkout.customerDetails")}</span>
           <h2>{t('checkout.accessEmail')}</h2>
           {error && <p className="workspace-feedback error" role="alert">{error}</p>}
           <form className="tutorial-form" onSubmit={submitOrder}>
@@ -143,7 +143,7 @@ export default function CheckoutPage() {
         <div className="workspace-data-row"><span>{t('checkout.processingFee')}</span><strong>{formatMinorAmount(order.processingFeeMinor, order.currencyCode, locale)}</strong></div>
         <div className="workspace-data-row"><span>{t('checkout.orderTotal')}</span><strong>{formatMinorAmount(order.totalMinor, order.currencyCode, locale)}</strong></div>
         <p className="workspace-empty">{t('checkout.noExtraFee')}</p>
-        <p className="checkout-policy">You confirmed that all purchases are final and no refunds are offered. <Link to="/legal/refund_policy">View the {t('checkout.noRefundPolicy')}.</Link></p>
+        <p className="checkout-policy">{t('checkout.confirmedFinal')} <Link to="/legal/refund_policy">{t('checkout.viewPolicy')}</Link></p>
         <p>{t('checkout.paymentDisabledNotice')}</p>
         {paymentError && <p className="workspace-feedback error" role="alert">{paymentError}</p>}
         <div className="tutorial-form-actions"><button type="button" className="button button-primary" onClick={startPayment} disabled={paymentBusy}>{paymentBusy ? t('checkout.connecting') : t('checkout.proceedPayment')}</button><Link to={`/payment/status?reference=${encodeURIComponent(order.reference)}`} className="button button-secondary">{t('checkout.checkStatus')}</Link><Link to="/catalogue" className="button button-secondary">{t('checkout.continueExploring')}</Link></div>
