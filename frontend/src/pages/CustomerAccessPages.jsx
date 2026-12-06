@@ -20,9 +20,9 @@ function formatPurchaseAmount(purchase, locale = 'en') {
   }
 }
 
-function formatPurchaseDate(value, locale = 'en') {
+function formatPurchaseDate(value, locale = 'en', timezone = 'UTC') {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: timezone });
 }
 
 function accessSupportHref(purchase) {
@@ -199,7 +199,7 @@ function PurchaseReviewForm({ purchase }) {
 }
 
 export function CustomerLibraryPage() {
-  const { t, locale } = useLanguage();
+  const { t, locale, timezone } = useLanguage();
   const [purchases, setPurchases] = useState([]);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -249,7 +249,7 @@ export function CustomerLibraryPage() {
               <p>{t('library.purchasedVersion')} {purchase.version_label_snapshot || t('library.versionUnavailable')}</p>
               <div className="account-meta"><span>{canAccess ? t('library.lifetime') : t('library.unavailable')}</span></div>
               <p>{t('access.orderReference')}: <strong>{purchase.order_reference || 'Unavailable'}</strong></p>
-              <p>{t('library.purchased')} {formatPurchaseDate(purchase.purchased_at, locale)} · {formatPurchaseAmount(purchase, locale)}</p>
+              <p>{t('library.purchased')} {formatPurchaseDate(purchase.purchased_at, locale, timezone)} · {formatPurchaseAmount(purchase, locale)}</p>
               {canAccess
                 ? <Link className="button button-primary" to={`/library/${purchase.purchase_id}`}>{t('library.openTutorial')} <ArrowRight size={16}/></Link>
                 : <p role="status">{t('library.inactive')}</p>}
