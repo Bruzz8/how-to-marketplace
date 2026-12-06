@@ -38,6 +38,11 @@ const { createCreatorProductTranslationsRouter, createCompanyProductTranslations
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
+const trustProxyHops = process.env.TRUST_PROXY_HOPS;
+if (trustProxyHops !== undefined && (!/^\\d+$/.test(trustProxyHops) || Number(trustProxyHops) < 1)) {
+  throw new Error('TRUST_PROXY_HOPS must be a positive integer when configured.');
+}
+if (trustProxyHops !== undefined) app.set('trust proxy', Number(trustProxyHops));
 
 app.use(helmet());
 
@@ -49,10 +54,14 @@ app.use(cors({
 
 // PostgreSQL-backed limits are shared across API instances. Keep the general
 // ceiling high enough for normal browsing and apply tighter limits to abuse-prone flows.
-app.use('/api/auth', createRateLimiter({ pool, scope: 'auth', windowMs: 15 * 60 * 1000, maxRequests: 12 }));
-app.use('/api/checkout', createRateLimiter({ pool, scope: 'checkout', windowMs: 60 * 1000, maxRequests: 20 }));
-app.use('/api/customer-access', createRateLimiter({ pool, scope: 'customer-access', windowMs: 60 * 1000, maxRequests: 30 }));
-app.use('/api', createRateLimiter({ pool, scope: 'api-global', windowMs: 60 * 1000, maxRequests: 300 }));
+if (pool) {
+  app.use('/api/auth', createRateLimiter({ pool, scope: 'auth', windowMs: 15 * 60 * 1000, maxRequests: 12 }));
+  app.use('/api/checkout', createRateLimiter({ pool, scope: 'checkout', windowMs: 60 * 1000, maxRequests: 20 }));
+  app.use('/api/customer-access', createRateLimiter({ pool, scope: 'customer-access', windowMs: 60 * 1000, maxRequests: 30 }));
+  app.use('/api', createRateLimiter({ pool, scope: 'api-global', windowMs: 60 * 1000, maxRequests: 300 }));
+} else {
+  console.warn('API rate limiting is inactive because DATABASE_URL is not configured.');
+}
 
 // Raw upload/webhook bodies must be captured before the JSON parser changes them.
 app.use('/api/admin/company-products', express.raw({ type: ['image/*', 'video/mp4', 'video/webm', 'application/pdf'], limit: '100mb' }));
