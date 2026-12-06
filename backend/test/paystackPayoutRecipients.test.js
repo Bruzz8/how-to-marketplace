@@ -4,6 +4,8 @@ const {
   normalizeKenyanMobileNumber,
   listKenyanMobileMoneyProviders,
   createKenyanMobileMoneyRecipient,
+  initiatePaystackTransfer,
+  verifyPaystackTransfer,
 } = require('../src/lib/paystack');
 
 function response(payload, ok = true) {
@@ -84,4 +86,99 @@ test('rejects provider codes not returned by Paystack', async () => {
     }, { secretKey: 'sk_test_example', fetchImpl }),
     /not currently supported/i
   );
+});
+
+
+test('Paystack creator transfer is disabled unless explicitly enabled', async () => {
+  await assert.rejects(
+    initiatePaystackTransfer({
+      amountMinor: 1200,
+      currencyCode: 'KES',
+      recipientCode: 'RCP_1234567890',
+      reference: 'payout_1234567890',
+    }, { secretKey: 'sk_test_example', fetchImpl: async () => { throw new Error('must not call provider'); } }),
+    /transfers are disabled/i
+  );
+});
+
+test('Paystack creator transfer requires separate approval before a live key can be used', async () => {
+  await assert.rejects(
+    initiatePaystackTransfer({
+      amountMinor: 1200,
+      currencyCode: 'KES',
+      recipientCode: 'RCP_1234567890',
+      reference: 'payout_1234567890',
+    }, { secretKey: 'sk_live_example', enabled: true, fetchImpl: async () => { throw new Error('must not call provider'); } }),
+    /separate PAYSTACK_PAYOUT_LIVE_ENABLED approval/i
+  );
+});
+
+test('Paystack transfer adapter sends only validated KES transfers and returns a traceable reference', async () => {
+  let captured;
+  const fetchImpl = async (url, options = {}) => {
+    captured = { url, options };
+    return response({ status: true, data: {
+      reference: 'payout_1234567890',
+      transfer_code: 'TRF_1234567890',
+      status: 'pending',
+      amount: 1200,
+      currency: 'KES',
+    } });
+  };
+  const result = await initiatePaystackTransfer({
+    amountMinor: 1200,
+    currencyCode: 'KES',
+    recipientCode: 'RCP_1234567890',
+    reference: 'payout_1234567890',
+    reason: 'Creator payout',
+  }, { secretKey: 'sk_test_example', enabled: true, fetchImpl });
+
+  assert.equal(captured.url, 'https://api.paystack.co/transfer');
+  assert.equal(captured.options.method, 'POST');
+  assert.deepEqual(JSON.parse(captured.options.body), {
+    source: 'balance',
+    amount: 1200,
+    currency: 'KES',
+    recipient: 'RCP_1234567890',
+    reference: 'payout_1234567890',
+    reason: 'Creator payout',
+  });
+  assert.deepEqual(result, {
+    reference: 'payout_1234567890',
+    transferCode: 'TRF_1234567890',
+    status: 'pending',
+    amountMinor: 1200,
+    currencyCode: 'KES',
+  });
+});
+
+test('Paystack transfer adapter rejects invalid amount, currency, recipient and reference before provider calls', async () => {
+  const input = { amountMinor: 100, currencyCode: 'KES', recipientCode: 'RCP_1234567890', reference: 'payout_1234567890' };
+  const options = { secretKey: 'sk_test_example', enabled: true, fetchImpl: async () => { throw new Error('must not call provider'); } };
+  await assert.rejects(initiatePaystackTransfer({ ...input, amountMinor: 0 }, options), TypeError);
+  await assert.rejects(initiatePaystackTransfer({ ...input, currencyCode: 'USD' }, options), /KES only/i);
+  await assert.rejects(initiatePaystackTransfer({ ...input, recipientCode: 'invalid' }, options), /recipient code/i);
+  await assert.rejects(initiatePaystackTransfer({ ...input, reference: 'bad' }, options), /reference/i);
+});
+
+test('Paystack transfer verification requires matching reference and KES response', async () => {
+  let requestedUrl = '';
+  const fetchImpl = async url => {
+    requestedUrl = url;
+    return response({ status: true, data: {
+      reference: 'payout_1234567890',
+      transfer_code: 'TRF_1234567890',
+      status: 'success',
+      amount: 1200,
+      currency: 'KES',
+    } });
+  };
+  const result = await verifyPaystackTransfer('payout_1234567890', {
+    secretKey: 'sk_test_example',
+    enabled: true,
+    fetchImpl,
+  });
+  assert.equal(requestedUrl, 'https://api.paystack.co/transfer/verify/payout_1234567890');
+  assert.equal(result.status, 'success');
+  assert.equal(result.amountMinor, 1200);
 });
