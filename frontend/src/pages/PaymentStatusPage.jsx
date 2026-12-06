@@ -57,6 +57,8 @@ export default function PaymentStatusPage() {
     await refreshStatus();
   }
 
+  const paymentStatusLabel = order ? ({ pending: t('paymentStatus.statePending'), successful: t('paymentStatus.stateSuccessful'), paid: t('paymentStatus.statePaid'), failed: t('paymentStatus.stateFailed'), abandoned: t('paymentStatus.stateAbandoned'), cancelled: t('paymentStatus.stateCancelled') }[String(order.paymentStatus || '').toLowerCase()] || order.paymentStatus) : '';
+
   const state = order?.status === 'paid'
     ? 'paid'
     : order?.paymentStatus === 'failed' || order?.status === 'failed'
@@ -102,8 +104,8 @@ export default function PaymentStatusPage() {
           </form>
 
           {order && <div className="payment-status-result" aria-live="polite">
-            <div className="workspace-data-row"><span>Order reference</span><strong>{order.reference}</strong></div>
-            <div className="workspace-data-row"><span>{t('paymentStatus.paymentStatus')}</span><strong>{order.paymentStatus}</strong></div>
+            <div className="workspace-data-row"><span>{t('paymentStatus.orderReference')}</span><strong>{order.reference}</strong></div>
+            <div className="workspace-data-row"><span>{t('paymentStatus.paymentStatus')}</span><strong>{paymentStatusLabel}</strong></div>
             <div className="workspace-data-row"><span>{t('paymentStatus.orderTotal')}</span><strong>{formatMinorAmount(order.totalMinor, order.currencyCode)}</strong></div>
             {state === 'paid'
               ? <p className="payment-status-note"><ShieldCheck size={17}/> {t('paymentStatus.paidNote')}</p>
