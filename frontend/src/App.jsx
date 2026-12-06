@@ -11,6 +11,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
 import CreatorProfilePage from './pages/CreatorProfilePage';
 import LegalDocumentPage from './pages/LegalDocumentPage';
+import AdminLegalDocumentsPage from './pages/AdminLegalDocumentsPage';
 import CheckoutPage from './pages/CheckoutPage';
 import PaymentStatusPage from './pages/PaymentStatusPage';
 import CreatorTutorials from './pages/CreatorTutorials';
@@ -593,6 +594,7 @@ export default function App() {
     <Route path="/creator/dashboard" element={<CreatorDashboard />} />
     <Route path="/creator/tutorials" element={<CreatorTutorials />} />
     <Route path="/admin" element={<AdminDashboard />} />
+    <Route path="/admin/legal-documents" element={<AdminLegalDocumentsPage />} />
     <Route path="*" element={<NotFound />} />
   </Routes></AuthProvider>;
 }
