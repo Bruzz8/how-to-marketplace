@@ -165,6 +165,14 @@ export function CustomerReaderPage() {
                 {lesson.estimated_minutes > 0 && <p>{lesson.estimated_minutes} min read</p>}
                 {lesson.introduction && <p>{lesson.introduction}</p>}
                 {lesson.content && <div className="reader-content" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.75 }}>{lesson.content}</div>}
+                {Array.isArray(lesson.media) && lesson.media.length > 0 && <div className="lesson-media-list">
+                  {lesson.media.map(media => {
+                    const mediaUrl = `${API_BASE_URL}/api/customer-access/library/${encodeURIComponent(purchaseId)}/media/${encodeURIComponent(media.id)}`;
+                    if (media.type === 'image') return <figure key={media.id}><img src={mediaUrl} crossOrigin="use-credentials" loading="lazy" alt={media.caption || media.filename || 'Lesson illustration'} style={{ display: 'block', maxWidth: '100%', height: 'auto', borderRadius: 12 }} />{media.caption && <figcaption>{media.caption}</figcaption>}</figure>;
+                    if (media.type === 'video') return <figure key={media.id}><video src={mediaUrl} crossOrigin="use-credentials" controls preload="metadata" playsInline style={{ width: '100%', borderRadius: 12 }} aria-label={media.caption || media.filename || 'Lesson video'} />{media.caption && <figcaption>{media.caption}</figcaption>}</figure>;
+                    return <p key={media.id}><a href={mediaUrl} target="_blank" rel="noopener noreferrer">{media.caption || media.filename || 'Open learning document'} (opens securely)</a></p>;
+                  })}
+                </div>}
               </div>
             </article>)}
           </div>}
