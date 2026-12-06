@@ -797,4 +797,117 @@ router.patch('/reports/:reportType/:reportId', requirePermission('products.moder
 });
 
 
+router.get('/copyright-notices', requirePermission('products.moderate'), async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT id, reporter_email, claimant_name, claimant_email, rights_owner_name,
+              target_type, target_id, copyrighted_work_description, infringing_location_url,
+              status, created_at
+       FROM copyright_notices
+       WHERE status IN ('pending', 'reviewing')
+       ORDER BY created_at ASC LIMIT 100`
+    );
+    return res.json({ success: true, notices: result.rows });
+  } catch (error) {
+    console.error('Copyright notice queue failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Copyright notices are temporarily unavailable.' });
+  }
+});
+
+router.patch('/copyright-notices/:noticeId', requirePermission('products.moderate'), async (req, res) => {
+  const { noticeId } = req.params;
+  const decision = typeof req.body?.decision === 'string' ? req.body.decision.trim() : '';
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!UUID_PATTERN.test(noticeId)) return res.status(400).json({ success: false, message: 'A valid copyright notice is required.' });
+  if (!['reviewing', 'takedown_issued', 'rejected'].includes(decision)) return res.status(400).json({ success: false, message: 'Choose reviewing, takedown issued or rejected.' });
+  if (reason.length < 5 || reason.length > 2000) return res.status(400).json({ success: false, message: 'Provide a decision reason between 5 and 2,000 characters.' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const current = await client.query('SELECT * FROM copyright_notices WHERE id = $1 FOR UPDATE', [noticeId]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Copyright notice not found.' });
+    }
+    const notice = current.rows[0];
+    if (!['pending', 'reviewing'].includes(notice.status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'This copyright notice has already received a final decision.' });
+    }
+    let actionTargetType = 'report';
+    let actionTargetId = noticeId;
+    let action = decision === 'rejected' ? 'rejected' : 'other';
+    if (decision === 'takedown_issued') {
+      if (notice.target_type === 'creator') {
+        if (!req.user.permissions.includes('creators.suspend')) {
+          await client.query('ROLLBACK');
+          return res.status(403).json({ success: false, message: 'Creator suspension permission is required for this takedown.' });
+        }
+        const creator = await client.query(
+          `UPDATE creator_profiles SET status = 'suspended', suspension_reason = $2,
+             suspended_at = NOW(), reviewed_by = $3, reviewed_at = NOW(), updated_at = NOW()
+           WHERE id = $1 AND status = 'approved' RETURNING id`,
+          [notice.target_id, reason, req.user.id]
+        );
+        if (!creator.rowCount) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ success: false, message: 'The creator is not currently approved.' });
+        }
+        actionTargetType = 'creator';
+        actionTargetId = notice.target_id;
+        action = 'suspended';
+      } else {
+        const product = await client.query(
+          `SELECT p.id FROM products p
+           LEFT JOIN product_versions pv ON pv.product_id = p.id
+           LEFT JOIN lessons l ON l.product_version_id = pv.id
+           LEFT JOIN lesson_media lm ON lm.lesson_id = l.id
+           WHERE (p.id = $1 AND $2 = 'product')
+              OR (pv.id = $1 AND $2 = 'product_version')
+              OR (l.id = $1 AND $2 = 'lesson')
+              OR (lm.id = $1 AND $2 = 'media')
+           LIMIT 1 FOR UPDATE OF p`,
+          [notice.target_id, notice.target_type]
+        );
+        if (!product.rowCount) {
+          await client.query('ROLLBACK');
+          return res.status(404).json({ success: false, message: 'The reported content is no longer available.' });
+        }
+        await client.query(
+          `UPDATE products SET moderation_status = 'suspended', publication_status = 'unpublished', updated_at = NOW()
+           WHERE id = $1`, [product.rows[0].id]
+        );
+        actionTargetType = 'product';
+        actionTargetId = product.rows[0].id;
+        action = 'hidden';
+      }
+    }
+    const updated = await client.query(
+      `UPDATE copyright_notices
+       SET status = $2, reviewed_by = $3, reviewed_at = CASE WHEN $2 = 'reviewing' THEN NULL ELSE NOW() END,
+           decision_reason = $4, updated_at = NOW()
+       WHERE id = $1 RETURNING id, status, reviewed_at`,
+      [noticeId, decision, req.user.id, reason]
+    );
+    await client.query(
+      `INSERT INTO moderation_actions (moderator_id, target_type, target_id, action, reason, internal_notes)
+       VALUES ($1, $2, $3, $4, $5, $6)`,
+      [req.user.id, actionTargetType, actionTargetId, action, reason, JSON.stringify({ noticeId, decision, targetType: notice.target_type, targetId: notice.target_id })]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'copyright.notice_decided', 'copyright_notice', $2, $3, $4::jsonb)`,
+      [req.user.id, noticeId, reason, JSON.stringify({ decision })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, notice: updated.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Copyright notice decision failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The copyright notice decision could not be saved.' });
+  } finally { if (client) client.release(); }
+});
+
+
 module.exports = router;
