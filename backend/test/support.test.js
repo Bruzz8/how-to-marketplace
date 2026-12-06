@@ -87,6 +87,7 @@ test('admin support routes require support.manage and keep internal notes separa
   const source = fs.readFileSync(path.join(__dirname, '../src/routes/support.js'), 'utf8');
   const migration = fs.readFileSync(path.join(__dirname, '../../database/migrations/036_support_dispute_categories.sql'), 'utf8');
   const customerPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/SupportPage.jsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   const adminPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminSupportPage.jsx'), 'utf8');
   const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(source, /router\.use\(authenticate, requireRole\('super_admin', 'platform_admin', 'customer_support'\), requirePermission\('support\.manage'\)\)/);
@@ -96,7 +97,9 @@ test('admin support routes require support.manage and keep internal notes separa
   assert.match(source, /support\.message_sent/);
   assert.match(migration, /'purchase_dispute'/);
   assert.doesNotMatch(migration, /'refund'/);
-  assert.match(customerPage, /Create a support ticket/);
+  assert.match(customerPage, /t\('support\.createTicket'\)/);
+  assert.match(translations, /'support\.createTicket':\s*"Create a support ticket"/);
+  assert.match(translations, /'support\.createTicket':\s*"Unda tiketi ya usaidizi"/);
   assert.match(adminPage, /t\('supportAdmin\.internalNote'\)/);
   assert.match(adminPage, /t\('supportAdmin\.description'\)/);
   assert.match(translations, /'supportAdmin\.title':\s*"Customer support and disputes"/);
