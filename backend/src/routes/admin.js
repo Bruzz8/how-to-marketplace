@@ -1,7 +1,7 @@
 const express = require('express');
 const { pool } = require('../config/database');
 const { authenticate, requireRole, requirePermission } = require('../middleware/authenticate');
-const { enqueuePayoutStatusNotification } = require('../lib/notifications');
+const { enqueuePayoutStatusNotification, enqueueAdminAlert } = require('../lib/notifications');
 
 const router = express.Router();
 const adminRoles = [
@@ -1283,7 +1283,7 @@ router.patch('/users/:userId/status', requireRole('super_admin', 'platform_admin
     }
     const updated = await client.query(
       `UPDATE app_users SET account_status = $2, updated_at = NOW()
-       WHERE id = $1 RETURNING id, email, account_status`,
+       WHERE id = $1 RETURNING id, email, account_status, updated_at`,
       [userId, status]
     );
     await client.query(
@@ -1291,6 +1291,13 @@ router.patch('/users/:userId/status', requireRole('super_admin', 'platform_admin
        VALUES ($1, 'user', 'user.account_status_changed', 'app_user', $2, $3, $4::jsonb)`,
       [req.user.id, userId, reason, JSON.stringify({ status, previousStatus: current.rows[0].account_status })]
     );
+    await enqueueAdminAlert(client, {
+      audience: 'security',
+      sourceEventKey: 'account_status:' + updated.rows[0].id + ':' + status + ':' + String(new Date(updated.rows[0].updated_at).getTime()),
+      title: 'User account status changed',
+      message: 'An administrator changed a user account status to ' + status + '. Review the immutable audit record if further investigation is required.',
+      actionUrl: '/admin/users',
+    });
     await client.query('COMMIT');
     return res.json({ success: true, user: updated.rows[0], message: 'Account status updated. Authentication checks will enforce this status on subsequent requests.' });
   } catch (error) {
