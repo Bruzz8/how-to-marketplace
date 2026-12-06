@@ -1,6 +1,7 @@
 const { pool } = require('../config/database');
 const { createOneTimeAccessToken } = require('./customerAccessTokens');
 const { verifyTransaction } = require('./paystack');
+const { processPaystackTransferWebhookEvents } = require('./paystackTransferWebhookProcessor');
 const { enqueuePurchaseEmail } = require('./purchaseEmailOutbox');
 const { postCreatorSaleLedgerTransaction, postCompanySaleLedgerTransaction } = require('./creatorLedger');
 const crypto = require('node:crypto');
@@ -55,6 +56,7 @@ async function processPaystackWebhookEvents(database = pool, options = {}) {
     `WITH next_events AS (
        SELECT id FROM payment_webhook_events
        WHERE provider = 'paystack'
+         AND event_type IN ('charge.success', 'charge.failed')
          AND processing_attempts < 5
          AND (
            processing_status IN ('received', 'failed')
@@ -477,6 +479,7 @@ function startPaystackWebhookWorker(options = {}) {
     workerRunning = true;
     try {
       const database = options.database || pool;
+      const transferSummary = await processPaystackTransferWebhookEvents(database, options);
       const summary = await processPaystackWebhookEvents(database, options);
       const fulfilment = await fulfilVerifiedPaystackEvents(database, options);
       const reconciliation = await reconcileStalePaystackPayments(database, options);
@@ -486,10 +489,10 @@ function startPaystackWebhookWorker(options = {}) {
       const reconciledFulfilment = reconciledEvents.verified
         ? await fulfilVerifiedPaystackEvents(database, options)
         : { fulfilled: 0, failed: 0 };
-      if (summary.claimed || fulfilment.fulfilled || fulfilment.failed ||
+      if (summary.claimed || fulfilment.fulfilled || fulfilment.failed || transferSummary.claimed || transferSummary.processed || transferSummary.failed ||
           reconciliation.checked || reconciledFulfilment.fulfilled) {
         console.log('Paystack webhook processing batch:', {
-          ...summary, ...fulfilment, ...reconciliation,
+          ...summary, ...fulfilment, transferSummary, ...reconciliation,
           reconciledEvents, reconciledFulfilment,
         });
       }
