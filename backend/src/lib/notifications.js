@@ -1,0 +1,218 @@
+const { pool } = require('../config/database');
+const { sendTransactionalEmail } = require('./purchaseEmail');
+const { runMonitoredCycle, setWorkerEnabled } = require('./workerMonitoring');
+
+const MAX_ATTEMPTS = 8;
+const POLL_INTERVAL_MS = 15000;
+let workerTimer;
+let workerRunning = false;
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character]);
+}
+
+function formatMoney(amountMinor, currencyCode) {
+  const amount = Number(amountMinor);
+  const currency = String(currencyCode || '').toUpperCase();
+  if (!Number.isSafeInteger(amount) || amount < 0 || !/^[A-Z]{3}$/.test(currency)) {
+    throw new Error('Creator notification contains an invalid amount or currency.');
+  }
+  const digits = new Intl.NumberFormat('en', { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+  return new Intl.NumberFormat('en', { style: 'currency', currency, minimumFractionDigits: digits, maximumFractionDigits: digits })
+    .format(amount / (10 ** digits));
+}
+
+async function enqueueCreatorSaleNotification(client, item) {
+  if (!client || typeof client.query !== 'function') throw new TypeError('A transaction-scoped database client is required.');
+  if (!item || typeof item.id !== 'string' || typeof item.creator_id_snapshot !== 'string') {
+    throw new Error('A creator sale notification requires an order item and creator profile.');
+  }
+  const productTitle = String(item.product_title_snapshot || 'Your product').trim().slice(0, 180);
+  const amount = formatMoney(item.creator_share_minor, item.currency_code);
+  const title = ('New sale: ' + productTitle).slice(0, 220);
+  const message = `A customer purchased "${productTitle}". Your creator share for this sale is ${amount}. Open your creator dashboard to review your earnings.`;
+  const sourceEventKey = 'creator_sale:order_item:' + item.id;
+  const result = await client.query(
+    `INSERT INTO notifications
+       (recipient_user_id, recipient_email, notification_type, title, message,
+        action_url, delivery_channel, status, source_event_key)
+     SELECT cp.user_id, u.email, 'creator_sale', $2, $3,
+            '/creator/dashboard', 'both', 'pending', $4
+     FROM creator_profiles cp
+     JOIN app_users u ON u.id = cp.user_id
+     WHERE cp.id = $1
+     ON CONFLICT (source_event_key) WHERE source_event_key IS NOT NULL DO NOTHING
+     RETURNING id`,
+    [item.creator_id_snapshot, title, message, sourceEventKey]
+  );
+  return { queued: result.rowCount === 1 };
+}
+
+function buildNotificationEmail(notification, frontendUrl = process.env.FRONTEND_URL) {
+  const base = new URL(String(frontendUrl || '').trim());
+  if (base.protocol !== 'https:' && base.hostname !== 'localhost') {
+    throw new Error('FRONTEND_URL must be HTTPS before notification email delivery.');
+  }
+  const target = new URL(notification.action_url || '/', base.origin);
+  if (target.origin !== base.origin) throw new Error('Notification action links must stay on the HOW TO? site.');
+  const title = escapeHtml(notification.title);
+  const message = escapeHtml(notification.message);
+  const actionUrl = escapeHtml(target.href);
+  return {
+    to: notification.recipient_email,
+    subject: 'HOW TO? · ' + String(notification.title || 'Account notification').slice(0, 160),
+    html: `<!doctype html><html lang="en"><head><meta charset="utf-8"></head><body style="margin:0;background:#f4f7fb;font-family:Arial,Helvetica,sans-serif;color:#172b4d"><main style="max-width:620px;margin:30px auto;padding:28px;background:#fff;border:1px solid #e5eaf1;border-radius:14px"><div style="font-weight:800;color:#246bfd;letter-spacing:1px">HOW TO?</div><h1 style="font-size:24px;color:#10243e">${title}</h1><p style="line-height:1.7;white-space:pre-line">${message}</p><p><a href="${actionUrl}" style="display:inline-block;padding:12px 18px;background:#246bfd;color:#fff;text-decoration:none;border-radius:9px;font-weight:700">Open your dashboard</a></p><p style="font-size:12px;color:#667085">Automated account notification from YB TECH COMPANY.</p></main></body></html>`,
+    text: `HOW TO?\n\n${notification.title}\n\n${notification.message}\n\nOpen: ${target.href}`,
+  };
+}
+
+async function claimNextNotificationEmail(database = pool) {
+  if (!database) return null;
+  const client = await database.connect();
+  try {
+    await client.query('BEGIN');
+    await client.query(
+      `UPDATE notification_deliveries
+       SET status = 'failed', completed_at = NOW(),
+           failure_reason = COALESCE(failure_reason, 'Recovered after a worker interruption.')
+       WHERE channel = 'email' AND status = 'processing'
+         AND attempted_at < NOW() - INTERVAL '10 minutes'`
+    );
+    const candidate = await client.query(
+      `SELECT n.id, n.recipient_email, n.notification_type, n.title, n.message, n.action_url,
+              COALESCE(attempts.last_attempt, 0) AS last_attempt
+       FROM notifications n
+       LEFT JOIN LATERAL (
+         SELECT MAX(attempt_number) AS last_attempt
+         FROM notification_deliveries d
+         WHERE d.notification_id = n.id AND d.channel = 'email'
+       ) attempts ON TRUE
+       WHERE n.delivery_channel IN ('email', 'both')
+         AND n.recipient_email IS NOT NULL
+         AND n.status IN ('pending', 'failed')
+         AND COALESCE(attempts.last_attempt, 0) < $1
+         AND NOT EXISTS (
+           SELECT 1 FROM notification_deliveries d
+           WHERE d.notification_id = n.id AND d.channel = 'email'
+             AND d.status IN ('processing', 'sent', 'delivered')
+         )
+         AND NOT EXISTS (
+           SELECT 1 FROM notification_deliveries d
+           WHERE d.notification_id = n.id AND d.channel = 'email'
+             AND d.status = 'failed' AND d.completed_at >
+               NOW() - (LEAST(60, POWER(2, d.attempt_number)::int) * INTERVAL '1 minute')
+         )
+       ORDER BY n.created_at, n.id
+       FOR UPDATE OF n SKIP LOCKED
+       LIMIT 1`,
+      [MAX_ATTEMPTS]
+    );
+    if (!candidate.rowCount) {
+      await client.query('COMMIT');
+      return null;
+    }
+    const item = candidate.rows[0];
+    const attemptNumber = Number(item.last_attempt || 0) + 1;
+    const delivery = await client.query(
+      `INSERT INTO notification_deliveries
+         (notification_id, channel, provider, status, attempt_number)
+       VALUES ($1, 'email', 'resend', 'processing', $2)
+       RETURNING id`,
+      [item.id, attemptNumber]
+    );
+    await client.query('COMMIT');
+    return { ...item, delivery_id: delivery.rows[0].id, attempt_number: attemptNumber };
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    throw error;
+  } finally { client.release(); }
+}
+
+async function processOneNotificationEmail(options = {}) {
+  const database = options.database || pool;
+  if (!database) return null;
+  const job = await claimNextNotificationEmail(database);
+  if (!job) return null;
+  try {
+    const message = buildNotificationEmail(job, options.frontendUrl || process.env.FRONTEND_URL);
+    const sendEmail = options.sendEmail || sendTransactionalEmail;
+    const providerReference = await sendEmail(message);
+    await database.query(
+      `UPDATE notification_deliveries
+       SET status = 'sent', provider_reference = $2, completed_at = NOW(), failure_reason = NULL
+       WHERE id = $1 AND status = 'processing'`,
+      [job.delivery_id, providerReference]
+    );
+    await database.query(
+      `UPDATE notifications SET status = 'sent'
+       WHERE id = $1 AND status IN ('pending', 'failed')`,
+      [job.id]
+    );
+    return true;
+  } catch (error) {
+    await database.query(
+      `UPDATE notification_deliveries
+       SET status = 'failed', completed_at = NOW(), failure_reason = $2
+       WHERE id = $1 AND status = 'processing'`,
+      [job.delivery_id, String(error.message || 'Notification email failed').slice(0, 1000)]
+    );
+    await database.query(
+      `UPDATE notifications SET status = 'failed'
+       WHERE id = $1 AND status IN ('pending', 'failed')`,
+      [job.id]
+    );
+    console.error('Notification email delivery failed:', error.message);
+    return false;
+  }
+}
+
+async function runWorkerCycle() {
+  if (workerRunning || !pool) return;
+  workerRunning = true;
+  try {
+    await runMonitoredCycle(pool, 'notification_email', async () => {
+      let claimed = 0;
+      let succeeded = 0;
+      let failed = 0;
+      for (let index = 0; index < 10; index += 1) {
+        const result = await processOneNotificationEmail();
+        if (result === null) break;
+        claimed += 1;
+        if (result) succeeded += 1;
+        else failed += 1;
+      }
+      return { claimed, succeeded, failed, lastError: failed ? 'Notification email delivery failed; inspect notification_deliveries.' : null };
+    });
+  } catch (error) {
+    console.error('Notification email worker cycle failed:', error.message);
+  } finally { workerRunning = false; }
+}
+
+function startNotificationEmailWorker() {
+  if (workerTimer) return;
+  if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
+    console.warn('Notification email worker is not started: configure RESEND_API_KEY and EMAIL_FROM.');
+    return;
+  }
+  setWorkerEnabled(pool, 'notification_email', true).catch(error => console.error('Could not update notification email worker status:', error.message));
+  workerTimer = setInterval(runWorkerCycle, POLL_INTERVAL_MS);
+  workerTimer.unref();
+  runWorkerCycle();
+}
+
+function stopNotificationEmailWorker() {
+  if (workerTimer) clearInterval(workerTimer);
+  workerTimer = undefined;
+  setWorkerEnabled(pool, 'notification_email', false).catch(error => console.error('Could not update notification email worker status:', error.message));
+}
+
+module.exports = {
+  enqueueCreatorSaleNotification,
+  buildNotificationEmail,
+  claimNextNotificationEmail,
+  processOneNotificationEmail,
+  startNotificationEmailWorker,
+  stopNotificationEmailWorker,
+};
