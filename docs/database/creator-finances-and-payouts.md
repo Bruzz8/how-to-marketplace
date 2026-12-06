@@ -71,7 +71,6 @@ Transaction types:
 - commission
 - settlement
 - payout
-- refund
 - chargeback
 - adjustment
 - reversal
