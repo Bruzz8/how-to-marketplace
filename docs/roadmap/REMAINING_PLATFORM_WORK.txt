@@ -168,7 +168,7 @@ J. INTERNATIONALIZATION
 [IN PROGRESS] Localized product content and language metadata UX.
 [IN PROGRESS] Live exchange-rate source, timestamps and conversion disclosure.
 [INCOMPLETE] Checkout currency validation against actual merchant/provider setup.
-[INCOMPLETE] Timezone-aware scheduling, payout timing and receipts.
+[IN PROGRESS] Timezone-aware scheduling, payout timing and receipts.
 [INCOMPLETE] End-to-end international customer experience and locale tests.
 
 K. SECURITY, RELIABILITY AND LAUNCH READINESS
