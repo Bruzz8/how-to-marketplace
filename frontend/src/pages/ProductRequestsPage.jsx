@@ -52,7 +52,7 @@ export default function ProductRequestsPage() {
         method: 'POST',
         body: JSON.stringify({ title: subject, description, category, language, isPublic }),
       });
-      setNotice(t('productRequests.requestSubmitted', { reference: result.request.request_reference }));
+      setNotice(t('productRequests.requestSubmitted').replace('{reference}', String(result.request.request_reference || '')));
       setSubject(''); setDescription('');
       await load();
     } catch (err) { setError(err.message || t('productRequests.verifiedAccessRequired')); }
