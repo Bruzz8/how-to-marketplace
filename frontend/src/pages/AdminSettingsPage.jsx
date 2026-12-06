@@ -113,15 +113,15 @@ export default function AdminSettingsPage() {
                   <input type="checkbox" checked={Boolean(settings[item.key])} onChange={event => update(item.key, event.target.checked)}/>
                   {settings[item.key] ? t('settings.enabled') : t('settings.disabled')}
                 </label>
-              : <label style={{ display: 'grid', gap: 6 }}>Announcement text
-                  <textarea rows={3} maxLength={300} value={String(settings[item.key] || '')} onChange={event => update(item.key, event.target.value)} placeholder="Write an optional storefront announcement."/>
+              : <label style={{ display: 'grid', gap: 6 }}>{t('settings.announcementText')}
+                  <textarea rows={3} maxLength={300} value={String(settings[item.key] || '')} onChange={event => update(item.key, event.target.value)} placeholder={t('settings.announcementPlaceholder')}/>
                   <small style={{ color: '#65748b' }}>{String(settings[item.key] || '').length}/300 characters</small>
                 </label>}
             <small style={{ color: '#65748b' }}>{t(item.impactKey)}</small>
-            <label style={{ display: 'grid', gap: 6 }}>Reason for this change
-              <input value={reasons[item.key] || ''} onChange={event => setReasons(current => ({ ...current, [item.key]: event.target.value }))} maxLength={1000} minLength={5} placeholder="Explain why this setting is changing."/>
+            <label style={{ display: 'grid', gap: 6 }}>{t('settings.reasonLabel')}
+              <input value={reasons[item.key] || ''} onChange={event => setReasons(current => ({ ...current, [item.key]: event.target.value }))} maxLength={1000} minLength={5} placeholder={t('settings.reasonPlaceholder')}/>
             </label>
-            <div><button type="button" disabled={!changed || Boolean(saving) || String(reasons[item.key] || '').trim().length < 5} onClick={() => save(item)}>{saving === item.key ? 'Saving…' : 't('settings.save') + ' ' + t(item.titleKey).toLowerCase()}</button></div>
+            <div><button type="button" disabled={!changed || Boolean(saving) || String(reasons[item.key] || '').trim().length < 5} onClick={() => save(item)}>{saving === item.key ? 'Saving…' : t('settings.save') + ' ' + t(item.titleKey).toLowerCase()}</button></div>
           </article>;
         })}
       </section>
@@ -131,7 +131,7 @@ export default function AdminSettingsPage() {
         <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 12 }}>
           {CAPABILITIES.map(([key, titleKey]) => <div key={key} style={{ border: '1px solid #edf0f5', borderRadius: 12, padding: 14 }}>
             <strong>{t(titleKey)}</strong>
-            <p style={{ margin: '6px 0 0', color: capabilities?.[key] ? '#17633a' : '#8a4b12' }} role="status">{capabilities?.[key] ? 'Configured / enabled' : 'Not configured / disabled'}</p>
+            <p style={{ margin: '6px 0 0', color: capabilities?.[key] ? '#17633a' : '#8a4b12' }} role="status">{capabilities?.[key] ? t('settings.configured') : t('settings.notConfigured')}</p>
           </div>)}
         </div>
         <p style={{ marginBottom: 0, color: '#65748b', fontSize: 13 }}>{t('settings.secretNotice')}</p>
