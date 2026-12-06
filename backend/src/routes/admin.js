@@ -910,4 +910,41 @@ router.patch('/copyright-notices/:noticeId', requirePermission('products.moderat
 });
 
 
+router.get('/audit-logs', requirePermission('audit.read'), async (req, res) => {
+  const action = typeof req.query.action === 'string' ? req.query.action.trim().slice(0, 120) : '';
+  const entityType = typeof req.query.entityType === 'string' ? req.query.entityType.trim().slice(0, 80) : '';
+  const actorId = typeof req.query.actorId === 'string' && UUID_PATTERN.test(req.query.actorId) ? req.query.actorId : '';
+  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 180) : '';
+  const page = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
+  const pageSize = Math.max(10, Math.min(100, Number.parseInt(req.query.pageSize, 10) || 25));
+  const offset = (page - 1) * pageSize;
+  try {
+    const result = await pool.query(
+      `SELECT a.id, a.action, a.entity_type, a.entity_id, a.description,
+              a.actor_type, a.actor_user_id, u.display_name AS actor_name,
+              a.correlation_id, a.created_at,
+              COUNT(*) OVER()::int AS total_count
+       FROM audit_logs a
+       LEFT JOIN app_users u ON u.id = a.actor_user_id
+       WHERE ($1 = '' OR a.action ILIKE '%' || $1 || '%')
+         AND ($2 = '' OR a.entity_type = $2)
+         AND ($3 = '' OR a.actor_user_id = $3::uuid)
+         AND ($4 = '' OR a.description ILIKE '%' || $4 || '%'
+              OR a.entity_id::text ILIKE '%' || $4 || '%')
+       ORDER BY a.created_at DESC, a.id DESC
+       LIMIT $5 OFFSET $6`,
+      [action, entityType, actorId, search, pageSize, offset]
+    );
+    return res.json({
+      success: true,
+      events: result.rows,
+      pagination: { page, pageSize, total: result.rows[0]?.total_count || 0 },
+    });
+  } catch (error) {
+    console.error('Admin audit log query failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Audit history is temporarily unavailable.' });
+  }
+});
+
+
 module.exports = router;
