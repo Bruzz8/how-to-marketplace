@@ -31,6 +31,7 @@ const { createCustomerAccessAdminRouter } = require('./routes/customerAccessAdmi
 const { createCustomerProductRequestRouter, createAdminProductRequestRouter } = require('./routes/productRequests');
 const { createPlatformConfigRouter } = require('./routes/platformConfig');
 const { startWeeklyPayoutScheduler, stopWeeklyPayoutScheduler } = require('./lib/weeklyPayouts');
+const { startExchangeRateWorker } = require('./lib/exchangeRates');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -141,6 +142,7 @@ app.use((error, req, res, next) => {
 });
 
 let server;
+let exchangeRateWorker;
 
 if (require.main === module) {
   server = app.listen(PORT, () => {
@@ -150,6 +152,7 @@ if (require.main === module) {
     startCustomerAccessEmailWorker();
     startNotificationEmailWorker();
     startWeeklyPayoutScheduler(pool);
+    exchangeRateWorker = startExchangeRateWorker({ database: pool });
   });
 
   async function shutdown() {
@@ -160,6 +163,7 @@ if (require.main === module) {
     stopCustomerAccessEmailWorker();
     stopNotificationEmailWorker();
     stopWeeklyPayoutScheduler();
+    exchangeRateWorker?.stop();
     server.close(async () => {
       if (pool) {
         await pool.end();
