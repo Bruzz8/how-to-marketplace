@@ -462,3 +462,14 @@ TEST QUEUE
    - The idempotency key prevents duplicate postings on fulfilment retries or replayed events.
    - Ledger transaction and entries commit atomically with payment fulfilment and purchase entitlement creation; any failure rolls the whole fulfilment transaction back.
    Evidence/CI/manual notes: Added backend/src/lib/creatorLedger.js and integrated it into verified Paystack fulfilment. Unit tests cover the 80/20 split, balanced entries, idempotent duplicate handling, invalid allocation rejection and minor-unit edge rounding. The fulfilment integration test asserts three ledger entries are created in the same transaction. GitHub Actions run 47631946839 passed backend checks, migration preflight and API tests. Real PostgreSQL trigger behavior, account uniqueness under concurrency and ledger reconciliation remain pending.
+
+
+42. [NOT TESTED] Company-owned sale revenue ledger posting.
+   Required checks:
+   - Only verified paid company-owned order items create company-sale ledger transactions.
+   - Creator share is exactly zero and 100% of the line total is credited to company-product revenue.
+   - Posting debits payment clearing and credits the currency-matched company revenue account.
+   - No creator-pending account or creator liability is created for company-owned sales.
+   - Posting is idempotent by order item and balanced with no zero-value entries.
+   - Mixed creator/company carts post each line to the correct accounts in the same payment fulfilment transaction.
+   Evidence/CI/manual notes: Added migration 026 for company_product_revenue account purpose and company sale posting in backend/src/lib/creatorLedger.js. Unit tests cover 100% company allocation and rejection of any creator share. Payment fulfilment integration test covers a mixed cart with creator 80/20 and company 100% revenue. GitHub Actions run 47632175597 passed backend checks, migration preflight and API tests. Real PostgreSQL account constraints, ledger triggers and reconciliation remain pending.
