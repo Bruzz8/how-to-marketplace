@@ -176,7 +176,7 @@ async function claimNextNotificationEmail(database = pool) {
          AND NOT EXISTS (
            SELECT 1 FROM notification_deliveries d
            WHERE d.notification_id = n.id AND d.channel = 'email'
-             AND d.status IN ('processing', 'sent', 'delivered', 'delayed', 'bounced', 'complained', 'suppressed')
+             AND d.status IN ('processing', 'sent', 'delivered', 'dead', 'delayed', 'bounced', 'complained', 'suppressed')
          )
          AND NOT EXISTS (
            SELECT 1 FROM notification_deliveries d
@@ -233,11 +233,12 @@ async function processOneNotificationEmail(options = {}) {
     await reconcileUnmatchedResendEvents(database, providerReference);
     return true;
   } catch (error) {
+    const terminalFailure = error.retryable === false || job.attempt_number >= MAX_ATTEMPTS;
     await database.query(
       `UPDATE notification_deliveries
-       SET status = 'failed', completed_at = NOW(), failure_reason = $2
+       SET status = $2, completed_at = NOW(), failure_reason = $3
        WHERE id = $1 AND status = 'processing'`,
-      [job.delivery_id, String(error.message || 'Notification email failed').slice(0, 1000)]
+      [job.delivery_id, terminalFailure ? 'dead' : 'failed', String(error.message || 'Notification email failed').slice(0, 1000)]
     );
     await database.query(
       `UPDATE notifications SET status = 'failed'
