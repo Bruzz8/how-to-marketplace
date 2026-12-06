@@ -226,12 +226,27 @@ router.post('/content-reports', async (req, res) => {
     };
     const target = await pool.query(targetQueries[targetType], [targetId]);
     if (!target.rowCount) return res.status(404).json({ success: false, message: 'The reported public content could not be found.' });
-    const inserted = await pool.query(
-      `INSERT INTO content_reports (reporter_email, target_type, target_id, reason, description)
-       VALUES ($1, $2, $3, $4, $5) RETURNING id, status, created_at`,
-      [reporter.rows[0].customer_email, targetType, targetId, reason, description]
-    );
-    return res.status(201).json({ success: true, report: inserted.rows[0] });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const inserted = await client.query(
+        `INSERT INTO content_reports (reporter_email, target_type, target_id, reason, description)
+         VALUES ($1, $2, $3, $4, $5) RETURNING id, status, created_at`,
+        [reporter.rows[0].customer_email, targetType, targetId, reason, description]
+      );
+      await enqueueAdminAlert(client, {
+        audience: 'moderation',
+        sourceEventKey: 'content_report:' + inserted.rows[0].id,
+        title: 'New content report',
+        message: 'A verified customer submitted a ' + reason + ' report for ' + targetType + ' content. Review the report in the moderation queue.',
+        actionUrl: '/admin/reports',
+      });
+      await client.query('COMMIT');
+      return res.status(201).json({ success: true, report: inserted.rows[0] });
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally { client.release(); }
   } catch (error) {
     console.error('Content report submission failed:', error.message);
     return res.status(503).json({ success: false, message: 'Your report could not be submitted.' });
@@ -255,17 +270,35 @@ router.post('/reviews/:reviewId/reports', async (req, res) => {
       [hashAccessToken(sessionToken)]
     );
     if (!reporter.rowCount) return res.status(401).json({ success: false, message: 'Your purchase access session has expired.' });
-    const inserted = await pool.query(
-      `INSERT INTO review_reports (review_id, reporter_email, reason, details)
-       SELECT r.id, $2, $3, $4 FROM product_reviews r
-       JOIN products p ON p.id = r.product_id
-       WHERE r.id = $1 AND r.status = 'published'
-         AND p.moderation_status = 'approved' AND p.publication_status = 'published'
-       RETURNING id, status, created_at`,
-      [reviewId, reporter.rows[0].customer_email, reason, details || null]
-    );
-    if (!inserted.rowCount) return res.status(404).json({ success: false, message: 'The published review could not be found.' });
-    return res.status(201).json({ success: true, report: inserted.rows[0] });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const inserted = await client.query(
+        `INSERT INTO review_reports (review_id, reporter_email, reason, details)
+         SELECT r.id, $2, $3, $4 FROM product_reviews r
+         JOIN products p ON p.id = r.product_id
+         WHERE r.id = $1 AND r.status = 'published'
+           AND p.moderation_status = 'approved' AND p.publication_status = 'published'
+         RETURNING id, status, created_at`,
+        [reviewId, reporter.rows[0].customer_email, reason, details || null]
+      );
+      if (!inserted.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ success: false, message: 'The published review could not be found.' });
+      }
+      await enqueueAdminAlert(client, {
+        audience: 'moderation',
+        sourceEventKey: 'review_report:' + inserted.rows[0].id,
+        title: 'New review report',
+        message: 'A verified customer submitted a ' + reason + ' report about a published review. Review it in the moderation queue.',
+        actionUrl: '/admin/reports',
+      });
+      await client.query('COMMIT');
+      return res.status(201).json({ success: true, report: inserted.rows[0] });
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally { client.release(); }
   } catch (error) {
     console.error('Review report submission failed:', error.message);
     return res.status(503).json({ success: false, message: 'Your report could not be submitted.' });
@@ -317,15 +350,30 @@ router.post('/copyright-notices', async (req, res) => {
     };
     const target = await pool.query(targetSql[targetType], [targetId]);
     if (!target.rowCount) return res.status(404).json({ success: false, message: 'The reported public content could not be found.' });
-    const inserted = await pool.query(
-      `INSERT INTO copyright_notices
-       (reporter_email, claimant_name, claimant_email, rights_owner_name, target_type, target_id,
-        copyrighted_work_description, infringing_location_url, good_faith_confirmed, authority_confirmed)
-       VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE, TRUE)
-       RETURNING id, status, created_at`,
-      [reporter.rows[0].customer_email, claimantName, claimantEmail, rightsOwnerName, targetType, targetId, workDescription, parsedUrl.href]
-    );
-    return res.status(201).json({ success: true, notice: inserted.rows[0], message: 'Your notice has been received for human review. Content is not automatically removed when a notice is submitted.' });
+    const client = await pool.connect();
+    try {
+      await client.query('BEGIN');
+      const inserted = await client.query(
+        `INSERT INTO copyright_notices
+         (reporter_email, claimant_name, claimant_email, rights_owner_name, target_type, target_id,
+          copyrighted_work_description, infringing_location_url, good_faith_confirmed, authority_confirmed)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, TRUE, TRUE)
+         RETURNING id, status, created_at`,
+        [reporter.rows[0].customer_email, claimantName, claimantEmail, rightsOwnerName, targetType, targetId, workDescription, parsedUrl.href]
+      );
+      await enqueueAdminAlert(client, {
+        audience: 'moderation',
+        sourceEventKey: 'copyright_notice:' + inserted.rows[0].id,
+        title: 'New copyright notice',
+        message: 'A copyright notice has been submitted and requires human review. No content was automatically removed.',
+        actionUrl: '/admin/copyright',
+      });
+      await client.query('COMMIT');
+      return res.status(201).json({ success: true, notice: inserted.rows[0], message: 'Your notice has been received for human review. Content is not automatically removed when a notice is submitted.' });
+    } catch (error) {
+      try { await client.query('ROLLBACK'); } catch (_) {}
+      throw error;
+    } finally { client.release(); }
   } catch (error) {
     console.error('Copyright notice submission failed:', error.message);
     return res.status(503).json({ success: false, message: 'Your copyright notice could not be submitted.' });
