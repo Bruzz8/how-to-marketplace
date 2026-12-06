@@ -349,6 +349,7 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
 }
 
 function FinancialAnalytics({ financial, payouts }) {
+  const { t, locale } = useLanguage();
   const sales = financial?.paidSales || [];
   const shares = financial?.revenueShares || [];
   const refunds = financial?.refunds || [];
