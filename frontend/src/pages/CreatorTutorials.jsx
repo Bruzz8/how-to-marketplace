@@ -339,7 +339,7 @@ export default function CreatorTutorials() {
           <h3>{t('creatorTutorials.draftPrice')}</h3>
           <label htmlFor="creator-price-currency">{t('creatorTutorials.currencyCode')}</label><input id="creator-price-currency" value={pricing.currencyCode} onChange={event => setPricing(current => ({ ...current, currencyCode: event.target.value.toUpperCase() }))} minLength={3} maxLength={3} required disabled={pricingBusy}/>
           <label htmlFor="creator-price-minor">{t('creatorTutorials.priceMinor')}</label><input id="creator-price-minor" type="number" min="0" step="1" value={pricing.priceMinor} onChange={event => setPricing(current => ({ ...current, priceMinor: event.target.value }))} required disabled={pricingBusy || pricing.isFree}/>
-          <label><input type="checkbox" checked={pricing.isFree} onChange={event => setPricing(current => ({ ...current, isFree: event.target.checked, priceMinor: event.target.checked ? '0' : current.priceMinor === '0' ? '1' : current.priceMinor }))} disabled={pricingBusy}/> This version is free</label>
+          <label><input type="checkbox" checked={pricing.isFree} onChange={event => setPricing(current => ({ ...current, isFree: event.target.checked, priceMinor: event.target.checked ? '0' : current.priceMinor === '0' ? '1' : current.priceMinor }))} disabled={pricingBusy}/> {t('creatorTutorials.freeVersion')}</label>
           <button className="button button-primary" type="submit" disabled={pricingBusy}>{pricingBusy ? t('creatorTutorials.saving') : t('creatorTutorials.savePricing')}</button>
           <small>{t('creatorTutorials.currencyNote')}</small>
         </form>}
