@@ -889,3 +889,13 @@ TEST QUEUE
    - Implement and test separately reviewed per-product translations for title, short description and description; define ownership, moderation/approval and fallback to original content before displaying a translation publicly.
    - Verify product language and translated display language remain distinct, and no automatic translation or currency conversion is implied.
    Evidence/CI/manual notes: Migration 042 seeds active global content-language metadata. Added `GET /api/catalogue/languages`, shared supported-locale lookup/validation, and server-side validation for creator tutorial creation, company product create/update, and creator onboarding/profile updates. Creator tutorial creation, company product create/edit, creator onboarding and creator profile now present native-language select options rather than free-text language codes. Backend helper tests cover active locale listing and validation. GitHub Actions run 47667483768 passed PostgreSQL migrations, backend checks/API tests and frontend production build on commit 1ec8d35d2863da0ae862ac6254ffcff6b5047f34. MANUAL QA REMAINS OPEN: product/creator flows need browser testing, and actual per-product localized copy, moderation and public fallback behavior have not yet been implemented. The master checklist item remains INCOMPLETE.
+
+
+83. [NOT TESTED] Public exchange-rate lookup, timestamp metadata and conversion disclosure.
+   Required checks:
+   - Verify GET /api/exchange-rates validates three-letter ISO currency codes and rejects malformed values.
+   - Verify USD-to-quote and non-USD cross-rates use the latest stored USD reference rates, never product or checkout prices.
+   - Verify responses include source, effectiveAt, fetchedAt, stale state and an explicit indicative-rate disclosure.
+   - Verify identity conversions do not query the database and missing reference pairs return 404 without fabricated values.
+   - Verify unavailable database/provider data is reported as unavailable and checkout remains in the product's original currency.
+   Evidence/CI/manual notes: Added GET /api/exchange-rates with latest active-currency reference-rate selection, USD-pivot cross-rate calculation, source metadata, effective/fetched timestamps, 48-hour stale indicator and explicit checkout-currency disclosure. Added focused HTTP route tests for valid cross-rates, metadata, invalid codes, identity pairs and missing rates. GitHub Actions run 47672221825 passed backend checks/API tests and frontend production build on commit 512838750494d42d56d1a08062f803f21a34cd3f. Storefront display of converted equivalents, real provider freshness monitoring and browser/manual locale testing remain outstanding; this roadmap item is still IN PROGRESS.
