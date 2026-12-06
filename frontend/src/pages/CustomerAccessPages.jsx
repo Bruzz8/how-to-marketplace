@@ -51,7 +51,7 @@ async function customerAccessRequest(path, options = {}) {
 function AccessShell({ eyebrow, title, children }) {
   return (
     <div className="account-page">
-      <header className="account-header"><Link className="brand" to="/" aria-label="HOW TO? home"><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link><LanguageSwitcher/></header>
+      <header className="account-header"><Link className="brand" to="/" aria-label={t('access.homeLabel')}><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link><LanguageSwitcher/></header>
       <main id="main-content" tabIndex="-1" className="account-content">
         <div className="account-card-icon"><LockKeyhole size={23}/></div>
         <div className="eyebrow">{eyebrow}</div>
@@ -83,7 +83,7 @@ export function CustomerAccessPage() {
       if (active) navigate('/library', { replace: true });
     }).catch(err => {
       if (!active) return;
-      setError(err.message || 'We could not verify this access link.');
+      setError(err.message || t('access.verifyLinkError'));
       setStatus('invalid');
     });
     return () => { active = false; };
@@ -122,7 +122,7 @@ export function CustomerAccessRecoveryPage() {
       });
       setMessage(result.message || "If those details match an active purchase, we'll email a fresh secure access link shortly.");
     } catch (requestError) {
-      setError(requestError.message || 'Access recovery is temporarily unavailable. Please try again later.');
+      setError(requestError.message || t('access.recoveryUnavailable'));
     } finally {
       setBusy(false);
     }
@@ -174,7 +174,7 @@ function PurchaseReviewForm({ purchase }) {
       });
       setReview(result.review);
     } catch (err) {
-      setError(err.message || 'Your review could not be submitted.');
+      setError(err.message || t('access.reviewSubmitError'));
     } finally { setBusy(false); }
   }
 
@@ -215,7 +215,7 @@ export function CustomerLibraryPage() {
       })
       .catch(err => {
         if (!active) return;
-        setError(err.message || 'We could not load your learning library.');
+        setError(err.message || t('library.loadError'));
         setStatus('error');
       });
     return () => { active = false; };
@@ -283,7 +283,7 @@ export function CustomerReaderPage() {
       })
       .catch(err => {
         if (!active) return;
-        setError(err.message || 'We could not open this tutorial.');
+        setError(err.message || t('access.readerOpenError'));
         setStatus('error');
       });
     return () => { active = false; };
@@ -292,7 +292,7 @@ export function CustomerReaderPage() {
   return (
     <div className="account-page">
       <header className="account-header">
-        <Link className="brand" to="/library" aria-label="Return to learning library"><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link>
+        <Link className="brand" to="/library" aria-label={t('access.returnLibrary')}><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link>
         <LanguageSwitcher/><Link className="button button-secondary" to="/library"><Library size={16}/> {t('library.myLibrary')}</Link>
       </header>
       <main id="main-content" tabIndex="-1" className="account-content">
