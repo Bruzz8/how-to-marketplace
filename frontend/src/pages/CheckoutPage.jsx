@@ -39,7 +39,7 @@ export default function CheckoutPage() {
       setError(t('checkout.productVersionRequired'));
       return () => { active = false; };
     }
-    fetch(`${API_BASE_URL}/api/catalogue/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } })
+    fetch(`${API_BASE_URL}/api/catalogue/${encodeURIComponent(slug)}?locale=${encodeURIComponent(locale)}`, { headers: { Accept: 'application/json' } })
       .then(async response => {
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.message || t('checkout.selectedProductUnavailable'));
@@ -55,7 +55,7 @@ export default function CheckoutPage() {
       })
       .catch(err => { if (active) { setError(err.message || t('checkout.prepareError')); setStatus('error'); } });
     return () => { active = false; };
-  }, [slug, versionId, t]);
+  }, [slug, versionId, locale, t]);
 
   async function startPayment() {
     if (!order?.reference) return;
