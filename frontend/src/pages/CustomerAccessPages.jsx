@@ -156,6 +156,7 @@ export function CustomerReaderPage() {
         {status === 'ready' && <>
           <h1>{product?.title || 'Your tutorial'}</h1>
           <p className="account-lead">Purchased version: {product?.version || 'Version details unavailable'}. Your access is limited to this exact version.</p>
+          <p className="account-meta" role="note">Learning materials are provided for on-platform viewing. Browser and device features such as screenshots or screen recording cannot be completely prevented.</p>
           {lessons.length === 0 ? <section className="empty-library"><div className="empty-library-icon"><BookOpen size={25}/></div><h2>Lessons are being prepared.</h2><p>This purchased version does not have published lessons available yet.</p></section> : <div className="account-grid">
             {lessons.map((lesson, index) => <article className="account-card" key={lesson.id}>
               <div className="account-card-icon"><BookOpen size={22}/></div>
