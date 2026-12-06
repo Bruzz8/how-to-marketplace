@@ -21,6 +21,7 @@ const { createCustomerAccessRouter } = require('./routes/customerAccess');
 const { createReviewRouter } = require('./routes/reviews');
 const legalRoutes = require('./routes/legal');
 const { createPrivacyRouter } = require('./routes/privacy');
+const { createCustomerSupportRouter, createAdminSupportRouter } = require('./routes/support');
 const { startWeeklyPayoutScheduler, stopWeeklyPayoutScheduler } = require('./lib/weeklyPayouts');
 
 const app = express();
@@ -55,6 +56,8 @@ app.use('/api/reviews', createReviewRouter(pool));
 app.use('/api/legal', legalRoutes);
 app.use('/api/customer-access/privacy', createPrivacyRouter(pool, { customerSession: true }));
 app.use('/api/privacy', createPrivacyRouter(pool));
+app.use('/api/customer-access/support', createCustomerSupportRouter(pool));
+app.use('/api/admin/support', createAdminSupportRouter(pool));
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
