@@ -261,7 +261,7 @@ Creator dashboards should calculate:
 - Available earnings.
 - Reserved earnings.
 - Total successfully paid.
-- Refund adjustments.
+- Chargeback/dispute adjustments, if later approved by policy.
 - Payout history.
 - Sales trends.
 
@@ -272,7 +272,7 @@ Admin dashboards should calculate:
 - Pending and available creator balances.
 - Total payouts.
 - Failed payouts.
-- Refunds and chargebacks.
+- Provider-initiated disputes and chargebacks.
 - Payment reconciliation differences.
 
 Every metric must originate from real records.
@@ -290,14 +290,23 @@ Every metric must originate from real records.
 
 ## 13. IMPLEMENTATION STATUS
 
-Logical financial architecture documented.
+Implemented on the feature branch:
+- Immutable double-entry ledger posting for verified paid orders.
+- Creator/platform revenue attribution and per-currency balances.
+- Ledger-derived pending, available, reserved and paid balances.
+- Weekly payout batch preparation with available-balance reservation.
+- Creator early-withdrawal requests with idempotency, account locking and balanced ledger reservations.
+- Initial Paystack Kenya mobile-money recipient onboarding, behind PAYSTACK_PAYOUTS_ENABLED and server-side credentials.
 
-No production financial ledger or payout integration
-has been implemented.
+Not yet implemented or verified:
+- Paystack transfer execution and transfer webhooks.
+- Admin payout approval/operations queue.
+- Failed transfer retry/recovery and creator payout statements.
+- Real PostgreSQL concurrency/reconciliation tests and Paystack sandbox recipient registration.
+- Merchant Transfers eligibility, identity/KYC provider selection and jurisdiction-specific approval.
+- Settlement/release policy for moving pending earnings to available.
 
-Detailed accounting mappings, transaction constraints,
-settlement rules, payout provider eligibility and migration
-tests must be finalized before implementation.
+No live payout transfers are enabled by destination onboarding.
 
 ## 14. CONFIRMED CREATOR WITHDRAWAL POLICY
 
@@ -317,6 +326,14 @@ Decision: Weekly scheduled payouts AND creator-initiated withdrawals.
 This is a confirmed business requirement.
 
 
-## Payout destination provider decision required
+## Paystack payout destination onboarding
 
-Provider-specific payout destination collection and verification are intentionally not implemented until the owner selects the payout provider and confirms supported creator payout countries and currencies. Do not collect bank or wallet details, invent KYC fields, or enable payout transfers before that decision and provider onboarding.
+Paystack is the selected creator payout provider. The initial implementation supports only Kenyan mobile-money destinations in KES:
+- The backend fetches currently active mobile-money providers from Paystack.
+- Creators explicitly confirm the destination number belongs to them.
+- Kenyan numbers are normalized before the Paystack recipient request.
+- The application stores the Paystack recipient code, masked account number, last four digits and provider metadata; it does not persist the full phone number.
+- Recipient registration does not initiate a transfer.
+- Paystack's recipient active flag is not identity verification or KYC approval.
+
+The setup endpoints remain disabled unless PAYSTACK_PAYOUTS_ENABLED=true and a server-side PAYSTACK_SECRET_KEY is configured. The owner must first confirm YB TECH COMPANY is eligible for Paystack Transfers and complete required merchant onboarding. Do not enable live payout transfers until recipient verification, identity/KYC requirements, admin approval, webhook reconciliation and recovery controls are implemented and tested.
