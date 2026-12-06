@@ -122,13 +122,13 @@ export default function AdminUsersPage() {
           </div>)}
           <form onSubmit={changeStatus} style={{ display: 'grid', gap: 9, marginTop: 16, borderTop: '1px solid #e6ebf2', paddingTop: 14 }}>
             <h3>{t('userAdmin.accountStatus')}</h3>
-            <label>{t('userAdmin.status')}<select value={status} onChange={e => setStatus(e.target.value)}>{STATUSES.map(value => <option key={value} value={value}>{t(ROLE_KEYS[value] || 'userAdmin.unknownRole')}</option>)}</select></label>
+            <label>{t('userAdmin.status')}<select value={status} onChange={e => setStatus(e.target.value)}>{STATUSES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'userAdmin.unknownStatus')}</option>)}</select></label>
             <label>{t('userAdmin.reason')}<textarea value={reason} onChange={e => setReason(e.target.value)} rows={3} maxLength={2000} minLength={5} required/></label>
             <button type="submit" disabled={busy || reason.trim().length < 5}>{t('userAdmin.saveStatus')}</button>
           </form>
           <form onSubmit={grantRole} style={{ display: 'grid', gap: 9, marginTop: 16, borderTop: '1px solid #e6ebf2', paddingTop: 14 }}>
             <h3>{t('userAdmin.grantRoleTitle')}</h3>
-            <label>{t('userAdmin.role')}<select value={roleCode} onChange={e => setRoleCode(e.target.value)}>{ROLES.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label>{t('userAdmin.role')}<select value={roleCode} onChange={e => setRoleCode(e.target.value)}>{ROLES.map(value => <option key={value} value={value}>{t(ROLE_KEYS[value] || 'userAdmin.unknownRole')}</option>)}</select></label>
             <button type="submit" disabled={busy || selected.account_status !== 'active'}>{t('userAdmin.grantRole')}</button>
           </form>
         </>}
