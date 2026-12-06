@@ -1038,4 +1038,118 @@ router.get('/analytics/platform', requirePermission('analytics.platform.read'), 
 });
 
 
+router.get('/jobs', requirePermission('jobs.manage'), async (req, res) => {
+  try {
+    const [jobs, runs, alerts, queues] = await Promise.all([
+      pool.query(
+        `SELECT job_key, display_name, enabled, status, last_started_at,
+                last_heartbeat_at, last_finished_at, last_succeeded_at,
+                last_failed_at, consecutive_failures, last_error, updated_at,
+                CASE
+                  WHEN enabled = FALSE THEN 'disabled'
+                  WHEN status = 'running' AND job_key = 'weekly_payout_scheduler'
+                    AND last_heartbeat_at < NOW() - INTERVAL '26 hours' THEN 'stale'
+                  WHEN status = 'running' AND last_heartbeat_at < NOW() - INTERVAL '5 minutes' THEN 'stale'
+                  WHEN consecutive_failures >= 3 THEN 'critical'
+                  ELSE status
+                END AS health_state
+         FROM worker_jobs ORDER BY display_name`
+      ),
+      pool.query(
+        `SELECT id, job_key, status, started_at, finished_at, duration_ms,
+                claimed_count, succeeded_count, failed_count, error_message
+         FROM worker_job_runs ORDER BY started_at DESC LIMIT 100`
+      ),
+      pool.query(
+        `SELECT id, job_key, severity, status, message, created_at
+         FROM worker_job_alerts WHERE status IN ('open', 'acknowledged')
+         ORDER BY CASE severity WHEN 'critical' THEN 0 ELSE 1 END, created_at DESC LIMIT 100`
+      ),
+      pool.query(
+        `SELECT 'purchase_email' AS queue, status, COUNT(*)::int AS count
+         FROM purchase_email_outbox GROUP BY status
+         UNION ALL
+         SELECT 'customer_access_email', status, COUNT(*)::int
+         FROM customer_access_email_outbox GROUP BY status
+         UNION ALL
+         SELECT 'paystack_webhook', processing_status, COUNT(*)::int
+         FROM payment_webhook_events WHERE provider = 'paystack' GROUP BY processing_status
+         ORDER BY queue, status`
+      ),
+    ]);
+    return res.json({ success: true, jobs: jobs.rows, recentRuns: runs.rows, alerts: alerts.rows, queues: queues.rows });
+  } catch (error) {
+    console.error('Worker monitoring dashboard failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Background job monitoring is temporarily unavailable.' });
+  }
+});
+
+router.post('/jobs/:jobKey/retry/:recordId', requirePermission('jobs.manage'), async (req, res) => {
+  const { jobKey, recordId } = req.params;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  const retryTargets = {
+    purchase_email: {
+      table: 'purchase_email_outbox',
+      sql: `UPDATE purchase_email_outbox SET status = 'pending', attempt_count = 0,
+              next_attempt_at = NOW(), last_error = NULL, updated_at = NOW()
+            WHERE id = $1 AND status IN ('failed', 'dead') RETURNING id`,
+    },
+    customer_access_email: {
+      table: 'customer_access_email_outbox',
+      sql: `UPDATE customer_access_email_outbox SET status = 'pending', attempt_count = 0,
+              next_attempt_at = NOW(), last_error = NULL, updated_at = NOW()
+            WHERE id = $1 AND status IN ('failed', 'dead') RETURNING id`,
+    },
+    paystack_webhook: {
+      table: 'payment_webhook_events',
+      sql: `UPDATE payment_webhook_events SET processing_status = 'received',
+              processing_attempts = 0, processing_started_at = NULL,
+              processed_at = NULL, last_error = NULL
+            WHERE id = $1 AND provider = 'paystack' AND processing_status = 'failed'
+              AND event_type IN ('charge.success', 'charge.failed') RETURNING id`,
+    },
+  };
+  if (!retryTargets[jobKey] || !UUID_PATTERN.test(recordId)) return res.status(400).json({ success: false, message: 'This job record is not eligible for manual retry.' });
+  if (reason.length < 5 || reason.length > 1000) return res.status(400).json({ success: false, message: 'Provide a retry reason between 5 and 1,000 characters.' });
+  try {
+    const result = await pool.query(retryTargets[jobKey].sql, [recordId]);
+    if (!result.rowCount) return res.status(409).json({ success: false, message: 'The record is not in a retryable failed/dead state.' });
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'worker.job_retried', $2, $3, $4, $5::jsonb)`,
+      [req.user.id, retryTargets[jobKey].table, recordId, reason, JSON.stringify({ jobKey })]
+    );
+    return res.json({ success: true, message: 'The failed job record has been requeued for automatic processing.' });
+  } catch (error) {
+    console.error('Worker record retry failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The job record could not be requeued.' });
+  }
+});
+
+router.post('/jobs/alerts/:alertId/acknowledge', requirePermission('jobs.manage'), async (req, res) => {
+  const { alertId } = req.params;
+  if (!UUID_PATTERN.test(alertId)) return res.status(400).json({ success: false, message: 'A valid worker alert is required.' });
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  if (note.length < 5 || note.length > 1000) return res.status(400).json({ success: false, message: 'Provide an acknowledgement note between 5 and 1,000 characters.' });
+  try {
+    const result = await pool.query(
+      `UPDATE worker_job_alerts SET status = 'acknowledged', acknowledged_by = $2,
+         acknowledged_at = NOW(), message = message || E'\\nAcknowledged: ' || $3
+       WHERE id = $1 AND status = 'open' RETURNING id, job_key, status, acknowledged_at`,
+      [alertId, req.user.id, note]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: 'This alert is no longer open.' });
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description)
+       VALUES ($1, 'user', 'worker.alert_acknowledged', 'worker_job_alert', $2, $3)`,
+      [req.user.id, alertId, note]
+    );
+    return res.json({ success: true, alert: result.rows[0] });
+  } catch (error) {
+    console.error('Worker alert acknowledgement failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The worker alert could not be acknowledged.' });
+  }
+});
+
+
 module.exports = router;
