@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { LanguageSwitcher, useLanguage } from '../lib/LanguageContext';
+import { LanguageSwitcher, TimezoneSwitcher, useLanguage } from '../lib/LanguageContext';
 import { apiRequest } from '../lib/api';
 
 const KEY = 'howto_cookie_consent_v1';
@@ -106,7 +106,7 @@ export default function PrivacyControlsPage() {
   }
 
   return <main id="main-content" tabIndex="-1" style={{ maxWidth: 900, margin: '0 auto', padding: '36px 22px 80px' }}>
-    <div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><Link to="/" style={{ color: '#2458ae', fontWeight: 700 }}>{t('privacy.home')}</Link><LanguageSwitcher /></div>
+    <div style={{ display: 'flex', alignItems: 'center', flexWrap: 'wrap', gap: 12 }}><Link to="/" style={{ color: '#2458ae', fontWeight: 700 }}>{t('privacy.home')}</Link><LanguageSwitcher /><TimezoneSwitcher /></div>
     <h1 style={{ color: '#10243e' }}>{t('privacy.title')}</h1>
     <p style={{ color: '#65748b', lineHeight: 1.7 }}>{t('privacy.description')}</p>
     {error && <p role="alert" style={{ color: '#9b2525' }}>{error}</p>}
