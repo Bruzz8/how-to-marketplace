@@ -21,7 +21,7 @@ const { startCustomerAccessEmailWorker, stopCustomerAccessEmailWorker } = requir
 const { createCustomerAccessRouter } = require('./routes/customerAccess');
 const { createReviewRouter } = require('./routes/reviews');
 const legalRoutes = require('./routes/legal');
-const { createPrivacyRouter } = require('./routes/privacy');
+const { createPrivacyRouter, createPrivacyAdminRouter } = require('./routes/privacy');
 const { startNotificationEmailWorker, stopNotificationEmailWorker } = require('./lib/notifications');
 const { createNotificationsRouter } = require('./routes/notifications');
 const { createResendWebhookRouter } = require('./routes/resendWebhook');
@@ -115,6 +115,7 @@ app.use('/api/reviews', createReviewRouter(pool));
 app.use('/api/legal', legalRoutes);
 app.use('/api/customer-access/privacy', createPrivacyRouter(pool, { customerSession: true }));
 app.use('/api/privacy', createPrivacyRouter(pool));
+app.use('/api/admin/privacy', createPrivacyAdminRouter(pool));
 app.use('/api/customer-access/support', createCustomerSupportRouter(pool));
 app.use('/api/admin/support', createAdminSupportRouter(pool));
 app.use('/api/admin/order-operations', createOrderOperationsRouter(pool));
