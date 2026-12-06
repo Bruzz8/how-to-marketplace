@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate, requireRole, requirePermission } = require('../middleware/authenticate');
 const { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia } = require('../lib/cloudinary');
+const { isSupportedLocale } = require('../lib/supportedLocales');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -450,6 +451,9 @@ router.patch('/:productId', async (req, res) => {
       (categoryId !== null && (typeof categoryId !== 'string' || !UUID_PATTERN.test(categoryId)))) {
     return res.status(400).json({ success: false, message: 'Check the product title, descriptions, language and category.' });
   }
+  if (!await isSupportedLocale(pool, languageCode)) {
+    return res.status(400).json({ success: false, message: 'Choose a supported content language.' });
+  }
 
   let client;
   try {
@@ -575,6 +579,9 @@ router.post('/', async (req, res) => {
 
   if (title.length < 4 || title.length > 220 || shortDescription.length > 500 || description.length > 20000 || languageCode.length < 2 || languageCode.length > 12) {
     return res.status(400).json({ success: false, message: 'Check the product title and description lengths.' });
+  }
+  if (!await isSupportedLocale(pool, languageCode)) {
+    return res.status(400).json({ success: false, message: 'Choose a supported content language.' });
   }
   if (!/^[A-Z]{3}$/.test(currencyCode) || !Number.isSafeInteger(priceMinor) || priceMinor < 0 || (!isFree && priceMinor < 1)) {
     return res.status(400).json({ success: false, message: 'Enter a valid three-letter currency and a positive price in minor units, or mark the product as free.' });
