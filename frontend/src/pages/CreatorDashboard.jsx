@@ -277,13 +277,13 @@ export default function CreatorDashboard() {
             {(payoutStatement?.history || []).length ? payoutStatement.history.map(payout => <div className="workspace-data-row payout-history-row" key={payout.id}>
               <span>
                 <strong>{label(payout.request_type, t)} · {label(payout.status, t)} · {payout.currency_code}</strong>
-                <small>{t('creatorDash.reference')}: {payout.payout_reference} · {t('creatorDash.requested')} {new Date(payout.requested_at).toLocaleString(locale, { timeZone: timezone })}{payout.processed_at ? ` · {t('creatorDash.processed')} ${new Date(payout.processed_at).toLocaleString(locale, { timeZone: timezone })}` : ''}</small>
+                <small>{t('creatorDash.reference')}: {payout.payout_reference} · {t('creatorDash.requested')} {new Date(payout.requested_at).toLocaleString(locale, { timeZone: timezone })}{payout.processed_at ? ` · ${t('creatorDash.processed')} ${new Date(payout.processed_at).toLocaleString(locale, { timeZone: timezone })}` : ''}</small>
                 {payout.reservation_transaction_reference && <small>Ledger reservation: {payout.reservation_transaction_reference}</small>}
                 {(payout.attempts || []).length > 0 && <details className="payout-attempt-details">
                   <summary>{payout.attempts.length} {t('creatorDash.providerAttempts')}</summary>
                   {payout.attempts.map(attempt => <div className="payout-attempt-row" key={attempt.id}>
                     <strong>{t('creatorDash.attempt')} {attempt.attempt_number} · {label(attempt.status, t)}</strong>
-                    <small>{attempt.provider} · {attempt.provider_reference || 'No provider reference'} · {t('creatorDash.started')} {new Date(attempt.attempted_at).toLocaleString(locale, { timeZone: timezone })}{attempt.completed_at ? ` · {t('creatorDash.completed')} ${new Date(attempt.completed_at).toLocaleString(locale, { timeZone: timezone })}` : ''}</small>
+                    <small>{attempt.provider} · {attempt.provider_reference || 'No provider reference'} · {t('creatorDash.started')} {new Date(attempt.attempted_at).toLocaleString(locale, { timeZone: timezone })}{attempt.completed_at ? ` · ${t('creatorDash.completed')} ${new Date(attempt.completed_at).toLocaleString(locale, { timeZone: timezone })}` : ''}</small>
                     {attempt.failure_reason && <small className="payout-failure-reason">{t('creatorDash.failure')}: {attempt.failure_reason}</small>}
                   </div>)}
                 </details>}
