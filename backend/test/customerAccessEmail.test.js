@@ -18,6 +18,7 @@ function createAccessEmailDatabase(options = {}) {
         async query(sql, values = []) {
           state.queries.push({ sql, values });
           if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+          if (sql.includes('SELECT id, event_type FROM email_delivery_events')) return { rowCount: 0, rows: [] };
           if (sql.includes('UPDATE customer_access_email_outbox') && sql.includes('CASE WHEN attempt_count')) {
             return { rowCount: 0, rows: [] };
           }
