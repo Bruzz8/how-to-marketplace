@@ -146,6 +146,12 @@ router.get('/payments/exceptions', requirePermission('payments.reconcile'), asyn
              e.processing_status = 'processed'
              AND e.payload->'verification'->>'status' = 'success'
              AND COALESCE(e.payload->'fulfilment'->>'completed', 'false') <> 'true'
+             AND (
+               p.id IS NULL
+               OR p.status IN ('failed', 'abandoned', 'reversed')
+               OR o.status IN ('failed', 'cancelled')
+               OR COALESCE(NULLIF(e.payload->'fulfilment'->>'attempts', '')::int, 0) >= 24
+             )
            )
          )
        ORDER BY e.received_at ASC
