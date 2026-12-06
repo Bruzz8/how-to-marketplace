@@ -52,6 +52,7 @@ function createAccessEmailDatabase(options = {}) {
           }],
         };
       }
+      if (sql.includes('UPDATE access_tokens SET expires_at')) return { rowCount: 1, rows: [{ id: 'access-token-1' }] };
       if (sql.includes("SET status = 'sent'")) {
         state.sentUpdates.push({ sql, values });
         return { rowCount: 1, rows: [] };
