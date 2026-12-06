@@ -1006,24 +1006,24 @@ export default function AdminDashboard() {
         />}
       </section>}
       <section className="workspace-grid">
-        {canSeeCreatorMetrics &&         <article className="workspace-panel" id="creators"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR OPERATIONS</span><h2>Creator applications</h2></div></div>{(metrics.creators || []).length ? metrics.creators.map(row => <div className="workspace-data-row" key={row.status}><span>{label(row.status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No creator records yet.</p>}</article>}
+        {canSeeCreatorMetrics &&         <article className="workspace-panel" id="creators"><div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.creatorOperations')}</span><h2>{t('admin.creatorApplications')}</h2></div></div>{(metrics.creators || []).length ? metrics.creators.map(row => <div className="workspace-data-row" key={row.status}><span>{label(row.status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">{t('admin.noCreatorRecords')}</p>}</article>}
         {permissions.includes('creators.review') && <article className="workspace-panel" id="creator-review">
-          <div className="workspace-panel-heading"><div><span className="workspace-kicker">REVIEW WORKFLOW</span><h2>Applications awaiting review</h2></div><strong>{applications.filter(item => item.status === 'pending').length} pending</strong></div>
+          <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.reviewWorkflow')}</span><h2>{t('admin.applicationsAwaitingReview')}</h2></div><strong>{applications.filter(item => item.status === 'pending').length} {t('admin.pendingCount')}</strong></div>
           {reviewError && <p className="workspace-empty" role="alert">{reviewError}</p>}
           {applications.filter(item => item.status === 'pending').length === 0
-            ? <p className="workspace-empty">There are no creator applications awaiting review.</p>
+            ? <p className="workspace-empty">{t('admin.noApplicationsAwaiting')}</p>
             : applications.filter(item => item.status === 'pending').map(application => <div className="workspace-application" key={application.id}>
               <div className="workspace-data-row"><span><strong>{application.public_name}</strong><small>{application.email} · {application.country_code || 'Country not provided'}</small></span><small>{new Date(application.created_at).toLocaleDateString(locale, { timeZone: timezone })}</small></div>
               {application.biography && <p>{application.biography}</p>}
               <label className="workspace-kicker" htmlFor={`review-note-${application.id}`}>Review note / rejection reason</label>
-              <textarea id={`review-note-${application.id}`} rows="2" maxLength="2000" value={reviewNotes[application.id] || ''} onChange={event => setReviewNotes(current => ({ ...current, [application.id]: event.target.value }))} placeholder="Required when rejecting an application." />
+              <textarea id={`review-note-${application.id}`} rows="2" maxLength="2000" value={reviewNotes[application.id] || ''} onChange={event => setReviewNotes(current => ({ ...current, [application.id]: event.target.value }))} placeholder={t('admin.rejectApplicationPlaceholder')} />
               <div className="workspace-review-actions">
                 <button className="button button-primary" disabled={Boolean(reviewBusy)} onClick={() => reviewApplication(application.id, 'approved')}>{reviewBusy === application.id ? 'Saving…' : 'Approve creator'}</button>
-                <button className="button button-secondary" disabled={Boolean(reviewBusy)} onClick={() => reviewApplication(application.id, 'rejected')}>Reject application</button>
+                <button className="button button-secondary" disabled={Boolean(reviewBusy)} onClick={() => reviewApplication(application.id, 'rejected')}>{t('admin.rejectApplication')}</button>
               </div>
             </div>)}
-          {permissions.includes('creators.suspend') && applications.filter(item => ['approved', 'suspended'].includes(item.status)).length > 0 && <section className="creator-access-management" aria-label="Creator access management">
-            <h3>Approved creators and access status</h3>
+          {permissions.includes('creators.suspend') && applications.filter(item => ['approved', 'suspended'].includes(item.status)).length > 0 && <section className="creator-access-management" aria-label={t('admin.approvedCreatorsAccess')}>
+            <h3>{t('admin.approvedCreatorsAccess')}</h3>
             {applications.filter(item => ['approved', 'suspended'].includes(item.status)).map(application => <div className="workspace-application" key={application.id}>
               <div className="workspace-data-row"><span><strong>{application.public_name}</strong><small>{application.email}</small></span><span>{label(application.status)}</span></div>
               {application.status === 'suspended' && application.suspension_reason && <p><strong>Suspension reason:</strong> {application.suspension_reason}</p>}
@@ -1036,20 +1036,20 @@ export default function AdminDashboard() {
           </section>}
         </article>}
         {permissions.includes('products.moderate') && <article className="workspace-panel" id="product-review">
-          <div className="workspace-panel-heading"><div><span className="workspace-kicker">CONTENT REVIEW</span><h2>Submitted tutorials</h2></div><strong>{productApplications.length} awaiting review</strong></div>
+          <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.contentReview')}</span><h2>{t('admin.submittedTutorials')}</h2></div><strong>{productApplications.length} {t('admin.tutorialsAwaitingReview')}</strong></div>
           {productReviewError && <p className="workspace-empty" role="alert">{productReviewError}</p>}
           {productApplications.length ? productApplications.map(product => <div className="workspace-application" key={product.id}>
             <div className="workspace-data-row"><span><strong>{product.title}</strong><small>{product.creator_name} · {product.creator_email}</small></span><small>{product.lesson_count} lessons</small></div>
             {product.short_description && <p>{product.short_description}</p>}
-            {product.description && <details><summary>Read full description</summary><p>{product.description}</p></details>}
+            {product.description && <details><summary>{t('admin.readFullDescription')}</summary><p>{product.description}</p></details>}
             <small className="workspace-muted">Version {product.major_version}.{product.minor_version}.{product.patch_version} · Submitted {product.submitted_at ? new Date(product.submitted_at).toLocaleString(locale, { timeZone: timezone }) : 'date unavailable'}</small>
-            <label className="workspace-kicker" htmlFor={`product-review-note-${product.id}`}>Review feedback</label>
-            <textarea id={`product-review-note-${product.id}`} rows="2" maxLength="2000" value={productReviewNotes[product.id] || ''} onChange={event => setProductReviewNotes(current => ({ ...current, [product.id]: event.target.value }))} placeholder="Required when returning a tutorial for changes." />
+            <label className="workspace-kicker" htmlFor={`product-review-note-${product.id}`}>{t('admin.reviewFeedback')}</label>
+            <textarea id={`product-review-note-${product.id}`} rows="2" maxLength="2000" value={productReviewNotes[product.id] || ''} onChange={event => setProductReviewNotes(current => ({ ...current, [product.id]: event.target.value }))} placeholder={t('admin.rejectApplicationPlaceholder')} />
             <div className="workspace-review-actions">
               <button className="button button-primary" disabled={Boolean(productReviewBusy)} onClick={() => reviewProduct(product.id, 'approved')}>{productReviewBusy === product.id ? 'Saving…' : 'Approve tutorial'}</button>
-              <button className="button button-secondary" disabled={Boolean(productReviewBusy)} onClick={() => reviewProduct(product.id, 'rejected')}>Return for changes</button>
+              <button className="button button-secondary" disabled={Boolean(productReviewBusy)} onClick={() => reviewProduct(product.id, 'rejected')}>{t('admin.returnForChanges')}</button>
             </div>
-          </div>) : <p className="workspace-empty">No tutorials are currently awaiting moderation.</p>}
+          </div>) : <p className="workspace-empty">{t('admin.noTutorialsAwaiting')}</p>}
         </article>}
         {permissions.includes('products.moderate') && <article className="workspace-panel" id="product-translations">
           <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.translationQueue')}</span><h2>{t('admin.translationQueue')}</h2></div><strong>{translationApplications.length} {t('admin.translationAwaiting')}</strong></div>
