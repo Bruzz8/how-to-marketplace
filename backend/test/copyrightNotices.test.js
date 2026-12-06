@@ -22,6 +22,16 @@ function makePool() {
       }
       throw new Error('Unexpected copyright notice query: ' + sql);
     },
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          if (/^(BEGIN|COMMIT|ROLLBACK)/i.test(sql.trim())) return { rowCount: 0, rows: [] };
+          if (sql.includes('INSERT INTO notifications')) return { rowCount: 1, rows: [{ id: 'admin-notification-1' }] };
+          return pool.query(sql, values);
+        },
+        release() {},
+      };
+    },
   };
 }
 
