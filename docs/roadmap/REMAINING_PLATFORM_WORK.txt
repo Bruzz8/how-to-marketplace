@@ -110,7 +110,7 @@ F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 [COMPLETE] Record earnings by order item, creator, product version and currency.
 [COMPLETE] Separate balances per currency.
 [COMPLETE] Pending, reserved and available earnings calculations.
-[INCOMPLETE] Weekly scheduled payout processing.
+[COMPLETE] Weekly scheduled payout batch preparation and available-balance reservation (provider transfer is a separate item).
 [INCOMPLETE] Creator-initiated early withdrawal from eligible available balance.
 [INCOMPLETE] Payout destination onboarding and verification.
 [INCOMPLETE] Payout provider integration.
@@ -189,6 +189,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
+- Weekly payout batch preparation is implemented as an opt-in worker (`PAYOUT_SCHEDULER_ENABLED=true`). It creates one idempotent draft batch per currency for the previous completed UTC Monday-Sunday period, includes every creator with a positive available balance (no invented minimum threshold), locks the available account, reserves the exact amount through a balanced ledger transfer to creator_reserved, and links the payout to its ledger transaction. It does not transfer funds; admin approval, verified payout destination and provider execution remain separate backlog items. The scheduler stays disabled by default. Owner approval of the settlement/release rule is still required before pending earnings can become available.
 - Creator earnings balances now expose pending, available, reserved and paid amounts separately, derived from immutable debit/credit entries and account normal balances. Creator sale postings currently enter pending; available/reserved values change only when explicit ledger transfer/hold transactions are posted. No arbitrary settlement delay or reserve policy has been invented. Owner approval of the settlement/release and hold rules is required before scheduled or early payouts can move pending earnings into available funds.
 - Ledger-derived financial_account_balances and creator_financial_balances views now calculate normal debit/credit balances from immutable ledger entries and group by currency. Creator pending, available, reserved and paid amounts are exposed as separate columns for each creator/currency pair; no cross-currency totals or implicit conversion are performed. Schema tests and migration preflight passed; real PostgreSQL balance reconciliation remains pending.
 - Creator sale earnings are now queryable through creator_sale_earnings_ledger, a database view joining each posted creator-pending credit to its source order item, creator account, product/version snapshots and transaction currency. This preserves traceability without duplicating earnings in a mutable side table. Backend migration preflight and schema tests passed; live view query and reconciliation remain pending.
