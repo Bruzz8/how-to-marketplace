@@ -179,6 +179,16 @@ test('privacy API uses explicit consent categories and supports withdrawal as a 
   assert.match(source, /INSERT INTO data_subject_requests/);
 });
 
+test('privacy administration permission is limited to platform administrators', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '../../database/migrations/046_privacy_request_management.sql'), 'utf8');
+  assert.match(migration, /VALUES \('privacy\.manage'/);
+  assert.match(migration, /r\.code IN \('super_admin', 'platform_admin'\)/);
+  const source = fs.readFileSync(path.join(__dirname, '../src/routes/privacy.js'), 'utf8');
+  assert.match(source, /requireRoleMiddleware\('super_admin', 'platform_admin'\)/);
+  assert.match(source, /requirePermissionMiddleware\('privacy\.manage'\)/);
+  assert.match(source, /privacy\.request_status_changed/);
+});
+
 test('cookie preferences default to optional-off and expose a privacy controls center', () => {
   const banner = fs.readFileSync(path.join(__dirname, '../../frontend/src/CookieConsentManager.jsx'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/PrivacyControlsPage.jsx'), 'utf8');
