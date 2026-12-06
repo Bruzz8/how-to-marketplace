@@ -13,6 +13,18 @@ test('upload validation checks allowed formats, signatures and per-type size lim
   assert.equal(validateUpload(Buffer.alloc(10 * 1024 * 1024 + 1), 'image/jpeg').status, 413);
   assert.equal(validateUpload(Buffer.alloc(5 * 1024 * 1024 + 1, 0xff), 'image/jpeg', { maxBytes: 5 * 1024 * 1024 }).status, 413);
   assert.equal(validateUpload(Buffer.from('%PDF-1.7'), 'application/pdf').valid, true);
+  const png = Buffer.from([137, 80, 78, 71, 13, 10, 26, 10, 0]);
+  const webp = Buffer.from('RIFF0000WEBP');
+  const mp4 = Buffer.from([0, 0, 0, 24, 0x66, 0x74, 0x79, 0x70, 0, 0, 0, 0]);
+  const webm = Buffer.from([0x1a, 0x45, 0xdf, 0xa3, 0]);
+  assert.equal(validateUpload(png, 'image/png').valid, true);
+  assert.equal(validateUpload(webp, 'image/webp').valid, true);
+  assert.equal(validateUpload(mp4, 'video/mp4').valid, true);
+  assert.equal(validateUpload(webm, 'video/webm').valid, true);
+  assert.equal(validateUpload(Buffer.alloc(0), 'image/jpeg').status, 413);
+  assert.equal(validateUpload(Buffer.from('GIF89a'), 'image/jpeg').reason, 'signature_mismatch');
+  assert.equal(validateUpload(Buffer.alloc(20 * 1024 * 1024 + 1), 'application/pdf').status, 413);
+  assert.equal(validateUpload(Buffer.alloc(100 * 1024 * 1024 + 1), 'video/mp4').status, 413);
 });
 
 test('upload filenames cannot contain paths, control characters or unbounded data', () => {
@@ -50,6 +62,13 @@ test('ClamAV INSTREAM clean response is accepted', async () => {
   } finally {
     await new Promise(resolve => server.close(resolve));
   }
+});
+
+test('scanner connection failure is reported as unavailable', async () => {
+  await assert.rejects(
+    scanBuffer(Buffer.from('fixture'), { host: '127.0.0.1', port: 1, timeoutMs: 500 }),
+    { code: 'UPLOAD_SCANNER_UNAVAILABLE' },
+  );
 });
 
 test('ClamAV malware response rejects the upload', async () => {
