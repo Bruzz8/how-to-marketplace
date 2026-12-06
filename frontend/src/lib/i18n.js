@@ -2487,6 +2487,7 @@ export const messages = {
     'access.readerOpenError': "Hatukuweza kufungua mafunzo haya.",
     'access.homeLabel': "Nyumbani HOW TO?",
     'access.returnLibrary': "Rudi kwenye maktaba ya kujifunzia",
+
   },
 };
 
