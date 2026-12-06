@@ -1069,45 +1069,45 @@ export default function AdminDashboard() {
           </div>) : <p className="workspace-empty">{t('admin.translationQueueEmpty')}</p>}
         </article>}
         {permissions.includes('products.moderate') && <article className="workspace-panel" id="moderation-reports">
-          <div className="workspace-panel-heading"><div><span className="workspace-kicker">TRUST & SAFETY</span><h2>Product, creator and review reports</h2></div><strong>{moderationReports.length} open report(s)</strong></div>
-          <p className="workspace-footnote">Review each report on its merits. Every moderation decision requires a reason and is recorded in the moderation history and admin audit trail.</p>
+          <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.trustSafety')}</span><h2>{t('admin.productCreatorReviewReports')}</h2></div><strong>{moderationReports.length} {t('admin.openReports')}</strong></div>
+          <p className="workspace-footnote">{t('admin.reportReviewIntro')}</p>
           {moderationReportError && <p className="workspace-feedback error" role="alert">{moderationReportError}</p>}
           {moderationReports.length ? moderationReports.map(report => {
             const key = report.report_type + ':' + report.id;
             return <div className="workspace-application" key={key}>
-              <div className="workspace-data-row"><span><strong>{label(report.target_type)} report · {label(report.reason)}</strong><small>{report.reporter_email || 'Verified customer'} · {new Date(report.created_at).toLocaleString(locale, { timeZone: timezone })}</small></span><strong>{label(report.status)}</strong></div>
-              <p>{report.details || 'No additional details supplied.'}</p>
-              <small className="workspace-muted">Target: {report.target_id} · Report type: {report.report_type}</small>
-              <label className="workspace-kicker" htmlFor={'moderation-report-note-' + key}>Internal moderation reason</label>
+              <div className="workspace-data-row"><span><strong>{label(report.target_type)} report · {label(report.reason)}</strong><small>{report.reporter_email || t('admin.verifiedCustomer')} · {new Date(report.created_at).toLocaleString(locale, { timeZone: timezone })}</small></span><strong>{label(report.status)}</strong></div>
+              <p>{report.details || t('admin.noAdditionalDetails')}</p>
+              <small className="workspace-muted">{t('admin.target')} {report.target_id} · {t('admin.reportType')} {report.report_type}</small>
+              <label className="workspace-kicker" htmlFor={'moderation-report-note-' + key}>{t('admin.internalModerationReason')}</label>
               <textarea id={'moderation-report-note-' + key} rows="2" maxLength="2000" value={moderationReportNotes[key] || ''} onChange={event => setModerationReportNotes(current => ({ ...current, [key]: event.target.value }))} placeholder="Record the review and decision rationale." />
               <div className="workspace-review-actions">
-                <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'reviewing')}>Assign / reviewing</button>
+                <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'reviewing')}>{t('admin.assignReviewing')}</button>
                 {report.report_type === 'review' || report.target_type !== 'creator'
-                  ? <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'hide_content')}>Hide reported content and resolve</button>
-                  : <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'suspend_creator')}>Suspend creator and resolve</button>}
-                <button className="button button-primary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'resolved')}>Resolve without hiding</button>
-                <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'dismissed')}>Dismiss report</button>
+                  ? <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'hide_content')}>{t('admin.hideReportedContentResolve')}</button>
+                  : <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'suspend_creator')}>{t('admin.suspendCreatorResolve')}</button>}
+                <button className="button button-primary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'resolved')}>{t('admin.resolveWithoutHiding')}</button>
+                <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'dismissed')}>{t('admin.dismissReport')}</button>
               </div>
             </div>;
-          }) : <p className="workspace-empty">No open product, creator or review reports.</p>}
+          }) : <p className="workspace-empty">{t('admin.noOpenReports')}</p>}
         </article>}
         {permissions.includes('products.moderate') && <article className="workspace-panel" id="copyright-notices">
-          <div className="workspace-panel-heading"><div><span className="workspace-kicker">INTELLECTUAL PROPERTY</span><h2>Copyright notices</h2></div><strong>{copyrightNotices.length} open notice(s)</strong></div>
-          <p className="workspace-footnote">Review the claimant's information and the reported location. A submitted notice does not automatically remove content. Apply the approved legal policy and record a reason for every decision.</p>
+          <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.intellectualProperty')}</span><h2>{t('admin.copyrightNotices')}</h2></div><strong>{copyrightNotices.length} {t('admin.openNotices')}</strong></div>
+          <p className="workspace-footnote">{t('admin.copyrightReviewIntro')}</p>
           {copyrightNoticeError && <p className="workspace-feedback error" role="alert">{copyrightNoticeError}</p>}
           {copyrightNotices.length ? copyrightNotices.map(notice => <div className="workspace-application" key={notice.id}>
-            <div className="workspace-data-row"><span><strong>{notice.claimant_name} · {notice.rights_owner_name}</strong><small>{notice.claimant_email} · Submitted {new Date(notice.created_at).toLocaleString(locale, { timeZone: timezone })}</small></span><strong>{label(notice.status)}</strong></div>
-            <p><strong>Original work:</strong> {notice.copyrighted_work_description}</p>
-            <p><strong>Reported location:</strong> <a href={notice.infringing_location_url} target="_blank" rel="noopener noreferrer">{notice.infringing_location_url}</a></p>
+            <div className="workspace-data-row"><span><strong>{notice.claimant_name} · {notice.rights_owner_name}</strong><small>{notice.claimant_email} · {t('admin.submitted')} {new Date(notice.created_at).toLocaleString(locale, { timeZone: timezone })}</small></span><strong>{label(notice.status)}</strong></div>
+            <p><strong>{t('admin.originalWork')}</strong> {notice.copyrighted_work_description}</p>
+            <p><strong>{t('admin.reportedLocation')}</strong> <a href={notice.infringing_location_url} target="_blank" rel="noopener noreferrer">{notice.infringing_location_url}</a></p>
             <small className="workspace-muted">Target: {label(notice.target_type)} · {notice.target_id}</small>
-            <label className="workspace-kicker" htmlFor={'copyright-decision-' + notice.id}>Internal decision reason</label>
+            <label className="workspace-kicker" htmlFor={'copyright-decision-' + notice.id}>{t('admin.internalDecisionReason')}</label>
             <textarea id={'copyright-decision-' + notice.id} rows="2" maxLength="2000" value={copyrightNoticeNotes[notice.id] || ''} onChange={event => setCopyrightNoticeNotes(current => ({ ...current, [notice.id]: event.target.value }))} required />
             <div className="workspace-review-actions">
-              <button className="button button-secondary" type="button" disabled={Boolean(copyrightNoticeBusy)} onClick={() => decideCopyrightNotice(notice, 'reviewing')}>Continue review</button>
-              <button className="button button-primary" type="button" disabled={Boolean(copyrightNoticeBusy) || (notice.target_type === 'creator' && !permissions.includes('creators.suspend'))} onClick={() => decideCopyrightNotice(notice, 'takedown_issued')}>Issue takedown</button>
-              <button className="button button-secondary" type="button" disabled={Boolean(copyrightNoticeBusy)} onClick={() => decideCopyrightNotice(notice, 'rejected')}>Reject notice</button>
+              <button className="button button-secondary" type="button" disabled={Boolean(copyrightNoticeBusy)} onClick={() => decideCopyrightNotice(notice, 'reviewing')}>{t('admin.continueReview')}</button>
+              <button className="button button-primary" type="button" disabled={Boolean(copyrightNoticeBusy) || (notice.target_type === 'creator' && !permissions.includes('creators.suspend'))} onClick={() => decideCopyrightNotice(notice, 'takedown_issued')}>{t('admin.issueTakedown')}</button>
+              <button className="button button-secondary" type="button" disabled={Boolean(copyrightNoticeBusy)} onClick={() => decideCopyrightNotice(notice, 'rejected')}>{t('admin.rejectNotice')}</button>
             </div>
-          </div>) : <p className="workspace-empty">No copyright notices currently require review.</p>}
+          </div>) : <p className="workspace-empty">{t('admin.noCopyrightNotices')}</p>}
         </article>}
         {canSeeProductMetrics && <article className="workspace-panel" id="products"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CATALOGUE HEALTH</span><h2>Content moderation</h2></div></div>{(metrics.products || []).length ? metrics.products.map((row,i) => <div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No products have been submitted yet.</p>}</article>}
         {canSeePayments && <article className="workspace-panel"><div className="workspace-panel-heading"><div><span className="workspace-kicker">PAYMENT OPERATIONS</span><h2>Payment activity</h2></div></div>{(metrics.payments || []).length ? metrics.payments.map((row,i) => <div className="workspace-data-row" key={row.status + row.currency_code + i}><span>{label(row.status)} · {row.currency_code}</span><strong>{row.count} · {money(row.amount_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No payment records yet.</p>}</article>}
