@@ -222,10 +222,11 @@ function HomePage() {
 }
 
 function AuthLayout({ eyebrow, title, description, children, alternate }) {
+  const { t } = useLanguage();
   return (
     <main id="main-content" tabIndex="-1" className="auth-shell">
-      <div className="auth-aside"><Brand light /><div className="auth-aside-content"><div className="eyebrow eyebrow-light">MAKE ROOM TO GROW</div><h1>Every skill<br />starts with<br /><span>a question.</span></h1><p>Find the guidance to turn curiosity into capability.</p><div className="auth-aside-note"><ShieldCheck size={18} /> Secure sign-in powered by Neon Auth</div></div><span className="aside-foot">HOW TO? · YB TECH COMPANY</span></div>
-      <section className="auth-main"><div className="auth-form-wrap"><Link to="/" className="back-link"><ChevronRight size={15} className="back-chevron" /> Back to home</Link><div className="auth-heading"><div className="eyebrow">{eyebrow}</div><h2>{title}</h2><p>{description}</p></div>{children}<div className="auth-alternate">{alternate}</div><p className="auth-legal">By continuing, you agree to use HOW TO? responsibly and in accordance with our terms and privacy practices.</p></div></section>
+      <div className="auth-aside"><Brand light /><div className="auth-aside-content"><div className="eyebrow eyebrow-light">{t("auth.asideEyebrow")}</div><h1>{t("auth.asideTitle1")}<br />{t("auth.asideTitle2")}<br /><span>{t("auth.asideTitle3")}</span></h1><p>{t("auth.asideDesc")}</p><div className="auth-aside-note"><ShieldCheck size={18} /> {t("auth.securePowered")}</div></div><span className="aside-foot">HOW TO? · YB TECH COMPANY</span></div>
+      <section className="auth-main"><div className="auth-form-wrap"><div className="auth-top-actions"><Link to="/" className="back-link"><ChevronRight size={15} className="back-chevron" /> {t("auth.backHome")}</Link><LanguageSwitcher/></div><div className="auth-heading"><div className="eyebrow">{eyebrow}</div><h2>{title}</h2><p>{description}</p></div>{children}<div className="auth-alternate">{alternate}</div><p className="auth-legal">{t("auth.legal")}</p></div></section>
     </main>
   );
 }
@@ -236,6 +237,7 @@ function AuthNotice({ type = 'error', children }) {
 }
 
 function SignInPage() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const location = useLocation();
   const { refreshSession } = useContext(AuthContext);
@@ -276,6 +278,7 @@ function SignInPage() {
 }
 
 function SignUpPage() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -325,6 +328,7 @@ function SignUpPage() {
 }
 
 function ForgotPasswordPage() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -435,6 +439,7 @@ function VerifyEmailPage() {
 }
 
 function ResetPasswordPage() {
+  const { t } = useLanguage();
   const [searchParams] = useSearchParams();
   const token = searchParams.get('token');
   const [password, setPassword] = useState('');
