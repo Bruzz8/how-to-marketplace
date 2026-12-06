@@ -513,3 +513,15 @@ TEST QUEUE
    - Available funds exclude pending and reserved amounts; paid totals are not counted as withdrawable.
    - Each creator/currency balance reconciles independently.
    Evidence/CI/manual notes: Migrations 028-029 provide creator earnings attribution and ledger-derived creator_financial_balances for pending, available, reserved and paid amounts. GitHub Actions run 47632392004 passed backend checks, migration preflight and schema/API tests. Real PostgreSQL ledger reconciliation and future settlement/hold transfer tests remain pending. The settlement release/hold policy is not yet approved and must not be guessed.
+
+
+47. [NOT TESTED] Weekly scheduled payout batch preparation and balance reservation.
+   Required checks:
+   - Previous completed week is calculated using UTC Monday-Sunday boundaries.
+   - One idempotent draft batch is created per currency and period.
+   - Every creator with a positive available balance is included; no unapproved minimum threshold is applied.
+   - Available account rows are locked before balances are re-read and reserved.
+   - Each payout reservation debits creator_available and credits creator_reserved in a balanced, immutable, idempotent ledger transaction.
+   - Payout rows link to the reservation transaction and batch; a failed ledger write rolls back batch, payout and reservation together.
+   - The worker is opt-in and does not initiate provider transfers or bypass admin approval/destination checks.
+   Evidence/CI/manual notes: Added migration 030 idempotency indexes and backend/src/lib/weeklyPayouts.js. The worker is registered in server startup and shutdown but remains disabled unless PAYOUT_SCHEDULER_ENABLED=true. Tests cover UTC periods, multi-currency batches, all positive balances, duplicate-period protection and rollback on ledger failure. GitHub Actions run 47632594176 passed backend checks, migration preflight and API tests. Real PostgreSQL locking, scheduler restart/replay and payout-batch reconciliation remain pending.
