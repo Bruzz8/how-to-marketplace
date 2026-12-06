@@ -206,7 +206,7 @@ function makeNotificationDatabase() {
         state.deliveryUpdates.push({ sql, values });
         return { rowCount: 1, rows: [] };
       }
-      if (sql.includes('UPDATE notification_deliveries') && sql.includes("status = 'failed'")) {
+      if (sql.includes('UPDATE notification_deliveries') && (sql.includes("status = 'failed'") || sql.includes('SET status = $2'))) {
         state.deliveryUpdates.push({ sql, values });
         return { rowCount: 1, rows: [] };
       }
@@ -248,6 +248,18 @@ test('notification email failure is recorded for retry without deleting the in-a
   assert.match(database.state.deliveryUpdates[0].sql, /status = 'failed'/);
   assert.equal(database.state.notificationUpdates.length, 1);
   assert.match(database.state.notificationUpdates[0].sql, /status = 'failed'/);
+});
+
+test('permanent notification email provider rejection is dead-lettered without repeated retries', async () => {
+  const database = makeNotificationDatabase();
+  const result = await processOneNotificationEmail({
+    database,
+    frontendUrl: 'https://learn.example',
+    sendEmail: async () => { throw Object.assign(new Error('Invalid sender'), { retryable: false }); },
+  });
+  assert.equal(result, false);
+  assert.equal(database.state.deliveryUpdates.length, 1);
+  assert.equal(database.state.deliveryUpdates[0].values[1], 'dead');
 });
 
 test('notification schema supports durable idempotent source events and delivery attempts', () => {
