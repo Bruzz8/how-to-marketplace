@@ -15,11 +15,15 @@ export default function ContentReportForm({ targetType, targetId, targetLabel = 
     setNotice('');
     setError('');
     try {
-      const response = await fetch(`${API_BASE_URL}/api/customer-access/reviews/content-reports`, {
+      const isReview = targetType === 'review';
+      const endpoint = isReview
+        ? `${API_BASE_URL}/api/customer-access/reviews/reviews/${encodeURIComponent(targetId)}/reports`
+        : `${API_BASE_URL}/api/customer-access/reviews/content-reports`;
+      const response = await fetch(endpoint, {
         method: 'POST',
         credentials: 'include',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({ targetType, targetId, reason, description }),
+        body: JSON.stringify(isReview ? { reason, details: description } : { targetType, targetId, reason, description }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'Your report could not be submitted.');
@@ -35,13 +39,7 @@ export default function ContentReportForm({ targetType, targetId, targetLabel = 
     <form onSubmit={submit} style={{ display: 'grid', gap: 9, marginTop: 12 }}>
       <label htmlFor={`report-reason-${targetType}-${targetId}`}>Reason</label>
       <select id={`report-reason-${targetType}-${targetId}`} value={reason} onChange={event => setReason(event.target.value)}>
-        <option value="misleading">Misleading information</option>
-        <option value="copyright">Copyright concern</option>
-        <option value="unsafe">Unsafe content</option>
-        <option value="inappropriate">Inappropriate content</option>
-        <option value="spam">Spam</option>
-        <option value="fraud">Fraud or impersonation</option>
-        <option value="other">Other</option>
+        {targetType === 'review' ? <><option value="fake_review">Fake review</option><option value="spam">Spam</option><option value="abuse">Abusive content</option><option value="conflict_of_interest">Conflict of interest</option><option value="irrelevant">Irrelevant review</option><option value="other">Other</option></> : <><option value="misleading">Misleading information</option><option value="copyright">Copyright concern</option><option value="unsafe">Unsafe content</option><option value="inappropriate">Inappropriate content</option><option value="spam">Spam</option><option value="fraud">Fraud or impersonation</option><option value="other">Other</option></>}
       </select>
       <label htmlFor={`report-details-${targetType}-${targetId}`}>Explain your concern</label>
       <textarea id={`report-details-${targetType}-${targetId}`} value={description} onChange={event => setDescription(event.target.value)} minLength={10} maxLength={4000} rows={3} required placeholder="Describe what the moderation team should review." />
