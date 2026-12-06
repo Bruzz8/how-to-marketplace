@@ -62,4 +62,14 @@ INSERT INTO worker_jobs (job_key, display_name, enabled) VALUES
     ('weekly_payout_scheduler', 'Weekly creator payout batch scheduler', FALSE)
 ON CONFLICT (job_key) DO NOTHING;
 
+INSERT INTO permissions (code, description)
+VALUES ('jobs.manage', 'View background worker health, acknowledge alerts and retry eligible outbox work')
+ON CONFLICT (code) DO NOTHING;
+
+INSERT INTO role_permissions (role_id, permission_id)
+SELECT r.id, p.id
+FROM roles r CROSS JOIN permissions p
+WHERE r.code IN ('super_admin', 'platform_admin') AND p.code = 'jobs.manage'
+ON CONFLICT (role_id, permission_id) DO NOTHING;
+
 COMMIT;
