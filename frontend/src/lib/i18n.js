@@ -1229,6 +1229,12 @@ export const messages = {
     'paymentStatus.footnote': "Payment status is retrieved from our order records. A provider redirect or browser message alone is never treated as proof of payment.",
     'paymentStatus.statusUnavailable': "We could not retrieve this order status.",
     'paymentStatus.temporaryUnavailable': "Order status is temporarily unavailable.",
+    'paymentStatus.statePending': "Pending verification",
+    'paymentStatus.stateSuccessful': "Successful",
+    'paymentStatus.statePaid': "Paid",
+    'paymentStatus.stateFailed': "Failed",
+    'paymentStatus.stateAbandoned': "Abandoned",
+    'paymentStatus.stateCancelled': "Cancelled",
   },
 
   sw: {
@@ -2457,6 +2463,12 @@ export const messages = {
     'paymentStatus.footnote': "Hali ya malipo hupatikana kutoka kwenye rekodi zetu za oda. Kuelekezwa na mtoa huduma au ujumbe wa kivinjari pekee hakuchukuliwi kama uthibitisho wa malipo.",
     'paymentStatus.statusUnavailable': "Hatukuweza kupata hali ya oda hii.",
     'paymentStatus.temporaryUnavailable': "Hali ya oda haipatikani kwa sasa.",
+    'paymentStatus.statePending': "Inasubiri uthibitisho",
+    'paymentStatus.stateSuccessful': "Yamefaulu",
+    'paymentStatus.statePaid': "Yamelipwa",
+    'paymentStatus.stateFailed': "Yameshindwa",
+    'paymentStatus.stateAbandoned': "Yameachwa",
+    'paymentStatus.stateCancelled': "Yameghairiwa",
   },
 };
 
