@@ -92,9 +92,9 @@ export default function CreatorDashboard() {
       setProductReviews(current => current.map(item => item.review_id === review.review_id
         ? { ...item, creator_response: result.review.creator_response, creator_responded_at: result.review.creator_responded_at }
         : item));
-      setReviewNotice('Your response has been published.');
+      setReviewNotice(t('creatorDashboard.reviewResponsePublished'));
     } catch (err) {
-      setReviewError(err.message || 'Your response could not be published.');
+      setReviewError(err.message || t('creatorDashboard.reviewResponseError'));
     } finally { setReviewBusy(''); }
   }
 
@@ -107,8 +107,8 @@ export default function CreatorDashboard() {
         body: JSON.stringify(profileForm),
       });
       setData(current => ({ ...current, creator: { ...current.creator, ...result.creator } }));
-      setProfileNotice('Your public creator profile has been updated.');
-    } catch (err) { setError(err.message || 'Your profile could not be updated.'); }
+      setProfileNotice(t('creatorDashboard.profileUpdated'));
+    } catch (err) { setError(err.message || t('creatorDashboard.profileUpdateError')); }
     finally { setProfileBusy(false); }
   }
 
@@ -120,7 +120,7 @@ export default function CreatorDashboard() {
     setWithdrawalNotice('');
     const amountMinor = parseMajorToMinor(withdrawalAmount, withdrawalCurrency);
     if (!amountMinor || BigInt(amountMinor) <= 0n) {
-      setWithdrawalError('Enter a valid positive amount using the selected currency precision.');
+      setWithdrawalError(t('creatorDashboard.withdrawalAmountInvalid'));
       setWithdrawalBusy(false);
       return;
     }
@@ -130,13 +130,13 @@ export default function CreatorDashboard() {
         headers: { 'Idempotency-Key': withdrawalIdempotencyKey },
         body: JSON.stringify({ amountMinor, currencyCode: withdrawalCurrency }),
       });
-      setWithdrawalNotice(result.message || 'Your early withdrawal request has been recorded.');
+      setWithdrawalNotice(result.message || t('creatorDashboard.withdrawalRecorded'));
       setWithdrawalAmount('');
       setWithdrawalIdempotencyKey(createIdempotencyKey());
       setPayoutPage(1);
       setRefreshKey(value => value + 1);
     } catch (err) {
-      setWithdrawalError(err.message || 'Your withdrawal request could not be submitted.');
+      setWithdrawalError(err.message || t('creatorDashboard.withdrawalSubmitError'));
     } finally {
       setWithdrawalBusy(false);
     }
