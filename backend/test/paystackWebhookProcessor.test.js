@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { processPaystackWebhookEvents, validateVerifiedTransaction } = require('../src/lib/paystackWebhookProcessor');
+const { processPaystackWebhookEvents, reconcileStalePaystackPayments, validateVerifiedTransaction } = require('../src/lib/paystackWebhookProcessor');
 
 const successEvent = {
   id: 'event-1',
@@ -140,4 +140,92 @@ test('webhook processor ignores unrelated Paystack events without granting payme
   });
   assert.deepEqual(result, { claimed: 1, verified: 0, failed: 0, ignored: 1 });
   assert.match(database.state.updates[0].sql, /processing_status = 'ignored'/);
+});
+
+
+function fakeReconciliationDatabase(candidate) {
+  const state = { queries: [], updates: [] };
+  return {
+    state,
+    async query(sql, values = []) {
+      state.queries.push({ sql, values });
+      if (sql.includes('SELECT p.id AS payment_id')) {
+        return { rowCount: candidate ? 1 : 0, rows: candidate ? [candidate] : [] };
+      }
+      if (sql.includes('UPDATE payments') || sql.includes('UPDATE orders')) {
+        state.updates.push({ sql, values });
+        return { rowCount: 1, rows: [] };
+      }
+      throw new Error('Unexpected reconciliation query: ' + sql);
+    },
+  };
+}
+
+test('verified delayed success is only queued for normal verification and is not paid directly by reconciliation', async () => {
+  const candidate = {
+    payment_id: 'payment-1', provider_reference: 'HTO-ORDER-123',
+    amount_minor: '1200', payment_currency: 'KES', order_id: 'order-1',
+    order_reference: 'HTO-ORDER-123', customer_email: 'learner@example.com',
+    total_minor: '1200', order_currency: 'KES',
+  };
+  const database = fakeReconciliationDatabase(candidate);
+  const result = await reconcileStalePaystackPayments(database, {
+    verifyTransaction: async reference => ({
+      status: 'success', reference, amount: 1200, currency: 'KES',
+      customer: { email: 'learner@example.com' },
+      metadata: { order_id: 'order-1', order_reference: 'HTO-ORDER-123' },
+    }),
+  });
+  assert.deepEqual(result, { checked: 1, queued: 1, failed: 0, abandoned: 0 });
+  assert.equal(database.state.updates.length, 0, 'reconciliation must queue success for the webhook processor, not mark the order paid');
+  assert.match(database.state.queries[1].sql, /INSERT INTO payment_webhook_events/);
+  assert.match(database.state.queries[1].sql, /ON CONFLICT \(provider, provider_event_id\) DO NOTHING/);
+});
+
+test('verified abandoned checkout marks only pending payment and order as abandoned/cancelled', async () => {
+  const candidate = {
+    payment_id: 'payment-1', provider_reference: 'HTO-ORDER-123',
+    amount_minor: '1200', payment_currency: 'KES', order_id: 'order-1',
+    order_reference: 'HTO-ORDER-123', customer_email: 'learner@example.com',
+    total_minor: '1200', order_currency: 'KES',
+  };
+  const database = fakeReconciliationDatabase(candidate);
+  const result = await reconcileStalePaystackPayments(database, {
+    verifyTransaction: async reference => ({
+      status: 'abandoned', reference, amount: 1200, currency: 'KES',
+      customer: { email: 'learner@example.com' },
+      metadata: { order_id: 'order-1', order_reference: 'HTO-ORDER-123' },
+    }),
+  });
+  assert.deepEqual(result, { checked: 1, queued: 0, failed: 0, abandoned: 1 });
+  const paymentUpdate = database.state.updates.find(update => update.sql.includes('UPDATE payments'));
+  const orderUpdate = database.state.updates.find(update => update.sql.includes('UPDATE orders'));
+  assert.ok(paymentUpdate);
+  assert.ok(orderUpdate);
+  assert.match(paymentUpdate.sql, /status = 'abandoned'/);
+  assert.match(paymentUpdate.sql, /WHERE id = \$1 AND status = 'pending'/);
+  assert.match(orderUpdate.sql, /status = 'cancelled'/);
+  assert.match(orderUpdate.sql, /WHERE id = \$1 AND status = 'pending'/);
+});
+
+test('pending provider outcome remains pending and only advances bounded reconciliation metadata', async () => {
+  const candidate = {
+    payment_id: 'payment-1', provider_reference: 'HTO-ORDER-123',
+    amount_minor: '1200', payment_currency: 'KES', order_id: 'order-1',
+    order_reference: 'HTO-ORDER-123', customer_email: 'learner@example.com',
+    total_minor: '1200', order_currency: 'KES',
+  };
+  const database = fakeReconciliationDatabase(candidate);
+  const result = await reconcileStalePaystackPayments(database, {
+    verifyTransaction: async reference => ({
+      status: 'pending', reference, amount: 1200, currency: 'KES',
+      customer: { email: 'learner@example.com' },
+      metadata: { order_id: 'order-1', order_reference: 'HTO-ORDER-123' },
+    }),
+  });
+  assert.deepEqual(result, { checked: 1, queued: 0, failed: 0, abandoned: 0 });
+  assert.equal(database.state.updates.length, 1);
+  assert.match(database.state.updates[0].sql, /last_provider_check_at = NOW\(\)/);
+  assert.match(database.state.updates[0].sql, /provider_check_attempts = provider_check_attempts \+ 1/);
+  assert.doesNotMatch(database.state.updates[0].sql, /SET status =/);
 });
