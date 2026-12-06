@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
 import { preflightEmail } from '../lib/api';
 import { formatMinorAmount } from '../lib/money';
@@ -17,6 +17,7 @@ function newIdempotencyKey() {
 
 export default function CheckoutPage() {
   const [params] = useSearchParams();
+  const idempotencyKeyRef = useRef(newIdempotencyKey());
   const slug = params.get('product');
   const versionId = params.get('version');
   const [data, setData] = useState(null);
@@ -82,7 +83,7 @@ export default function CheckoutPage() {
       await preflightEmail(email);
       const response = await fetch(`${API_BASE_URL}/api/checkout/orders`, {
         method: 'POST',
-        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': newIdempotencyKey(), Accept: 'application/json' },
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKeyRef.current, Accept: 'application/json' },
         body: JSON.stringify({ email: email.trim().toLowerCase(), productId: data.product.id, productVersionId: data.selectedVersion.id }),
       });
       const payload = await response.json().catch(() => ({}));
