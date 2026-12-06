@@ -36,7 +36,7 @@ function isTrustedMediaRequest(req) {
   if (referer) {
     try { return new URL(referer).origin === configuredOrigin; } catch { return false; }
   }
-  return req.get('sec-fetch-site') !== 'cross-site';
+  return false;
 }
 
 function createCustomerAccessRouter(database) {
