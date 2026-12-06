@@ -119,7 +119,7 @@ export default function PrivacyControlsPage() {
       <label><input type="checkbox" checked={Boolean(choices.optionalCookies)} onChange={e => setChoices(current => ({ ...current, optionalCookies: e.target.checked }))}/>{t('privacy.optionalCookies')}</label>
       <label><input type="checkbox" checked={Boolean(choices.marketing_email)} onChange={e => setChoices(current => ({ ...current, marketing_email: e.target.checked }))}/>{t('privacy.marketingEmail')}</label>
       <label><input type="checkbox" checked={Boolean(choices.marketing_sms)} onChange={e => setChoices(current => ({ ...current, marketing_sms: e.target.checked }))}/>{t('privacy.marketingSms')}</label>
-      <button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save privacy choices'}</button>
+      <button type="submit" disabled={busy}>{busy ? t('privacy.saving') : t('privacy.saveChoices')}</button>
     </form>
     <section aria-labelledby="consent-history-heading" style={{ marginTop: 22, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
       <h2 id="consent-history-heading" style={{ color: '#10243e' }}>{t('privacy.history')}</h2>
@@ -130,7 +130,7 @@ export default function PrivacyControlsPage() {
       <p style={{ color: '#65748b' }}>{t('privacy.requestDescription')}</p>
       <label>{t('privacy.requestType')}<select value={requestType} onChange={e => setRequestType(e.target.value)}>{REQUEST_TYPES.map(([value,key]) => <option key={value} value={value}>{t(key)}</option>)}</select></label>
       <label>{t('privacy.details')}<textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={4000} rows={4} placeholder="Describe the records or processing concerned." /></label>
-      <button type="submit" disabled={busy}>{busy ? 'Submitting…' : 'Submit privacy request'}</button>
+      <button type="submit" disabled={busy}>{busy ? t('privacy.submitting') : t('privacy.submitRequest')}</button>
     </form>
     <p style={{ marginTop: 20 }}><Link to="/legal/privacy_policy">{t('privacy.readPolicy')}</Link></p>
   </main>;
