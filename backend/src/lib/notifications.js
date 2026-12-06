@@ -291,6 +291,7 @@ function stopNotificationEmailWorker() {
 module.exports = {
   enqueueCreatorSaleNotification,
   enqueuePayoutStatusNotification,
+  enqueueAdminAlert,
   buildNotificationEmail,
   claimNextNotificationEmail,
   processOneNotificationEmail,
