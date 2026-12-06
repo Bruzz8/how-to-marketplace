@@ -111,22 +111,22 @@ export default function PrivacyControlsPage() {
     <p style={{ color: '#65748b', lineHeight: 1.7 }}>{t('privacy.description')}</p>
     {error && <p role="alert" style={{ color: '#9b2525' }}>{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    <form onSubmit={saveChoices} style={{ display: 'grid', gap: 12, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
-      <h2 style={{ color: '#10243e', marginTop: 0 }}>{t('privacy.consentPreferences')}</h2>
-      <label><input type="checkbox" checked disabled/> Essential storage (always active)</label>
-      <label><input type="checkbox" checked={Boolean(choices.analytics)} onChange={e => setChoices(current => ({ ...current, analytics: e.target.checked }))}/> Analytics</label>
-      <label><input type="checkbox" checked={Boolean(choices.personalization)} onChange={e => setChoices(current => ({ ...current, personalization: e.target.checked }))}/> Personalization</label>
-      <label><input type="checkbox" checked={Boolean(choices.optionalCookies)} onChange={e => setChoices(current => ({ ...current, optionalCookies: e.target.checked }))}/> Optional cookies and similar technologies</label>
-      <label><input type="checkbox" checked={Boolean(choices.marketing_email)} onChange={e => setChoices(current => ({ ...current, marketing_email: e.target.checked }))}/> Marketing email</label>
-      <label><input type="checkbox" checked={Boolean(choices.marketing_sms)} onChange={e => setChoices(current => ({ ...current, marketing_sms: e.target.checked }))}/> Marketing SMS</label>
+    <form aria-labelledby="consent-preferences-heading" onSubmit={saveChoices} style={{ display: 'grid', gap: 12, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
+      <h2 id="consent-preferences-heading" style={{ color: '#10243e', marginTop: 0 }}>{t('privacy.consentPreferences')}</h2>
+      <label><input type="checkbox" checked disabled/>{t('privacy.essential')}</label>
+      <label><input type="checkbox" checked={Boolean(choices.analytics)} onChange={e => setChoices(current => ({ ...current, analytics: e.target.checked }))}/>{t('privacy.analytics')}</label>
+      <label><input type="checkbox" checked={Boolean(choices.personalization)} onChange={e => setChoices(current => ({ ...current, personalization: e.target.checked }))}/>{t('privacy.personalization')}</label>
+      <label><input type="checkbox" checked={Boolean(choices.optionalCookies)} onChange={e => setChoices(current => ({ ...current, optionalCookies: e.target.checked }))}/>{t('privacy.optionalCookies')}</label>
+      <label><input type="checkbox" checked={Boolean(choices.marketing_email)} onChange={e => setChoices(current => ({ ...current, marketing_email: e.target.checked }))}/>{t('privacy.marketingEmail')}</label>
+      <label><input type="checkbox" checked={Boolean(choices.marketing_sms)} onChange={e => setChoices(current => ({ ...current, marketing_sms: e.target.checked }))}/>{t('privacy.marketingSms')}</label>
       <button type="submit" disabled={busy}>{busy ? 'Saving…' : 'Save privacy choices'}</button>
     </form>
-    <section style={{ marginTop: 22, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
-      <h2 style={{ color: '#10243e' }}>{t('privacy.history')}</h2>
+    <section aria-labelledby="consent-history-heading" style={{ marginTop: 22, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
+      <h2 id="consent-history-heading" style={{ color: '#10243e' }}>{t('privacy.history')}</h2>
       {consentHistory.length ? consentHistory.map(item => <div key={item.consent_type} style={{ display: 'flex', justifyContent: 'space-between', gap: 12, borderTop: '1px solid #e6ebf2', padding: '10px 0' }}><span>{t(CONSENT_LABELS[item.consent_type] || 'privacy.otherConsent')}</span><strong>{item.is_granted ? t('privacy.granted') : t('privacy.notGranted')} · {new Date(item.recorded_at).toLocaleString(locale)}</strong></div>) : <p style={{ color: '#65748b' }}>{t('privacy.historyEmpty')}</p>}
     </section>
-    <form onSubmit={submitRequest} style={{ display: 'grid', gap: 10, marginTop: 22, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
-      <h2 style={{ color: '#10243e', marginTop: 0 }}>{t('privacy.requestTitle')}</h2>
+    <form aria-labelledby="privacy-request-heading" onSubmit={submitRequest} style={{ display: 'grid', gap: 10, marginTop: 22, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
+      <h2 id="privacy-request-heading" style={{ color: '#10243e', marginTop: 0 }}>{t('privacy.requestTitle')}</h2>
       <p style={{ color: '#65748b' }}>{t('privacy.requestDescription')}</p>
       <label>{t('privacy.requestType')}<select value={requestType} onChange={e => setRequestType(e.target.value)}>{REQUEST_TYPES.map(([value,key]) => <option key={value} value={value}>{t(key)}</option>)}</select></label>
       <label>{t('privacy.details')}<textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={4000} rows={4} placeholder="Describe the records or processing concerned." /></label>
