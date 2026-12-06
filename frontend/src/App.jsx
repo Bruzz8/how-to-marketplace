@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
-  ArrowRight, BookOpen, CheckCircle2, ChevronRight, CircleHelp,
+  ArrowRight, Bell, BookOpen, CheckCircle2, ChevronRight, CircleHelp,
   GraduationCap, Library, LockKeyhole, LogOut, Menu, ShieldCheck,
   Sparkles, X
 } from 'lucide-react';
@@ -23,6 +23,7 @@ import AdminProductRequestsPage from './pages/AdminProductRequestsPage';
 import AdminAnalyticsPage from './pages/AdminAnalyticsPage';
 import AdminJobsPage from './pages/AdminJobsPage';
 import AdminUsersPage from './pages/AdminUsersPage';
+import NotificationCenterPage from './pages/NotificationCenterPage';
 import CookieConsentManager from './CookieConsentManager';
 import PlatformAnnouncement from './components/PlatformAnnouncement';
 import CheckoutPage from './pages/CheckoutPage';
@@ -109,9 +110,22 @@ function Brand({ light = false }) {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const [unreadCount, setUnreadCount] = useState(0);
   const menuToggleRef = useRef(null);
   const { session } = useContext(AuthContext);
   const signedIn = Boolean(session?.user);
+
+  useEffect(() => {
+    let active = true;
+    if (!signedIn) {
+      setUnreadCount(0);
+      return () => { active = false; };
+    }
+    apiRequest('/api/notifications/unread-count')
+      .then(result => { if (active) setUnreadCount(Number(result.unreadCount || 0)); })
+      .catch(() => { if (active) setUnreadCount(0); });
+    return () => { active = false; };
+  }, [signedIn]);
 
   return (
     <header className="site-header">
@@ -125,7 +139,12 @@ function Header() {
           <a href="/#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
           <a href="/#creators" onClick={() => setMenuOpen(false)}>For creators</a>
           {signedIn ? (
-            <Link className="nav-primary" to="/account" onClick={() => setMenuOpen(false)}>My account <ArrowRight size={16} /></Link>
+            <>
+              <Link className="nav-notifications" to="/notifications" onClick={() => setMenuOpen(false)} aria-label={'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' : '')}>
+                <Bell size={16}/> Notifications {unreadCount > 0 && <span className="nav-notification-count">{unreadCount > 99 ? '99+' : unreadCount}</span>}
+              </Link>
+              <Link className="nav-primary" to="/account" onClick={() => setMenuOpen(false)}>My account <ArrowRight size={16} /></Link>
+            </>
           ) : (
             <>
               <Link className="nav-login" to="/sign-in" onClick={() => setMenuOpen(false)}>Sign in</Link>
@@ -607,6 +626,7 @@ export default function App() {
     <Route path="/forgot-password" element={<ForgotPasswordPage />} />
     <Route path="/reset-password" element={<ResetPasswordPage />} />
     <Route path="/account" element={<AccountPage />} />
+    <Route path="/notifications" element={<NotificationCenterPage />} />
     <Route path="/creator/onboarding" element={<CreatorOnboardingPage />} />
     <Route path="/creator/dashboard" element={<CreatorDashboard />} />
     <Route path="/creator/tutorials" element={<CreatorTutorials />} />
