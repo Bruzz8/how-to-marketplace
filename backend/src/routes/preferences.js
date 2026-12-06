@@ -27,8 +27,13 @@ function createPreferencesRouter(database, authMiddleware = authenticate) {
   });
 
   router.patch('/', async (req, res) => {
-    const preferredLanguage = String(req.body?.preferredLanguage || '').trim().toLowerCase();
-    const timezone = req.body?.timezone === undefined ? req.user.timezone || null : req.body.timezone;
+    const hasLanguage = Object.prototype.hasOwnProperty.call(req.body || {}, 'preferredLanguage');
+    const hasTimezone = Object.prototype.hasOwnProperty.call(req.body || {}, 'timezone');
+    if (!hasLanguage && !hasTimezone) {
+      return res.status(400).json({ success: false, message: 'Provide at least one preference to update.' });
+    }
+    const preferredLanguage = String(hasLanguage ? req.body.preferredLanguage : req.user.preferredLanguage || 'en').trim().toLowerCase();
+    const timezone = hasTimezone ? req.body.timezone : req.user.timezone || null;
     if (!/^[a-z]{2,3}(?:-[a-z0-9]{2,8})?$/.test(preferredLanguage)) {
       return res.status(422).json({ success: false, message: 'Choose a supported interface language.' });
     }
