@@ -39,10 +39,10 @@ export default function AdminAuditLogsPage() {
     <p style={{ color: '#65748b', lineHeight: 1.65 }}>{t('audit.description')}</p>
     {error && <p role="alert" style={{ color: '#9b2525' }}>{error}</p>}
     <form onSubmit={submit} style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,200px),1fr))', gap: 10, marginBottom: 18 }}>
-      <label>{t('audit.action')}<input value={action} onChange={e => setAction(e.target.value)} placeholder={{t('audit.actionPlaceholder')}}/></label>
-      <label>{t('audit.entityType')}<input value={entityType} onChange={e => setEntityType(e.target.value)} placeholder={{t('audit.entityPlaceholder')}}/></label>
-      <label>{t('audit.actorUserId')}<input value={actorId} onChange={e => setActorId(e.target.value)} placeholder={{t('audit.actorPlaceholder')}}/></label>
-      <label>{t('audit.searchLabel')}<input value={search} onChange={e => setSearch(e.target.value)} placeholder={{t('audit.searchPlaceholder')}}/></label>
+      <label>{t('audit.action')}<input value={action} onChange={e => setAction(e.target.value)} placeholder={t('audit.actionPlaceholder')}/></label>
+      <label>{t('audit.entityType')}<input value={entityType} onChange={e => setEntityType(e.target.value)} placeholder={t('audit.entityPlaceholder')}/></label>
+      <label>{t('audit.actorUserId')}<input value={actorId} onChange={e => setActorId(e.target.value)} placeholder={t('audit.actorPlaceholder')}/></label>
+      <label>{t('audit.searchLabel')}<input value={search} onChange={e => setSearch(e.target.value)} placeholder={t('audit.searchPlaceholder')}/></label>
       <button type="submit">{t('audit.filter')}</button>
     </form>
     <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, overflowX: 'auto', padding: 14 }}>
