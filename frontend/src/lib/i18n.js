@@ -1197,6 +1197,12 @@ export const messages = {
     'productRequests.statusInReview': "In review",
     'productRequests.statusAvailable': "Available",
     'productRequests.statusClosed': "Closed",
+    'productRequests.statusSubmitted': "Submitted",
+    'productRequests.statusUnderReview': "Under review",
+    'productRequests.statusPlanned': "Planned",
+    'productRequests.statusInProgress': "In progress",
+    'productRequests.statusDeclined': "Declined",
+    'productRequests.statusArchived': "Archived",
   },
 
   sw: {
@@ -2393,6 +2399,12 @@ export const messages = {
     'productRequests.statusInReview': "Inakaguliwa",
     'productRequests.statusAvailable': "Linapatikana",
     'productRequests.statusClosed': "Limefungwa",
+    'productRequests.statusSubmitted': "Imewasilishwa",
+    'productRequests.statusUnderReview': "Inakaguliwa",
+    'productRequests.statusPlanned': "Imepangwa",
+    'productRequests.statusInProgress': "Inaendelea",
+    'productRequests.statusDeclined': "Limekataliwa",
+    'productRequests.statusArchived': "Limehifadhiwa kwenye kumbukumbu",
   },
 };
 
