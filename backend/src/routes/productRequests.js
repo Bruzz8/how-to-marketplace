@@ -34,6 +34,8 @@ function createCustomerProductRequestRouter(pool) {
 
   router.get('/public', async (req, res) => {
     try {
+      const enabled = await pool.query("SELECT setting_value FROM platform_settings WHERE setting_key = 'product_requests_enabled'");
+      if (enabled.rows[0]?.setting_value === false) return res.json({ success: true, enabled: false, requests: [] });
       const result = await pool.query(
         `SELECT r.id, r.request_reference, r.title, r.description, r.category,
                 r.requested_language, r.status, r.priority, r.published_at,
@@ -78,6 +80,8 @@ function createCustomerProductRequestRouter(pool) {
   });
 
   router.post('/', async (req, res) => {
+    const enabled = await pool.query("SELECT setting_value FROM platform_settings WHERE setting_key = 'product_requests_enabled'");
+    if (enabled.rows[0]?.setting_value === false) return res.status(403).json({ success: false, message: 'Product requests are temporarily disabled.' });
     const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
     const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
     const category = typeof req.body?.category === 'string' ? req.body.category.trim() : '';
