@@ -125,7 +125,7 @@ function createCustomerProductRequestRouter(pool) {
         `INSERT INTO product_request_support (request_id, customer_email, notify_when_available)
          SELECT id, $2, TRUE FROM product_requests
          WHERE id = $1 AND is_public = TRUE AND status IN ('under_review', 'planned', 'in_progress')
-         ON CONFLICT (request_id, LOWER(customer_email)) DO NOTHING
+         ON CONFLICT (request_id, (LOWER(customer_email))) DO NOTHING
          RETURNING id`,
         [requestId, email]
       );
@@ -181,7 +181,7 @@ function createAdminProductRequestRouter(pool) {
     const status = typeof req.body?.status === 'string' ? req.body.status : '';
     const priority = typeof req.body?.priority === 'string' ? req.body.priority : '';
     const isPublic = req.body?.isPublic === true;
-    const linkedProductId = typeof req.body?.linkedProductId === 'string' && UUID_PATTERN.test(req.body.linkedProductId) ? req.body.linkedProductId : null;
+    const requestedLinkedProductId = typeof req.body?.linkedProductId === 'string' && UUID_PATTERN.test(req.body.linkedProductId) ? req.body.linkedProductId : null;
     const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
     if (!UUID_PATTERN.test(requestId)) return res.status(400).json({ success: false, message: 'A valid product request is required.' });
     if (!STATUSES.has(status) || !PRIORITIES.has(priority)) return res.status(400).json({ success: false, message: 'Choose a valid status and priority.' });
@@ -195,6 +195,7 @@ function createAdminProductRequestRouter(pool) {
         await client.query('ROLLBACK');
         return res.status(404).json({ success: false, message: 'Product request not found.' });
       }
+      const linkedProductId = requestedLinkedProductId || current.rows[0].linked_product_id;
       if (status === 'available') {
         if (!linkedProductId) {
           await client.query('ROLLBACK');
