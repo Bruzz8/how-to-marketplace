@@ -197,6 +197,81 @@ router.post('/products/:productId/reviews/:reviewId/response', authenticate, req
   } finally { if (client) client.release(); }
 });
 
+// Verified customers can report publicly visible products, creators and reviews.
+router.post('/content-reports', async (req, res) => {
+  const sessionToken = readCookie(req);
+  const targetType = typeof req.body?.targetType === 'string' ? req.body.targetType : '';
+  const targetId = typeof req.body?.targetId === 'string' ? req.body.targetId : '';
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
+  const description = typeof req.body?.description === 'string' ? req.body.description.trim() : '';
+  const targetTypes = new Set(['product', 'product_version', 'lesson', 'media', 'creator']);
+  const reasons = new Set(['copyright', 'misleading', 'unsafe', 'inappropriate', 'spam', 'fraud', 'other']);
+  if (!sessionToken) return res.status(401).json({ success: false, message: 'Open your secure purchase access link before submitting a report.' });
+  if (!targetTypes.has(targetType) || !UUID_PATTERN.test(targetId) || !reasons.has(reason)) return res.status(400).json({ success: false, message: 'Choose a valid report target and reason.' });
+  if (description.length < 10 || description.length > 4000) return res.status(400).json({ success: false, message: 'Explain the concern in 10 to 4,000 characters.' });
+  if (!pool) return res.status(503).json({ success: false, message: 'Reporting is temporarily unavailable.' });
+  try {
+    const reporter = await pool.query(
+      `SELECT customer_email FROM customer_access_sessions
+       WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW() LIMIT 1`,
+      [hashAccessToken(sessionToken)]
+    );
+    if (!reporter.rowCount) return res.status(401).json({ success: false, message: 'Your purchase access session has expired.' });
+    const targetQueries = {
+      product: `SELECT id FROM products WHERE id = $1 AND moderation_status = 'approved' AND publication_status = 'published'`,
+      creator: `SELECT id FROM creator_profiles WHERE id = $1 AND status = 'approved'`,
+      product_version: `SELECT pv.id FROM product_versions pv JOIN products p ON p.id = pv.product_id WHERE pv.id = $1 AND pv.status = 'published' AND p.moderation_status = 'approved' AND p.publication_status = 'published'`,
+      lesson: `SELECT l.id FROM lessons l JOIN product_versions pv ON pv.id = l.product_version_id JOIN products p ON p.id = pv.product_id WHERE l.id = $1 AND pv.status = 'published' AND p.moderation_status = 'approved' AND p.publication_status = 'published'`,
+      media: `SELECT lm.id FROM lesson_media lm JOIN lessons l ON l.id = lm.lesson_id JOIN product_versions pv ON pv.id = l.product_version_id JOIN products p ON p.id = pv.product_id WHERE lm.id = $1 AND pv.status = 'published' AND p.moderation_status = 'approved' AND p.publication_status = 'published'`,
+    };
+    const target = await pool.query(targetQueries[targetType], [targetId]);
+    if (!target.rowCount) return res.status(404).json({ success: false, message: 'The reported public content could not be found.' });
+    const inserted = await pool.query(
+      `INSERT INTO content_reports (reporter_email, target_type, target_id, reason, description)
+       VALUES ($1, $2, $3, $4, $5) RETURNING id, status, created_at`,
+      [reporter.rows[0].customer_email, targetType, targetId, reason, description]
+    );
+    return res.status(201).json({ success: true, report: inserted.rows[0] });
+  } catch (error) {
+    console.error('Content report submission failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Your report could not be submitted.' });
+  }
+});
+
+router.post('/reviews/:reviewId/reports', async (req, res) => {
+  const sessionToken = readCookie(req);
+  const { reviewId } = req.params;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason : '';
+  const details = typeof req.body?.details === 'string' ? req.body.details.trim() : '';
+  const reasons = new Set(['fake_review', 'spam', 'abuse', 'conflict_of_interest', 'irrelevant', 'other']);
+  if (!sessionToken) return res.status(401).json({ success: false, message: 'Open your secure purchase access link before reporting a review.' });
+  if (!UUID_PATTERN.test(reviewId) || !reasons.has(reason)) return res.status(400).json({ success: false, message: 'Choose a valid review and report reason.' });
+  if (details.length > 2000) return res.status(400).json({ success: false, message: 'Report details must not exceed 2,000 characters.' });
+  if (!pool) return res.status(503).json({ success: false, message: 'Reporting is temporarily unavailable.' });
+  try {
+    const reporter = await pool.query(
+      `SELECT customer_email FROM customer_access_sessions
+       WHERE token_hash = $1 AND revoked_at IS NULL AND expires_at > NOW() LIMIT 1`,
+      [hashAccessToken(sessionToken)]
+    );
+    if (!reporter.rowCount) return res.status(401).json({ success: false, message: 'Your purchase access session has expired.' });
+    const inserted = await pool.query(
+      `INSERT INTO review_reports (review_id, reporter_email, reason, details)
+       SELECT r.id, $2, $3, $4 FROM product_reviews r
+       JOIN products p ON p.id = r.product_id
+       WHERE r.id = $1 AND r.status = 'published'
+         AND p.moderation_status = 'approved' AND p.publication_status = 'published'
+       RETURNING id, status, created_at`,
+      [reviewId, reporter.rows[0].customer_email, reason, details || null]
+    );
+    if (!inserted.rowCount) return res.status(404).json({ success: false, message: 'The published review could not be found.' });
+    return res.status(201).json({ success: true, report: inserted.rows[0] });
+  } catch (error) {
+    console.error('Review report submission failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Your report could not be submitted.' });
+  }
+});
+
 return router;
 }
 
