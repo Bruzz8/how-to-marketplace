@@ -1,5 +1,6 @@
 const express = require('express');
 const { hashAccessToken } = require('../lib/customerAccessTokens');
+const { enqueueAdminAlert } = require('../lib/notifications');
 const { authenticate, requireRole } = require('../middleware/authenticate');
 
 function createReviewRouter(pool) {
