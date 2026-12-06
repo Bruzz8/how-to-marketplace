@@ -309,3 +309,22 @@ TEST QUEUE
    - Abandoned checkout is distinguished from provider failure; late provider success is surfaced for admin reconciliation rather than silently discarded.
    - Duplicate and out-of-order events remain safe.
    Evidence/CI/manual notes: verified `charge.failed` now marks only pending payment/order records failed; successful records are not downgraded. Pending and delayed success are handled through stored webhook events and transactional fulfilment. Explicit abandoned-checkout expiry/reconciliation and out-of-order provider event tests are still pending. Latest CI run 47583541277 is queued.
+
+
+28. [NOT TESTED] Pending, failed, abandoned, delayed and duplicate payment handling.
+   Required checks:
+   - Pending provider outcomes remain pending and are not mistaken for paid or failed.
+   - Verified failed outcomes only transition pending payment/order records; they cannot downgrade a paid order.
+   - Verified abandoned outcomes mark only pending payment/order records abandoned/cancelled.
+   - Delayed success is queued as a normal verified webhook event; reconciliation itself never grants paid status or access.
+   - Duplicate and mismatched events remain idempotent and cannot create duplicate fulfilment.
+   Evidence/CI/manual notes: Added tests for pending, failed, abandoned and delayed-success reconciliation paths. Backend checks passed in CI run 47626975900. Earlier failed-charge mock test was corrected and rerun successfully. Live Paystack sandbox tests, out-of-order delivery simulation and real PostgreSQL concurrency/recovery tests remain pending. Late-success-after-abandonment exception visibility is tracked under payment reconciliation/admin exception handling below.
+
+29. [NOT TESTED] Customer-facing payment status and confirmation pages.
+   Required checks:
+   - Paystack return page treats provider redirect parameters as untrusted and confirms status only through the backend.
+   - Order lookup requires both order reference and matching checkout email; unknown/mismatched details return no order data.
+   - Status response is private/no-store and excludes customer personal data.
+   - Pending status refreshes automatically; paid, failed and abandoned/cancelled states have distinct, truthful messages.
+   - Paid confirmation explains secure access email processing without claiming that email delivery has already completed.
+   Evidence/CI/manual notes: Added POST /api/checkout/orders/:orderReference/status, a responsive /payment/status page, email-bound order lookup, no-store response and pending auto-refresh. Checkout order review links to the status page. Backend tests and frontend production build passed in CI run 47626975900. Browser/mobile walkthrough and Paystack sandbox callback test remain pending.
