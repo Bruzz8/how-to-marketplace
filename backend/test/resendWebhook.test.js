@@ -43,6 +43,7 @@ function makeDatabase(options = {}) {
           if (sql.includes('SELECT id, event_type FROM email_delivery_events')) {
             return { rowCount: state.eventRows.length, rows: state.eventRows };
           }
+          if (sql.includes('INSERT INTO notifications')) return { rowCount: 2, rows: [{ id: 'admin-alert-1' }, { id: 'admin-alert-2' }] };
           if (sql.includes('UPDATE email_delivery_events')) {
             state.updates.push({ sql, values });
             return { rowCount: 1, rows: [] };
@@ -102,6 +103,13 @@ test('bounce, complaint and suppression states are terminal while provider failu
     const update = database.state.queries.find(item => item.sql.includes('UPDATE purchase_email_outbox'));
     assert.equal(update.values[1], expectedStatus);
     if (expectedStatus === 'failed') assert.match(update.sql, /NOW\(\) \+ INTERVAL '5 minutes'/);
+    if (['bounced', 'complained', 'suppressed'].includes(expectedStatus)) {
+      const alert = database.state.queries.find(item => item.sql.includes('INSERT INTO notifications'));
+      assert.ok(alert);
+      assert.match(alert.sql, /super_admin/);
+      assert.match(alert.sql, /platform_admin/);
+      assert.match(alert.sql, /email_verified_at/);
+    }
   }
 });
 
