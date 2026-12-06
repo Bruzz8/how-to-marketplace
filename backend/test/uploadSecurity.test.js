@@ -73,6 +73,34 @@ test('scanner connection failure is reported as unavailable', async () => {
   );
 });
 
+test('ClamAV scanner errors and timeouts fail closed', async () => {
+  const errorServer = net.createServer(socket => {
+    socket.on('data', data => {
+      if (data.includes(Buffer.from('INSTREAM\\0'))) socket.end(Buffer.from('stream: ERROR\\0'));
+    });
+  });
+  await new Promise(resolve => errorServer.listen(0, '127.0.0.1', resolve));
+  try {
+    await assert.rejects(
+      scanBuffer(Buffer.from('fixture'), { host: '127.0.0.1', port: errorServer.address().port, timeoutMs: 1000 }),
+      { code: 'UPLOAD_SCANNER_UNAVAILABLE' },
+    );
+  } finally {
+    await new Promise(resolve => errorServer.close(resolve));
+  }
+
+  const silentServer = net.createServer(() => {});
+  await new Promise(resolve => silentServer.listen(0, '127.0.0.1', resolve));
+  try {
+    await assert.rejects(
+      scanBuffer(Buffer.from('fixture'), { host: '127.0.0.1', port: silentServer.address().port, timeoutMs: 100 }),
+      { code: 'UPLOAD_SCANNER_UNAVAILABLE' },
+    );
+  } finally {
+    await new Promise(resolve => silentServer.close(resolve));
+  }
+});
+
 test('ClamAV malware response rejects the upload', async () => {
   const server = net.createServer(socket => {
     socket.on('data', data => {
