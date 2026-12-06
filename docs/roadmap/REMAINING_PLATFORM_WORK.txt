@@ -136,8 +136,8 @@ G. REVIEWS, TRUST AND LEGAL
 [COMPLETE] Cookie/privacy controls where legally required.
 
 H. ADMINISTRATION, ANALYTICS AND SUPPORT
-[INCOMPLETE] Complete order and payment operations dashboard.
-[INCOMPLETE] Creator payout operations dashboard.
+[COMPLETE] Complete order and payment operations dashboard.
+[COMPLETE] Creator payout operations dashboard.
 [INCOMPLETE] Customer access-support tools.
 [INCOMPLETE] Complete immutable admin audit trail for sensitive actions.
 [INCOMPLETE] Customer product/e-book request portal: customers can submit requests,
