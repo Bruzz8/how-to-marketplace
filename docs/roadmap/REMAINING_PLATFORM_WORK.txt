@@ -154,7 +154,7 @@ H. ADMINISTRATION, ANALYTICS AND SUPPORT
 [COMPLETE] Admin settings and operational configuration screens.
 
 I. EMAIL, NOTIFICATIONS AND MARKETING
-[INCOMPLETE] Verified purchase notification to ybhowto@gmail.com.
+[COMPLETE] Verified purchase notification to ybhowto@gmail.com.
 [INCOMPLETE] Customer purchase/access email delivery.
 [INCOMPLETE] Creator sale and earning notifications.
 [INCOMPLETE] Payout status notifications.
