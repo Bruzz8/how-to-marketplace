@@ -328,3 +328,12 @@ TEST QUEUE
    - Pending status refreshes automatically; paid, failed and abandoned/cancelled states have distinct, truthful messages.
    - Paid confirmation explains secure access email processing without claiming that email delivery has already completed.
    Evidence/CI/manual notes: Added POST /api/checkout/orders/:orderReference/status, a responsive /payment/status page, email-bound order lookup, no-store response and pending auto-refresh. Checkout order review links to the status page. Backend tests and frontend production build passed in CI run 47626975900. Browser/mobile walkthrough and Paystack sandbox callback test remain pending.
+
+
+30. [NOT TESTED] Transparent processing-fee disclosure before payment.
+   Required checks:
+   - Checkout clearly shows subtotal, processing fee and final total before payment initiation.
+   - No fee is invented or silently added while the fee policy is unconfirmed.
+   - Prepared order breakdown matches server-calculated subtotal, processing fee and total.
+   - Any future customer-paid fee policy is shown before the customer is redirected to Paystack.
+   Evidence/CI/manual notes: Checkout now states that no processing fee is applied while online payments are disabled and displays the complete prepared-order breakdown from server-returned amounts. Owner fee policy remains ACTION REQUIRED in the master backlog; visual/browser verification is pending.
