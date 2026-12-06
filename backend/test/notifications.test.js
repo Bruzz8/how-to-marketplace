@@ -245,7 +245,7 @@ test('notification email failure is recorded for retry without deleting the in-a
   });
   assert.equal(result, false);
   assert.equal(database.state.deliveryUpdates.length, 1);
-  assert.match(database.state.deliveryUpdates[0].sql, /status = 'failed'/);
+  assert.equal(database.state.deliveryUpdates[0].values[1], 'failed');
   assert.equal(database.state.notificationUpdates.length, 1);
   assert.match(database.state.notificationUpdates[0].sql, /status = 'failed'/);
 });
