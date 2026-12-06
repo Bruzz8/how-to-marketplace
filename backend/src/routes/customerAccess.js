@@ -31,7 +31,7 @@ function createCustomerAccessRouter(database) {
     try {
       await client.query('BEGIN');
       const tokenResult = await client.query(
-        `SELECT at.id AS access_token_id, pu.id AS purchase_id
+        `SELECT at.id AS access_token_id, pu.id AS purchase_id, pu.customer_email
          FROM access_tokens at
          JOIN purchases pu ON pu.id = at.purchase_id
          WHERE at.token_hash = $1 AND at.revoked_at IS NULL
@@ -49,9 +49,9 @@ function createCustomerAccessRouter(database) {
       const purchaseId = tokenResult.rows[0].purchase_id;
       await client.query('UPDATE access_tokens SET consumed_at = NOW(), last_used_at = NOW() WHERE id = $1', [tokenResult.rows[0].access_token_id]);
       await client.query(
-        `INSERT INTO customer_access_sessions (purchase_id, token_hash, expires_at)
-         VALUES ($1, $2, NOW() + ($3 * INTERVAL '1 day'))`,
-        [purchaseId, hashAccessToken(sessionToken), SESSION_DAYS]
+        `INSERT INTO customer_access_sessions (purchase_id, customer_email, token_hash, expires_at)
+         VALUES ($1, $2, $3, NOW() + ($4 * INTERVAL '1 day'))`,
+        [purchaseId, tokenResult.rows[0].customer_email, hashAccessToken(sessionToken), SESSION_DAYS]
       );
       await client.query('COMMIT');
 
@@ -83,7 +83,7 @@ function createCustomerAccessRouter(database) {
         `SELECT pu.id AS purchase_id, pu.product_id, pu.product_version_id,
                 oi.product_title_snapshot, oi.version_label_snapshot, pu.granted_at
          FROM customer_access_sessions s
-         JOIN purchases pu ON pu.id = s.purchase_id
+         JOIN purchases pu ON LOWER(pu.customer_email) = LOWER(s.customer_email)
          JOIN order_items oi ON oi.id = pu.order_item_id
          WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
            AND pu.entitlement_status = 'active'
@@ -120,7 +120,8 @@ function createCustomerAccessRouter(database) {
          JOIN purchases pu ON pu.id = s.purchase_id
          JOIN order_items oi ON oi.id = pu.order_item_id
          WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
-           AND pu.id = $2 AND pu.entitlement_status = 'active'`,
+           AND pu.id = $2 AND LOWER(pu.customer_email) = LOWER(s.customer_email)
+           AND pu.entitlement_status = 'active'`,
         [tokenHash, purchaseId]
       );
       if (!purchase.rowCount) {
@@ -189,7 +190,8 @@ function createCustomerAccessRouter(database) {
          JOIN lessons l ON l.product_version_id = pu.product_version_id
          JOIN lesson_media lm ON lm.lesson_id = l.id
          WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
-           AND pu.id = $2 AND pu.entitlement_status = 'active' AND lm.id = $3
+           AND pu.id = $2 AND LOWER(pu.customer_email) = LOWER(s.customer_email)
+           AND pu.entitlement_status = 'active' AND lm.id = $3
          LIMIT 1`,
         [tokenHash, purchaseId, mediaId]
       );
