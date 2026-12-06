@@ -104,7 +104,7 @@ export default function ProductRequestsPage() {
           <p style={{ color: '#53647a', whiteSpace: 'pre-wrap' }}>{item.description}</p>
           <p style={{ color: '#65748b' }}>{item.status.replaceAll('_', ' ')} · {item.supporter_count} supporters</p>
           {item.status === 'available' && item.linked_product_id
-            ? <span>Now available in the catalogue.</span>
+            ? <Link to={item.linked_product_slug ? '/products/' + item.linked_product_slug : '/catalogue'}>View the available tutorial</Link>
             : <button type="button" disabled={busy} onClick={() => support(item.id)}>Support this request</button>}
         </article>)}
       </div> : status === 'ready' ? <p>No public requests are available yet.</p> : null}
