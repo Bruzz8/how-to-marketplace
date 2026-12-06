@@ -13,7 +13,7 @@ ALTER TABLE customer_access_email_outbox
 ALTER TABLE notification_deliveries
   DROP CONSTRAINT IF EXISTS notification_deliveries_status_check,
   ADD CONSTRAINT notification_deliveries_status_check
-    CHECK (status IN ('pending', 'processing', 'sent', 'delivered', 'failed', 'delayed', 'bounced', 'complained', 'suppressed'));
+    CHECK (status IN ('pending', 'processing', 'sent', 'delivered', 'failed', 'dead', 'delayed', 'bounced', 'complained', 'suppressed'));
 
 CREATE TABLE email_delivery_events (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
