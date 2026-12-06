@@ -173,7 +173,7 @@ J. INTERNATIONALIZATION
 
 K. SECURITY, RELIABILITY AND LAUNCH READINESS
 [COMPLETE] API rate limiting and abuse protection across sensitive endpoints.
-[IN PROGRESS] Secure file upload validation, scanning and storage policies.
+[COMPLETE] Secure file upload validation, malware scanning and storage policies.
 [INCOMPLETE] Protected media storage and signed/authorized delivery.
 [INCOMPLETE] Privacy/data export and deletion request workflows.
 [INCOMPLETE] Full request validation and authorization review.
@@ -183,6 +183,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
 [INCOMPLETE] Automated database backup and restore verification.
 [INCOMPLETE] Production deployment and environment verification.
 [ACTION REQUIRED] Owner to create/configure a Cloudinary account and set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the backend environment before cover uploads can be used.
+[ACTION REQUIRED] Before production uploads are enabled, deploy a private-network ClamAV daemon reachable by the backend; set CLAMAV_HOST, CLAMAV_PORT and CLAMAV_TIMEOUT_MS. Configure clamd StreamMaxLength and MaxFileSize to at least 110M and MaxScanSize to at least 120M for the supported 100 MB video uploads. Do not expose the scanner port publicly.
 [ACTION REQUIRED] Owner to create/configure required payment-provider live account
                   and provide production credentials only when implementation and
                   sandbox tests are ready.
@@ -248,4 +249,4 @@ tell the owner exactly what to do, and resume once completed. Never report
 
 - Section K, API rate limiting: added migration 045 and PostgreSQL-backed atomic fixed-window counters shared across API instances. Authentication (12/15 min), checkout (20/min), customer access (30/min), and the general API (300/min) have separate scopes. Responses include standard RateLimit headers and Retry-After on 429; identifier values are HMAC-SHA256 digests rather than raw IP addresses, stale counters are cleaned after 24 hours, and database failures fail closed with 503. Trusted proxy hops are opt-in through TRUST_PROXY_HOPS. Focused tests were added; CI and live PostgreSQL migration/runtime verification remain pending in the test tracker.
 
-- Section K, secure uploads: added a shared file-signature/type/size validator, filename sanitization and ClamAV INSTREAM malware scanning for company and creator cover/lesson uploads. Production uploads fail closed if ClamAV is not configured or reachable; clean files proceed to the existing Cloudinary storage policies. Focused unit tests and GitHub Actions are running. Live ClamAV/Cloudinary verification and production scanner configuration remain pending.
+- Section K, secure uploads: completed shared file-signature/type/size validation, filename sanitization, authenticated-account upload throttling (40 uploads/hour per role/account), and ClamAV INSTREAM scanning across company and creator cover/lesson uploads. Production uploads fail closed if ClamAV is missing or unreachable; clean files proceed to existing Cloudinary storage policies. Focused tests and latest GitHub Actions verification remain pending in the test tracker. Live ClamAV/Cloudinary verification and private scanner deployment are owner actions.
