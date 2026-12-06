@@ -104,7 +104,7 @@ async function processOneCustomerAccessEmail(options = {}) {
     try {
       const base = new URL(siteUrl);
       if (base.protocol !== 'https:' && base.hostname !== 'localhost') throw new Error('HTTPS required');
-      accessUrl = new URL('/access?token=' + encodeURIComponent(token), base.origin).href;
+      accessUrl = new URL('/access#token=' + encodeURIComponent(token), base.origin).href;
     } catch {
       throw new Error('FRONTEND_URL must be configured as the public HTTPS site origin before sending purchase access.');
     }
