@@ -120,17 +120,37 @@ function scanBuffer(buffer, options = {}) {
         finish(error);
       }
     });
-    socket.on('connect', () => {
-      socket.write(Buffer.from('zINSTREAM\0'));
-      const chunkSize = 64 * 1024;
-      for (let offset = 0; offset < buffer.length; offset += chunkSize) {
-        const chunk = buffer.subarray(offset, Math.min(offset + chunkSize, buffer.length));
-        const length = Buffer.allocUnsafe(4);
-        length.writeUInt32BE(chunk.length, 0);
-        socket.write(length);
-        socket.write(chunk);
+    const writeWithBackpressure = async chunk => {
+      if (socket.destroyed) throw new Error('Scanner connection closed during upload.');
+      if (socket.write(chunk)) return;
+      await new Promise((resolve, reject) => {
+        const onDrain = () => { cleanup(); resolve(); };
+        const onError = error => { cleanup(); reject(error); };
+        const cleanup = () => {
+          socket.removeListener('drain', onDrain);
+          socket.removeListener('error', onError);
+        };
+        socket.once('drain', onDrain);
+        socket.once('error', onError);
+      });
+    };
+    socket.on('connect', async () => {
+      try {
+        await writeWithBackpressure(Buffer.from('zINSTREAM\0'));
+        const chunkSize = 64 * 1024;
+        for (let offset = 0; offset < buffer.length; offset += chunkSize) {
+          const chunk = buffer.subarray(offset, Math.min(offset + chunkSize, buffer.length));
+          const length = Buffer.allocUnsafe(4);
+          length.writeUInt32BE(chunk.length, 0);
+          await writeWithBackpressure(length);
+          await writeWithBackpressure(chunk);
+        }
+        socket.end(Buffer.alloc(4));
+      } catch (error) {
+        const unavailable = new Error('The file scanning service is unavailable.');
+        unavailable.code = 'UPLOAD_SCANNER_UNAVAILABLE';
+        finish(unavailable);
       }
-      socket.end(Buffer.alloc(4));
     });
   });
 }
