@@ -156,10 +156,12 @@ test('private lesson media is streamed only through an active purchase session',
     cloud: process.env.CLOUDINARY_CLOUD_NAME,
     key: process.env.CLOUDINARY_API_KEY,
     secret: process.env.CLOUDINARY_API_SECRET,
+    frontend: process.env.FRONTEND_URL,
   };
   process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
   process.env.CLOUDINARY_API_KEY = 'test-key';
   process.env.CLOUDINARY_API_SECRET = 'test-cloudinary-secret';
+  process.env.FRONTEND_URL = 'https://storefront.example';
   let requestedUrl = '';
   let forwardedRange = null;
   let redirectMode = null;
@@ -196,6 +198,9 @@ test('private lesson media is streamed only through an active purchase session',
         body: JSON.stringify({ token: 'a'.repeat(43) }),
       });
       const cookie = exchange.headers.get('set-cookie').split(';')[0];
+      const allowedOrigin = await fetch(mediaUrl, { headers: { cookie, origin: 'https://storefront.example' } });
+      assert.equal(allowedOrigin.status, 200, 'the configured storefront origin must be allowed');
+      await allowedOrigin.arrayBuffer();
       const crossOrigin = await fetch(mediaUrl, { headers: { cookie, origin: 'https://attacker.example' } });
       assert.equal(crossOrigin.status, 403, 'cross-origin sites must not be able to embed cookie-authenticated media');
       const crossSite = await fetch(mediaUrl, { headers: { cookie, 'sec-fetch-site': 'cross-site' } });
@@ -231,5 +236,6 @@ test('private lesson media is streamed only through an active purchase session',
     if (previous.cloud === undefined) delete process.env.CLOUDINARY_CLOUD_NAME; else process.env.CLOUDINARY_CLOUD_NAME = previous.cloud;
     if (previous.key === undefined) delete process.env.CLOUDINARY_API_KEY; else process.env.CLOUDINARY_API_KEY = previous.key;
     if (previous.secret === undefined) delete process.env.CLOUDINARY_API_SECRET; else process.env.CLOUDINARY_API_SECRET = previous.secret;
+    if (previous.frontend === undefined) delete process.env.FRONTEND_URL; else process.env.FRONTEND_URL = previous.frontend;
   }
 });
