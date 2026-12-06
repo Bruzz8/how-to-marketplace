@@ -473,3 +473,14 @@ TEST QUEUE
    - Posting is idempotent by order item and balanced with no zero-value entries.
    - Mixed creator/company carts post each line to the correct accounts in the same payment fulfilment transaction.
    Evidence/CI/manual notes: Added migration 026 for company_product_revenue account purpose and company sale posting in backend/src/lib/creatorLedger.js. Unit tests cover 100% company allocation and rejection of any creator share. Payment fulfilment integration test covers a mixed cart with creator 80/20 and company 100% revenue. GitHub Actions run 47632175597 passed backend checks, migration preflight and API tests. Real PostgreSQL account constraints, ledger triggers and reconciliation remain pending.
+
+
+43. [NOT TESTED] Immutable, balanced ledger transaction enforcement.
+   Required checks:
+   - Ledger transactions reject UPDATE and DELETE; corrections require a new linked transaction.
+   - Ledger entries reject UPDATE and DELETE.
+   - Deferred database constraints reject transactions with fewer than two entries or unequal debit/credit totals.
+   - Entry currency must match both transaction and financial account currency.
+   - Verified payment fulfilment posts all relevant creator/company sale ledger entries within the same database transaction as payment, order, purchase and access email outboxes.
+   - A ledger insert failure rolls back all payment fulfilment changes; idempotent retries do not duplicate postings.
+   Evidence/CI/manual notes: Migration 027 adds ledger_transactions_immutable; migration 004 already enforces immutable entries, deferred balance constraints and currency matching. Static schema tests verify trigger/constraint definitions, while payment fulfilment integration tests verify ledger posting in the fulfilment transaction. GitHub Actions run 47632258289 passed backend checks, migration preflight and API tests. A real PostgreSQL test must still verify trigger execution, failed-commit rollback and concurrent idempotency before production sign-off.
