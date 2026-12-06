@@ -6,6 +6,7 @@ export const UI_LANGUAGES = [
 export const messages = {
   en: {
     'language.label': 'Interface language',
+    'language.timezone': 'Time zone',
     'store.displayCurrency': 'Show approximate prices in',
     'store.originalCurrency': 'Original product currency',
     'store.approximatePrice': 'Approximate price',
@@ -873,6 +874,7 @@ export const messages = {
   },
   sw: {
     'language.label': 'Lugha ya kiolesura',
+    'language.timezone': 'Saa za eneo',
     'store.displayCurrency': 'Onyesha bei za makadirio kwa',
     'store.originalCurrency': 'Sarafu asili ya bidhaa',
     'store.approximatePrice': 'Bei ya makadirio',
