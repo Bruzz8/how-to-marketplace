@@ -57,6 +57,7 @@ function createFakeDatabase(options = {}) {
             state.initializationCount += 1;
             return { rowCount: 1, rows: [{ id: 'payment-id' }] };
           }
+          if (sql.includes('FROM legal_documents') && sql.includes("document_type = 'refund_policy'")) return { rowCount: 0, rows: [] };
           if (sql.includes('FROM products p') && sql.includes('FOR SHARE OF p, pv')) {
             return { rowCount: product ? 1 : 0, rows: product ? [product] : [] };
           }
@@ -154,6 +155,7 @@ function checkoutRequest(baseUrl, overrides = {}, key = IDEMPOTENCY_KEY) {
       email: 'Learner@example.com',
       productId: PRODUCT_ID,
       productVersionId: VERSION_ID,
+      policyAccepted: true,
       ...overrides,
     }),
   });
@@ -171,6 +173,16 @@ test('checkout rejects invalid email, product identifiers and missing idempotenc
 
     const missingKey = await checkoutRequest(baseUrl, {}, '');
     assert.equal(missingKey.status, 400);
+  });
+  assert.equal(database.state.orderInsertCount, 0);
+});
+
+test('checkout requires explicit no-refund acknowledgement before creating an order', async () => {
+  const database = createFakeDatabase();
+  await withCheckout(database, async baseUrl => {
+    const response = await checkoutRequest(baseUrl, { policyAccepted: false });
+    assert.equal(response.status, 400);
+    assert.match((await response.json()).message, /no refunds are offered/i);
   });
   assert.equal(database.state.orderInsertCount, 0);
 });
