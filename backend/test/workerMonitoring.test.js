@@ -59,14 +59,18 @@ test('worker enablement state can be changed without exposing credentials', asyn
 test('manual worker retry and alert acknowledgement are atomic with audit entries', () => {
   const admin = fs.readFileSync(path.join(__dirname, '../src/routes/admin.js'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminJobsPage.jsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(admin, /router\.post\('\/jobs\/:jobKey\/retry\/:recordId'/);
   assert.match(admin, /router\.post\('\/jobs\/alerts\/:alertId\/acknowledge'/);
   assert.match(admin, /await client\.query\('BEGIN'\)/);
   assert.match(admin, /await client\.query\('COMMIT'\)/);
   assert.match(admin, /worker\.job_retried/);
   assert.match(admin, /worker\.alert_acknowledged/);
-  assert.match(page, /Background jobs and worker health/);
-  assert.match(page, /Requeue this record/);
-  assert.match(page, /Acknowledge/);
-  assert.match(page, /Payout transfers are never automatically retried/);
+  assert.match(page, /t\('jobs\.title'\)/);
+  assert.match(page, /t\('jobs\.requeue'\)/);
+  assert.match(page, /t\('jobs\.acknowledge'\)/);
+  assert.match(page, /t\('jobs\.description'\)/);
+  assert.match(translations, /'jobs\.title':\s*"Background jobs and worker health"/);
+  assert.match(translations, /'jobs\.title':\s*"Kazi za usuli na afya ya vichakataji"/);
+  assert.match(translations, /Payout transfers are never automatically retried/);
 });
