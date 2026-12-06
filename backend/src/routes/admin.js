@@ -13,6 +13,13 @@ const adminRoles = [
   'analytics_viewer',
 ];
 
+function validIntegerQuery(value, min, max) {
+  if (value === undefined) return true;
+  if (typeof value !== 'string' || !/^\\d+$/.test(value)) return false;
+  const parsed = Number(value);
+  return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max;
+}
+
 router.use(authenticate, requireRole(...adminRoles));
 
 // Creator application review is restricted to administrators with the
@@ -922,10 +929,13 @@ router.patch('/copyright-notices/:noticeId', requirePermission('products.moderat
 
 
 router.get('/audit-logs', requirePermission('audit.read'), async (req, res) => {
-  const action = typeof req.query.action === 'string' ? req.query.action.trim().slice(0, 120) : '';
-  const entityType = typeof req.query.entityType === 'string' ? req.query.entityType.trim().slice(0, 80) : '';
-  const actorId = typeof req.query.actorId === 'string' && UUID_PATTERN.test(req.query.actorId) ? req.query.actorId : '';
-  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 180) : '';
+  if (['action', 'entityType', 'search'].some(key => req.query[key] !== undefined && (typeof req.query[key] !== 'string' || req.query[key].length > ({ action: 120, entityType: 80, search: 180 }[key])))) return res.status(400).json({ success: false, message: 'One or more audit filters are invalid.' });
+  if (req.query.actorId !== undefined && (typeof req.query.actorId !== 'string' || !UUID_PATTERN.test(req.query.actorId))) return res.status(400).json({ success: false, message: 'Choose a valid audit actor.' });
+  if (!validIntegerQuery(req.query.page, 1, 100000) || !validIntegerQuery(req.query.pageSize, 10, 100)) return res.status(400).json({ success: false, message: 'Audit pagination values are invalid.' });
+  const action = typeof req.query.action === 'string' ? req.query.action.trim() : '';
+  const entityType = typeof req.query.entityType === 'string' ? req.query.entityType.trim() : '';
+  const actorId = typeof req.query.actorId === 'string' ? req.query.actorId : '';
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
   const page = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
   const pageSize = Math.max(10, Math.min(100, Number.parseInt(req.query.pageSize, 10) || 25));
   const offset = (page - 1) * pageSize;
@@ -959,8 +969,8 @@ router.get('/audit-logs', requirePermission('audit.read'), async (req, res) => {
 
 
 router.get('/analytics/platform', requirePermission('analytics.platform.read'), async (req, res) => {
-  const requestedDays = Number.parseInt(req.query.days, 10) || 30;
-  const days = [7, 30, 90, 365].includes(requestedDays) ? requestedDays : 30;
+  if (req.query.days !== undefined && (typeof req.query.days !== 'string' || !['7', '30', '90', '365'].includes(req.query.days))) return res.status(400).json({ success: false, message: 'Choose a valid analytics period.' });
+  const days = req.query.days === undefined ? 30 : Number(req.query.days);
   try {
     const [totals, revenue, dailyOrders, dailyRevenue, topProducts, paymentHealth, customerGrowth] = await Promise.all([
       pool.query(
@@ -1197,7 +1207,9 @@ router.post('/jobs/alerts/:alertId/acknowledge', requirePermission('jobs.manage'
 
 router.get('/users', requirePermission('users.read'), async (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 180) : '';
-  const status = ['active', 'suspended', 'closed'].includes(req.query.status) ? req.query.status : '';
+  if (req.query.status !== undefined && (typeof req.query.status !== 'string' || !['active', 'suspended', 'closed'].includes(req.query.status))) return res.status(400).json({ success: false, message: 'Choose a valid account status.' });
+  if (!validIntegerQuery(req.query.page, 1, 100000) || !validIntegerQuery(req.query.pageSize, 10, 100)) return res.status(400).json({ success: false, message: 'User pagination values are invalid.' });
+  const status = typeof req.query.status === 'string' ? req.query.status : '';
   const page = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
   const pageSize = Math.max(10, Math.min(100, Number.parseInt(req.query.pageSize, 10) || 25));
   try {
