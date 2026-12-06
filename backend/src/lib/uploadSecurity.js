@@ -3,9 +3,9 @@
 const net = require('node:net');
 
 const UPLOAD_POLICIES = Object.freeze({
-  'image/jpeg': { mediaType: 'image', maxBytes: 5 * 1024 * 1024, signature: 'jpeg' },
-  'image/png': { mediaType: 'image', maxBytes: 5 * 1024 * 1024, signature: 'png' },
-  'image/webp': { mediaType: 'image', maxBytes: 5 * 1024 * 1024, signature: 'webp' },
+  'image/jpeg': { mediaType: 'image', maxBytes: 10 * 1024 * 1024, signature: 'jpeg' },
+  'image/png': { mediaType: 'image', maxBytes: 10 * 1024 * 1024, signature: 'png' },
+  'image/webp': { mediaType: 'image', maxBytes: 10 * 1024 * 1024, signature: 'webp' },
   'video/mp4': { mediaType: 'video', maxBytes: 100 * 1024 * 1024, signature: 'mp4' },
   'video/webm': { mediaType: 'video', maxBytes: 100 * 1024 * 1024, signature: 'webm' },
   'application/pdf': { mediaType: 'document', maxBytes: 20 * 1024 * 1024, signature: 'pdf' },
