@@ -307,11 +307,6 @@ export default function CreatorTutorials() {
             {!languageOptions.length && <option value="en">{t('creator.noLanguageOptions')}</option>}
           </select>
           <p className="field-hint">{t('creator.contentLanguageHint')}</p>
-          <label htmlFor="tutorial-language">{t('creator.contentLanguage')}</label>
-          <select id="tutorial-language" value={languageCode} onChange={event => setLanguageCode(event.target.value)} required>
-            {languageOptions.map(language => <option key={language.locale_code} value={language.locale_code}>{language.native_name} · {language.language_name}</option>)}
-          </select>
-          <p className="field-hint">{t('creator.contentLanguageHint')}</p>
           <label htmlFor="tutorial-category">Category (optional)</label>
           <select id="tutorial-category" value={categoryId} onChange={e => setCategoryId(e.target.value)}>
             <option value="">Choose a category later</option>
