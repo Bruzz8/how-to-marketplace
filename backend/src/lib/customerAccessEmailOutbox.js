@@ -80,6 +80,7 @@ async function processOneCustomerAccessEmail(options = {}) {
        JOIN order_items oi ON oi.id = pu.order_item_id
        JOIN orders o ON o.id = oi.order_id
        JOIN access_tokens at ON at.purchase_id = pu.id AND at.revoked_at IS NULL
+         AND at.consumed_at IS NULL AND at.expires_at > NOW()
        JOIN customer_access_email_outbox outbox ON outbox.purchase_id = pu.id
        WHERE pu.id = $1 AND pu.entitlement_status = 'active'
        ORDER BY at.created_at DESC LIMIT 1`,
