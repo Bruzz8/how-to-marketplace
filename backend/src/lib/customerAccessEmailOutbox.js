@@ -124,7 +124,7 @@ async function processOneCustomerAccessEmail(options = {}) {
     await reconcileUnmatchedResendEvents(database, providerReference);
     return true;
   } catch (error) {
-    const exhausted = job.attempt_count >= MAX_ATTEMPTS;
+    const exhausted = error.retryable === false || job.attempt_count >= MAX_ATTEMPTS;
     const delayMinutes = Math.min(60, 2 ** Math.min(job.attempt_count, 6));
     await database.query(
       `UPDATE customer_access_email_outbox SET status = $2,
