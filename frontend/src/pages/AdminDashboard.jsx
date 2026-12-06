@@ -915,7 +915,10 @@ export default function AdminDashboard() {
               <textarea id={'moderation-report-note-' + key} rows="2" maxLength="2000" value={moderationReportNotes[key] || ''} onChange={event => setModerationReportNotes(current => ({ ...current, [key]: event.target.value }))} placeholder="Record the review and decision rationale." />
               <div className="workspace-review-actions">
                 <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'reviewing')}>Assign / reviewing</button>
-                <button className="button button-primary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'resolved')}>Resolve report</button>
+                {report.report_type === 'review' || report.target_type !== 'creator'
+                  ? <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'hide_content')}>Hide reported content and resolve</button>
+                  : <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'suspend_creator')}>Suspend creator and resolve</button>}
+                <button className="button button-primary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'resolved')}>Resolve without hiding</button>
                 <button className="button button-secondary" type="button" disabled={Boolean(moderationReportBusy)} onClick={() => moderateReport(report, 'dismissed')}>Dismiss report</button>
               </div>
             </div>;
