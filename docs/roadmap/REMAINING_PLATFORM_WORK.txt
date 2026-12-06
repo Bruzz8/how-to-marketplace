@@ -113,8 +113,8 @@ F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 [COMPLETE] Weekly scheduled payout batch preparation and available-balance reservation (provider transfer is a separate item).
 [COMPLETE] Creator-initiated early withdrawal from eligible available balance.
 [ACTION REQUIRED] Owner must complete Paystack Transfers merchant onboarding and approve any additional countries, currencies or payout rails before they are enabled.
-[IN PROGRESS] Paystack payout integration (initial Kenyan mobile-money recipient onboarding, guarded transfer/verification API adapter, approved-payout orchestration, finance-admin payout queue/approval/send APIs, responsive admin dashboard payout review controls, transfer webhook reconciliation and ledger settlement/reversal handling are implemented; production provider verification, real PostgreSQL concurrency and admin browser testing remain outstanding).
-[INCOMPLETE] Failed payout retry/recovery and traceable payout attempts.
+[IN PROGRESS] Paystack payout integration (initial Kenyan mobile-money recipient onboarding, guarded transfer/verification API adapter, approved-payout orchestration, finance-admin payout queue/approval/send APIs, responsive admin dashboard payout review controls, transfer webhook reconciliation and ledger settlement/reversal handling, durable failed-attempt records, safe same-reference retry after ambiguous timeouts and new attempts after definitive rejection plus admin re-approval are implemented; production provider verification, real PostgreSQL concurrency and admin browser testing remain outstanding).
+[COMPLETE] Failed payout retry/recovery and traceable payout attempts.
 [INCOMPLETE] Creator payout history and statements.
 [INCOMPLETE] Admin payout queue, approval/operations and audit trail.
 [INCOMPLETE] Ledger balancing, idempotency and reconciliation tests.
