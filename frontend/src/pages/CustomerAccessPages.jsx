@@ -28,7 +28,7 @@ function formatPurchaseDate(value, locale = 'en') {
 function accessSupportHref(purchase) {
   if (!SUPPORT_EMAIL) return '';
   const subject = `Help with HOW TO? purchase ${purchase.order_reference || ''}`;
-  const body = `I need help with access to a purchase.\nOrder reference: ${purchase.order_reference || 'Unavailable'}\nProduct: ${purchase.product_title_snapshot || 'Unavailable'}\nPurchased version: ${purchase.version_label_snapshot || 'Unavailable'}`;
+  const body = `I need help with access to a purchase.\n{t('access.orderReference')}: ${purchase.order_reference || 'Unavailable'}\nProduct: ${purchase.product_title_snapshot || 'Unavailable'}\n{t('library.purchasedVersion')} ${purchase.version_label_snapshot || 'Unavailable'}`;
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
@@ -73,7 +73,7 @@ export function CustomerAccessPage() {
     const token = new URLSearchParams(window.location.hash.slice(1)).get('token') || '';
     if (!token) {
       setStatus('invalid');
-      setError('This access link is missing its secure token. Open the latest access email you received.');
+      setError('{t('access.missingToken')}');
       return () => { active = false; };
     }
     customerAccessRequest('/exchange', {
@@ -90,12 +90,12 @@ export function CustomerAccessPage() {
   }, [navigate]);
 
   return (
-    <AccessShell eyebrow="SECURE PURCHASE ACCESS" title={status === 'verifying' ? 'Verifying your access…' : 'We could not open this link.'}>
-      {status === 'verifying' ? <p role="status">Checking your one-time purchase link securely. This should only take a moment.</p> : <>
+    <AccessShell eyebrow={t("access.secureEyebrow")} title={status === 'verifying' ? 'Verifying your access…' : 'We could not open this link.'}>
+      {status === 'verifying' ? <p role="status">{t('access.checking')}</p> : <>
         <p role="alert">{error}</p>
-        <p>For your security, purchase links can only be used once and expire after 30 minutes. Open the newest access email for this purchase.</p>
-        <p><Link to="/access/recover">Request a fresh secure access link</Link></p>
-        <Link className="button button-primary" to="/catalogue">Explore the catalogue <ArrowRight size={16}/></Link>
+        <p>{t('access.oneTime')}</p>
+        <p><Link to="/access/recover">{t('access.freshLink')}</Link></p>
+        <Link className="button button-primary" to="/catalogue">{t('access.explore')} <ArrowRight size={16}/></Link>
       </>}
     </AccessShell>
   );
@@ -129,18 +129,18 @@ export function CustomerAccessRecoveryPage() {
   }
 
   return (
-    <AccessShell eyebrow="PURCHASE ACCESS RECOVERY" title="Let's get you back to learning.">
-      <p className="account-lead">Enter the email address and order reference from your purchase receipt. For privacy, we'll show the same confirmation whether or not the details match an active purchase.</p>
+    <AccessShell eyebrow="{t('access.recoveryEyebrow')}" title="{t('access.recoveryTitle')}">
+      <p className="account-lead">{t('access.recoveryDesc')}</p>
       <form className="auth-form" onSubmit={handleSubmit}>
         {error && <p role="alert">{error}</p>}
         {message && <p role="status">{message}</p>}
-        <label htmlFor="recovery-email">Purchase email address</label>
+        <label htmlFor="recovery-email">{t('access.purchaseEmail')}</label>
         <input id="recovery-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} maxLength={254} placeholder="you@example.com" required />
-        <label htmlFor="recovery-order">Order reference</label>
+        <label htmlFor="recovery-order">{t('access.orderReference')}</label>
         <input id="recovery-order" type="text" autoComplete="off" value={orderReference} onChange={event => setOrderReference(event.target.value.toUpperCase())} maxLength={68} placeholder="HTO-…" required />
-        <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Checking securely…' : 'Send a fresh access link'} <ArrowRight size={16}/></button>
+        <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? '{t('access.checkingSecurely')}' : '{t('access.sendFreshLink')}'} <ArrowRight size={16}/></button>
       </form>
-      <p><Link to="/catalogue">Return to the catalogue</Link></p>
+      <p><Link to="/catalogue">{t('access.returnCatalogue')}</Link></p>
     </AccessShell>
   );
 }
@@ -178,23 +178,23 @@ function PurchaseReviewForm({ purchase }) {
     } finally { setBusy(false); }
   }
 
-  if (status === 'loading') return <p role="status">Checking review status…</p>;
+  if (status === 'loading') return <p role="status">{t('review.checking')}</p>;
   if (status === 'error') return <p role="alert">{error}</p>;
-  if (review) return <div className="account-meta"><span>Review submitted · {review.rating}/5</span>{review.title && <strong>{review.title}</strong>}</div>;
+  if (review) return <div className="account-meta"><span>{t('review.submitted')} · {review.rating}/5</span>{review.title && <strong>{review.title}</strong>}</div>;
 
   return <form onSubmit={submit} style={{ display: 'grid', gap: 9, marginTop: 16, paddingTop: 14, borderTop: '1px solid #e6ebf2' }}>
-    <h3 style={{ margin: 0, color: '#10243e', fontSize: 16 }}>Rate this purchase</h3>
-    <label htmlFor={'review-rating-' + purchase.purchase_id}>Your rating</label>
+    <h3 style={{ margin: 0, color: '#10243e', fontSize: 16 }}>{t('review.rate')}</h3>
+    <label htmlFor={'review-rating-' + purchase.purchase_id}>{t('review.rating')}</label>
     <select id={'review-rating-' + purchase.purchase_id} value={rating} onChange={event => setRating(event.target.value)} required>
-      <option value="5">5 · Excellent</option><option value="4">4 · Very good</option><option value="3">3 · Good</option><option value="2">2 · Fair</option><option value="1">1 · Poor</option>
+      <option value="5">5 · {t('review.excellent')}</option><option value="4">4 · {t('review.very{t('review.good')}')}</option><option value="3">3 · {t('review.good')}</option><option value="2">2 · {t('review.fair')}</option><option value="1">1 · {t('review.poor')}</option>
     </select>
-    <label htmlFor={'review-title-' + purchase.purchase_id}>Review title (optional)</label>
+    <label htmlFor={'review-title-' + purchase.purchase_id}>{t('review.title')}</label>
     <input id={'review-title-' + purchase.purchase_id} value={title} onChange={event => setTitle(event.target.value)} maxLength={180} />
-    <label htmlFor={'review-text-' + purchase.purchase_id}>Your experience</label>
-    <textarea id={'review-text-' + purchase.purchase_id} value={reviewText} onChange={event => setReviewText(event.target.value)} maxLength={5000} rows={3} placeholder="What did you find useful?" />
+    <label htmlFor={'review-text-' + purchase.purchase_id}>{t('review.experience')}</label>
+    <textarea id={'review-text-' + purchase.purchase_id} value={reviewText} onChange={event => setReviewText(event.target.value)} maxLength={5000} rows={3} placeholder="{t('review.placeholder')}" />
     {error && <p role="alert">{error}</p>}
-    <button className="button button-secondary" type="submit" disabled={busy || (!title.trim() && !reviewText.trim())}>{busy ? 'Submitting…' : 'Submit verified-purchase review'}</button>
-    <small>One review is allowed per purchase. Reviews are linked to the exact version you bought.</small>
+    <button className="button button-secondary" type="submit" disabled={busy || (!title.trim() && !reviewText.trim())}>{busy ? '{t('review.submitting')}' : '{t('review.submit')}'}</button>
+    <small>{t('review.onePerPurchase')}</small>
   </form>;
 }
 
@@ -230,15 +230,15 @@ export function CustomerLibraryPage() {
     <div className="account-page">
       <header className="account-header">
         <Link className="brand" to="/" aria-label="HOW TO? home"><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link>
-        <button className="button button-secondary signout-button" type="button" onClick={signOut}><LogOut size={16}/> Sign out</button>
+        <button className="button button-secondary signout-button" type="button" onClick={signOut}><LogOut size={16}/> {t('library.signOut')}</button>
       </header>
       <main id="main-content" tabIndex="-1" className="account-content">
-        <div className="eyebrow">YOUR LEARNING LIBRARY</div>
-        <h1>Knowledge you've unlocked.</h1>
-        <p className="account-lead">Your purchases and the exact versions you own.</p>
-        {status === 'loading' && <p role="status">Loading your purchases…</p>}
-        {status === 'error' && <section className="account-card" role="alert"><div><h2>We couldn't load your library</h2><p>{error}</p><p>Open a recent secure access email or request a fresh link.</p><Link to="/access/recover">Recover purchase access</Link></div></section>}
-        {status === 'ready' && purchases.length === 0 && <section className="empty-library"><div className="empty-library-icon"><Library size={25}/></div><h2>Your library is empty.</h2><p>When a purchase is completed, its exact version will appear here.</p><Link className="button button-primary" to="/catalogue">Discover tutorials <ArrowRight size={16}/></Link></section>}
+        <div className="eyebrow">{t('library.eyebrow')}</div>
+        <h1>{t('library.title')}</h1>
+        <p className="account-lead">{t('library.subtitle')}</p>
+        {status === 'loading' && <p role="status">{t('library.loading')}</p>}
+        {status === 'error' && <section className="account-card" role="alert"><div><h2>{t('library.loadError')}</h2><p>{error}</p><p>{t('library.openEmail')}</p><Link to="/access/recover">{t('library.recover')}</Link></div></section>}
+        {status === 'ready' && purchases.length === 0 && <section className="empty-library"><div className="empty-library-icon"><Library size={25}/></div><h2>{t('library.emptyTitle')}</h2><p>{t('library.emptyDesc')}</p><Link className="button button-primary" to="/catalogue">{t('library.discover')} <ArrowRight size={16}/></Link></section>}
         {status === 'ready' && purchases.length > 0 && <div className="account-grid">{purchases.map(purchase => {
           const canAccess = purchase.entitlement_status === 'active';
           const supportHref = accessSupportHref(purchase);
@@ -246,15 +246,15 @@ export function CustomerLibraryPage() {
             <div className="account-card-icon"><BookOpen size={23}/></div>
             <div>
               <h2>{purchase.product_title_snapshot}</h2>
-              <p>Purchased version: {purchase.version_label_snapshot || 'Version details unavailable'}</p>
-              <div className="account-meta"><span>{canAccess ? 'Lifetime access to this exact version' : 'Access currently unavailable'}</span></div>
-              <p>Order reference: <strong>{purchase.order_reference || 'Unavailable'}</strong></p>
-              <p>Purchased: {formatPurchaseDate(purchase.purchased_at)} · {formatPurchaseAmount(purchase)}</p>
+              <p>{t('library.purchasedVersion')} {purchase.version_label_snapshot || '{t('library.versionUnavailable')}'}</p>
+              <div className="account-meta"><span>{canAccess ? '{t('library.lifetime')}' : '{t('library.unavailable')}'}</span></div>
+              <p>{t('access.orderReference')}: <strong>{purchase.order_reference || 'Unavailable'}</strong></p>
+              <p>{t('library.purchased')} {formatPurchaseDate(purchase.purchased_at, locale)} · {formatPurchaseAmount(purchase, locale)}</p>
               {canAccess
-                ? <Link className="button button-primary" to={`/library/${purchase.purchase_id}`}>Open tutorial <ArrowRight size={16}/></Link>
-                : <p role="status">Your purchase is recorded, but this entitlement is not currently active.</p>}
+                ? <Link className="button button-primary" to={`/library/${purchase.purchase_id}`}>{t('library.openTutorial')} <ArrowRight size={16}/></Link>
+                : <p role="status">{t('library.inactive')}</p>}
               {canAccess && <PurchaseReviewForm purchase={purchase} />}
-              {supportHref && <p><a href={supportHref}>Contact access support</a></p>}
+              {supportHref && <p><a href={supportHref}>{t('library.contactSupport')}</a></p>}
             </div>
           </article>;
         })}</div>}
@@ -293,23 +293,23 @@ export function CustomerReaderPage() {
     <div className="account-page">
       <header className="account-header">
         <Link className="brand" to="/library" aria-label="Return to learning library"><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link>
-        <Link className="button button-secondary" to="/library"><Library size={16}/> My library</Link>
+        <Link className="button button-secondary" to="/library"><Library size={16}/> {t('library.myLibrary')}</Link>
       </header>
       <main id="main-content" tabIndex="-1" className="account-content">
-        <div className="eyebrow">YOUR PURCHASED TUTORIAL</div>
-        {status === 'loading' && <p role="status">Loading your tutorial…</p>}
-        {status === 'error' && <section className="account-card" role="alert"><div><h1>We couldn't open this tutorial</h1><p>{error}</p><Link to="/library">Return to your library</Link></div></section>}
+        <div className="eyebrow">{t('library.readerEyebrow')}</div>
+        {status === 'loading' && <p role="status">{t('library.loadingTutorial')}</p>}
+        {status === 'error' && <section className="account-card" role="alert"><div><h1>{t('library.openError')}</h1><p>{error}</p><Link to="/library">{t('library.return')}</Link></div></section>}
         {status === 'ready' && <>
-          <h1>{product?.title || 'Your tutorial'}</h1>
-          <p className="account-lead">Purchased version: {product?.version || 'Version details unavailable'}. Your access is limited to this exact version.</p>
-          <p className="account-meta" role="note">Learning materials are provided for on-platform viewing. Browser and device features such as screenshots or screen recording cannot be completely prevented.</p>
-          {lessons.length === 0 ? <section className="empty-library"><div className="empty-library-icon"><BookOpen size={25}/></div><h2>Lessons are being prepared.</h2><p>This purchased version does not have published lessons available yet.</p></section> : <div className="account-grid">
+          <h1>{product?.title || '{t('library.yourTutorial')}'}</h1>
+          <p className="account-lead">{t('library.purchasedVersion')} {product?.version || '{t('library.versionUnavailable')}'}. {t('library.exactVersion')}</p>
+          <p className="account-meta" role="note">{t('library.onPlatform')}</p>
+          {lessons.length === 0 ? <section className="empty-library"><div className="empty-library-icon"><BookOpen size={25}/></div><h2>{t('library.lessonsPreparing')}</h2><p>{t('library.noLessons')}</p></section> : <div className="account-grid">
             {lessons.map((lesson, index) => <article className="account-card" key={lesson.id}>
               <div className="account-card-icon"><BookOpen size={22}/></div>
               <div>
                 <div className="eyebrow">LESSON {lesson.display_order || index + 1}</div>
                 <h2>{lesson.title}</h2>
-                {lesson.estimated_minutes > 0 && <p>{lesson.estimated_minutes} min read</p>}
+                {lesson.estimated_minutes > 0 && <p>{lesson.estimated_minutes} {t('library.minRead')}</p>}
                 {lesson.introduction && <p>{lesson.introduction}</p>}
                 {lesson.content && <div className="reader-content" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.75 }}>{lesson.content}</div>}
                 {Array.isArray(lesson.media) && lesson.media.length > 0 && <div className="lesson-media-list">
