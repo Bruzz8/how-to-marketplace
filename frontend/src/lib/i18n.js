@@ -1293,6 +1293,13 @@ export const messages = {
     'store.storeNavigation': "Store navigation",
     'store.searchFilters': "Search and filter learning products",
     'store.cataloguePages': "Catalogue pages",
+    'checkout.selectedProductUnavailable': "The selected product is unavailable.",
+    'checkout.selectedVersionUnavailable': "The selected version is no longer available. Return to the product page and choose a published version.",
+    'checkout.freeCheckout': "This product version is free and does not require paid checkout.",
+    'checkout.onlinePaymentDisabled': "Online payment is not enabled yet.",
+    'checkout.invalidProviderAddress': "The payment provider returned an invalid checkout address.",
+    'checkout.paymentInitializeError': "Payment could not be initialized. No charge has been confirmed.",
+    'checkout.orderPrepareError': "Your order could not be prepared.",
   },
 
   sw: {
@@ -2586,6 +2593,13 @@ export const messages = {
     'store.storeNavigation': "Urambazaji wa duka",
     'store.searchFilters': "Tafuta na uchuje bidhaa za kujifunzia",
     'store.cataloguePages': "Kurasa za katalogi",
+    'checkout.selectedProductUnavailable': "Bidhaa iliyochaguliwa haipatikani.",
+    'checkout.selectedVersionUnavailable': "Toleo lililochaguliwa halipatikani tena. Rudi kwenye ukurasa wa bidhaa na uchague toleo lililochapishwa.",
+    'checkout.freeCheckout': "Toleo hili la bidhaa ni bure na halihitaji malipo.",
+    'checkout.onlinePaymentDisabled': "Malipo ya mtandaoni bado hayajawezeshwa.",
+    'checkout.invalidProviderAddress': "Mtoa huduma wa malipo alirejesha anwani batili ya malipo.",
+    'checkout.paymentInitializeError': "Malipo hayakuweza kuanzishwa. Hakuna malipo yaliyothibitishwa.",
+    'checkout.orderPrepareError': "Oda yako haikuweza kutayarishwa.",
   },
 };
 
