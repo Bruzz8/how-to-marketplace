@@ -81,6 +81,14 @@ function fakeDatabase(options = {}) {
             state.payoutUpdates.push(values);
             return { rowCount: 1, rows: [] };
           }
+          if (sql.includes('FROM payouts p') && sql.includes('JOIN creator_profiles cp')) return { rowCount: 1, rows: [{ id: PAYOUT_ID, creator_id: 'creator-1', payout_reference: 'PAYOUT-TEST', amount_minor: '1200', currency_code: 'KES', user_id: 'creator-user-1', email: 'creator@example.com' }] };
+          if (sql.includes('INSERT INTO notifications')) return { rowCount: 1, rows: [{ id: 'notification-1' }] };
+          if (sql.includes('UPDATE payout_attempts')) {
+            state.attemptUpdates.push(values);
+            if (values[1] === true) state.attemptStatus = 'failed';
+            else if (values[1] === false) state.attemptStatus = 'pending';
+            return { rowCount: 1, rows: [] };
+          }
           if (sql.includes('INSERT INTO audit_logs')) return { rowCount: 1, rows: [] };
           throw new Error('Unexpected payout orchestration query: ' + sql);
         },
