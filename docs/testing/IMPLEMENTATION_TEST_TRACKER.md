@@ -741,3 +741,22 @@ TEST QUEUE
    - Database integration test proves immutability against actual PostgreSQL triggers, not only application code.
    Evidence/CI/manual notes: Existing migration 007 provides append-only audit_logs and prevent_audit_log_mutation trigger. Added GET /api/admin/audit-logs requiring audit.read, paginated filters and AdminAuditLogsPage linked from AdminDashboard. Added PostgreSQL integration test that inserts a system audit event and asserts both UPDATE and DELETE fail at the trigger. GitHub Actions run 47645731522 passed PostgreSQL migrations, backend tests and frontend production build on commit 8cb55a87555b2bc5c3e8ce16a8b9dc48c4470223. Production permission review, end-to-end audit coverage for every sensitive action and browser/device testing remain pending.
 
+68. [NOT TESTED] Customer product/e-book request portal.
+   Required checks:
+   - Customer request creation, private request list and support/vote actions require active verified customer access; requester email is never returned by public endpoints.
+   - Requests include title, detailed description, category, language and explicit public/private choice; customer is automatically subscribed to availability updates.
+   - Public discovery exposes only moderated public requests; supporters are unique per verified email/request.
+   - Admin moderation requires products.moderate, supports status/priority/publication decisions and requires a reason; creator roles have no portal or admin routes.
+   - Marking a request available requires an approved, published product link and notifies supporters through the notification system.
+   - Customer and admin portal interfaces are responsive and show clear status/availability.
+   Evidence/CI/manual notes: Added migration 037_product_requests.sql, verified-session customer create/mine/support routes, public moderated request discovery, permission-gated admin moderation and supporter notifications on availability. Added ProductRequestsPage and AdminProductRequestsPage. Automated tests cover verified access, private requester identity, public discovery, supporting requests and moderation permission boundaries. GitHub Actions run 47646630256 passed migrations, backend tests and frontend build on commit 0c104bceb944bffb1fcbf501cb5d13800ae9a96e. Real customer-session browser flows, notification email delivery and admin moderation device tests remain pending.
+
+69. [NOT TESTED] Real platform-wide operational analytics.
+   Required checks:
+   - Analytics endpoint requires analytics.platform.read and reports actual database-backed totals, paid sales, paid orders, active entitlements and approved creators/published products.
+   - Revenue, processing fees and top-product sales remain grouped by ISO currency; no fabricated cross-currency conversion or combined monetary total is shown.
+   - Daily paid-order trend and new purchasing customers use actual paid-order records over selectable 7/30/90/365-day periods.
+   - Top products and payment processing health use real order_items/payments records; empty states are honest.
+   - Admin analytics page refreshes from the API and remains responsive.
+   Evidence/CI/manual notes: Added GET /api/admin/analytics/platform and AdminAnalyticsPage with live totals, currency-separated paid revenue, daily orders, first-paid-order customer growth, top products and payment health. Query uses orders, order_items, payments and purchases with date bounds; no conversion assumptions. Automated static analytics contract tests were added. GitHub Actions run 47646630256 passed migrations, backend checks/tests and frontend production build on commit 0c104bceb944bffb1fcbf501cb5d13800ae9a96e. Production-data reconciliation, role-token access tests and browser/device checks remain pending.
+
