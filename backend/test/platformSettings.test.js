@@ -61,4 +61,5 @@ test('public storefront announcement is rendered from the public configuration A
   assert.match(component, /\/api\/platform\/config/);
   assert.match(component, /storefront_announcement/);
   assert.match(publicRoute, /'storefront_announcement'/);
+  assert.match(publicRoute, /WHERE is_public = TRUE/);
 });
