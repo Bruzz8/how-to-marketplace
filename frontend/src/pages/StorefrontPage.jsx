@@ -153,7 +153,7 @@ async function publicRequest(path) {
 
 function StoreHeader() {
   const { t } = useLanguage();
-  return <header style={{ borderBottom: '1px solid #e9edf3', background: '#fff' }}><div style={{ ...pageStyle, paddingTop: 18, paddingBottom: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}><Link to="/" style={{ color: '#10243e', fontWeight: 900, fontSize: 20, textDecoration: 'none' }}>HOW TO<span style={{ color: '#246bfd' }}>?</span></Link><nav aria-label="Store navigation" style={{ display: 'flex', gap: 16, alignItems: 'center' }}><Link to="/catalogue" style={{ color: '#246bfd', fontWeight: 700 }}>{t('nav.discover')}</Link><LanguageSwitcher/><Link to="/sign-in" style={{ color: '#10243e' }}>{t('nav.signIn')}</Link></nav></div></header>;
+  return <header style={{ borderBottom: '1px solid #e9edf3', background: '#fff' }}><div style={{ ...pageStyle, paddingTop: 18, paddingBottom: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}><Link to="/" style={{ color: '#10243e', fontWeight: 900, fontSize: 20, textDecoration: 'none' }}>HOW TO<span style={{ color: '#246bfd' }}>?</span></Link><nav aria-label={t('store.storeNavigation')} style={{ display: 'flex', gap: 16, alignItems: 'center' }}><Link to="/catalogue" style={{ color: '#246bfd', fontWeight: 700 }}>{t('nav.discover')}</Link><LanguageSwitcher/><Link to="/sign-in" style={{ color: '#10243e' }}>{t('nav.signIn')}</Link></nav></div></header>;
 }
 
 function CataloguePage() {
@@ -224,7 +224,7 @@ function CataloguePage() {
 
   return <><StoreHeader/><PlatformAnnouncement/><main id="main-content" tabIndex="-1" style={pageStyle}>
     <div style={{ marginBottom: 28 }}><div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.4, fontSize: 12 }}>{t('store.eyebrow')}</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '10px 0' }}>{t('store.title')}</h1><p style={mutedStyle}>{t('store.description')}</p></div>
-    <section aria-label="Search and filter learning products" style={{ ...panelStyle, marginBottom: 26 }}>
+    <section aria-label={t('store.searchFilters')} style={{ ...panelStyle, marginBottom: 26 }}>
       <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px', marginBottom: 16 }}><Search size={18} aria-hidden="true"/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>{t('store.searchProducts')}</span><input aria-label={t('store.searchProducts')} value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder={t('store.searchPlaceholder')} style={{ width: '100%', minWidth: 0, border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#10243e', fontWeight: 800 }}><SlidersHorizontal size={17}/> {t('store.refine')}</div><button type="button" onClick={clearFilters} disabled={!activeFilterCount && sort === 'recommended'} style={{ border: 0, background: 'transparent', color: '#2458ae', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}><X size={15}/> {t('store.clearFilters')}</button></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))', gap: 12 }}>
@@ -253,7 +253,7 @@ function CataloguePage() {
         <Link to={`/products/${encodeURIComponent(product.slug)}`} style={buttonStyle}>{t('store.viewDetails')} <ArrowRight size={16}/></Link>
       </article>)}
     </div>
-    {pagination.pages > 1 && <nav aria-label="Catalogue pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 28 }}><button style={{ ...buttonStyle, opacity: page <= 1 ? .5 : 1 }} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>{t('store.previous')}</button><span aria-live="polite">{t('store.page')} {page} {t('store.of')} {pagination.pages}</span><button style={buttonStyle} disabled={page >= pagination.pages} onClick={() => setPage(value => value + 1)}>{t('store.next')}</button></nav>}
+    {pagination.pages > 1 && <nav aria-label={t('store.cataloguePages')} style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 28 }}><button style={{ ...buttonStyle, opacity: page <= 1 ? .5 : 1 }} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>{t('store.previous')}</button><span aria-live="polite">{t('store.page')} {page} {t('store.of')} {pagination.pages}</span><button style={buttonStyle} disabled={page >= pagination.pages} onClick={() => setPage(value => value + 1)}>{t('store.next')}</button></nav>}
   </main></>;
 }
 
