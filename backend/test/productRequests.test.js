@@ -92,6 +92,7 @@ test('admin request moderation is restricted to product moderators and not expos
   const adminPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminProductRequestsPage.jsx'), 'utf8');
   const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(source, /requirePermission\('products\.moderate'\)/);
+  assert.match(source, /req\.query\.status !== undefined/);
   assert.match(source, /status === 'available'/);
   assert.match(source, /moderation_status = 'approved' AND publication_status = 'published'/);
   assert.match(source, /product_request\.moderated/);
