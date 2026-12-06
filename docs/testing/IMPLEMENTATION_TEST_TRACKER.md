@@ -538,3 +538,14 @@ TEST QUEUE
    - Request and audit record commit atomically; insufficient funds or ledger failure rolls back.
    - Creator dashboard uses ISO currency precision and explains that destination/provider verification is still required before transfer.
    Evidence/CI/manual notes: Added migration 031, backend/src/lib/creatorPayouts.js, POST /api/creators/payouts/early-withdrawal and the creator dashboard request form. Tests cover successful reservation, insufficient balance, no available account, idempotency, publishing-suspension status independence and input validation. Frontend money-check validates USD/KES/JPY minor-unit conversion and invalid precision. GitHub Actions run 47633182155 passed backend checks, migration preflight, API tests and frontend production build. Real PostgreSQL concurrent withdrawal tests, dashboard browser testing and verified payout-destination/provider processing remain pending.
+
+
+49. [NOT TESTED] Payout destination onboarding and verification.
+   Required checks:
+   - Owner selects a payout provider and confirms the provider's merchant onboarding requirements.
+   - Supported creator payout countries, currencies and transfer rails are explicitly approved before account collection.
+   - Destination details are collected securely, never exposed to other creators or placed in frontend logs.
+   - Provider-side destination verification/KYC status is authoritative and audited.
+   - Unverified destinations cannot receive payout transfers.
+   - Data retention, encryption, access control and deletion rules are reviewed for the chosen provider and jurisdictions.
+   Evidence/CI/manual notes: Implementation is blocked by the owner decision recorded in the master roadmap. Do not invent a payout provider, supported countries/currencies, KYC fields or provider credentials. Once the provider and supported scope are selected, implement and test the provider-specific onboarding flow.
