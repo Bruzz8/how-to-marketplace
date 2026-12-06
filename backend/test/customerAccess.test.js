@@ -238,7 +238,7 @@ test('private lesson media is streamed only through an active purchase session',
       database.state.failLastUsedUpdate = true;
       const auditFailure = await fetch(mediaUrl, { headers: { cookie, origin: 'https://storefront.example' } });
       assert.equal(auditFailure.status, 502);
-      assert.match(auditFailure.headers.get('content-type') || '', /application\\/json/, 'session audit failures must not leave a PDF content type on an error response');
+      assert.match(auditFailure.headers.get('content-type') || '', /application\/json/, 'session audit failures must not leave a PDF content type on an error response');
       await auditFailure.arrayBuffer();
       database.state.failLastUsedUpdate = false;
       const mediaQuery = database.state.queries.find(query => query.sql.includes('JOIN lesson_media lm'));
