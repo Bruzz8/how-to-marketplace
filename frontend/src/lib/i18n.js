@@ -1283,6 +1283,16 @@ export const messages = {
     'admin.translationReviewError': "The product translation review could not be completed.",
     'store.rateUpdated': "Rate retrieved {date}",
     'creatorDashboard.payoutTimezoneNote': "Weekly payout batches use UTC Monday–Sunday periods. Payout timestamps are shown in your saved time zone.",
+    'checkout.productVersionRequired': "Choose a product and published version before checkout.",
+    'checkout.prepareError': "Checkout could not be prepared.",
+    'checkout.finalPurchasePolicy': "Confirm that all purchases are final and no refunds are offered.",
+    'checkout.submitError': "Checkout could not be completed. Please try again.",
+    'checkout.emailPlaceholder': "you@example.com",
+    'support.supportOrderPlaceholder': "HTO-…",
+    'privacy.privacyDescriptionPlaceholder': "Describe the records or processing concerned.",
+    'store.storeNavigation': "Store navigation",
+    'store.searchFilters': "Search and filter learning products",
+    'store.cataloguePages': "Catalogue pages",
   },
 
   sw: {
@@ -2566,6 +2576,16 @@ export const messages = {
     'admin.translationReviewError': "Ukaguzi wa tafsiri ya bidhaa haukuweza kukamilishwa.",
     'store.rateUpdated': "Kiwango kilipatikana {date}",
     'creatorDashboard.payoutTimezoneNote': "Makundi ya malipo ya kila wiki hutumia vipindi vya Jumatatu–Jumapili kwa UTC. Mihuri ya muda ya malipo huonyeshwa kwa saa za eneo ulizohifadhi.",
+    'checkout.productVersionRequired': "Chagua bidhaa na toleo lililochapishwa kabla ya kulipa.",
+    'checkout.prepareError': "Malipo hayakuweza kutayarishwa.",
+    'checkout.finalPurchasePolicy': "Thibitisha kuwa ununuzi wote ni wa mwisho na hakuna marejesho ya fedha.",
+    'checkout.submitError': "Malipo hayakuweza kukamilishwa. Tafadhali jaribu tena.",
+    'checkout.emailPlaceholder': "wewe@example.com",
+    'support.supportOrderPlaceholder': "HTO-…",
+    'privacy.privacyDescriptionPlaceholder': "Eleza rekodi au uchakataji unaohusika.",
+    'store.storeNavigation': "Urambazaji wa duka",
+    'store.searchFilters': "Tafuta na uchuje bidhaa za kujifunzia",
+    'store.cataloguePages': "Kurasa za katalogi",
   },
 };
 
