@@ -4,12 +4,13 @@ import { ArrowLeft, Bell, Check, CheckCheck, Inbox, {t('notifications.refresh')}
 import { apiRequest } from '../lib/api';
 import { LanguageSwitcher, useLanguage } from '../lib/LanguageContext';
 
-function formatDate(value, locale = 'en') {
+function formatDate(value, locale = 'en', timezone = 'UTC') {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return 'Date unavailable';
   return new Intl.DateTimeFormat(locale, {
     dateStyle: 'medium',
     timeStyle: 'short',
+    timeZone: timezone,
   }).format(date);
 }
 
@@ -19,7 +20,7 @@ function safeActionPath(value) {
 }
 
 export default function NotificationCenterPage() {
-  const { t, locale } = useLanguage();
+  const { t, locale, timezone } = useLanguage();
   const [notifications, set{t('notifications.title')}] = useState([]);
   const [{t('notifications.unread')}Count, setUnreadCount] = useState(0);
   const [pagination, setPagination] = useState({ page: 1, pageSize: 20, {t('notifications.total')}: 0, hasMore: false });
@@ -130,7 +131,7 @@ export default function NotificationCenterPage() {
                         {!notification.read_at && <span className="notification-{t('notifications.unread')}-label">{t('notifications.new')}</span>}
                       </div>
                       <p>{notification.message}</p>
-                      <time dateTime={notification.created_at}>{formatDate(notification.created_at, locale)}</time>
+                      <time dateTime={notification.created_at}>{formatDate(notification.created_at, locale, timezone)}</time>
                       {actionPath && <Link className="notification-open-link" to={actionPath}>{t('notifications.open')} <ArrowLeft size={13}/></Link>}
                     </div>
                     {!notification.read_at && <button className="notification-read-button" type="button" onClick={() => markRead(notification)} disabled={busyId === notification.id} aria-label={'Mark as read: ' + notification.title} title="Mark as read">{busyId === notification.id ? '…' : <Check size={16}/>}</button>}
