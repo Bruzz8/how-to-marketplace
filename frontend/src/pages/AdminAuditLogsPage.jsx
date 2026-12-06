@@ -49,7 +49,7 @@ export default function AdminAuditLogsPage() {
       <h2 style={{ color: '#10243e', marginTop: 0 }}>{t('audit.events')} · {pagination.total}</h2>
       {loading && <p role="status">{t('audit.loading')}</p>}
       {events.length ? <table style={{ width: '100%', minWidth: 720, borderCollapse: 'collapse' }}>
-        <thead><tr><th align="left">{t('audit.time')}</th><th align="left">{t('audit.actor')}</th><th align="left">{t('audit.action')}</th><th align="left">{t('audit.target')}</th><th align="left">{t('audit.descriptionColumn')}</th></tr></thead>
+        <thead><tr><th scope="col" align="left">{t('audit.time')}</th><th scope="col" align="left">{t('audit.actor')}</th><th scope="col" align="left">{t('audit.action')}</th><th scope="col" align="left">{t('audit.target')}</th><th scope="col" align="left">{t('audit.descriptionColumn')}</th></tr></thead>
         <tbody>{events.map(event => <tr key={event.id} style={{ borderTop: '1px solid #e6ebf2' }}>
           <td style={{ padding: 10, whiteSpace: 'nowrap' }}>{new Date(event.created_at).toLocaleString(locale)}</td>
           <td>{event.actor_name || event.actor_type}{event.actor_user_id && <small style={{ display: 'block', color: '#65748b' }}>{event.actor_user_id}</small>}</td>
