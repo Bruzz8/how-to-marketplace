@@ -1083,6 +1083,9 @@ router.get('/jobs', requirePermission('jobs.manage'), async (req, res) => {
          SELECT 'customer_access_email', status, COUNT(*)::int
          FROM customer_access_email_outbox GROUP BY status
          UNION ALL
+         SELECT 'notification_email', status, COUNT(*)::int
+         FROM notification_deliveries WHERE channel = 'email' GROUP BY status
+         UNION ALL
          SELECT 'paystack_webhook', processing_status, COUNT(*)::int
          FROM payment_webhook_events WHERE provider = 'paystack' GROUP BY processing_status
          ORDER BY queue, status`
