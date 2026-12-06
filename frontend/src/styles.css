@@ -555,3 +555,8 @@ img,video,canvas,svg{max-width:100%}
 .nav-language-switcher select{min-height:32px}
 .notification-header-actions{display:flex;align-items:center;gap:14px}
 @media(max-width:760px){.main-nav .language-switcher{width:100%}.main-nav .language-switcher select{width:100%;max-width:none}.notification-header-actions{gap:9px}.notification-header-actions .language-switcher select{max-width:120px}}
+
+
+.auth-top-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px}
+.auth-top-actions .back-link{margin:0}
+@media(max-width:640px){.auth-top-actions{margin-bottom:18px}}
