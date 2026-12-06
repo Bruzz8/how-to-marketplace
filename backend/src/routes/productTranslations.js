@@ -158,8 +158,9 @@ function createAdminReviewRouter(database) {
     if (decision === 'rejected' && (notes.length < 5 || notes.length > 2000)) return res.status(400).json({ success: false, message: 'Provide a rejection reason between 5 and 2,000 characters.' });
     if (notes.length > 2000) return res.status(400).json({ success: false, message: 'Review notes must not exceed 2,000 characters.' });
 
-    const client = await database.connect();
+    let client;
     try {
+      client = await database.connect();
       await client.query('BEGIN');
       const current = await client.query(
         'SELECT id, product_id, locale_code, draft_title, draft_short_description, draft_description FROM product_translations WHERE id = $1 AND status = \'pending\' FOR UPDATE',
@@ -200,11 +201,15 @@ function createAdminReviewRouter(database) {
       await client.query('COMMIT');
       return res.json({ success: true, translation: { id: translationId, productId: translation.product_id, localeCode: translation.locale_code, status: decision } });
     } catch (error) {
-      await client.query('ROLLBACK');
+      if (client) {
+        try { await client.query('ROLLBACK'); } catch (rollbackError) {
+          console.error('Product translation review rollback failed:', rollbackError.message);
+        }
+      }
       console.error('Product translation review failed:', error.message);
       return res.status(503).json({ success: false, message: 'The product translation review could not be completed.' });
     } finally {
-      client.release();
+      if (client) client.release();
     }
   });
 
