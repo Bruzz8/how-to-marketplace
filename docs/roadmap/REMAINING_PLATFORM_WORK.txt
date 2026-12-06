@@ -140,13 +140,13 @@ H. ADMINISTRATION, ANALYTICS AND SUPPORT
 [COMPLETE] Creator payout operations dashboard.
 [COMPLETE] Customer access-support tools.
 [COMPLETE] Complete immutable admin audit trail for sensitive actions.
-[INCOMPLETE] Customer product/e-book request portal: customers can submit requests,
+[COMPLETE] Customer product/e-book request portal: customers can submit requests,
              discover and support existing requests, and optionally receive an
              update when a requested product becomes available; admins can review,
              moderate, prioritize and update request status. Keep customer identity
              and request-management controls private. Creators must have no access
              to this portal, its requests, or its administration endpoints.
-[INCOMPLETE] Real platform-wide operational analytics.
+[COMPLETE] Real platform-wide operational analytics.
 [INCOMPLETE] Real creator-scoped sales/performance analytics.
 [COMPLETE] Customer support tickets and conversation lifecycle.
 [INCOMPLETE] Background-job monitoring, retries and alerting.
