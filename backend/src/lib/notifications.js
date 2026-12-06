@@ -53,6 +53,49 @@ async function enqueueCreatorSaleNotification(client, item) {
   throw new Error('Creator account could not be resolved for the verified sale.');
 }
 
+async function enqueuePayoutStatusNotification(client, payoutId, status, transitionKey = '') {
+  if (!client || typeof client.query !== 'function') throw new TypeError('A transaction-scoped database client is required.');
+  const messages = {
+    requested: ['Payout request received', 'Your payout request has been recorded. The requested amount is reserved while it awaits review.'],
+    approved: ['Payout approved', 'Your payout request has been approved and is being prepared for provider processing.'],
+    processing: ['Payout processing', 'Your payout has been submitted for provider processing. We will notify you when the result is confirmed.'],
+    paid: ['Payout completed', 'Your payout has been confirmed as paid by the provider.'],
+    failed: ['Payout needs attention', 'Your payout transfer failed. The reserved amount remains traceable and requires an authorized review before another attempt.'],
+    reversed: ['Payout reversed', 'The provider reversed your payout. The amount has been returned to your available earnings balance.'],
+  };
+  if (!Object.hasOwn(messages, status)) throw new Error('Unsupported payout notification status.');
+  const result = await client.query(
+    `SELECT p.id, p.creator_id, p.payout_reference, p.amount_minor::text, p.currency_code,
+            cp.user_id, u.email
+     FROM payouts p
+     JOIN creator_profiles cp ON cp.id = p.creator_id
+     JOIN app_users u ON u.id = cp.user_id
+     WHERE p.id = $1 LIMIT 1`,
+    [payoutId]
+  );
+  if (!result.rowCount) throw new Error('Creator payout owner could not be resolved for notification.');
+  const payout = result.rows[0];
+  const amount = formatMoney(payout.amount_minor, payout.currency_code);
+  const [heading, explanation] = messages[status];
+  const title = (heading + ' · ' + payout.payout_reference).slice(0, 220);
+  const message = `${explanation} Payout ${payout.payout_reference}: ${amount}.`;
+  const keySuffix = String(transitionKey || status).slice(0, 100);
+  const sourceEventKey = `payout_status:${payout.id}:${status}:${keySuffix}`;
+  const inserted = await client.query(
+    `INSERT INTO notifications
+       (recipient_user_id, recipient_email, notification_type, title, message,
+        action_url, delivery_channel, status, source_event_key)
+     VALUES ($1, $2, 'payout_status', $3, $4, '/creator/dashboard', 'both', 'pending', $5)
+     ON CONFLICT (source_event_key) WHERE source_event_key IS NOT NULL DO NOTHING
+     RETURNING id`,
+    [payout.user_id, payout.email, title, message, sourceEventKey]
+  );
+  if (inserted.rowCount) return { queued: true, duplicate: false };
+  const existing = await client.query('SELECT id FROM notifications WHERE source_event_key = $1 LIMIT 1', [sourceEventKey]);
+  if (existing.rowCount) return { queued: false, duplicate: true };
+  throw new Error('Payout notification could not be recorded.');
+}
+
 function buildNotificationEmail(notification, frontendUrl = process.env.FRONTEND_URL) {
   const base = new URL(String(frontendUrl || '').trim());
   if (base.protocol !== 'https:' && base.hostname !== 'localhost') {
@@ -214,6 +257,7 @@ function stopNotificationEmailWorker() {
 
 module.exports = {
   enqueueCreatorSaleNotification,
+  enqueuePayoutStatusNotification,
   buildNotificationEmail,
   claimNextNotificationEmail,
   processOneNotificationEmail,
