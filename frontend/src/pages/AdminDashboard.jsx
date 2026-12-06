@@ -251,7 +251,7 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
     }
   }
 
-  if (loading) return <p role="status">Loading company product editor…</p>;
+  if (loading) return <p role="status">{t('admin.loadingCompanyProductEditor')}</p>;
   return <section className="workspace-panel" aria-label={t('admin.companyEditor')}>
     {error && <p className="workspace-feedback error" role="alert">{error}</p>}
     {notice && <p className="workspace-feedback success" role="status">{notice}</p>}
@@ -300,7 +300,7 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
       </div>)}
       <form className="tutorial-form" onSubmit={saveVersion}>
         <h4>{versionForm.id ? 'Edit draft version' : 'Create a new version'}</h4>
-        <label htmlFor="company-version-semantic">Semantic version (major.minor.patch)</label>
+        <label htmlFor="company-version-semantic">{t('admin.semanticVersionPlaceholder')}</label>
         <input id="company-version-semantic" value={versionForm.semantic} onChange={event => setVersionForm(current => ({ ...current, semantic: event.target.value }))} placeholder="1.1.0" required disabled={versionBusy}/>
         <label htmlFor="company-version-notes">{t('admin.releaseNotes')}</label>
         <textarea id="company-version-notes" rows="3" maxLength="10000" value={versionForm.releaseNotes} onChange={event => setVersionForm(current => ({ ...current, releaseNotes: event.target.value }))} disabled={versionBusy}/>
@@ -328,7 +328,7 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
           {canEditLessons && <label className="lesson-media-upload">Add image, video or PDF
             <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" disabled={Boolean(mediaBusy)} onChange={event => { const file = event.target.files?.[0]; if (file) uploadLessonFile(lesson, file); event.target.value = ''; }}/>
           </label>}
-          {mediaBusy === lesson.id && <small role="status">Uploading learning file…</small>}
+          {mediaBusy === lesson.id && <small role="status">{t('admin.uploadingLearningFile')}</small>}
         </div>
       </article>)}</div> : <p className="workspace-empty">{t('admin.noLessons')}</p>}
     </section>
@@ -342,7 +342,7 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
       <textarea id="company-lesson-content" value={lessonContent} onChange={event => setLessonContent(event.target.value)} rows="8" maxLength={50000} disabled={!canEditLessons || busy} placeholder={t('admin.lessonContentPlaceholder')}/>
       <div className="tutorial-form-actions">
         <button className="button button-primary" type="submit" disabled={!canEdit || busy}>{busy ? 'Saving…' : editingLessonId ? 'Save lesson changes' : 'Add lesson'}</button>
-        {editingLessonId && <button className="button button-secondary" type="button" onClick={resetLessonEditor}>Cancel edit</button>}
+        {editingLessonId && <button className="button button-secondary" type="button" onClick={resetLessonEditor}>{t('admin.cancelEdit')}</button>}
       </div>
     </form>
   </section>;
@@ -385,7 +385,7 @@ function FinancialAnalytics({ financial, payouts }) {
   return <section className="workspace-panel workspace-finance" id="financials">
     <div className="workspace-panel-heading">
       <div><span className="workspace-kicker">{t('admin.financeKicker')}</span><h2>{t('admin.platformMoneyOverview')}</h2></div>
-      <span className="workspace-finance-period">Lifetime totals · grouped by currency</span>
+      <span className="workspace-finance-period">{t('admin.lifetimeTotalsCurrency')}</span>
     </div>
     <p className="workspace-finance-intro">{t('admin.financeIntro')}</p>
     {currencies.length ? <div className="workspace-table-wrap" role="region" aria-label={t('admin.financialOverviewTable')} tabIndex="0">
@@ -889,7 +889,7 @@ export default function AdminDashboard() {
     window.location.assign('/');
   }
 
-  if (status === 'loading') return <main id="main-content" tabIndex="-1" className="workspace-loading">Loading secure administration workspace…</main>;
+  if (status === 'loading') return <main id="main-content" tabIndex="-1" className="workspace-loading">{t('admin.loadingSecureWorkspace')}</main>;
   if (status === 'forbidden') return <main id="main-content" tabIndex="-1" className="workspace-message"><ShieldCheck size={32}/><h1>{t('admin.accessRequired')}</h1><p>{t('admin.accessRequiredDesc')}</p><Link to="/">{t('admin.returnHome')}</Link></main>;
   if (status === 'error') return <main id="main-content" tabIndex="-1" className="workspace-message"><h1>{t('admin.workspaceUnavailable')}</h1><p>{error}</p><button className="button button-primary" onClick={() => window.location.reload()} >{t('admin.tryAgain')}</button></main>;
 
@@ -906,7 +906,7 @@ export default function AdminDashboard() {
   const canSeeAudit = permissions.includes('audit.read');
 
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><LanguageSwitcher/><Link to="/notifications"><Bell size={17}/> {t('nav.notifications')}</Link><a className="active" href="#overview"><LayoutDashboard size={17}/> {t('workspace.overview')}</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> {t('workspace.creators')}</a>}{permissions.includes('platform.settings.manage') && <><a href="/admin/settings"><Settings size={17}/> {t('workspace.platformSettings')}</a><a href="/admin/legal-documents"><ShieldCheck size={17}/> {t('workspace.legalDocuments')}</a></>}{permissions.includes('products.moderate') && <><a href="#product-translations">{t('admin.translationQueue')}</a><a href="#product-review"><BookOpen size={17}/> {t('workspace.contentReview')}</a><a href="#moderation-reports"><ShieldCheck size={17}/> {t('workspace.trustSafety')}</a><a href="#copyright-notices"><ShieldCheck size={17}/> {t('workspace.copyright')}</a></>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> {t('workspace.companyProducts')}</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> {t('workspace.orders')}</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> {t('workspace.paymentExceptions')}</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> {t('workspace.finance')}</a>}{canManagePayouts && <a href="#creator-payouts"><CreditCard size={17}/> {t('workspace.creatorPayouts')}</a>}{permissions.includes('orders.read') && <a href="/admin/orders">Order operations</a>}{permissions.includes('audit.read') && <a href="/admin/audit-logs">Audit history</a>}{permissions.includes('products.moderate') && <a href="/admin/product-requests">Product requests</a>}{permissions.includes('analytics.platform.read') && <a href="/admin/analytics">Platform analytics</a>}{permissions.includes('jobs.manage') && <a href="/admin/jobs">Background jobs</a>}{permissions.includes('users.read') && <a href="/admin/users">User administration</a>}{canSeeSupport && <a href="/admin/support"><Headset size={17}/> Support tickets</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> {t('workspace.signOut')}</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">{t('admin.administration')}</span><nav aria-label="Workspace navigation"><LanguageSwitcher/><Link to="/notifications"><Bell size={17}/> {t('nav.notifications')}</Link><a className="active" href="#overview"><LayoutDashboard size={17}/> {t('workspace.overview')}</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> {t('workspace.creators')}</a>}{permissions.includes('platform.settings.manage') && <><a href="/admin/settings"><Settings size={17}/> {t('workspace.platformSettings')}</a><a href="/admin/legal-documents"><ShieldCheck size={17}/> {t('workspace.legalDocuments')}</a></>}{permissions.includes('products.moderate') && <><a href="#product-translations">{t('admin.translationQueue')}</a><a href="#product-review"><BookOpen size={17}/> {t('workspace.contentReview')}</a><a href="#moderation-reports"><ShieldCheck size={17}/> {t('workspace.trustSafety')}</a><a href="#copyright-notices"><ShieldCheck size={17}/> {t('workspace.copyright')}</a></>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> {t('workspace.companyProducts')}</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> {t('workspace.orders')}</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> {t('workspace.paymentExceptions')}</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> {t('workspace.finance')}</a>}{canManagePayouts && <a href="#creator-payouts"><CreditCard size={17}/> {t('workspace.creatorPayouts')}</a>}{permissions.includes('orders.read') && <a href="/admin/orders">{t('admin.orderOperations')}</a>}{permissions.includes('audit.read') && <a href="/admin/audit-logs">{t('admin.auditHistory')}</a>}{permissions.includes('products.moderate') && <a href="/admin/product-requests">{t('admin.productRequests')}</a>}{permissions.includes('analytics.platform.read') && <a href="/admin/analytics">{t('admin.platformAnalytics')}</a>}{permissions.includes('jobs.manage') && <a href="/admin/jobs">{t('admin.backgroundJobs')}</a>}{permissions.includes('users.read') && <a href="/admin/users">{t('admin.userAdministration')}</a>}{canSeeSupport && <a href="/admin/support"><Headset size={17}/> {t('admin.supportTickets')}</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> {t('admin.auditTrail')}</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> {t('workspace.signOut')}</button></aside>
     <main className="workspace-main" id="main-content" tabIndex="-1">
       <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">{t('admin.platformOperations')}</span><h1>{t('admin.overviewTitle')}</h1><p>{t('admin.operationalData')}</p>{data.generatedAt && <small className="workspace-updated">{t('admin.lastUpdated')} {new Date(data.generatedAt).toLocaleString(locale, { timeZone: timezone })}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">{t('admin.databaseBacked')}</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? t('admin.refreshing') : t('admin.refreshData')}</button></div></header>
       <section className="workspace-metrics">
@@ -972,10 +972,10 @@ export default function AdminDashboard() {
           {companyProducts.find(product => product.id === selectedCompanyProduct)?.cover_image_url
             ? <img src={companyProducts.find(product => product.id === selectedCompanyProduct).cover_image_url} alt="Selected product cover preview" style={{ display: 'block', width: '100%', maxWidth: 480, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12, marginBottom: 12 }}/>
             : <p className="workspace-empty">{t('admin.noCoverImage')}</p>}
-          <label htmlFor="company-product-cover">Upload JPEG, PNG or WebP (maximum 5 MB)</label>
+          <label htmlFor="company-product-cover">{t('admin.uploadCoverRequirements')}</label>
           <input id="company-product-cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCompanyCover} disabled={companyCoverBusy}/>
-          {companyCoverBusy && <p role="status">Uploading and optimizing cover image…</p>}
-          <small>Use an image at least 320 × 180 pixels. Optimized delivery is generated automatically.</small>
+          {companyCoverBusy && <p role="status">{t('admin.uploadingOptimizingCover')}</p>}
+          <small>{t('admin.coverImageDimensions')}</small>
         </div>}
         {selectedCompanyProduct && <div className="workspace-panel" style={{ marginTop: 20 }}>
           <span className="workspace-kicker">{t('creatorTutorials.translationWorkspace')}</span>
@@ -1015,7 +1015,7 @@ export default function AdminDashboard() {
             : applications.filter(item => item.status === 'pending').map(application => <div className="workspace-application" key={application.id}>
               <div className="workspace-data-row"><span><strong>{application.public_name}</strong><small>{application.email} · {application.country_code || 'Country not provided'}</small></span><small>{new Date(application.created_at).toLocaleDateString(locale, { timeZone: timezone })}</small></div>
               {application.biography && <p>{application.biography}</p>}
-              <label className="workspace-kicker" htmlFor={`review-note-${application.id}`}>Review note / rejection reason</label>
+              <label className="workspace-kicker" htmlFor={`review-note-${application.id}`}>{t('admin.reviewNoteRejectionReason')}</label>
               <textarea id={`review-note-${application.id}`} rows="2" maxLength="2000" value={reviewNotes[application.id] || ''} onChange={event => setReviewNotes(current => ({ ...current, [application.id]: event.target.value }))} placeholder={t('admin.rejectApplicationPlaceholder')} />
               <div className="workspace-review-actions">
                 <button className="button button-primary" disabled={Boolean(reviewBusy)} onClick={() => reviewApplication(application.id, 'approved')}>{reviewBusy === application.id ? 'Saving…' : 'Approve creator'}</button>
@@ -1026,7 +1026,7 @@ export default function AdminDashboard() {
             <h3>{t('admin.approvedCreatorsAccess')}</h3>
             {applications.filter(item => ['approved', 'suspended'].includes(item.status)).map(application => <div className="workspace-application" key={application.id}>
               <div className="workspace-data-row"><span><strong>{application.public_name}</strong><small>{application.email}</small></span><span>{label(application.status)}</span></div>
-              {application.status === 'suspended' && application.suspension_reason && <p><strong>Suspension reason:</strong> {application.suspension_reason}</p>}
+              {application.status === 'suspended' && application.suspension_reason && <p><strong>{t('admin.suspensionReason')}</strong> {application.suspension_reason}</p>}
               <label className="workspace-kicker" htmlFor={`creator-status-note-${application.id}`}>{application.status === 'approved' ? 'Reason for suspension' : 'Reinstatement note (optional)'}</label>
               <textarea id={`creator-status-note-${application.id}`} rows="2" maxLength="2000" value={creatorStatusNotes[application.id] || ''} onChange={event => setCreatorStatusNotes(current => ({ ...current, [application.id]: event.target.value }))} placeholder={application.status === 'approved' ? 'Required before suspending this creator.' : 'Optional internal note.'}/>
               {application.status === 'approved'
