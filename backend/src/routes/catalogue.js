@@ -138,7 +138,7 @@ router.get('/', async (req, res) => {
     LEFT JOIN LATERAL (
       SELECT approved_title, approved_short_description, approved_description
       FROM product_translations
-      WHERE product_id = p.id AND locale_code = ${localeParameter} AND status = 'approved'
+      WHERE product_id = p.id AND locale_code = ${localeParameter} AND approved_title IS NOT NULL
       LIMIT 1
     ) localized ON TRUE
     JOIN LATERAL (
@@ -331,7 +331,7 @@ router.get('/creators/:creatorId', async (req, res) => {
   try {
     const profile = await pool.query(
       `SELECT id, public_name, biography, country_code, preferred_language
-       FROM creator_profiles WHERE id = $1 AND status = 'approved' LIMIT 1`,
+       FROM creator_profiles WHERE id = $1 AND approved_title IS NOT NULL LIMIT 1`,
       [creatorId]
     );
     if (!profile.rowCount) return res.status(404).json({ success: false, message: 'This creator profile is not available.' });
