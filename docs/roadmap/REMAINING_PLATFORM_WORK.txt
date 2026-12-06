@@ -107,7 +107,7 @@ F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 [COMPLETE] Post 80% creator / 20% platform split for eligible creator sales.
 [COMPLETE] Post company-owned sales correctly without creator share.
 [COMPLETE] Immutable double-entry ledger posting on verified paid orders.
-[INCOMPLETE] Record earnings by order item, creator, product version and currency.
+[COMPLETE] Record earnings by order item, creator, product version and currency.
 [INCOMPLETE] Separate balances per currency.
 [INCOMPLETE] Pending, reserved and available earnings calculations.
 [INCOMPLETE] Weekly scheduled payout processing.
@@ -189,6 +189,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
+- Creator sale earnings are now queryable through creator_sale_earnings_ledger, a database view joining each posted creator-pending credit to its source order item, creator account, product/version snapshots and transaction currency. This preserves traceability without duplicating earnings in a mutable side table. Backend migration preflight and schema tests passed; live view query and reconciliation remain pending.
 - The financial schema now prevents UPDATE/DELETE on ledger_transactions as well as ledger_entries. Deferred database constraints require at least two balanced entries per transaction, and a currency trigger prevents cross-currency postings. Verified payment fulfilment posts sale ledger transactions and entries inside the same database transaction as payment/order/purchase/access fulfilment; a ledger failure rolls the entire fulfilment transaction back. Automated schema/ledger tests passed; actual PostgreSQL trigger execution remains a production-database verification requirement.
 - Company-owned verified sales now post a separate balanced ledger transaction: debit the currency-matched payment-clearing account and credit company-product revenue for 100% of the line total, with zero creator share. A dedicated company_product_revenue account purpose was added; posting is idempotent by order item and runs in the same transaction as payment fulfilment and access creation. Mixed creator/company carts are covered by the fulfilment integration test. Real PostgreSQL trigger and reconciliation verification remains pending.
 - Verified creator-owned sales now post an immutable, balanced, idempotent ledger transaction in the same database transaction as payment fulfilment and purchase/access creation. The posting debits payment clearing and credits the creator pending liability at 80% and platform commission revenue at 20%, using the order-item's immutable split snapshot and per-currency accounts. Integer minor-unit rounding floors the creator share and assigns the remainder to the platform. Company-owned sales are handled by the next Section F item; real PostgreSQL trigger/constraint and ledger reconciliation tests remain pending.
