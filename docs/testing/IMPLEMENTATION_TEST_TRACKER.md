@@ -440,3 +440,13 @@ TEST QUEUE
    - Recovery email is sent through the existing retryable outbox even when new checkout is disabled.
    - The customer-facing recovery form is accessible from invalid/expired access states and works on mobile and desktop.
    Evidence/CI/manual notes: Added migration 025, POST /api/customer-access/recover, generic responses, HMAC lookup hashing, three-per-30-minute rate limiting, token rotation/revocation, encrypted outbox update, independent customer-access email worker startup, URL-fragment links and /access/recover UI. GitHub Actions run 47631600865 passed backend checks, migration preflight, API tests and frontend production build. Live email-provider delivery, database-backed rate-limit concurrency, real customer recovery email and mobile browser checks remain pending.
+
+
+40. [NOT TESTED] Customer purchase history and access-support contact workflow.
+   Required checks:
+   - A valid email-scoped session lists all purchases for that verified email, including inactive/revoked entitlements as history.
+   - History displays immutable purchased title/version snapshots, order reference, purchase date, paid amount and currency.
+   - Only active entitlements provide an Open tutorial action; inactive entitlements remain visible with a clear access state.
+   - A configured VITE_SUPPORT_EMAIL creates a safe prefilled support email containing only the relevant order reference and product/version details.
+   - Missing/invalid support email configuration does not render a broken or untrusted mailto link.
+   Evidence/CI/manual notes: Updated the library query and customer UI. Backend tests verify email-scoped history includes active and revoked purchase records and returns order/amount fields. GitHub Actions run 47631756860 passed backend checks, migration preflight, API tests and frontend production build. Real database history, currency/date display, configured support mailbox and mobile email-client behavior remain pending.
