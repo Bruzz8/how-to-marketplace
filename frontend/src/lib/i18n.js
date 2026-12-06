@@ -860,6 +860,7 @@ export const messages = {
 
   },
   sw: {
+    'language.label': 'Lugha ya kiolesura',
     'store.displayCurrency': 'Onyesha bei za makadirio kwa',
     'store.originalCurrency': 'Sarafu asili ya bidhaa',
     'store.approximatePrice': 'Bei ya makadirio',
@@ -867,17 +868,6 @@ export const messages = {
     'store.rateAsOf': 'Tarehe ya kiwango: {date} · Chanzo: {source}',
     'store.rateDisclosure': 'Haya ni makadirio tu. Malipo yatatozwa kwa sarafu ya bei ya bidhaa.',
 
-  },
-  sw: {
-  },
-  sw: {
-  },
-  sw: {
-  },
-  sw: {
-  },
-  sw: {
-    'language.label': 'Lugha ya kiolesura',
     'analytics.adminOverview': "Muhtasari wa msimamizi",
     'audit.adminOverview': "Muhtasari wa msimamizi",
     'jobs.adminOverview': "Muhtasari wa msimamizi",
