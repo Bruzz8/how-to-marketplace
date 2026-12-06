@@ -672,6 +672,23 @@ router.post('/:productId/lessons/:lessonId/media', uploadRateLimiter, async (req
     uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.mediaType, filename);
     client = await pool.connect();
     await client.query('BEGIN');
+    const stillEditable = await client.query(
+      `SELECT pv.id FROM products p
+       JOIN creator_profiles cp ON cp.id = p.creator_id
+       JOIN product_versions pv ON pv.product_id = p.id
+       JOIN lessons l ON l.product_version_id = pv.id
+       WHERE p.id = $1 AND l.id = $2 AND cp.user_id = $3 AND cp.status = 'approved'
+         AND p.owner_type = 'creator' AND p.publication_status <> 'archived'
+         AND pv.id = $4 AND pv.status = 'draft'
+       FOR UPDATE OF p, pv`,
+      [productId, lessonId, req.user.id, version.version_id]
+    );
+    if (!stillEditable.rowCount) {
+      await client.query('ROLLBACK');
+      await deleteLessonMedia(uploaded.publicId, policy.mediaType);
+      uploaded = null;
+      return res.status(404).json({ success: false, message: 'The tutorial draft changed while the file was being uploaded. Refresh and try again.' });
+    }
     const order = await client.query('SELECT COALESCE(MAX(display_order), 0)::int + 1 AS next_order FROM lesson_media WHERE lesson_id = $1', [lessonId]);
     const saved = await client.query(
       `INSERT INTO lesson_media (lesson_id, media_type, storage_key, original_filename, content_type, size_bytes, display_order)
