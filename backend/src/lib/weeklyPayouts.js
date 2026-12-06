@@ -1,5 +1,6 @@
 const crypto = require('node:crypto');
 const { runMonitoredCycle, setWorkerEnabled } = require('./workerMonitoring');
+const { enqueuePayoutStatusNotification } = require('./notifications');
 
 function dateOnly(date) {
   return date.toISOString().slice(0, 10);
@@ -115,6 +116,7 @@ async function createWeeklyPayoutBatches(database, options = {}) {
           'UPDATE payouts SET ledger_transaction_id = $2, updated_at = NOW() WHERE id = $1',
           [payoutId, transactionId]
         );
+        await enqueuePayoutStatusNotification(client, payoutId, 'requested', 'scheduled-batch');
         batchPayoutCount += 1;
       }
 
