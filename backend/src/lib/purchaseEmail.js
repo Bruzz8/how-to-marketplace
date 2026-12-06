@@ -128,8 +128,16 @@ async function sendTransactionalEmail(message) {
   });
 
   const result = await response.json().catch(() => ({}));
-  if (!response.ok || typeof result.id !== 'string') {
-    throw new Error(`Transactional email provider rejected the message (HTTP ${response.status}).`);
+  if (!response.ok) {
+    const error = new Error(`Transactional email provider rejected the message (HTTP ${response.status}).`);
+    error.providerStatus = response.status;
+    error.retryable = response.status === 408 || response.status === 429 || response.status >= 500;
+    throw error;
+  }
+  if (typeof result.id !== 'string' || !result.id.trim()) {
+    const error = new Error('Transactional email provider returned no message reference.');
+    error.retryable = true;
+    throw error;
   }
   return result.id;
 }
