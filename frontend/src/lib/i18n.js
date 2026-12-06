@@ -397,6 +397,9 @@ export const messages = {
     'creator.chooseLanguage': 'Choose a content language',
     'creator.noLanguageOptions': 'No active content languages are available.',
     'creator.originalLanguage': 'Original language',
+    'creator.preferredLanguage': 'Preferred creator language',
+    'creator.preferredLanguageHint': 'Choose the main language you use for your creator profile and communication.',
+
 
   },
   sw: {
@@ -802,6 +805,9 @@ export const messages = {
     'creator.chooseLanguage': 'Chagua lugha ya maudhui',
     'creator.noLanguageOptions': 'Hakuna lugha za maudhui zinazotumika kwa sasa.',
     'creator.originalLanguage': 'Lugha asili',
+    'creator.preferredLanguage': 'Lugha unayopendelea kama mbunifu',
+    'creator.preferredLanguageHint': 'Chagua lugha kuu unayotumia kwenye wasifu na mawasiliano yako ya ubunifu.',
+
 
   },
 };
