@@ -3,6 +3,7 @@ import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { formatMinorAmount } from '../lib/money';
 import ContentReportForm from '../ContentReportForm';
+import CopyrightNoticeForm from '../CopyrightNoticeForm';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const pageStyle = { maxWidth: 1180, margin: '0 auto', padding: '36px 22px 80px' };
@@ -219,6 +220,7 @@ function ProductPresentation({ data }) {
       <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p>
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
       <ContentReportForm targetType="product" targetId={data.product.id} targetLabel="product"/>
+      <CopyrightNoticeForm targetType="product" targetId={data.product.id}/>
     </section>
     <section style={{ ...panelStyle, marginTop: 20 }}>
       <h2 style={{ color: '#10243e' }}>What you’ll learn in version {versionName(selectedVersion)}</h2>
