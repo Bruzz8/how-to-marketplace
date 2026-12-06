@@ -123,41 +123,67 @@ const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3
 
 router.get('/payments/exceptions', requirePermission('payments.reconcile'), async (req, res) => {
   try {
-    const result = await pool.query(
-      `SELECT e.id, e.event_type, e.processing_status, e.processing_attempts,
-              e.last_error, e.received_at,
-              e.payload->'data'->>'reference' AS provider_reference,
-              e.payload->'verification'->>'status' AS verification_status,
-              e.payload->'fulfilment'->>'attempts' AS fulfilment_attempts,
-              e.payload->'fulfilment'->>'last_error' AS fulfilment_error,
-              e.payload->'admin_review'->>'note' AS review_note,
-              e.payload->'admin_review'->>'reviewed_at' AS reviewed_at,
-              p.status AS payment_status, o.status AS order_status,
-              o.order_reference, o.currency_code, o.total_minor
-       FROM payment_webhook_events e
-       LEFT JOIN payments p
-         ON p.provider = 'paystack'
-        AND p.provider_reference = e.payload->'data'->>'reference'
-       LEFT JOIN orders o ON o.id = p.order_id
-       WHERE e.provider = 'paystack'
-         AND (
-           (e.processing_status = 'failed' AND e.processing_attempts >= 5)
-           OR (
-             e.processing_status = 'processed'
-             AND e.payload->'verification'->>'status' = 'success'
-             AND COALESCE(e.payload->'fulfilment'->>'completed', 'false') <> 'true'
-             AND (
-               p.id IS NULL
-               OR p.status IN ('failed', 'abandoned', 'reversed')
-               OR o.status IN ('failed', 'cancelled')
-               OR COALESCE(NULLIF(e.payload->'fulfilment'->>'attempts', '')::int, 0) >= 24
+    const [events, initializationFailures] = await Promise.all([
+      pool.query(
+        `SELECT e.id, 'webhook' AS exception_type, e.event_type, e.processing_status,
+                e.processing_attempts, e.last_error, e.received_at,
+                e.payload->'data'->>'reference' AS provider_reference,
+                e.payload->'verification'->>'status' AS verification_status,
+                e.payload->'fulfilment'->>'attempts' AS fulfilment_attempts,
+                e.payload->'fulfilment'->>'last_error' AS fulfilment_error,
+                e.payload->'admin_review'->>'note' AS review_note,
+                e.payload->'admin_review'->>'reviewed_at' AS reviewed_at,
+                p.status AS payment_status, o.status AS order_status,
+                o.order_reference, o.currency_code, o.total_minor
+         FROM payment_webhook_events e
+         LEFT JOIN payments p
+           ON p.provider = 'paystack'
+          AND p.provider_reference = e.payload->'data'->>'reference'
+         LEFT JOIN orders o ON o.id = p.order_id
+         WHERE e.provider = 'paystack'
+           AND (
+             (e.processing_status = 'failed' AND e.processing_attempts >= 5)
+             OR (
+               e.processing_status = 'processed'
+               AND e.payload->'verification'->>'status' = 'success'
+               AND COALESCE(e.payload->'fulfilment'->>'completed', 'false') <> 'true'
+               AND (
+                 p.id IS NULL
+                 OR p.status IN ('failed', 'abandoned', 'reversed')
+                 OR o.status IN ('failed', 'cancelled')
+                 OR COALESCE(NULLIF(e.payload->'fulfilment'->>'attempts', '')::int, 0) >= 24
+               )
              )
            )
-         )
-       ORDER BY e.received_at ASC
-       LIMIT 100`
-    );
-    return res.json({ success: true, exceptions: result.rows });
+         ORDER BY e.received_at ASC
+         LIMIT 100`
+      ),
+      pool.query(
+        `SELECT p.id, 'payment_initialization' AS exception_type,
+                'payment.initialization_uncertain' AS event_type,
+                'needs_review' AS processing_status,
+                p.provider_check_attempts AS processing_attempts,
+                p.last_initialization_error AS last_error, p.updated_at AS received_at,
+                p.provider_reference, p.status AS payment_status,
+                o.status AS order_status, o.order_reference,
+                p.currency_code, p.amount_minor AS total_minor,
+                (SELECT a.description FROM audit_logs a
+                 WHERE a.entity_type = 'payment' AND a.entity_id = p.id
+                   AND a.action = 'payment.initialization_exception_reviewed'
+                 ORDER BY a.created_at DESC LIMIT 1) AS review_note
+         FROM payments p
+         JOIN orders o ON o.id = p.order_id
+         WHERE p.provider = 'paystack' AND p.status = 'pending'
+           AND p.last_initialization_error IS NOT NULL
+           AND p.provider_check_attempts >= 24
+         ORDER BY p.updated_at ASC
+         LIMIT 100`
+      ),
+    ]);
+    const exceptions = [...events.rows, ...initializationFailures.rows]
+      .sort((a, b) => new Date(a.received_at).getTime() - new Date(b.received_at).getTime())
+      .slice(0, 100);
+    return res.json({ success: true, exceptions });
   } catch (error) {
     console.error('Payment exception queue failed:', error.message);
     return res.status(503).json({ success: false, message: 'Payment reconciliation exceptions are temporarily unavailable.' });
@@ -167,6 +193,7 @@ router.get('/payments/exceptions', requirePermission('payments.reconcile'), asyn
 router.patch('/payments/exceptions/:eventId/review', requirePermission('payments.reconcile'), async (req, res) => {
   const { eventId } = req.params;
   const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  const exceptionType = req.body?.exceptionType === 'payment_initialization' ? 'payment_initialization' : 'webhook';
   if (!UUID_PATTERN.test(eventId)) {
     return res.status(400).json({ success: false, message: 'A valid payment event ID is required.' });
   }
@@ -178,44 +205,63 @@ router.patch('/payments/exceptions/:eventId/review', requirePermission('payments
   try {
     client = await pool.connect();
     await client.query('BEGIN');
-    const current = await client.query(
-      `SELECT id, event_type, processing_status, processing_attempts, payload
-       FROM payment_webhook_events
-       WHERE id = $1 AND provider = 'paystack'
-         AND (
-           (processing_status = 'failed' AND processing_attempts >= 5)
-           OR (
-             processing_status = 'processed'
-             AND payload->'verification'->>'status' = 'success'
-             AND COALESCE(payload->'fulfilment'->>'completed', 'false') <> 'true'
+    if (exceptionType === 'payment_initialization') {
+      const current = await client.query(
+        `SELECT id FROM payments
+         WHERE id = $1 AND provider = 'paystack' AND status = 'pending'
+           AND last_initialization_error IS NOT NULL AND provider_check_attempts >= 24
+         FOR UPDATE`,
+        [eventId]
+      );
+      if (!current.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ success: false, message: 'This payment initialization exception is no longer awaiting review.' });
+      }
+      await client.query(
+        `INSERT INTO audit_logs
+           (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+         VALUES ($1, 'user', 'payment.initialization_exception_reviewed', 'payment', $2, $3, $4::jsonb)`,
+        [req.user.id, eventId, 'Uncertain Paystack initialization reviewed; payment/order state was not changed.', JSON.stringify({ note })]
+      );
+    } else {
+      const current = await client.query(
+        `SELECT id, event_type, processing_status, processing_attempts, payload
+         FROM payment_webhook_events
+         WHERE id = $1 AND provider = 'paystack'
+           AND (
+             (processing_status = 'failed' AND processing_attempts >= 5)
+             OR (
+               processing_status = 'processed'
+               AND payload->'verification'->>'status' = 'success'
+               AND COALESCE(payload->'fulfilment'->>'completed', 'false') <> 'true'
+             )
+           )
+         FOR UPDATE`,
+        [eventId]
+      );
+      if (!current.rowCount) {
+        await client.query('ROLLBACK');
+        return res.status(404).json({ success: false, message: 'This payment exception is no longer awaiting review.' });
+      }
+      await client.query(
+        `UPDATE payment_webhook_events
+         SET payload = payload || jsonb_build_object(
+           'admin_review', jsonb_build_object(
+             'reviewed_by', $2::text,
+             'reviewed_at', NOW(),
+             'note', $3::text
            )
          )
-       FOR UPDATE`,
-      [eventId]
-    );
-    if (!current.rowCount) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'This payment exception is no longer awaiting review.' });
+         WHERE id = $1`,
+        [eventId, req.user.id, note]
+      );
+      await client.query(
+        `INSERT INTO audit_logs
+           (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+         VALUES ($1, 'user', 'payment.exception_reviewed', 'payment_webhook_event', $2, $3, $4::jsonb)`,
+        [req.user.id, eventId, 'Payment exception reviewed; payment/order state was not changed.', JSON.stringify({ note })]
+      );
     }
-
-    await client.query(
-      `UPDATE payment_webhook_events
-       SET payload = payload || jsonb_build_object(
-         'admin_review', jsonb_build_object(
-           'reviewed_by', $2::text,
-           'reviewed_at', NOW(),
-           'note', $3::text
-         )
-       )
-       WHERE id = $1`,
-      [eventId, req.user.id, note]
-    );
-    await client.query(
-      `INSERT INTO audit_logs
-         (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
-       VALUES ($1, 'user', 'payment.exception_reviewed', 'payment_webhook_event', $2, $3, $4::jsonb)`,
-      [req.user.id, eventId, 'Payment exception reviewed; payment/order state was not changed.', JSON.stringify({ note })]
-    );
     await client.query('COMMIT');
     return res.json({ success: true, message: 'Review note recorded. Payment and purchase-access states were not changed.' });
   } catch (error) {
