@@ -2,7 +2,7 @@ const express = require('express');
 const { pool } = require('../config/database');
 const { PURCHASE_POLICY } = require('../lib/purchasePolicy');
 const { deliveryUrl } = require('../lib/cloudinary');
-const { listSupportedLocales } = require('../lib/supportedLocales');
+const { listSupportedLocales, isSupportedLocale } = require('../lib/supportedLocales');
 
 const router = express.Router();
 
@@ -56,7 +56,7 @@ function buildCatalogueFilters(query) {
   if (search) {
     values.push(`%${search}%`);
     const parameter = `$${values.length}`;
-    filters.push(`(p.title ILIKE ${parameter} OR p.short_description ILIKE ${parameter} OR p.description ILIKE ${parameter})`);
+    filters.push(`(p.title ILIKE ${parameter} OR p.short_description ILIKE ${parameter} OR p.description ILIKE ${parameter} OR localized.approved_title ILIKE ${parameter} OR localized.approved_short_description ILIKE ${parameter} OR localized.approved_description ILIKE ${parameter})`);
   }
   if (category) {
     addFilter(`EXISTS (
@@ -78,7 +78,7 @@ const ORDER_BY = {
   recommended: 'sales.paid_sales DESC, p.published_at DESC NULLS LAST, p.created_at DESC',
   newest: 'p.published_at DESC NULLS LAST, p.created_at DESC',
   oldest: 'p.published_at ASC NULLS LAST, p.created_at ASC',
-  title_asc: 'LOWER(p.title) ASC, p.id ASC',
+  title_asc: 'LOWER(COALESCE(localized.approved_title, p.title)) ASC, p.id ASC',
   price_low: 'pv.price_minor ASC, LOWER(p.title) ASC',
   price_high: 'pv.price_minor DESC, LOWER(p.title) ASC',
 };
@@ -123,6 +123,8 @@ function productShareHtml(product) {
 
 // Only approved products with a published version are visible to the public.
 router.get('/', async (req, res) => {
+  const locale = typeof req.query.locale === 'string' && req.query.locale.trim() ? req.query.locale.trim() : 'en';
+  if (!await isSupportedLocale(pool, locale)) return res.status(400).json({ success: false, message: 'Choose a supported display language.' });
   const built = buildCatalogueFilters(req.query);
   if (built.error) return res.status(400).json({ success: false, message: built.error });
 
@@ -130,8 +132,15 @@ router.get('/', async (req, res) => {
   const limit = boundedInteger(req.query.limit, 12, 1, 48);
   const offset = (page - 1) * limit;
 
+  const localeParameter = `${built.values.length + 1}`;
   const fromSql = `
     FROM products p
+    LEFT JOIN LATERAL (
+      SELECT approved_title, approved_short_description, approved_description
+      FROM product_translations
+      WHERE product_id = p.id AND locale_code = ${localeParameter} AND status = 'approved'
+      LIMIT 1
+    ) localized ON TRUE
     JOIN LATERAL (
       SELECT id, version_label, price_minor, currency_code, is_free, status
       FROM product_versions
@@ -149,9 +158,11 @@ router.get('/', async (req, res) => {
   const whereSql = `WHERE ${built.filters.join(' AND ')} AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))`;
 
   try {
-    const resultValues = [...built.values, limit, offset];
+    const resultValues = [...built.values, locale, limit, offset];
     const result = await pool.query(
-      `SELECT p.id, p.title, p.slug, p.short_description, p.description,
+      `SELECT p.id, COALESCE(localized.approved_title, p.title) AS title, p.slug,
+              COALESCE(localized.approved_short_description, p.short_description) AS short_description,
+              COALESCE(localized.approved_description, p.description) AS description,
               p.owner_type, p.language_code, p.cover_image_key,
               pv.id AS version_id, pv.version_label, pv.price_minor,
               pv.currency_code, pv.is_free,
@@ -167,7 +178,7 @@ router.get('/', async (req, res) => {
        ${fromSql}
        ${whereSql}
        ORDER BY ${ORDER_BY[built.sort]}
-       LIMIT $${built.values.length + 1} OFFSET $${built.values.length + 2}`,
+       LIMIT ${built.values.length + 2} OFFSET ${built.values.length + 3}`,
       resultValues
     );
 
@@ -175,7 +186,7 @@ router.get('/', async (req, res) => {
       `SELECT COUNT(*)::int AS total
        ${fromSql}
        ${whereSql}`,
-      built.values
+      [...built.values, locale]
     );
 
     return res.json({
@@ -188,6 +199,7 @@ router.get('/', async (req, res) => {
         sort: built.sort,
         category: typeof req.query.category === 'string' ? req.query.category : '',
         language: typeof req.query.language === 'string' ? req.query.language : '',
+        display_locale: locale,
         owner_type: typeof req.query.owner_type === 'string' ? req.query.owner_type : '',
         price_type: typeof req.query.price_type === 'string' ? req.query.price_type : '',
         currency: typeof req.query.currency === 'string' ? req.query.currency : '',
@@ -301,7 +313,7 @@ router.get('/share/:slug', async (req, res) => {
          AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.product_id = p.id AND pv.status = 'published')
          AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))
        LIMIT 1`,
-      [slug]
+      [slug, locale]
     );
     if (!result.rowCount) return res.status(404).type('text/plain').send('Not found.');
     return res.type('html').send(productShareHtml(result.rows[0]));
@@ -350,12 +362,16 @@ router.get('/creators/:creatorId', async (req, res) => {
 
 router.get('/:slug', async (req, res) => {
   const slug = String(req.params.slug || '').trim().slice(0, 220);
+  const locale = typeof req.query.locale === 'string' && req.query.locale.trim() ? req.query.locale.trim() : 'en';
+  if (!await isSupportedLocale(pool, locale)) return res.status(400).json({ success: false, message: 'Choose a supported display language.' });
   if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug)) {
     return res.status(400).json({ success: false, message: 'A valid product address is required.' });
   }
   try {
     const productResult = await pool.query(
-      `SELECT p.id, p.title, p.slug, p.short_description, p.description,
+      `SELECT p.id, COALESCE(pt.approved_title, p.title) AS title, p.slug,
+              COALESCE(pt.approved_short_description, p.short_description) AS short_description,
+              COALESCE(pt.approved_description, p.description) AS description,
               p.owner_type, p.language_code, p.cover_image_key,
               cp.id AS creator_profile_id, cp.public_name AS creator_public_name,
               cp.biography AS creator_biography,
@@ -365,6 +381,7 @@ router.get('/:slug', async (req, res) => {
               ) AS categories
        FROM products p
        LEFT JOIN creator_profiles cp ON cp.id = p.creator_id AND cp.status = 'approved'
+       LEFT JOIN product_translations pt ON pt.product_id = p.id AND pt.locale_code = $2 AND pt.status = 'approved'
        LEFT JOIN product_categories pc ON pc.product_id = p.id
        LEFT JOIN categories c ON c.id = pc.category_id AND c.is_active = TRUE
        WHERE p.slug = $1
