@@ -40,7 +40,7 @@ function validateUpload(buffer, contentType, options = {}) {
 function sanitizeFilename(value) {
   let filename = typeof value === 'string' ? value : 'learning-material';
   try { filename = decodeURIComponent(filename); } catch { filename = 'learning-material'; }
-  filename = filename.replace(/[\\r\\n\\0]/g, '').split(/[\\\\/]/).pop().slice(0, 255);
+  filename = filename.replace(/[\r\n\0]/g, '').split(/[\\\\/]/).pop().slice(0, 255);
   return filename || 'learning-material';
 }
 
@@ -85,7 +85,7 @@ function scanBuffer(buffer, options = {}) {
     });
     socket.on('data', chunk => {
       chunks.push(chunk);
-      const response = Buffer.concat(chunks).toString('utf8').replace(/\\0/g, '').trim();
+      const response = Buffer.concat(chunks).toString('utf8').replace(/\0/g, '').trim();
       if (!response) return;
       if (/\\bOK$/.test(response)) return finish(null, { scanned: true, clean: true });
       if (/\\bFOUND$/.test(response)) {
@@ -100,7 +100,7 @@ function scanBuffer(buffer, options = {}) {
       }
     });
     socket.on('connect', () => {
-      socket.write(Buffer.from('zINSTREAM\\0'));
+      socket.write(Buffer.from('zINSTREAM\0'));
       const chunkSize = 64 * 1024;
       for (let offset = 0; offset < buffer.length; offset += chunkSize) {
         const chunk = buffer.subarray(offset, Math.min(offset + chunkSize, buffer.length));
