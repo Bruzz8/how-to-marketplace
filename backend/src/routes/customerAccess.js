@@ -186,7 +186,7 @@ function createCustomerAccessRouter(database) {
       const result = await database.query(
         `SELECT lm.storage_key, lm.media_type, lm.content_type, lm.original_filename
          FROM customer_access_sessions s
-         JOIN purchases pu ON pu.id = s.purchase_id
+         JOIN purchases pu ON LOWER(pu.customer_email) = LOWER(s.customer_email)
          JOIN lessons l ON l.product_version_id = pu.product_version_id
          JOIN lesson_media lm ON lm.lesson_id = l.id
          WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
