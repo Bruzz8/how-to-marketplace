@@ -328,6 +328,7 @@ function createCustomerAccessRouter(database) {
       if (!result.rowCount) return res.status(404).json({ success: false, message: 'This learning file is not available in your purchased version.' });
 
       const media = result.rows[0];
+      await database.query('UPDATE customer_access_sessions SET last_used_at = NOW() WHERE token_hash = $1', [tokenHash]);
       const deliveryUrl = authenticatedLessonMediaUrl(media.storage_key, media.media_type, media.content_type);
       const range = String(req.get('range') || '');
       const headers = {};
@@ -368,7 +369,6 @@ function createCustomerAccessRouter(database) {
       const contentRange = upstream.headers.get('content-range');
       if (contentLength) res.set('Content-Length', contentLength);
       if (contentRange) res.set('Content-Range', contentRange);
-      await database.query('UPDATE customer_access_sessions SET last_used_at = NOW() WHERE token_hash = $1', [tokenHash]);
       await pipeline(Readable.fromWeb(upstream.body), res);
       return;
     } catch (error) {
