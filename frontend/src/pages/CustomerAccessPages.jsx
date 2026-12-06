@@ -4,6 +4,33 @@ import { ArrowRight, BookOpen, Library, LockKeyhole, LogOut } from 'lucide-react
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
+const configuredSupportEmail = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
+const SUPPORT_EMAIL = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(configuredSupportEmail) ? configuredSupportEmail : '';
+
+function formatPurchaseAmount(purchase) {
+  const currency = String(purchase.currency_code || '').toUpperCase();
+  const minor = Number(purchase.line_total_minor);
+  if (!/^[A-Z]{3}$/.test(currency) || !Number.isFinite(minor)) return 'Amount unavailable';
+  try {
+    const digits = new Intl.NumberFormat(undefined, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(minor / (10 ** digits));
+  } catch {
+    return 'Amount unavailable';
+  }
+}
+
+function formatPurchaseDate(value) {
+  const date = new Date(value);
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+}
+
+function accessSupportHref(purchase) {
+  if (!SUPPORT_EMAIL) return '';
+  const subject = `Help with HOW TO? purchase ${purchase.order_reference || ''}`;
+  const body = `I need help with access to a purchase.\\nOrder reference: ${purchase.order_reference || 'Unavailable'}\\nProduct: ${purchase.product_title_snapshot || 'Unavailable'}\\nPurchased version: ${purchase.version_label_snapshot || 'Unavailable'}`;
+  return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+}
+
 async function customerAccessRequest(path, options = {}) {
   const response = await fetch(`${API_BASE_URL}/api/customer-access${path}`, {
     ...options,
@@ -155,7 +182,24 @@ export function CustomerLibraryPage() {
         {status === 'loading' && <p role="status">Loading your purchases…</p>}
         {status === 'error' && <section className="account-card" role="alert"><div><h2>We couldn't load your library</h2><p>{error}</p><p>Open a recent secure access email or request a fresh link.</p><Link to="/access/recover">Recover purchase access</Link></div></section>}
         {status === 'ready' && purchases.length === 0 && <section className="empty-library"><div className="empty-library-icon"><Library size={25}/></div><h2>Your library is empty.</h2><p>When a purchase is completed, its exact version will appear here.</p><Link className="button button-primary" to="/catalogue">Discover tutorials <ArrowRight size={16}/></Link></section>}
-        {status === 'ready' && purchases.length > 0 && <div className="account-grid">{purchases.map(purchase => <article className="account-card" key={purchase.purchase_id}><div className="account-card-icon"><BookOpen size={23}/></div><div><h2>{purchase.product_title_snapshot}</h2><p>Purchased version: {purchase.version_label_snapshot || 'Version details unavailable'}</p><div className="account-meta"><span>Lifetime access to this version</span></div><Link className="button button-primary" to={`/library/${purchase.purchase_id}`}>Open tutorial <ArrowRight size={16}/></Link></div></article>)}</div>}
+        {status === 'ready' && purchases.length > 0 && <div className="account-grid">{purchases.map(purchase => {
+          const canAccess = purchase.entitlement_status === 'active';
+          const supportHref = accessSupportHref(purchase);
+          return <article className="account-card" key={purchase.purchase_id}>
+            <div className="account-card-icon"><BookOpen size={23}/></div>
+            <div>
+              <h2>{purchase.product_title_snapshot}</h2>
+              <p>Purchased version: {purchase.version_label_snapshot || 'Version details unavailable'}</p>
+              <div className="account-meta"><span>{canAccess ? 'Lifetime access to this exact version' : 'Access currently unavailable'}</span></div>
+              <p>Order reference: <strong>{purchase.order_reference || 'Unavailable'}</strong></p>
+              <p>Purchased: {formatPurchaseDate(purchase.purchased_at)} · {formatPurchaseAmount(purchase)}</p>
+              {canAccess
+                ? <Link className="button button-primary" to={`/library/${purchase.purchase_id}`}>Open tutorial <ArrowRight size={16}/></Link>
+                : <p role="status">Your purchase is recorded, but this entitlement is not currently active.</p>}
+              {supportHref && <p><a href={supportHref}>Contact access support</a></p>}
+            </div>
+          </article>;
+        })}</div>}
       </main>
     </div>
   );
