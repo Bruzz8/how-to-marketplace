@@ -79,8 +79,8 @@ function createOwnerRouter(database, ownerType) {
       let result;
       try {
         await client.query('BEGIN');
-      const result = await client.query(
-        `INSERT INTO product_translations
+        result = await client.query(
+          `INSERT INTO product_translations
            (product_id, locale_code, draft_title, draft_short_description, draft_description,
             status, submitted_by, submitted_at, reviewed_by, reviewed_at, moderation_notes, updated_at)
          VALUES ($1, $2, $3, $4, $5, 'pending', $6, NOW(), NULL, NULL, NULL, NOW())
