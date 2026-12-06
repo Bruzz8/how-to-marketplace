@@ -760,3 +760,12 @@ TEST QUEUE
    - Admin analytics page refreshes from the API and remains responsive.
    Evidence/CI/manual notes: Added GET /api/admin/analytics/platform and AdminAnalyticsPage with live totals, currency-separated paid revenue, daily orders, first-paid-order customer growth, top products and payment health. Query uses orders, order_items, payments and purchases with date bounds; no conversion assumptions. Automated static analytics contract tests were added. GitHub Actions run 47646630256 passed migrations, backend checks/tests and frontend production build on commit 0c104bceb944bffb1fcbf501cb5d13800ae9a96e. Production-data reconciliation, role-token access tests and browser/device checks remain pending.
 
+70. [NOT TESTED] Real creator-scoped sales/performance analytics.
+   Required checks:
+   - Creator dashboard requires authenticated creator role and resolves creator profile from req.user.id; browser-supplied creator IDs cannot select another creator's data.
+   - Sales, payouts, product performance, 30-day daily sales and ledger balances are filtered by the authenticated creator profile.
+   - Sales include only successfully paid orders and use immutable order-item creator share snapshots.
+   - Metrics remain grouped by ISO currency and are never combined across currencies.
+   - Creator dashboard shows product-level performance, daily sales and ledger balances with honest empty states.
+   Evidence/CI/manual notes: Existing GET /api/creators/dashboard queries the authenticated creator profile and scopes product sales, payouts, balances, daily trends and item sales to that profile; it uses paid-order snapshots and currency grouping. CreatorDashboard renders gross creator sales, sales by tutorial, 30-day daily sales and earnings by currency. Added creator analytics scope/currency contract tests. GitHub Actions run 47646706660 passed PostgreSQL migrations, backend tests and frontend production build on commit cd814416ec9357eb449ab61ae27914d20b0be916. Real multi-creator database isolation and browser/device verification remain pending.
+
