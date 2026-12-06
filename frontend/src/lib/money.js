@@ -47,3 +47,22 @@ export function formatMinorAmount(minor, currency, locale) {
     return '—';
   }
 }
+
+
+export function parseMajorToMinor(value, currency) {
+  const input = String(value ?? '').trim();
+  if (!/^(?:0|[1-9][0-9]*)(?:\\.[0-9]+)?$/.test(input) || !/^[A-Z]{3}$/.test(String(currency || ''))) {
+    return null;
+  }
+  try {
+    const digits = new Intl.NumberFormat(undefined, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+    const [wholeText, fractionText = ''] = input.split('.');
+    if (fractionText.length > digits) return null;
+    const scale = 10n ** BigInt(digits);
+    const whole = BigInt(wholeText);
+    const fraction = BigInt((fractionText + '0'.repeat(digits)).slice(0, digits) || '0');
+    return (whole * scale + fraction).toString();
+  } catch {
+    return null;
+  }
+}
