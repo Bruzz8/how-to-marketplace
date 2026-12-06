@@ -8,7 +8,7 @@ const { hashAccessToken } = require('../src/lib/customerAccessTokens');
 const PURCHASE_ID = '123e4567-e89b-42d3-a456-426614174000';
 
 function createDatabase() {
-  const state = { consumed: false, sessionHash: null, queries: [] };
+  const state = { consumed: false, sessionHash: null, customerEmail: null, queries: [] };
   return {
     state,
     async connect() {
@@ -18,14 +18,15 @@ function createDatabase() {
           if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
           if (sql.includes('FROM access_tokens at')) {
             if (state.consumed || values[0] !== hashAccessToken('a'.repeat(43))) return { rowCount: 0, rows: [] };
-            return { rowCount: 1, rows: [{ access_token_id: 'access-token-1', purchase_id: PURCHASE_ID }] };
+            return { rowCount: 1, rows: [{ access_token_id: 'access-token-1', purchase_id: PURCHASE_ID, customer_email: 'buyer@example.com' }] };
           }
           if (sql.includes('UPDATE access_tokens SET consumed_at')) {
             state.consumed = true;
             return { rowCount: 1, rows: [] };
           }
           if (sql.includes('INSERT INTO customer_access_sessions')) {
-            state.sessionHash = values[1];
+            state.customerEmail = values[1];
+            state.sessionHash = values[2];
             return { rowCount: 1, rows: [] };
           }
           throw new Error('Unexpected access transaction query: ' + sql);
@@ -110,6 +111,7 @@ test('customer library requires and honours the hashed session cookie', async ()
     assert.equal(response.status, 200);
     assert.equal(payload.purchases[0].product_title_snapshot, 'A useful tutorial');
     assert.equal(database.state.sessionHash, hashAccessToken(decodeURIComponent(cookie.split('=')[1])));
+    assert.equal(database.state.customerEmail, 'buyer@example.com');
   });
 });
 
