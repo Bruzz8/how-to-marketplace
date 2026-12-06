@@ -122,7 +122,8 @@ F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 G. REVIEWS, TRUST AND LEGAL
 [COMPLETE] Verified-purchase reviews and ratings.
 [COMPLETE] Product/creator reporting and moderation workflow.
-[INCOMPLETE] Copyright infringement reporting and takedown process.
+[COMPLETE] Copyright infringement reporting and takedown process.
+[ACTION REQUIRED] Owner/legal counsel to approve jurisdiction-specific copyright notice, takedown and counter-notice wording before accepting live notices or issuing production takedowns; the current workflow is a human-reviewed operational foundation, not legal advice.
 [INCOMPLETE] Public terms and conditions.
 [INCOMPLETE] Privacy policy and data-consent workflows.
 [INCOMPLETE] Creator agreement and legal disclosures.
