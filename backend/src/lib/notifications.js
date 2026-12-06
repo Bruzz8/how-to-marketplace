@@ -96,6 +96,39 @@ async function enqueuePayoutStatusNotification(client, payoutId, status, transit
   throw new Error('Payout notification could not be recorded.');
 }
 
+async function enqueueAdminAlert(client, alert) {
+  if (!client || typeof client.query !== 'function') throw new TypeError('A transaction-scoped database client is required.');
+  const audiences = {
+    moderation: ['super_admin', 'platform_admin', 'content_moderator'],
+    security: ['super_admin', 'platform_admin'],
+  };
+  const roles = audiences[alert?.audience];
+  const sourceEventKey = String(alert?.sourceEventKey || '').trim();
+  const title = String(alert?.title || '').trim().slice(0, 220);
+  const message = String(alert?.message || '').trim().slice(0, 2000);
+  const actionUrl = String(alert?.actionUrl || '/admin').trim();
+  if (!roles || !/^[a-z0-9:_-]{8,160}$/i.test(sourceEventKey) || !title || !message ||
+      !actionUrl.startsWith('/') || actionUrl.startsWith('//')) {
+    throw new Error('Admin alert details are invalid.');
+  }
+  const inserted = await client.query(
+    `INSERT INTO notifications
+       (recipient_user_id, recipient_email, notification_type, title, message,
+        action_url, delivery_channel, status, source_event_key)
+     SELECT DISTINCT u.id, u.email, $2, $3, $4, $5, 'both', 'pending',
+            $6 || ':' || u.id::text
+     FROM app_users u
+     JOIN user_role_assignments ura ON ura.user_id = u.id AND ura.revoked_at IS NULL
+     JOIN roles r ON r.id = ura.role_id
+     WHERE u.account_status = 'active' AND r.code = ANY($1::text[])
+     ON CONFLICT (source_event_key) WHERE source_event_key IS NOT NULL DO NOTHING
+     RETURNING id`,
+    [roles, alert.audience === 'security' ? 'admin_security_alert' : 'admin_moderation_alert',
+      title, message, actionUrl, sourceEventKey]
+  );
+  return { queued: inserted.rowCount, audience: alert.audience };
+}
+
 function buildNotificationEmail(notification, frontendUrl = process.env.FRONTEND_URL) {
   const base = new URL(String(frontendUrl || '').trim());
   if (base.protocol !== 'https:' && base.hostname !== 'localhost') {
