@@ -209,6 +209,60 @@ test('definitive provider rejection marks the attempt and payout failed without 
   });
 });
 
+test('retry after an ambiguous timeout reuses the exact pending provider reference', async () => {
+  await withPayoutEnvironment(async () => {
+    const database = fakeDatabase();
+    let firstReference;
+    await assert.rejects(
+      initiateApprovedPaystackPayout(database, PAYOUT_ID, {
+        initiateTransfer: async input => {
+          firstReference = input.reference;
+          throw new Error('Network timeout');
+        },
+      }),
+      /Network timeout/
+    );
+    let secondReference;
+    const retry = await initiateApprovedPaystackPayout(database, PAYOUT_ID, {
+      initiateTransfer: async input => {
+        secondReference = input.reference;
+        return { reference: input.reference, status: 'pending', amountMinor: input.amountMinor, currencyCode: 'KES' };
+      },
+    });
+    assert.equal(retry.initiated, true);
+    assert.equal(secondReference, firstReference);
+    assert.equal(database.state.attemptInsert !== null, true);
+    assert.equal(database.state.attemptUpdates.length, 2);
+    assert.equal(database.state.attemptStatus, 'processing');
+  });
+});
+
+test('a failed attempt can only be retried after admin re-approval and receives a new traceable reference', async () => {
+  await withPayoutEnvironment(async () => {
+    const database = fakeDatabase({
+      payoutStatus: 'approved',
+      attempt: {
+        id: 'attempt-failed',
+        provider_reference: 'payout_previous-reference-123',
+        attempt_number: 1,
+        status: 'failed',
+      },
+    });
+    let submittedReference;
+    const result = await initiateApprovedPaystackPayout(database, PAYOUT_ID, {
+      initiateTransfer: async input => {
+        submittedReference = input.reference;
+        return { reference: input.reference, status: 'pending', amountMinor: input.amountMinor, currencyCode: 'KES' };
+      },
+    });
+    assert.equal(result.initiated, true);
+    assert.equal(result.attempt.attempt_number, 2);
+    assert.equal(submittedReference, result.attempt.provider_reference);
+    assert.notEqual(submittedReference, 'payout_previous-reference-123');
+    assert.equal(database.state.attemptInsert[2], 2);
+  });
+});
+
 test('live Paystack transfers require separate owner approval', async () => {
   await withPayoutEnvironment(async () => {
     await assert.rejects(
