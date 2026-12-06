@@ -113,7 +113,7 @@ export default function NotificationCenterPage() {
               </button>
             </div>
           </div>
-          {error && <p className="notification-error" role="alert">{error}{/access token|sign in|authentication/i.test(error) ? <> <Link to="/sign-in">Sign in again</Link>.</> : null}</p>}
+          {error && <p className="notification-error" role="alert">{error}{/access token|sign in|authentication/i.test(error) ? <> <Link to="/sign-in">{t('notifications.signInAgain')}</Link>.</> : null}</p>}
           {loading ? (
             <div className="notification-state" role="status"><span className="loader"/><p>{t('notifications.loading')}</p></div>
           ) : notifications.length === 0 ? (
