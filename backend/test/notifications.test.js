@@ -4,6 +4,7 @@ const fs = require('node:fs');
 const path = require('node:path');
 const {
   enqueueCreatorSaleNotification,
+  enqueuePayoutStatusNotification,
   buildNotificationEmail,
   processOneNotificationEmail,
 } = require('../src/lib/notifications');
@@ -67,6 +68,36 @@ test('duplicate creator sale enqueue is harmless while missing creator ownership
     creator_share_minor: '96000',
     currency_code: 'KES',
   }), /Creator account could not be resolved/);
+});
+
+test('payout status notifications cover request approval processing paid failure and reversal with unique transition keys', async () => {
+  const statuses = ['requested', 'approved', 'processing', 'paid', 'failed', 'reversed'];
+  for (const status of statuses) {
+    let values;
+    const result = await enqueuePayoutStatusNotification({
+      async query(sql, params = []) {
+        if (sql.includes('FROM payouts p')) return {
+          rowCount: 1,
+          rows: [{
+            id: 'payout-1', creator_id: 'creator-1', payout_reference: 'PAYOUT-123',
+            amount_minor: '12500', currency_code: 'KES',
+            user_id: 'creator-user-1', email: 'creator@example.com',
+          }],
+        };
+        if (sql.includes('INSERT INTO notifications')) {
+          values = params;
+          return { rowCount: 1, rows: [{ id: 'notification-' + status }] };
+        }
+        throw new Error('Unexpected payout notification query: ' + sql);
+      },
+    }, 'payout-1', status, 'attempt-' + status);
+    assert.equal(result.queued, true);
+    assert.equal(values[0], 'creator-user-1');
+    assert.equal(values[1], 'creator@example.com');
+    assert.match(values[2], /PAYOUT-123/);
+    assert.match(values[3], /KES/);
+    assert.equal(values[4], 'payout_status:payout-1:' + status + ':attempt-' + status);
+  }
 });
 
 test('creator sale email safely escapes notification content and restricts action links to the platform origin', () => {
