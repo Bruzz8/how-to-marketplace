@@ -5,7 +5,7 @@ import { LanguageSwitcher, useLanguage } from '../lib/LanguageContext';
 
 const STATUSES = ['received', 'identity_verification', 'in_progress', 'completed', 'rejected', 'cancelled'];
 const NEXT_STATUSES = ['identity_verification', 'in_progress', 'completed', 'rejected', 'cancelled'];
-const label = value => String(value || '').replaceAll('_', ' ').replace(/\\b\\w/g, character => character.toUpperCase());
+const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, character => character.toUpperCase());
 
 export default function AdminPrivacyRequestsPage() {
   const { t, locale } = useLanguage();
