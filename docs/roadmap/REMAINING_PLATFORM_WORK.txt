@@ -112,7 +112,7 @@ F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 [COMPLETE] Pending, reserved and available earnings calculations.
 [COMPLETE] Weekly scheduled payout batch preparation and available-balance reservation (provider transfer is a separate item).
 [COMPLETE] Creator-initiated early withdrawal from eligible available balance.
-[INCOMPLETE] Payout destination onboarding and verification.
+[ACTION REQUIRED] Owner must select the payout provider and confirm supported payout countries/currencies before payout destination collection and verification can be safely implemented.
 [INCOMPLETE] Payout provider integration.
 [INCOMPLETE] Failed payout retry/recovery and traceable payout attempts.
 [INCOMPLETE] Creator payout history and statements.
@@ -189,6 +189,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
+- Payout destination onboarding is intentionally blocked pending the owner's provider decision and approved country/currency scope. Provider-specific account fields, KYC/verification, supported rails and webhook contracts must not be guessed. This is the next active owner action; payout provider integration remains blocked behind it.
 - Creator early withdrawals are available from the creator dashboard and authenticated API. Creators may request any positive amount up to the available balance in one currency; pending/reserved funds are excluded and no minimum threshold is invented. The request is idempotent, locks/rechecks the available account, creates a payout request, reserves the amount through a balanced ledger transfer, and records an audit event. The UI parses major-unit amounts using ISO currency precision. Transfer remains pending payout destination verification and provider integration; available earnings may remain zero until the owner approves a settlement/release policy.
 - Weekly payout batch preparation is implemented as an opt-in worker (`PAYOUT_SCHEDULER_ENABLED=true`). It creates one idempotent draft batch per currency for the previous completed UTC Monday-Sunday period, includes every creator with a positive available balance (no invented minimum threshold), locks the available account, reserves the exact amount through a balanced ledger transfer to creator_reserved, and links the payout to its ledger transaction. It does not transfer funds; admin approval, verified payout destination and provider execution remain separate backlog items. The scheduler stays disabled by default. Owner approval of the settlement/release rule is still required before pending earnings can become available.
 - Creator earnings balances now expose pending, available, reserved and paid amounts separately, derived from immutable debit/credit entries and account normal balances. Creator sale postings currently enter pending; available/reserved values change only when explicit ledger transfer/hold transactions are posted. No arbitrary settlement delay or reserve policy has been invented. Owner approval of the settlement/release and hold rules is required before scheduled or early payouts can move pending earnings into available funds.
