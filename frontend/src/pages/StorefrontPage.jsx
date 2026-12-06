@@ -14,6 +14,12 @@ const buttonStyle = { display: 'inline-flex', alignItems: 'center', justifyConte
 const mutedStyle = { color: '#65748b', lineHeight: 1.65 };
 const controlStyle = { width: '100%', minWidth: 0, padding: '11px 12px', borderRadius: 10, border: '1px solid #dce3ed', background: '#fff', color: '#10243e', font: 'inherit' };
 const money = (product, locale = 'en') => product.is_free ? 'Free' : formatMinorAmount(product.price_minor, product.currency_code || 'USD', locale);
+function languageLabel(code, locale) {
+  if (!code) return '';
+  try { return new Intl.DisplayNames([locale], { type: 'language' }).of(code) || String(code).toUpperCase(); }
+  catch { return String(code).toUpperCase(); }
+}
+
 
 function readDisplayCurrency() {
   try { return window.localStorage.getItem('howto.displayCurrency') || ''; }
@@ -237,7 +243,7 @@ function CataloguePage() {
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 18 }}>
       {products.map(product => <article key={product.id} style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {product.cover_image_url && <img src={product.cover_image_url} alt={`Cover for ${product.title}`} loading="lazy" decoding="async" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12 }}/>}
-        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>{(product.categories || []).map(item => <span key={item.id} style={{ background: '#eef4ff', color: '#2458ae', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{item.name}</span>)}{Number(product.paid_sales) > 0 && <span style={{ background: '#eaf7ef', color: '#17663a', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{t('store.purchasedByLearners')}</span>}</div>
+        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>{(product.categories || []).map(item => <span key={item.id} style={{ background: '#eef4ff', color: '#2458ae', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{item.name}</span>)}{product.language_code && <span style={{ background: '#f2f4f7', color: '#475467', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{t('store.contentLanguage')}: {languageLabel(product.language_code, locale)}</span>}{Number(product.paid_sales) > 0 && <span style={{ background: '#eaf7ef', color: '#17663a', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{t('store.purchasedByLearners')}</span>}</div>
         <h3 style={{ color: '#10243e', fontSize: 20, margin: 0 }}>{product.title}</h3>
         <p style={{ ...mutedStyle, margin: 0, flex: 1 }}>{product.short_description || product.description || t('store.practicalResource')}</p>
         <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><strong style={{ color: '#10243e', fontSize: 18 }}>{money(product, locale)}</strong><span style={{ color: '#65748b', fontSize: 12 }}>{product.owner_type === 'company' ? t('store.originals') : t('store.creatorResource')}</span></div>
@@ -306,6 +312,7 @@ function ProductPresentation({ data, pricing }) {
       {data.product.creator_profile_id && data.product.creator_public_name && <p style={{ ...mutedStyle, margin: '0 0 10px' }}>{t('store.by')} <Link to={`/creators/${data.product.creator_profile_id}`} style={{ color: '#2458ae', fontWeight: 700 }}>{data.product.creator_public_name}</Link></p>}
       <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1>
       <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p>
+      {data.product.language_code && <p style={{ ...mutedStyle, fontSize: 13 }}>{t('store.contentLanguage')}: {languageLabel(data.product.language_code, locale)}</p>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 14, marginTop: 24, alignItems: 'end' }}>
         <label style={{ display: 'grid', gap: 7, color: '#65748b', fontSize: 13, fontWeight: 700 }} htmlFor="product-version-select">{t('store.chooseVersion')}
           <select id="product-version-select" value={selectedVersion.id} onChange={event => setSelectedVersionId(event.target.value)} style={controlStyle}>
