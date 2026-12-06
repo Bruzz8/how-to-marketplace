@@ -2,9 +2,10 @@
 
 ## 1. CONFIRMED COMMERCIAL RULES
 
-- Commission policy: globally fair, configurable value tiers and caps using USD-equivalent thresholds.
-- Creator earnings are calculated from the applicable approved policy; no universal fixed percentage is assumed.
-- Creator payouts: weekly.
+- Eligible creator-owned product sales use the confirmed 80% creator / 20% platform split.
+- The split is applied to the immutable order-item line total in integer minor units; the creator share is floored to a whole minor unit and the platform receives the remainder.
+- Company-owned product sales do not generate creator commissions.
+- Creator payouts: weekly scheduled processing plus creator-initiated early withdrawals from eligible available balances.
 - Payment processing fees are intended to be paid separately by customers.
 - The internal financial ledger is the source of truth.
 - All monetary calculations use integer minor units.
@@ -115,7 +116,7 @@ Money allocated to a creator but not yet eligible for payout.
 
 Examples:
 - Newly verified sales.
-- Funds within a settlement or risk-review period.
+- Funds within an approved settlement or risk-review period.
 
 ### Available
 Settled earnings that have passed the applicable eligibility checks.
@@ -124,8 +125,7 @@ Settled earnings that have passed the applicable eligibility checks.
 Available funds temporarily held for a legitimate reason.
 
 Examples:
-- Refund investigation.
-- Chargeback exposure.
+- Verified provider dispute exposure where an approved operational process requires a hold.
 - Compliance review.
 
 ### Paid
@@ -136,6 +136,7 @@ Rules:
 - Dashboard balances must never be manually fabricated.
 - Failed payouts must not be counted as successfully paid.
 - Holds and releases must be traceable.
+- No customer refund workflow or refund-processing ledger feature is permitted.
 
 ## 6. PAYOUT_BATCHES
 
@@ -239,16 +240,11 @@ Rules:
 11. Update creator payout history.
 12. Notify creators of results.
 
-## 10. REFUNDS AND CHARGEBACKS
+## 10. FINAL-SALE POLICY AND DISPUTES
 
-- Original sale entries must remain intact.
-- Refunds require corresponding reversal or adjustment entries.
-- Partial refunds must be supported.
-- Creator and platform allocations must be reconciled.
-- Negative creator balances must be handled through an explicit,
-  documented recovery policy.
-- Chargebacks must be represented independently from ordinary refunds.
-- Never erase financial history to correct an error.
+- Customer purchases are final; no refund request, refund approval, refund processing or refund-ledger reversal workflow is to be built.
+- Genuine customer complaints or provider-initiated payment disputes must be handled through the separately approved complaint/dispute process, not a refund feature.
+- Original financial entries remain immutable; any legitimate accounting correction must use a separately authorized adjustment or reversal process that does not implement customer refunds.
 
 ## 11. FINANCIAL ANALYTICS
 
@@ -306,7 +302,6 @@ Decision: Weekly scheduled payouts AND creator-initiated withdrawals.
 - Early withdrawals require sufficient available earnings.
 - Pending earnings cannot be withdrawn.
 - Reserved earnings cannot be withdrawn.
-- A configurable minimum withdrawal threshold applies.
 - Every withdrawal must be recorded in the financial ledger.
 - Withdrawal requests must use concurrency-safe balance reservation.
 - Failed transfers remain traceable and recoverable.
