@@ -132,6 +132,24 @@ function createCustomerAccessRouter(database) {
          ORDER BY display_order ASC, id ASC`,
         [purchase.rows[0].product_version_id]
       );
+      const media = await database.query(
+        `SELECT lm.id, lm.lesson_id, lm.media_type, lm.content_type,
+                lm.original_filename, lm.caption, lm.display_order
+         FROM lesson_media lm
+         JOIN lessons l ON l.id = lm.lesson_id
+         WHERE l.product_version_id = $1
+         ORDER BY l.display_order, lm.display_order, lm.id`,
+        [purchase.rows[0].product_version_id]
+      );
+      const mediaByLesson = new Map();
+      for (const item of media.rows) {
+        const items = mediaByLesson.get(item.lesson_id) || [];
+        items.push({
+          id: item.id, type: item.media_type, contentType: item.content_type,
+          filename: item.original_filename, caption: item.caption, displayOrder: item.display_order,
+        });
+        mediaByLesson.set(item.lesson_id, items);
+      }
       await database.query('UPDATE customer_access_sessions SET last_used_at = NOW() WHERE token_hash = $1', [tokenHash]);
       res.set('Cache-Control', 'no-store, private');
       res.set('Pragma', 'no-cache');
@@ -142,7 +160,7 @@ function createCustomerAccessRouter(database) {
           title: purchase.rows[0].product_title_snapshot,
           version: purchase.rows[0].version_label_snapshot,
         },
-        lessons: lessons.rows,
+        lessons: lessons.rows.map(lesson => ({ ...lesson, media: mediaByLesson.get(lesson.id) || [] })),
       });
     } catch (error) {
       console.error('Protected lesson content request failed:', error.message);
