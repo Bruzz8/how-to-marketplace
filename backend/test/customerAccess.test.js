@@ -184,6 +184,8 @@ test('private lesson media is streamed only through an active purchase session',
       assert.match(response.headers.get('cache-control'), /no-store/);
       assert.equal(await response.text(), 'private-pdf-content');
       assert.equal(forwardedRange, null, 'multi-range requests must not be forwarded as a single media response');
+      const mediaQuery = database.state.queries.find(query => query.sql.includes('JOIN lesson_media lm'));
+      assert.match(mediaQuery.sql, /LOWER\(pu\.customer_email\) = LOWER\(s\.customer_email\)/, 'media must be authorized against the verified email session');
       assert.match(requestedUrl, /\/raw\/authenticated\/s--[A-Za-z0-9_-]{8}--\//);
       assert.doesNotMatch(response.url, /res\.cloudinary\.com/);
     });
