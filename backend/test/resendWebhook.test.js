@@ -68,7 +68,7 @@ test('Resend webhook signature verification uses the raw body and Svix timestamp
   assert.equal(verified.timestamp, Math.floor(NOW / 1000));
   assert.throws(() => verifyResendWebhook({ rawBody: Buffer.from(rawBody.toString() + ' '), headers, secret: SECRET, now: NOW }), /signature verification failed/);
   assert.throws(() => verifyResendWebhook({ rawBody, headers: signedHeaders(rawBody, { 'svix-timestamp': '1' }), secret: SECRET, now: NOW }), /replay window/);
-  assert.throws(() => verifyResendWebhook({ rawBody, headers, secret: 'missing-secret', now: NOW }), /secret is invalid/);
+  assert.throws(() => verifyResendWebhook({ rawBody, headers, secret: 'missing-secret', now: NOW }), /secret is not configured/);
 });
 
 test('verified delivered events are idempotently stored and update all matching email outboxes', async () => {
