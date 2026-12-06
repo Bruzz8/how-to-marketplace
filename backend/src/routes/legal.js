@@ -46,6 +46,22 @@ admin.get('/documents', async (req, res) => {
   }
 });
 
+admin.get('/documents/:documentId', async (req, res) => {
+  const { documentId } = req.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(documentId)) return res.status(400).json({ success: false, message: 'A valid legal document is required.' });
+  try {
+    const result = await pool.query(
+      `SELECT id, document_type, version, language_code, title, content, status
+       FROM legal_documents WHERE id = $1 LIMIT 1`, [documentId]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: 'Legal document not found.' });
+    return res.json({ success: true, document: result.rows[0] });
+  } catch (error) {
+    console.error('Admin legal document detail failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The legal document could not be loaded.' });
+  }
+});
+
 admin.post('/documents', async (req, res) => {
   const documentType = typeof req.body?.documentType === 'string' ? req.body.documentType : '';
   const version = typeof req.body?.version === 'string' ? req.body.version.trim() : '';
