@@ -24,10 +24,10 @@ function fakeDatabase(options = {}) {
               : { rowCount: 0, rows: [] };
           }
           if (sql.includes('SELECT creator_id FROM payouts')) return { rowCount: 0, rows: [] };
-          if (sql.includes('SELECT id, status FROM creator_profiles WHERE user_id')) {
+          if (sql.includes('SELECT id FROM creator_profiles WHERE user_id')) {
             return options.profileStatus === 'missing'
               ? { rowCount: 0, rows: [] }
-              : { rowCount: 1, rows: [{ id: 'creator-1', status: options.profileStatus || 'approved' }] };
+              : { rowCount: 1, rows: [{ id: 'creator-1' }] };
           }
           if (sql.includes('FROM financial_accounts') && sql.includes('FOR UPDATE')) {
             return options.availableAccount === false
