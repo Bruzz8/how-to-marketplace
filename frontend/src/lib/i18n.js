@@ -392,6 +392,12 @@ export const messages = {
     'workspace.myTutorials': 'My tutorials',
     'workspace.earnings': 'Earnings',
     'workspace.payoutHistory': 'Payout history',
+    'creator.contentLanguage': 'Tutorial content language',
+    'creator.contentLanguageHint': 'Choose the language used in the original tutorial so learners can filter resources accurately. This does not automatically translate your content.',
+    'creator.chooseLanguage': 'Choose a content language',
+    'creator.noLanguageOptions': 'No active content languages are available.',
+    'creator.originalLanguage': 'Original language',
+
   },
   sw: {
   },
@@ -791,6 +797,12 @@ export const messages = {
     'workspace.myTutorials': 'Mafunzo yangu',
     'workspace.earnings': 'Mapato',
     'workspace.payoutHistory': 'Historia ya malipo',
+    'creator.contentLanguage': 'Lugha ya maudhui ya mafunzo',
+    'creator.contentLanguageHint': 'Chagua lugha iliyotumika kuandika mafunzo ya awali ili wanafunzi waweze kuchuja nyenzo kwa usahihi. Hii haitafsiri maudhui yako kiotomatiki.',
+    'creator.chooseLanguage': 'Chagua lugha ya maudhui',
+    'creator.noLanguageOptions': 'Hakuna lugha za maudhui zinazotumika kwa sasa.',
+    'creator.originalLanguage': 'Lugha asili',
+
   },
 };
 
