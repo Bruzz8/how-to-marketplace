@@ -77,7 +77,7 @@ function fakeDatabase(options = {}) {
             return { rowCount: 1, rows: [state.attempt] };
           }
           if (sql.includes('UPDATE payouts SET status =')) {
-            state.payoutStatus = 'processing';
+            state.payoutStatus = sql.includes("status = 'failed'") ? 'failed' : 'processing';
             state.payoutUpdates.push(values);
             return { rowCount: 1, rows: [] };
           }
