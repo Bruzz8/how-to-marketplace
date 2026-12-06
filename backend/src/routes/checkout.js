@@ -187,6 +187,47 @@ function createCheckoutRouter(database = pool, options = {}) {
   });
 
 
+  router.post('/orders/:orderReference/status', async (req, res) => {
+    const orderReference = typeof req.params.orderReference === 'string' ? req.params.orderReference.trim() : '';
+    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    if (!/^[A-Za-z0-9-]{12,100}$/.test(orderReference) || !EMAIL_PATTERN.test(email) || email.length > 254) {
+      return res.status(400).json({ success: false, message: 'Provide a valid order reference and customer email.' });
+    }
+    if (!database) return res.status(503).json({ success: false, message: 'Order status is temporarily unavailable.' });
+    try {
+      const result = await database.query(
+        `SELECT o.order_reference, o.status AS order_status, o.currency_code,
+                o.total_minor, p.status AS payment_status, p.provider,
+                p.updated_at AS payment_updated_at
+         FROM orders o
+         INNER JOIN payments p ON p.order_id = o.id
+         WHERE o.order_reference = $1 AND LOWER(o.customer_email) = $2
+           AND p.provider = 'paystack'
+         LIMIT 1`,
+        [orderReference, email]
+      );
+      res.set('Cache-Control', 'no-store, private');
+      if (!result.rowCount) {
+        return res.status(404).json({ success: false, message: 'We could not find an order matching those details.' });
+      }
+      const order = result.rows[0];
+      return res.json({
+        success: true,
+        order: {
+          reference: order.order_reference,
+          status: order.order_status,
+          paymentStatus: order.payment_status,
+          currencyCode: order.currency_code,
+          totalMinor: String(order.total_minor),
+          updatedAt: order.payment_updated_at,
+        },
+      });
+    } catch (error) {
+      console.error('Customer order status lookup failed:', error.message);
+      return res.status(503).json({ success: false, message: 'Order status is temporarily unavailable. Please try again shortly.' });
+    }
+  });
+
   router.post('/orders/:orderReference/paystack/initialize', async (req, res) => {
     const orderReference = typeof req.params.orderReference === 'string' ? req.params.orderReference.trim() : '';
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
