@@ -16,6 +16,7 @@ const { createCheckoutRouter } = require('./routes/checkout');
 const { createPaystackWebhookRouter } = require('./routes/paystackWebhook');
 const { startPaystackWebhookWorker, stopPaystackWebhookWorker } = require('./lib/paystackWebhookProcessor');
 const { startCustomerAccessEmailWorker, stopCustomerAccessEmailWorker } = require('./lib/customerAccessEmailOutbox');
+const { createCustomerAccessRouter } = require('./routes/customerAccess');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -40,6 +41,7 @@ app.use('/api/admin/company-products', companyProductRoutes);
 app.use('/api/catalogue', catalogueRoutes);
 app.use('/api/checkout', createCheckoutRouter(pool));
 app.use('/api/payments/paystack/webhook', createPaystackWebhookRouter(pool));
+app.use('/api/customer-access', createCustomerAccessRouter(pool));
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
