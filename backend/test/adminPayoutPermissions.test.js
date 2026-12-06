@@ -11,7 +11,7 @@ test('platform administrators receive payout-management permission without full 
   assert.match(migration, /p\.code = 'payouts\.manage'[\s\S]*?WHERE r\.code = 'platform_admin'/);
   assert.match(migration, /ON CONFLICT \(role_id, permission_id\) DO NOTHING/);
   const permissionGrant = migration.slice(migration.indexOf('INSERT INTO role_permissions'));
-  assert.doesNotMatch(permissionGrant, /finance\\.read/);
+  assert.doesNotMatch(permissionGrant, /finance\.read/);
 });
 
 test('all admin payout queue, approval and send endpoints enforce payout-management permission', () => {
