@@ -2,7 +2,7 @@ name: HOW TO? quality checks
 
 on:
   push:
-    branches: [main, feat/trusted-creators-and-company-catalogue, feat/admin-purchase-email-notifications]
+    branches: [main, feat/trusted-creators-and-company-catalogue, feat/admin-purchase-email-notifications, feat/advanced-catalogue-discovery]
   pull_request:
     branches: [main]
 
@@ -13,6 +13,22 @@ jobs:
   backend:
     name: Backend checks and API contracts
     runs-on: ubuntu-latest
+    env:
+      DATABASE_URL: postgresql://postgres:postgres@localhost:5432/howto_test
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_DB: howto_test
+          POSTGRES_USER: postgres
+          POSTGRES_PASSWORD: postgres
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres -d howto_test"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
     defaults:
       run:
         working-directory: backend
@@ -27,6 +43,8 @@ jobs:
           cache-dependency-path: backend/package-lock.json
       - name: Install backend dependencies
         run: npm install --no-audit --no-fund
+      - name: Apply migrations to ephemeral PostgreSQL
+        run: npm run db:migrate
       - name: Run backend checks, migration preflight and API tests
         run: npm test
 

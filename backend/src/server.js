@@ -7,12 +7,26 @@ const cors = require('cors');
 const { pool, checkDatabase } = require('./config/database');
 const authRoutes = require('./routes/auth');
 const creatorRoutes = require('./routes/creators');
+const { createCreatorPayoutDestinationRouter } = require('./routes/creatorPayoutDestinations');
 const creatorTutorialRoutes = require('./routes/creatorTutorials');
 const adminRoutes = require('./routes/admin');
 const { startPurchaseEmailWorker, stopPurchaseEmailWorker } = require('./lib/purchaseEmailOutbox');
 const companyProductRoutes = require('./routes/companyProducts');
 const catalogueRoutes = require('./routes/catalogue');
 const { createCheckoutRouter } = require('./routes/checkout');
+const { createPaystackWebhookRouter } = require('./routes/paystackWebhook');
+const { startPaystackWebhookWorker, stopPaystackWebhookWorker } = require('./lib/paystackWebhookProcessor');
+const { startCustomerAccessEmailWorker, stopCustomerAccessEmailWorker } = require('./lib/customerAccessEmailOutbox');
+const { createCustomerAccessRouter } = require('./routes/customerAccess');
+const { createReviewRouter } = require('./routes/reviews');
+const legalRoutes = require('./routes/legal');
+const { createPrivacyRouter } = require('./routes/privacy');
+const { createCustomerSupportRouter, createAdminSupportRouter } = require('./routes/support');
+const { createOrderOperationsRouter } = require('./routes/orderOperations');
+const { createCustomerAccessAdminRouter } = require('./routes/customerAccessAdmin');
+const { createCustomerProductRequestRouter, createAdminProductRequestRouter } = require('./routes/productRequests');
+const { createPlatformConfigRouter } = require('./routes/platformConfig');
+const { startWeeklyPayoutScheduler, stopWeeklyPayoutScheduler } = require('./lib/weeklyPayouts');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -21,20 +35,39 @@ app.use(helmet());
 
 app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  credentials: true,
+  exposedHeaders: ['Content-Range', 'Accept-Ranges', 'Content-Length'],
 }));
 
-// Product cover uploads are raw image bytes, isolated from the JSON API parser.
-app.use('/api/admin/company-products', express.raw({ type: 'image/*', limit: '5mb' }));
-app.use('/api/creators/tutorials', express.raw({ type: 'image/*', limit: '5mb' }));
+// Raw upload/webhook bodies must be captured before the JSON parser changes them.
+app.use('/api/admin/company-products', express.raw({ type: ['image/*', 'video/mp4', 'video/webm', 'application/pdf'], limit: '100mb' }));
+app.use('/api/creators/tutorials', express.raw({ type: ['image/*', 'video/mp4', 'video/webm', 'application/pdf'], limit: '100mb' }));
+app.use('/api/payments/paystack/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/creators', creatorRoutes);
+app.use('/api/creators', createCreatorPayoutDestinationRouter(pool));
 app.use('/api/creators/tutorials', creatorTutorialRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/company-products', companyProductRoutes);
 app.use('/api/catalogue', catalogueRoutes);
 app.use('/api/checkout', createCheckoutRouter(pool));
+app.use('/api/payments/paystack/webhook', createPaystackWebhookRouter(pool));
+app.use('/api/customer-access', createCustomerAccessRouter(pool));
+app.use('/api/customer-access/reviews', createReviewRouter(pool));
+app.use('/api/reviews', createReviewRouter(pool));
+app.use('/api/legal', legalRoutes);
+app.use('/api/customer-access/privacy', createPrivacyRouter(pool, { customerSession: true }));
+app.use('/api/privacy', createPrivacyRouter(pool));
+app.use('/api/customer-access/support', createCustomerSupportRouter(pool));
+app.use('/api/admin/support', createAdminSupportRouter(pool));
+app.use('/api/admin/order-operations', createOrderOperationsRouter(pool));
+app.use('/api/admin/customer-access', createCustomerAccessAdminRouter(pool));
+app.use('/api/product-requests', createCustomerProductRequestRouter(pool));
+app.use('/api/customer-access/product-requests', createCustomerProductRequestRouter(pool));
+app.use('/api/admin/product-requests', createAdminProductRequestRouter(pool));
+app.use('/api/platform/config', createPlatformConfigRouter(pool));
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
@@ -105,12 +138,18 @@ if (require.main === module) {
   server = app.listen(PORT, () => {
     console.log(`HOW TO? API running on port ${server.address().port}`);
     startPurchaseEmailWorker();
+    startPaystackWebhookWorker();
+    startCustomerAccessEmailWorker();
+    startWeeklyPayoutScheduler(pool);
   });
 
   async function shutdown() {
     console.log('Shutting down HOW TO? API...');
 
     stopPurchaseEmailWorker();
+    stopPaystackWebhookWorker();
+    stopCustomerAccessEmailWorker();
+    stopWeeklyPayoutScheduler();
     server.close(async () => {
       if (pool) {
         await pool.end();

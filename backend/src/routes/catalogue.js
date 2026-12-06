@@ -82,6 +82,44 @@ const ORDER_BY = {
   price_high: 'pv.price_minor DESC, LOWER(p.title) ASC',
 };
 
+
+function escapeHtml(value) {
+  return String(value ?? '').replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;',
+  })[character]);
+}
+
+function absoluteSiteUrl(path = '') {
+  const configured = String(process.env.FRONTEND_URL || process.env.SITE_URL || '').trim();
+  if (!configured) return '';
+  try {
+    const url = new URL(configured);
+    if (!['https:', 'http:'].includes(url.protocol)) return '';
+    return `${url.origin}${path.startsWith('/') ? path : `/${path}`}`;
+  } catch {
+    return '';
+  }
+}
+
+function productShareHtml(product) {
+  const canonical = absoluteSiteUrl(`/products/${encodeURIComponent(product.slug)}`);
+  const title = `${product.title} | HOW TO?`;
+  const description = String(product.short_description || product.description || 'Explore this practical learning resource on HOW TO?')
+    .replace(/\\s+/g, ' ').slice(0, 300);
+  const image = product.cover_image_key ? deliveryUrl(product.cover_image_key) : '';
+  const safeCanonical = escapeHtml(canonical);
+  const safeTitle = escapeHtml(title);
+  const safeDescription = escapeHtml(description);
+  const safeImage = escapeHtml(image);
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>${safeTitle}</title><meta name="description" content="${safeDescription}">
+<link rel="canonical" href="${safeCanonical}">
+<meta property="og:type" content="product"><meta property="og:site_name" content="HOW TO?"><meta property="og:title" content="${safeTitle}"><meta property="og:description" content="${safeDescription}"><meta property="og:url" content="${safeCanonical}">${image ? `<meta property="og:image" content="${safeImage}"><meta name="twitter:card" content="summary_large_image"><meta name="twitter:image" content="${safeImage}">` : '<meta name="twitter:card" content="summary">'}
+<meta name="twitter:title" content="${safeTitle}"><meta name="twitter:description" content="${safeDescription}">
+<meta http-equiv="refresh" content="0;url=${safeCanonical}"></head><body><p>Opening <a href="${safeCanonical}"> ${safeTitle}</a>…</p></body></html>`;
+  return html;
+}
+
 // Only approved products with a published version are visible to the public.
 router.get('/', async (req, res) => {
   const built = buildCatalogueFilters(req.query);
@@ -107,7 +145,7 @@ router.get('/', async (req, res) => {
       WHERE oi.product_id = p.id
     ) sales ON TRUE
   `;
-  const whereSql = `WHERE ${built.filters.join(' AND ')}`;
+  const whereSql = `WHERE ${built.filters.join(' AND ')} AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))`;
 
   try {
     const resultValues = [...built.values, limit, offset];
@@ -201,12 +239,101 @@ router.get('/filters', async (req, res) => {
          LIMIT 1
        ) pv ON TRUE
        WHERE p.moderation_status = 'approved'
-         AND p.publication_status = 'published'`
+         AND p.publication_status = 'published'
+         AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))`
     );
     return res.json({ success: true, filters: result.rows[0] });
   } catch (error) {
     console.error('Public catalogue filters could not be loaded:', error.message);
     return res.status(503).json({ success: false, message: 'Catalogue filters are temporarily unavailable.' });
+  }
+});
+
+
+router.get('/sitemap.xml', async (req, res) => {
+  const siteUrl = absoluteSiteUrl('');
+  if (!siteUrl) return res.status(503).type('text/plain').send('Sitemap unavailable: configure FRONTEND_URL.');
+  try {
+    const result = await pool.query(
+      `SELECT slug, COALESCE(p.published_at, p.created_at) AS last_modified
+       FROM products p
+       WHERE p.moderation_status = 'approved'
+         AND p.publication_status = 'published'
+         AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.product_id = p.id AND pv.status = 'published')
+         AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))
+       ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`
+    );
+    const urls = [
+      { loc: siteUrl, lastmod: null },
+      { loc: `${siteUrl}/catalogue`, lastmod: null },
+      ...result.rows.map(row => ({
+        loc: `${siteUrl}/products/${encodeURIComponent(row.slug)}`,
+        lastmod: row.last_modified ? new Date(row.last_modified).toISOString() : null,
+      })),
+    ];
+    const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n${urls.map(item => `<url><loc>${escapeHtml(item.loc)}</loc>${item.lastmod ? `<lastmod>${escapeHtml(item.lastmod)}</lastmod>` : ''}</url>`).join('\n')}\n</urlset>`;
+    return res.type('application/xml').send(xml);
+  } catch (error) {
+    console.error('Sitemap could not be generated:', error.message);
+    return res.status(503).type('text/plain').send('Sitemap temporarily unavailable.');
+  }
+});
+
+router.get('/share/:slug', async (req, res) => {
+  const slug = String(req.params.slug || '').trim().slice(0, 220);
+  if (!/^[a-z0-9]+(?:-[a-z0-9]+)*$/i.test(slug)) return res.status(404).type('text/plain').send('Not found.');
+  try {
+    const result = await pool.query(
+      `SELECT p.title, p.slug, p.short_description, p.description, p.cover_image_key
+       FROM products p
+       WHERE p.slug = $1 AND p.moderation_status = 'approved' AND p.publication_status = 'published'
+         AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.product_id = p.id AND pv.status = 'published')
+         AND (p.owner_type = 'company' OR EXISTS (SELECT 1 FROM creator_profiles cp WHERE cp.id = p.creator_id AND cp.status = 'approved'))
+       LIMIT 1`,
+      [slug]
+    );
+    if (!result.rowCount) return res.status(404).type('text/plain').send('Not found.');
+    return res.type('html').send(productShareHtml(result.rows[0]));
+  } catch (error) {
+    console.error('Product social preview could not be loaded:', error.message);
+    return res.status(503).type('text/plain').send('Product preview temporarily unavailable.');
+  }
+});
+
+router.get('/creators/:creatorId', async (req, res) => {
+  const { creatorId } = req.params;
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(creatorId)) {
+    return res.status(400).json({ success: false, message: 'A valid creator profile is required.' });
+  }
+  try {
+    const profile = await pool.query(
+      `SELECT id, public_name, biography, country_code, preferred_language
+       FROM creator_profiles WHERE id = $1 AND status = 'approved' LIMIT 1`,
+      [creatorId]
+    );
+    if (!profile.rowCount) return res.status(404).json({ success: false, message: 'This creator profile is not available.' });
+    const products = await pool.query(
+      `SELECT p.id, p.title, p.slug, p.short_description, p.cover_image_key,
+              pv.version_label, pv.price_minor, pv.currency_code, pv.is_free
+       FROM products p
+       JOIN LATERAL (
+         SELECT version_label, price_minor, currency_code, is_free
+         FROM product_versions WHERE product_id = p.id AND status = 'published'
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
+       ) pv ON TRUE
+       WHERE p.creator_id = $1 AND p.owner_type = 'creator'
+         AND p.moderation_status = 'approved' AND p.publication_status = 'published'
+       ORDER BY p.published_at DESC NULLS LAST, p.created_at DESC`,
+      [creatorId]
+    );
+    return res.json({
+      success: true,
+      creator: profile.rows[0],
+      products: products.rows.map(product => ({ ...product, cover_image_url: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null })),
+    });
+  } catch (error) {
+    console.error('Public creator profile could not be loaded:', error.message);
+    return res.status(503).json({ success: false, message: 'This creator profile could not be loaded right now.' });
   }
 });
 
@@ -219,17 +346,21 @@ router.get('/:slug', async (req, res) => {
     const productResult = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.description,
               p.owner_type, p.language_code, p.cover_image_key,
+              cp.id AS creator_profile_id, cp.public_name AS creator_public_name,
+              cp.biography AS creator_biography,
               COALESCE(
                 json_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug))
                   FILTER (WHERE c.id IS NOT NULL), '[]'
               ) AS categories
        FROM products p
+       LEFT JOIN creator_profiles cp ON cp.id = p.creator_id AND cp.status = 'approved'
        LEFT JOIN product_categories pc ON pc.product_id = p.id
        LEFT JOIN categories c ON c.id = pc.category_id AND c.is_active = TRUE
        WHERE p.slug = $1
          AND p.moderation_status = 'approved'
          AND p.publication_status = 'published'
-       GROUP BY p.id
+         AND (p.owner_type = 'company' OR cp.status = 'approved')
+       GROUP BY p.id, cp.id
        LIMIT 1`,
       [slug]
     );
@@ -287,3 +418,5 @@ router.get('/:slug', async (req, res) => {
 module.exports = router;
 module.exports.buildCatalogueFilters = buildCatalogueFilters;
 module.exports.ORDER_BY = ORDER_BY;
+module.exports.escapeHtml = escapeHtml;
+module.exports.productShareHtml = productShareHtml;

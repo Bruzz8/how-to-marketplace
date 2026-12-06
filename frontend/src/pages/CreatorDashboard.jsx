@@ -3,9 +3,11 @@ import { Link } from 'react-router-dom';
 import { Activity, BookOpen, CircleDollarSign, Clock3, LogOut, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { authClient } from '../lib/auth';
-import { formatMinorAmount } from '../lib/money';
+import { formatMinorAmount, parseMajorToMinor } from '../lib/money';
 
 const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
+const createIdempotencyKey = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const isPositiveMinor = value => { try { return BigInt(value || 0) > 0n; } catch { return false; } };
 
 export default function CreatorDashboard() {
   const [data, setData] = useState(null);
@@ -13,40 +15,295 @@ export default function CreatorDashboard() {
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [profileForm, setProfileForm] = useState({ publicName: '', biography: '', countryCode: '', preferredLanguage: 'en', timezone: '' });
+  const [profileBusy, setProfileBusy] = useState(false);
+  const [profileNotice, setProfileNotice] = useState('');
+  const [withdrawalAmount, setWithdrawalAmount] = useState('');
+  const [withdrawalCurrency, setWithdrawalCurrency] = useState('');
+  const [withdrawalBusy, setWithdrawalBusy] = useState(false);
+  const [withdrawalNotice, setWithdrawalNotice] = useState('');
+  const [withdrawalError, setWithdrawalError] = useState('');
+  const [withdrawalIdempotencyKey, setWithdrawalIdempotencyKey] = useState(createIdempotencyKey);
+  const [payoutProviders, setPayoutProviders] = useState([]);
+  const [payoutDestination, setPayoutDestination] = useState(null);
+  const [payoutDestinationForm, setPayoutDestinationForm] = useState({ accountHolderName: '', phoneNumber: '', providerCode: 'MPESA', confirmOwnership: false });
+  const [payoutDestinationBusy, setPayoutDestinationBusy] = useState(false);
+  const [payoutDestinationNotice, setPayoutDestinationNotice] = useState('');
+  const [payoutDestinationError, setPayoutDestinationError] = useState('');
+  const [payoutSetupOpen, setPayoutSetupOpen] = useState(false);
+  const [payoutStatement, setPayoutStatement] = useState(null);
+  const [payoutStatementError, setPayoutStatementError] = useState('');
+  const [payoutPage, setPayoutPage] = useState(1);
+  const [productReviews, setProductReviews] = useState([]);
+  const [reviewResponses, setReviewResponses] = useState({});
+  const [reviewBusy, setReviewBusy] = useState('');
+  const [reviewNotice, setReviewNotice] = useState('');
+  const [reviewError, setReviewError] = useState('');
 
   useEffect(() => {
     let active = true;
-    if (refreshKey > 0) setRefreshing(true);
-    apiRequest('/api/creators/dashboard')
-      .then(result => { if (active) { setData(result); setStatus('ready'); } })
-      .catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } })
+    setRefreshing(true);
+    Promise.all([
+      apiRequest('/api/creators/dashboard'),
+      apiRequest(`/api/creators/payouts/statement?page=${payoutPage}&pageSize=20`)
+        .catch(err => ({ statementError: err.message || 'Payout statement could not be loaded.' })),
+      apiRequest('/api/reviews/creator/products').catch(err => ({ reviewError: err.message || 'Product reviews could not be loaded.' })),
+    ]).then(([result, statement, reviews]) => {
+      if (!active) return;
+      setData(result);
+      setProfileForm({ publicName: result.creator.public_name || '', biography: result.creator.biography || '', countryCode: result.creator.country_code || '', preferredLanguage: result.creator.preferred_language || 'en', timezone: result.creator.timezone || '' });
+      const available = (result.metrics?.balances || []).find(row => row.account_purpose === 'creator_available' && isPositiveMinor(row.balance_minor));
+      setWithdrawalCurrency(current => current || available?.currency_code || '');
+      setProductReviews(Array.isArray(reviews.reviews) ? reviews.reviews : []);
+      if (reviews.reviewError) setReviewError(reviews.reviewError);
+      else setReviewError('');
+      if (statement.statementError) setPayoutStatementError(statement.statementError);
+      else { setPayoutStatement(statement); setPayoutStatementError(''); }
+      setStatus('ready');
+    }).catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } })
       .finally(() => { if (active) setRefreshing(false); });
     return () => { active = false; };
-  }, [refreshKey]);
+  }, [refreshKey, payoutPage]);
+
+  async function submitReviewResponse(event, review) {
+    event.preventDefault();
+    const response = String(reviewResponses[review.review_id] || '').trim();
+    setReviewBusy(review.review_id);
+    setReviewError('');
+    setReviewNotice('');
+    try {
+      const result = await apiRequest(`/api/reviews/products/${review.product_id}/reviews/${review.review_id}/response`, {
+        method: 'POST',
+        body: JSON.stringify({ response }),
+      });
+      setProductReviews(current => current.map(item => item.review_id === review.review_id
+        ? { ...item, creator_response: result.review.creator_response, creator_responded_at: result.review.creator_responded_at }
+        : item));
+      setReviewNotice('Your response has been published.');
+    } catch (err) {
+      setReviewError(err.message || 'Your response could not be published.');
+    } finally { setReviewBusy(''); }
+  }
+
+  async function saveProfile(event) {
+    event.preventDefault();
+    setProfileBusy(true); setError(''); setProfileNotice('');
+    try {
+      const result = await apiRequest('/api/creators/profile', {
+        method: 'PATCH',
+        body: JSON.stringify(profileForm),
+      });
+      setData(current => ({ ...current, creator: { ...current.creator, ...result.creator } }));
+      setProfileNotice('Your public creator profile has been updated.');
+    } catch (err) { setError(err.message || 'Your profile could not be updated.'); }
+    finally { setProfileBusy(false); }
+  }
+
+
+  async function requestEarlyWithdrawal(event) {
+    event.preventDefault();
+    setWithdrawalBusy(true);
+    setWithdrawalError('');
+    setWithdrawalNotice('');
+    const amountMinor = parseMajorToMinor(withdrawalAmount, withdrawalCurrency);
+    if (!amountMinor || BigInt(amountMinor) <= 0n) {
+      setWithdrawalError('Enter a valid positive amount using the selected currency precision.');
+      setWithdrawalBusy(false);
+      return;
+    }
+    try {
+      const result = await apiRequest('/api/creators/payouts/early-withdrawal', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': withdrawalIdempotencyKey },
+        body: JSON.stringify({ amountMinor, currencyCode: withdrawalCurrency }),
+      });
+      setWithdrawalNotice(result.message || 'Your early withdrawal request has been recorded.');
+      setWithdrawalAmount('');
+      setWithdrawalIdempotencyKey(createIdempotencyKey());
+      setPayoutPage(1);
+      setRefreshKey(value => value + 1);
+    } catch (err) {
+      setWithdrawalError(err.message || 'Your withdrawal request could not be submitted.');
+    } finally {
+      setWithdrawalBusy(false);
+    }
+  }
+
+  async function openPayoutSetup() {
+    setPayoutDestinationBusy(true);
+    setPayoutDestinationError('');
+    setPayoutDestinationNotice('');
+    try {
+      const [options, current] = await Promise.all([
+        apiRequest('/api/creators/payout-destinations/options'),
+        apiRequest('/api/creators/payout-destinations'),
+      ]);
+      setPayoutProviders(options.providers || []);
+      setPayoutDestination(current.destination || null);
+      setPayoutDestinationForm(value => ({ ...value, providerCode: options.providers?.some(item => item.code === value.providerCode) ? value.providerCode : options.providers?.[0]?.code || '' }));
+      setPayoutSetupOpen(true);
+    } catch (err) {
+      setPayoutDestinationError(err.message || 'Payout destination setup is not available yet.');
+      setPayoutSetupOpen(true);
+    } finally {
+      setPayoutDestinationBusy(false);
+    }
+  }
+
+  async function savePayoutDestination(event) {
+    event.preventDefault();
+    setPayoutDestinationBusy(true);
+    setPayoutDestinationError('');
+    setPayoutDestinationNotice('');
+    try {
+      const result = await apiRequest('/api/creators/payout-destinations/mobile-money', {
+        method: 'PUT',
+        body: JSON.stringify(payoutDestinationForm),
+      });
+      setPayoutDestination(result.destination);
+      setPayoutDestinationForm(value => ({ ...value, phoneNumber: '', confirmOwnership: false }));
+      setPayoutDestinationNotice('Your Paystack payout destination has been registered.');
+    } catch (err) {
+      setPayoutDestinationError(err.message || 'Your payout destination could not be saved.');
+    } finally {
+      setPayoutDestinationBusy(false);
+    }
+  }
+
+  async function removePayoutDestination() {
+    setPayoutDestinationBusy(true);
+    setPayoutDestinationError('');
+    setPayoutDestinationNotice('');
+    try {
+      await apiRequest('/api/creators/payout-destinations', { method: 'DELETE' });
+      setPayoutDestination(null);
+      setPayoutDestinationNotice('Your payout destination has been deactivated.');
+    } catch (err) {
+      setPayoutDestinationError(err.message || 'Your payout destination could not be removed.');
+    } finally {
+      setPayoutDestinationBusy(false);
+    }
+  }
 
   async function signOut() {
     await authClient?.signOut();
     window.location.assign('/');
   }
 
-  if (status === 'loading') return <div className="workspace-loading">Preparing your creator workspace…</div>;
-  if (status === 'forbidden') return <main className="workspace-message"><ShieldCheck size={32}/><h1>Creator access required</h1><p>Sign in with an approved creator account or submit a creator application first.</p><Link to="/creator/onboarding">Apply to become a creator</Link></main>;
-  if (status === 'error') return <main className="workspace-message"><h1>Creator workspace unavailable</h1><p>{error}</p><button className="button button-primary" onClick={() => window.location.reload()}>Try again</button></main>;
+  if (status === 'loading') return <main id="main-content" tabIndex="-1" className="workspace-loading">Preparing your creator workspace…</main>;
+  if (status === 'forbidden') return <main id="main-content" tabIndex="-1" className="workspace-message"><ShieldCheck size={32}/><h1>Creator access required</h1><p>Sign in with an approved creator account or submit a creator application first.</p><Link to="/creator/onboarding">Apply to become a creator</Link></main>;
+  if (status === 'error') return <main id="main-content" tabIndex="-1" className="workspace-message"><h1>Creator workspace unavailable</h1><p>{error}</p><button className="button button-primary" onClick={() => window.location.reload()}>Try again</button></main>;
 
   const creator = data.creator;
   const metrics = data.metrics || {};
+  const availableBalances = (metrics.balances || []).filter(row => row.account_purpose === 'creator_available' && isPositiveMinor(row.balance_minor));
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">CREATOR STUDIO</span><nav><a className="active" href="#overview"><Activity size={17}/> Overview</a><a href="#products"><BookOpen size={17}/> My tutorials</a><a href="#earnings"><CircleDollarSign size={17}/> Earnings</a><a href="#payouts"><Clock3 size={17}/> Payout history</a></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
-    <main className="workspace-main" id="overview">
-      <header className="workspace-topbar"><div><span className="workspace-kicker">CREATOR STUDIO</span><h1>Welcome, {creator.public_name}</h1><p>Your content, performance and creator finances in one place.</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className={'workspace-status status-' + creator.status}>{label(creator.status)}</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
-      {creator.status !== 'approved' && <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Your creator application is {label(creator.status).toLowerCase()}.</strong><p>Content publishing and monetization features unlock after the required review is complete.</p></div></div>}
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">CREATOR STUDIO</span><nav aria-label="Workspace navigation"><a className="active" href="#overview"><Activity size={17}/> Overview</a><a href="#products"><BookOpen size={17}/> My tutorials</a><a href="#earnings"><CircleDollarSign size={17}/> Earnings</a><a href="#payouts"><Clock3 size={17}/> Payout history</a></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <main className="workspace-main" id="main-content" tabIndex="-1">
+      <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">CREATOR STUDIO</span><h1>Welcome, {creator.public_name}</h1><p>Your content, performance and creator finances in one place.</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className={'workspace-status status-' + creator.status}>{label(creator.status)}</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
+      {creator.status !== 'approved' && <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Your creator application is {label(creator.status).toLowerCase()}.</strong><p>Content publishing and monetization features unlock after the required review is complete.</p>{creator.status === 'rejected' && creator.rejection_reason && <p><strong>Review feedback:</strong> {creator.rejection_reason}</p>}{creator.status === 'suspended' && creator.suspension_reason && <p><strong>Suspension reason:</strong> {creator.suspension_reason}</p>}{creator.status === 'rejected' && <Link className="button button-primary" to="/creator/onboarding">Update and resubmit application</Link>}{creator.status === 'suspended' && <p>Creator publishing and account changes are disabled while this suspension is active. Contact platform support if you believe this is incorrect.</p>}</div></div>}
+      {creator.status === 'approved' && <section className="workspace-panel" id="public-profile">
+        <div className="workspace-panel-heading"><div><span className="workspace-kicker">YOUR PUBLIC PRESENCE</span><h2>Creator profile</h2></div><Link to={`/creators/${creator.id}`} className="button button-secondary">View public profile</Link></div>
+        {profileNotice && <p className="workspace-feedback success" role="status">{profileNotice}</p>}
+        <form className="tutorial-form" onSubmit={saveProfile}>
+          <label htmlFor="creator-profile-name">Public creator name</label><input id="creator-profile-name" value={profileForm.publicName} onChange={event => setProfileForm(current => ({ ...current, publicName: event.target.value }))} minLength={2} maxLength={160} required/>
+          <label htmlFor="creator-profile-bio">Biography</label><textarea id="creator-profile-bio" value={profileForm.biography} onChange={event => setProfileForm(current => ({ ...current, biography: event.target.value }))} maxLength={5000} rows={4}/>
+          <label htmlFor="creator-profile-country">Country code</label><input id="creator-profile-country" value={profileForm.countryCode} onChange={event => setProfileForm(current => ({ ...current, countryCode: event.target.value.toUpperCase() }))} maxLength={2} placeholder="e.g. KE"/>
+          <label htmlFor="creator-profile-language">Preferred language</label><input id="creator-profile-language" value={profileForm.preferredLanguage} onChange={event => setProfileForm(current => ({ ...current, preferredLanguage: event.target.value.toLowerCase() }))} maxLength={12} required/>
+          <label htmlFor="creator-profile-timezone">Time zone</label><input id="creator-profile-timezone" value={profileForm.timezone} onChange={event => setProfileForm(current => ({ ...current, timezone: event.target.value }))} maxLength={80} placeholder="e.g. Africa/Nairobi"/>
+          <button className="button button-primary" type="submit" disabled={profileBusy}>{profileBusy ? 'Saving…' : 'Save public profile'}</button>
+        </form>
+      </section>}
       <section className="workspace-grid">
         <article className="workspace-panel" id="products"><span className="workspace-kicker">YOUR CATALOGUE</span><h2>Tutorials</h2>{(metrics.products || []).length ? metrics.products.map((row,i)=><div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">Create tutorials, organise lessons and prepare your learning content.</p>}{creator.status === 'approved' ? <Link className="button button-primary" to="/creator/tutorials">Open tutorial workspace</Link> : <p className="workspace-empty">The tutorial workspace will unlock after your creator application is approved.</p>}</article>
         <article className="workspace-panel" id="earnings"><span className="workspace-kicker">SALES PERFORMANCE</span><h2>Gross creator sales</h2>{(metrics.sales || []).length ? metrics.sales.map(row=><div className="workspace-data-row" key={row.currency_code}><span>{row.items_sold} gross item sales · {row.currency_code}</span><strong>{formatMinorAmount(row.creator_share_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No paid sales have been recorded yet.</p>}</article>
+        <article className="workspace-panel" id="performance"><span className="workspace-kicker">PRODUCT PERFORMANCE</span><h2>Sales by tutorial and currency</h2>{(metrics.productSales || []).length ? metrics.productSales.map(row => <div className="workspace-data-row" key={row.product_id + row.currency_code}><span><strong>{row.product_title_snapshot}</strong><small>{row.items_sold} paid item(s) · {row.currency_code} · gross {formatMinorAmount(row.gross_sales_minor, row.currency_code)}</small></span><strong>{formatMinorAmount(row.creator_share_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">Product-level performance will appear after your first verified paid sale.</p>}</article>
+        <article className="workspace-panel"><span className="workspace-kicker">30-DAY TREND</span><h2>Daily paid sales</h2>{(metrics.dailySales || []).length ? metrics.dailySales.slice(-30).map(row => <div className="workspace-data-row" key={String(row.day) + row.currency_code}><span>{new Date(row.day).toLocaleDateString()} · {row.currency_code}<small>{row.items_sold} paid item(s)</small></span><strong>{formatMinorAmount(row.creator_share_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">Daily sales trends will appear after verified paid orders.</p>}</article>
         <article className="workspace-panel"><span className="workspace-kicker">LEDGER BALANCES</span><h2>Earnings by currency</h2>{(metrics.balances || []).length ? metrics.balances.map(row=><div className="workspace-data-row" key={row.currency_code + row.account_purpose}><span>{label(row.account_purpose)} · {row.currency_code}</span><strong>{formatMinorAmount(row.balance_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">Balances will appear when verified sales are posted to your financial ledger.</p>}</article>
-        <article className="workspace-panel" id="payouts"><span className="workspace-kicker">PAYOUT HISTORY</span><h2>Withdrawals and weekly payouts</h2>{(metrics.payouts || []).length ? metrics.payouts.map((row,i)=><div className="workspace-data-row" key={row.currency_code + row.status + row.request_type + i}><span>{label(row.request_type)} · {label(row.status)} · {row.currency_code}</span><strong>{row.count} · {formatMinorAmount(row.amount_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No payout requests yet. Available earnings and minimum payout rules will be checked by the server when withdrawals are enabled.</p>}</article>
+        <article className="workspace-panel" id="payouts"><span className="workspace-kicker">PAYOUT HISTORY</span><h2>Withdrawals and weekly payouts</h2>
+          <section className="payout-destination-section" aria-labelledby="payout-destination-heading">
+            <h3 id="payout-destination-heading">Paystack payout destination</h3>
+            {payoutDestination ? <div className="workspace-data-row"><span>{label(payoutDestination.provider)} · {label(payoutDestination.provider_bank_code)} · {payoutDestination.currency_code}<small>{payoutDestination.masked_account} · {label(payoutDestination.provider_status)}</small></span><button type="button" className="button button-secondary" onClick={removePayoutDestination} disabled={payoutDestinationBusy}>Remove destination</button></div> : <p className="workspace-empty">No payout destination has been registered yet.</p>}
+            {payoutDestinationNotice && <p className="workspace-feedback success" role="status">{payoutDestinationNotice}</p>}
+            {payoutDestinationError && <p className="workspace-feedback error" role="alert">{payoutDestinationError}</p>}
+            {!payoutSetupOpen && <button type="button" className="button button-secondary" onClick={openPayoutSetup} disabled={payoutDestinationBusy}>{payoutDestinationBusy ? 'Loading…' : payoutDestination ? 'Change payout destination' : 'Set up payout destination'}</button>}
+            {payoutSetupOpen && <form className="tutorial-form" onSubmit={savePayoutDestination}>
+              <p className="workspace-footnote">Initial Paystack payout setup supports Kenyan mobile-money destinations in KES. Confirm the number carefully: Paystack does not resolve Kenyan mobile-money account ownership before recipient creation.</p>
+              <label htmlFor="payout-account-holder">Account holder name</label>
+              <input id="payout-account-holder" value={payoutDestinationForm.accountHolderName} onChange={event => setPayoutDestinationForm(value => ({ ...value, accountHolderName: event.target.value }))} minLength={2} maxLength={160} autoComplete="name" required />
+              <label htmlFor="payout-provider">Mobile-money provider</label>
+              <select id="payout-provider" value={payoutDestinationForm.providerCode} onChange={event => setPayoutDestinationForm(value => ({ ...value, providerCode: event.target.value }))} required>
+                {payoutProviders.map(provider => <option key={provider.code} value={provider.code}>{provider.name}</option>)}
+              </select>
+              <label htmlFor="payout-phone">Mobile-money phone number</label>
+              <input id="payout-phone" type="tel" inputMode="tel" autoComplete="tel" value={payoutDestinationForm.phoneNumber} onChange={event => setPayoutDestinationForm(value => ({ ...value, phoneNumber: event.target.value }))} placeholder="07XXXXXXXX or +2547XXXXXXXX" required />
+              <label className="workspace-checkbox"><input type="checkbox" checked={payoutDestinationForm.confirmOwnership} onChange={event => setPayoutDestinationForm(value => ({ ...value, confirmOwnership: event.target.checked }))} required /> I confirm this number belongs to me and can receive my creator payouts.</label>
+              <button className="button button-primary" type="submit" disabled={payoutDestinationBusy}>{payoutDestinationBusy ? 'Saving…' : 'Register payout destination'}</button>
+              <button className="button button-secondary" type="button" onClick={() => setPayoutSetupOpen(false)} disabled={payoutDestinationBusy}>Close</button>
+            </form>}
+          </section>
+          {withdrawalNotice && <p className="workspace-feedback success" role="status">{withdrawalNotice}</p>}{withdrawalError && <p className="workspace-feedback error" role="alert">{withdrawalError}</p>}{availableBalances.length > 0 && <form className="tutorial-form" onSubmit={requestEarlyWithdrawal}>
+          <label htmlFor="withdrawal-currency">Currency</label>
+          <select id="withdrawal-currency" value={withdrawalCurrency || availableBalances[0].currency_code} onChange={event => { setWithdrawalCurrency(event.target.value); setWithdrawalAmount(''); setWithdrawalIdempotencyKey(createIdempotencyKey()); }}>
+            {availableBalances.map(row => <option key={row.currency_code} value={row.currency_code}>{row.currency_code} · Available {formatMinorAmount(row.balance_minor, row.currency_code)}</option>)}
+          </select>
+          <label htmlFor="withdrawal-amount">Amount to withdraw</label>
+          <input id="withdrawal-amount" type="text" inputMode="decimal" autoComplete="off" value={withdrawalAmount} onChange={event => { setWithdrawalAmount(event.target.value); setWithdrawalIdempotencyKey(createIdempotencyKey()); }} placeholder="Enter amount" required />
+          <p className="workspace-footnote">Only available earnings can be withdrawn; pending and reserved funds are excluded. There is no additional minimum threshold. Use a period for decimal amounts (for example, 12.50). Your request reserves the amount and awaits payout destination verification and provider processing.</p>
+          <button className="button button-primary" type="submit" disabled={withdrawalBusy}>{withdrawalBusy ? 'Submitting…' : 'Request early withdrawal'}</button>
+        </form>}{availableBalances.length === 0 && <p className="workspace-empty">No earnings are currently available to withdraw. Pending and reserved earnings cannot be withdrawn.</p>}<div className="payout-statement-summary" aria-label="Payout statement totals by currency">
+            <h3>Statement summary by currency</h3>
+            {(payoutStatement?.statements || []).length ? payoutStatement.statements.map(row => <div className="workspace-data-row" key={row.currency_code}>
+              <span><strong>{row.currency_code} · {row.payout_count} payout(s)</strong><small>Total requested {formatMinorAmount(row.total_requested_minor, row.currency_code)} · In progress {formatMinorAmount(row.in_progress_minor, row.currency_code)} · Failed and held for review {formatMinorAmount(row.failed_held_minor, row.currency_code)} · Cancelled {formatMinorAmount(row.cancelled_minor, row.currency_code)}</small></span>
+              <strong>Paid {formatMinorAmount(row.paid_minor, row.currency_code)}</strong>
+            </div>) : <p className="workspace-empty">Your currency-separated payout statement will appear when a payout is recorded.</p>}
+          </div>
+          <div className="payout-history-list" aria-label="Individual payout history">
+            <h3>Individual payout history</h3>
+            {payoutStatementError && <p className="workspace-feedback error" role="alert">{payoutStatementError}</p>}
+            {(payoutStatement?.history || []).length ? payoutStatement.history.map(payout => <div className="workspace-data-row payout-history-row" key={payout.id}>
+              <span>
+                <strong>{label(payout.request_type)} · {label(payout.status)} · {payout.currency_code}</strong>
+                <small>Reference: {payout.payout_reference} · Requested {new Date(payout.requested_at).toLocaleString()}{payout.processed_at ? ` · Processed ${new Date(payout.processed_at).toLocaleString()}` : ''}</small>
+                {payout.reservation_transaction_reference && <small>Ledger reservation: {payout.reservation_transaction_reference}</small>}
+                {(payout.attempts || []).length > 0 && <details className="payout-attempt-details">
+                  <summary>{payout.attempts.length} provider attempt{payout.attempts.length === 1 ? '' : 's'}</summary>
+                  {payout.attempts.map(attempt => <div className="payout-attempt-row" key={attempt.id}>
+                    <strong>Attempt {attempt.attempt_number} · {label(attempt.status)}</strong>
+                    <small>{attempt.provider} · {attempt.provider_reference || 'No provider reference'} · Started {new Date(attempt.attempted_at).toLocaleString()}{attempt.completed_at ? ` · Completed ${new Date(attempt.completed_at).toLocaleString()}` : ''}</small>
+                    {attempt.failure_reason && <small className="payout-failure-reason">Failure: {attempt.failure_reason}</small>}
+                  </div>)}
+                </details>}
+              </span>
+              <strong>{formatMinorAmount(payout.amount_minor, payout.currency_code)}</strong>
+            </div>) : <p className="workspace-empty">No payout requests have been recorded yet.</p>}
+            {payoutStatement?.pagination?.totalPages > 1 && <div className="payout-history-pagination">
+              <button className="button button-secondary" type="button" onClick={() => setPayoutPage(page => Math.max(1, page - 1))} disabled={payoutPage <= 1 || refreshing}>Newer payouts</button>
+              <span>Page {payoutStatement.pagination.page} of {payoutStatement.pagination.totalPages} · {payoutStatement.pagination.total} records</span>
+              <button className="button button-secondary" type="button" onClick={() => setPayoutPage(page => Math.min(payoutStatement.pagination.totalPages, page + 1))} disabled={payoutPage >= payoutStatement.pagination.totalPages || refreshing}>Older payouts</button>
+            </div>}
+          </div></article>
       </section>
-      <p className="workspace-footnote">Gross sales include orders later partially or fully refunded; successful refunds are reflected separately in the financial ledger. Currency totals are kept separate and are never combined into misleading cross-currency figures.</p>
+      <section className="workspace-panel" id="product-reviews">
+        <div className="workspace-panel-heading"><div><span className="workspace-kicker">LEARNER FEEDBACK</span><h2>Product reviews</h2></div></div>
+        <p className="workspace-footnote">Only verified-purchase reviews on your own products appear here. Responses are public and should be professional and respectful.</p>
+        {reviewError && <p className="workspace-feedback error" role="alert">{reviewError}</p>}
+        {reviewNotice && <p className="workspace-feedback success" role="status">{reviewNotice}</p>}
+        {productReviews.length ? <div className="workspace-data-list">{productReviews.map(review => <article className="workspace-data-row" key={review.review_id}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <strong>{review.product_title} · {review.rating}/5</strong>
+            {review.review_title && <p>{review.review_title}</p>}
+            {review.review_text && <p>{review.review_text}</p>}
+            {review.creator_response && <p><strong>Your published response:</strong> {review.creator_response}</p>}
+            {!review.creator_response && <form onSubmit={event => submitReviewResponse(event, review)} style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+              <label htmlFor={`creator-review-response-${review.review_id}`}>Respond to this review</label>
+              <textarea id={`creator-review-response-${review.review_id}`} rows={3} maxLength={2000} value={reviewResponses[review.review_id] || ''} onChange={event => setReviewResponses(current => ({ ...current, [review.review_id]: event.target.value }))} placeholder="Thank the learner or address their feedback…" required />
+              <button className="button button-secondary" type="submit" disabled={reviewBusy === review.review_id || String(reviewResponses[review.review_id] || '').trim().length < 2}>{reviewBusy === review.review_id ? 'Publishing…' : 'Publish response'}</button>
+            </form>}
+          </div>
+        </article>)}</div> : <p className="workspace-empty">No verified-purchase reviews have been submitted for your products yet.</p>}
+      </section>
+      <p className="workspace-footnote">Only successfully paid orders are included in sales performance. Currency totals are kept separate and are never combined into misleading cross-currency figures.</p>
     </main>
   </div>;
 }

@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import { Link, Navigate, Route, Routes, useLocation, useNavigate, useSearchParams } from 'react-router-dom';
 import {
   ArrowRight, BookOpen, CheckCircle2, ChevronRight, CircleHelp,
@@ -9,8 +9,27 @@ import { apiRequest, preflightEmail } from './lib/api';
 import { authClient, authConfigured } from './lib/auth';
 import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
+import CreatorProfilePage from './pages/CreatorProfilePage';
+import LegalDocumentPage from './pages/LegalDocumentPage';
+import AdminLegalDocumentsPage from './pages/AdminLegalDocumentsPage';
+import AdminSettingsPage from './pages/AdminSettingsPage';
+import PrivacyControlsPage from './pages/PrivacyControlsPage';
+import SupportPage from './pages/SupportPage';
+import AdminSupportPage from './pages/AdminSupportPage';
+import AdminOrderOperationsPage from './pages/AdminOrderOperationsPage';
+import AdminAuditLogsPage from './pages/AdminAuditLogsPage';
+import ProductRequestsPage from './pages/ProductRequestsPage';
+import AdminProductRequestsPage from './pages/AdminProductRequestsPage';
+import AdminAnalyticsPage from './pages/AdminAnalyticsPage';
+import AdminJobsPage from './pages/AdminJobsPage';
+import AdminUsersPage from './pages/AdminUsersPage';
+import CookieConsentManager from './CookieConsentManager';
+import PlatformAnnouncement from './components/PlatformAnnouncement';
+import CheckoutPage from './pages/CheckoutPage';
+import PaymentStatusPage from './pages/PaymentStatusPage';
 import CreatorTutorials from './pages/CreatorTutorials';
 import StorefrontPage from './pages/StorefrontPage';
+import { CustomerAccessPage, CustomerAccessRecoveryPage, CustomerLibraryPage, CustomerReaderPage } from './pages/CustomerAccessPages';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
@@ -90,6 +109,7 @@ function Brand({ light = false }) {
 
 function Header() {
   const [menuOpen, setMenuOpen] = useState(false);
+  const menuToggleRef = useRef(null);
   const { session } = useContext(AuthContext);
   const signedIn = Boolean(session?.user);
 
@@ -97,10 +117,10 @@ function Header() {
     <header className="site-header">
       <div className="header-inner">
         <Brand />
-        <button className="mobile-menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-expanded={menuOpen} onClick={() => setMenuOpen(!menuOpen)}>
+        <button className="mobile-menu-toggle" type="button" aria-label={menuOpen ? 'Close navigation' : 'Open navigation'} aria-controls="main-navigation" aria-expanded={menuOpen} ref={menuToggleRef} onKeyDown={event => { if (event.key === 'Escape' && menuOpen) { setMenuOpen(false); menuToggleRef.current?.focus(); } }} onClick={() => setMenuOpen(!menuOpen)}>
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
-        <nav className={`main-nav ${menuOpen ? 'nav-open' : ''}`} aria-label="Main navigation">
+        <nav id="main-navigation" className={`main-nav ${menuOpen ? 'nav-open' : ''}`} aria-label="Main navigation" onKeyDown={event => { if (event.key === 'Escape') { setMenuOpen(false); menuToggleRef.current?.focus(); } }}>
           <Link to="/catalogue" onClick={() => setMenuOpen(false)}>Discover</Link>
           <a href="/#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
           <a href="/#creators" onClick={() => setMenuOpen(false)}>For creators</a>
@@ -123,7 +143,8 @@ function Footer() {
     <footer className="site-footer">
       <div className="footer-main">
         <div><Brand light /><p>Practical knowledge. Clear guidance.<br />Skills that move you forward.</p></div>
-        <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Apply as a creator</Link><Link to="/sign-in">Sign in</Link></div>
+        <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Apply as a creator</Link><Link to="/sign-in">Sign in</Link><Link to="/support">Customer support</Link><Link to="/requests">Request a tutorial</Link></div>
+        <div className="footer-links"><span>Policies</span><Link to="/legal/terms_of_service">Terms and conditions</Link><Link to="/legal/privacy_policy">Privacy policy</Link><Link to="/legal/creator_agreement">Creator agreement</Link><Link to="/privacy-controls">Privacy controls</Link><Link to="/legal/content_policy">Content policy</Link><Link to="/legal/cookie_policy">Cookie policy</Link><Link to="/legal/refund_policy">No-refund policy</Link></div>
         <div className="footer-links footer-contact"><span>Talk to our team</span>{validSupportEmail && <a href={`mailto:${validSupportEmail}`}>Email support</a>}{socialContacts.map(contact => <a key={contact.label} href={contact.url} target="_blank" rel="noopener noreferrer">{contact.label}</a>)}<a href="/#how-it-works">How it works</a>{!validSupportEmail && socialContacts.length === 0 && <small>Our contact channels will appear here soon.</small>}</div>
       </div>
       <div className="footer-bottom"><span>© {new Date().getFullYear()} YB TECH COMPANY. All rights reserved.</span><span>Built for curious minds, everywhere.</span></div>
@@ -135,7 +156,8 @@ function HomePage() {
   return (
     <>
       <Header />
-      <main>
+      <PlatformAnnouncement />
+      <main id="main-content" tabIndex="-1">
         <section className="hero-section">
           <div className="hero-copy">
             <div className="eyebrow"><Sparkles size={14} /> KNOWLEDGE THAT MOVES YOU</div>
@@ -144,7 +166,7 @@ function HomePage() {
             <div className="hero-actions"><Link className="button button-primary" to="/sign-up">Become a creator <ArrowRight size={17} /></Link><a className="button button-secondary" href="#how-it-works">See how it works</a></div>
             <div className="hero-proof"><span><CheckCircle2 size={16} /> Learn at your own pace</span><span><ShieldCheck size={16} /> Secure access to your purchases</span></div>
           </div>
-          <div className="hero-visual" aria-label="Learning journey illustration">
+          <div className="hero-visual" aria-hidden="true">
             <div className="visual-orbit orbit-one"></div><div className="visual-orbit orbit-two"></div>
             <div className="visual-core"><div className="core-icon"><BookOpen size={43} strokeWidth={1.5} /></div><span>KNOWLEDGE, UNLOCKED</span><strong>Your next skill<br />starts here.</strong></div>
             <div className="floating-card card-top"><span className="float-icon"><GraduationCap size={19} /></span><div><strong>Learn with purpose</strong><small>Step-by-step guidance</small></div></div>
@@ -177,7 +199,7 @@ function HomePage() {
 
 function AuthLayout({ eyebrow, title, description, children, alternate }) {
   return (
-    <main className="auth-shell">
+    <main id="main-content" tabIndex="-1" className="auth-shell">
       <div className="auth-aside"><Brand light /><div className="auth-aside-content"><div className="eyebrow eyebrow-light">MAKE ROOM TO GROW</div><h1>Every skill<br />starts with<br /><span>a question.</span></h1><p>Find the guidance to turn curiosity into capability.</p><div className="auth-aside-note"><ShieldCheck size={18} /> Secure sign-in powered by Neon Auth</div></div><span className="aside-foot">HOW TO? · YB TECH COMPANY</span></div>
       <section className="auth-main"><div className="auth-form-wrap"><Link to="/" className="back-link"><ChevronRight size={15} className="back-chevron" /> Back to home</Link><div className="auth-heading"><div className="eyebrow">{eyebrow}</div><h2>{title}</h2><p>{description}</p></div>{children}<div className="auth-alternate">{alternate}</div><p className="auth-legal">By continuing, you agree to use HOW TO? responsibly and in accordance with our terms and privacy practices.</p></div></section>
     </main>
@@ -441,14 +463,47 @@ function CreatorOnboardingPage() {
   const [language, setLanguage] = useState('en');
   const [timezone, setTimezone] = useState(Intl.DateTimeFormat().resolvedOptions().timeZone || '');
   const [biography, setBiography] = useState('');
+  const [agreement, setAgreement] = useState(null);
+  const [agreementAccepted, setAgreementAccepted] = useState(false);
+  const [agreementLoading, setAgreementLoading] = useState(true);
+  const [agreementError, setAgreementError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    setAgreementLoading(true);
+    setAgreementAccepted(false);
+    apiRequest('/api/creators/agreement?language=' + encodeURIComponent(language))
+      .then(result => { if (active) { setAgreement(result.agreement); setAgreementError(''); } })
+      .catch(err => { if (active) { setAgreement(null); setAgreementError(err.message || 'The current creator agreement is unavailable.'); } })
+      .finally(() => { if (active) setAgreementLoading(false); });
+    return () => { active = false; };
+  }, [language]);
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/api/creators/dashboard')
+      .then(result => {
+        if (!active || result.creator?.status !== 'rejected') return;
+        const creator = result.creator;
+        setPublicName(creator.public_name || '');
+        setCountryCode(creator.country_code || '');
+        setLanguage(creator.preferred_language || 'en');
+        setTimezone(creator.timezone || '');
+        setBiography(creator.biography || '');
+      })
+      .catch(() => {});
+    return () => { active = false; };
+  }, []);
+
   if (isPending) return <div className="loading-screen"><div className="loader"/><p>Checking your sign-in…</p></div>;
   if (!session?.user) return <Navigate to="/sign-in" replace />;
   async function submit(event) {
     event.preventDefault(); setError(''); setBusy(true);
     try {
-      await apiRequest('/api/creators/onboarding', { method: 'POST', body: JSON.stringify({ publicName, countryCode: countryCode || null, preferredLanguage: language, timezone: timezone || null, biography }) });
+      if (!agreement || !agreementAccepted) throw new Error('Read and accept the current creator agreement before applying.');
+      await apiRequest('/api/creators/onboarding', { method: 'POST', body: JSON.stringify({ publicName, countryCode: countryCode || null, preferredLanguage: language, timezone: timezone || null, biography, agreementId: agreement.id }) });
       navigate('/creator/dashboard', { replace: true });
     } catch (err) { setError(err.message || 'We could not submit your creator application.'); }
     finally { setBusy(false); }
@@ -460,7 +515,15 @@ function CreatorOnboardingPage() {
       <label htmlFor="creator-language">Preferred language</label><input id="creator-language" value={language} onChange={e => setLanguage(e.target.value)} maxLength={12} required placeholder="en"/>
       <label htmlFor="creator-timezone">Time zone</label><input id="creator-timezone" value={timezone} onChange={e => setTimezone(e.target.value)} maxLength={80} placeholder="e.g. Africa/Nairobi"/>
       <label htmlFor="creator-bio">Short biography (optional)</label><textarea id="creator-bio" value={biography} onChange={e => setBiography(e.target.value)} maxLength={5000} rows={4} placeholder="Describe your experience and the knowledge you want to share."/>
-      <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Submitting application…' : 'Submit creator application'} <ArrowRight size={17}/></button>
+      <section className="creator-agreement-panel" aria-labelledby="creator-agreement-heading">
+        <h3 id="creator-agreement-heading">Creator agreement</h3>
+        {agreementLoading ? <p role="status">Loading current agreement…</p> : agreement ? <>
+          <p><strong>{agreement.title}</strong> · Version {agreement.version}</p>
+          <pre>{agreement.content}</pre>
+          <label className="checkbox-label"><input type="checkbox" checked={agreementAccepted} onChange={event => setAgreementAccepted(event.target.checked)}/> I have read and agree to this creator agreement.</label>
+        </> : <AuthNotice>{agreementError || 'No current creator agreement is published. Applications are temporarily unavailable.'}</AuthNotice>}
+      </section>
+      <button className="button button-primary button-full" type="submit" disabled={busy || agreementLoading || !agreement || !agreementAccepted}>{busy ? 'Submitting application…' : 'Submit creator application'} <ArrowRight size={17}/></button>
     </form>
   </AuthLayout>;
 }
@@ -515,18 +578,29 @@ function AccountPage() {
     window.location.assign('/');
   }
 
-  return <div className="account-page"><header className="account-header"><Brand /><button className="button button-secondary signout-button" onClick={signOut}><LogOut size={16} /> Sign out</button></header><main className="account-content"><div className="eyebrow">YOUR HOW TO? ACCOUNT</div><h1>Welcome{profile?.displayName || authUser.name ? `, ${profile?.displayName || authUser.name}` : ''}.</h1><p className="account-lead">Your learning journey starts here.</p>{status === 'error' ? <><AuthNotice>{error} The backend account connection needs attention before we can load your account profile.</AuthNotice>{errorDetails && <section className="account-card" aria-label="Connection diagnostics"><div><h2>Connection diagnostics</h2><div className="account-meta"><span>HTTP status: {errorDetails.status}</span>{errorDetails.requestUrl && <span>Requested: {errorDetails.requestUrl}</span>}{errorDetails.responseUrl && <span>Response URL: {errorDetails.responseUrl}</span>}{errorDetails.contentType && <span>Response type: {errorDetails.contentType}</span>}{errorDetails.responsePreview && <span>Response preview: {errorDetails.responsePreview}</span>}</div></div></section>}</> : status === 'ready' ? <section className="account-card"><div className="account-card-icon"><CheckCircle2 size={23} /></div><div><h2>Account connected</h2><p>{profile?.email || authUser.email}</p><div className="account-meta"><span>Account status: {profile?.accountStatus || 'Active'}</span><span>Access roles: {(profile?.roles || []).join(', ') || 'Not assigned'}</span></div></div></section> : null}<section className="empty-library"><div className="empty-library-icon"><Library size={25} /></div><h2>Your learning library is being prepared.</h2><p>Once the catalogue and purchase services are connected, your purchased tutorials and exact purchased versions will appear here.</p><span className="coming-soon">LEARNING LIBRARY · IN DEVELOPMENT</span></section></main></div>;
+  return <div className="account-page"><header className="account-header"><Brand /><button className="button button-secondary signout-button" onClick={signOut}><LogOut size={16} /> Sign out</button></header><main id="main-content" tabIndex="-1" className="account-content"><div className="eyebrow">YOUR HOW TO? ACCOUNT</div><h1>Welcome{profile?.displayName || authUser.name ? `, ${profile?.displayName || authUser.name}` : ''}.</h1><p className="account-lead">Your learning journey starts here.</p>{status === 'error' ? <><AuthNotice>{error} The backend account connection needs attention before we can load your account profile.</AuthNotice>{errorDetails && <section className="account-card" aria-label="Connection diagnostics"><div><h2>Connection diagnostics</h2><div className="account-meta"><span>HTTP status: {errorDetails.status}</span>{errorDetails.requestUrl && <span>Requested: {errorDetails.requestUrl}</span>}{errorDetails.responseUrl && <span>Response URL: {errorDetails.responseUrl}</span>}{errorDetails.contentType && <span>Response type: {errorDetails.contentType}</span>}{errorDetails.responsePreview && <span>Response preview: {errorDetails.responsePreview}</span>}</div></div></section>}</> : status === 'ready' ? <section className="account-card"><div className="account-card-icon"><CheckCircle2 size={23} /></div><div><h2>Account connected</h2><p>{profile?.email || authUser.email}</p><div className="account-meta"><span>Account status: {profile?.accountStatus || 'Active'}</span><span>Access roles: {(profile?.roles || []).join(', ') || 'Not assigned'}</span></div></div></section> : null}<section className="empty-library"><div className="empty-library-icon"><Library size={25} /></div><h2>Your learning library is being prepared.</h2><p>Once the catalogue and purchase services are connected, your purchased tutorials and exact purchased versions will appear here.</p><span className="coming-soon">LEARNING LIBRARY · IN DEVELOPMENT</span></section></main></div>;
 }
 
 function NotFound() {
-  return <div className="not-found"><Brand /><span className="eyebrow">404 · PAGE NOT FOUND</span><h1>This page isn't here.</h1><p>The page may have moved, or the address may be incorrect.</p><Link className="button button-primary" to="/">Return home <ArrowRight size={16} /></Link></div>;
+  return <main id="main-content" tabIndex="-1" className="not-found"><Brand /><span className="eyebrow">404 · PAGE NOT FOUND</span><h1>This page isn't here.</h1><p>The page may have moved, or the address may be incorrect.</p><Link className="button button-primary" to="/">Return home <ArrowRight size={16} /></Link></main>;
 }
 
 export default function App() {
-  return <AuthProvider><Routes>
+  return <AuthProvider><a className="skip-link" href="#main-content">Skip to main content</a><Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/catalogue" element={<StorefrontPage />} />
     <Route path="/products/:slug" element={<StorefrontPage />} />
+<Route path="/creators/:creatorId" element={<CreatorProfilePage />} />
+    <Route path="/legal/:documentType" element={<LegalDocumentPage />} />
+    <Route path="/privacy-controls" element={<PrivacyControlsPage />} />
+    <Route path="/support" element={<SupportPage />} />
+    <Route path="/support/:reference" element={<SupportPage />} />
+<Route path="/checkout" element={<CheckoutPage />} />
+    <Route path="/payment/status" element={<PaymentStatusPage />} />
+    <Route path="/access" element={<CustomerAccessPage />} />
+    <Route path="/access/recover" element={<CustomerAccessRecoveryPage />} />
+    <Route path="/library" element={<CustomerLibraryPage />} />
+    <Route path="/library/:purchaseId" element={<CustomerReaderPage />} />
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/sign-up" element={<SignUpPage />} />
     <Route path="/verify-email" element={<VerifyEmailPage />} />
@@ -537,6 +611,16 @@ export default function App() {
     <Route path="/creator/dashboard" element={<CreatorDashboard />} />
     <Route path="/creator/tutorials" element={<CreatorTutorials />} />
     <Route path="/admin" element={<AdminDashboard />} />
+    <Route path="/admin/legal-documents" element={<AdminLegalDocumentsPage />} />
+    <Route path="/admin/settings" element={<AdminSettingsPage />} />
+    <Route path="/admin/support" element={<AdminSupportPage />} />
+    <Route path="/admin/orders" element={<AdminOrderOperationsPage />} />
+    <Route path="/admin/audit-logs" element={<AdminAuditLogsPage />} />
+    <Route path="/requests" element={<ProductRequestsPage />} />
+    <Route path="/admin/product-requests" element={<AdminProductRequestsPage />} />
+    <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
+    <Route path="/admin/jobs" element={<AdminJobsPage />} />
+    <Route path="/admin/users" element={<AdminUsersPage />} />
     <Route path="*" element={<NotFound />} />
-  </Routes></AuthProvider>;
+  </Routes><CookieConsentManager /></AuthProvider>;
 }

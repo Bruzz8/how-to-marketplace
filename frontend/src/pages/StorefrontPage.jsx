@@ -2,6 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { formatMinorAmount } from '../lib/money';
+import ContentReportForm from '../ContentReportForm';
+import CopyrightNoticeForm from '../CopyrightNoticeForm';
+import PlatformAnnouncement from '../components/PlatformAnnouncement';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const pageStyle = { maxWidth: 1180, margin: '0 auto', padding: '36px 22px 80px' };
@@ -11,6 +14,26 @@ const mutedStyle = { color: '#65748b', lineHeight: 1.65 };
 const controlStyle = { width: '100%', minWidth: 0, padding: '11px 12px', borderRadius: 10, border: '1px solid #dce3ed', background: '#fff', color: '#10243e', font: 'inherit' };
 const money = product => product.is_free ? 'Free' : formatMinorAmount(product.price_minor, product.currency_code || 'USD');
 const versionName = version => version.version_label || `${version.major_version}.${version.minor_version}.${version.patch_version}`;
+function setSeoMetadata({ title, description, canonical, image, type = 'website' }) {
+  if (typeof document === 'undefined') return;
+  document.title = title;
+  const setMeta = (key, value, attribute = 'name') => {
+    if (!value) return;
+    let element = document.head.querySelector('meta[' + attribute + '="' + key + '"]');
+    if (!element) { element = document.createElement('meta'); element.setAttribute(attribute, key); document.head.appendChild(element); }
+    element.setAttribute('content', value);
+  };
+  setMeta('description', description); setMeta('og:type', type, 'property'); setMeta('og:site_name', 'HOW TO?', 'property');
+  setMeta('og:title', title, 'property'); setMeta('og:description', description, 'property'); setMeta('og:url', canonical, 'property'); setMeta('og:image', image, 'property');
+  setMeta('twitter:card', image ? 'summary_large_image' : 'summary'); setMeta('twitter:title', title); setMeta('twitter:description', description); setMeta('twitter:image', image);
+  if (canonical) { let link = document.head.querySelector('link[rel="canonical"]'); if (!link) { link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link); } link.href = canonical; }
+}
+function siteCanonical(path) {
+  const configured = String(import.meta.env.VITE_SITE_URL || '').trim();
+  const base = configured || (typeof window !== 'undefined' ? window.location.origin : '');
+  try { const url = new URL(base); if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return ''; return new URL(path, url.origin).href; } catch { return ''; }
+}
+
 
 async function publicRequest(path) {
   const response = await fetch(`${API_BASE_URL}/api/catalogue${path}`, { headers: { Accept: 'application/json' } });
@@ -24,6 +47,7 @@ function StoreHeader() {
 }
 
 function CataloguePage() {
+  useEffect(() => { setSeoMetadata({ title: 'Discover Practical Tutorials and Guides | HOW TO?', description: 'Explore practical tutorials and guides from HOW TO? and approved independent creators. Find learning resources to build useful skills.', canonical: siteCanonical('/catalogue') }); }, []);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [facets, setFacets] = useState({ languages: [], currencies: [] });
@@ -86,10 +110,10 @@ function CataloguePage() {
     setPage(1);
   };
 
-  return <><StoreHeader/><main style={pageStyle}>
+  return <><StoreHeader/><PlatformAnnouncement/><main id="main-content" tabIndex="-1" style={pageStyle}>
     <div style={{ marginBottom: 28 }}><div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.4, fontSize: 12 }}>THE HOW TO? LIBRARY</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '10px 0' }}>Find knowledge that moves you.</h1><p style={mutedStyle}>Explore practical tutorials and guides from HOW TO? and approved independent creators.</p></div>
     <section aria-label="Search and filter learning products" style={{ ...panelStyle, marginBottom: 26 }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px', marginBottom: 16 }}><Search size={18} aria-hidden="true"/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>Search products</span><input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search tutorials and guides" style={{ width: '100%', minWidth: 0, border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px', marginBottom: 16 }}><Search size={18} aria-hidden="true"/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>Search products</span><input aria-label="Search products" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search tutorials and guides" style={{ width: '100%', minWidth: 0, border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#10243e', fontWeight: 800 }}><SlidersHorizontal size={17}/> Refine your results</div><button type="button" onClick={clearFilters} disabled={!activeFilterCount && sort === 'recommended'} style={{ border: 0, background: 'transparent', color: '#2458ae', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}><X size={15}/> Clear filters</button></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))', gap: 12 }}>
         <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Category<select aria-label="Filter by category" value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} style={controlStyle}><option value="">All categories</option>{categories.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label>
@@ -119,7 +143,44 @@ function CataloguePage() {
   </main></>;
 }
 
+function ProductReviews({ slug }) {
+  const [data, setData] = useState(null);
+  const [status, setStatus] = useState('loading');
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE_URL}/api/reviews/products/${encodeURIComponent(slug)}`)
+      .then(async response => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.message || 'Reviews are unavailable.');
+        return payload;
+      })
+      .then(payload => { if (active) { setData(payload); setStatus('ready'); } })
+      .catch(() => { if (active) setStatus('error'); });
+    return () => { active = false; };
+  }, [slug]);
+
+  return <section style={{ ...panelStyle, marginTop: 20 }} aria-labelledby="product-reviews-heading">
+    <h2 id="product-reviews-heading" style={{ color: '#10243e' }}>Learner reviews</h2>
+    {status === 'loading' && <p role="status" style={mutedStyle}>Loading verified-purchase reviews…</p>}
+    {status === 'error' && <p style={mutedStyle}>Reviews are temporarily unavailable.</p>}
+    {status === 'ready' && <>
+      <p style={{ ...mutedStyle, marginTop: 0 }}><strong style={{ color: '#10243e', fontSize: 24 }}>{Number(data?.summary?.average_rating || 0).toFixed(2)} / 5</strong> · {Number(data?.summary?.review_count || 0)} verified-purchase review(s)</p>
+      {data.reviews.length ? <div style={{ display: 'grid', gap: 14 }}>
+        {data.reviews.map(review => <article key={review.id} style={{ borderTop: '1px solid #e6ebf2', paddingTop: 14 }}>
+          <div aria-label={review.rating + ' out of 5 stars'} style={{ color: '#a66a00', fontWeight: 800 }}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)} <span style={{ color: '#65748b', fontWeight: 500 }}>{review.rating}/5 · Verified purchaser</span></div>
+          {review.title && <h3 style={{ color: '#10243e', margin: '8px 0' }}>{review.title}</h3>}
+          {review.review_text && <p style={mutedStyle}>{review.review_text}</p>}
+          <ContentReportForm targetType="review" targetId={review.id} targetLabel="review"/>
+          {review.creator_response && <div style={{ background: '#f4f7fb', borderRadius: 10, padding: 12 }}><strong>Creator response</strong><p style={{ ...mutedStyle, marginBottom: 0 }}>{review.creator_response}</p></div>}
+        </article>)}
+      </div> : <p style={mutedStyle}>No reviews yet. Verified purchasers can share their experience from their learning library.</p>}
+    </>}
+  </section>;
+}
+
 function ProductPresentation({ data }) {
+  const [shareStatus, setShareStatus] = useState('');
+  useEffect(() => { const product = data.product; setSeoMetadata({ title: product.title + ' | HOW TO?', description: String(product.short_description || product.description || 'Explore this practical learning resource on HOW TO?').slice(0, 300), canonical: siteCanonical('/products/' + encodeURIComponent(product.slug)), image: product.cover_image_url || '', type: 'product' }); }, [data]);
   const versions = data.versions?.length ? data.versions : [{
     id: data.product.version_id, version_label: data.product.version_label,
     major_version: data.product.major_version, minor_version: data.product.minor_version,
@@ -134,6 +195,7 @@ function ProductPresentation({ data }) {
     <section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}>
       {data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}
       <div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'A HOW TO? ORIGINAL' : 'INDEPENDENT CREATOR'}</div>
+      {data.product.creator_profile_id && data.product.creator_public_name && <p style={{ ...mutedStyle, margin: '0 0 10px' }}>By <Link to={`/creators/${data.product.creator_profile_id}`} style={{ color: '#2458ae', fontWeight: 700 }}>{data.product.creator_public_name}</Link></p>}
       <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1>
       <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 14, marginTop: 24, alignItems: 'end' }}>
@@ -143,10 +205,23 @@ function ProductPresentation({ data }) {
           </select>
         </label>
         <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Selected version price</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Version {versionName(selectedVersion)}</span></div>
-        <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Secure checkout is being implemented next"><ShoppingBag size={17}/> Purchase — coming next</button>
+        <button type="button" onClick={async () => {
+          const shareUrl = API_BASE_URL + '/api/catalogue/share/' + encodeURIComponent(data.product.slug);
+          try {
+            if (navigator.share) await navigator.share({ title: data.product.title, url: shareUrl });
+            else if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(shareUrl); setShareStatus('Social preview link copied.'); }
+            else setShareStatus('Share this link: ' + shareUrl);
+          } catch (error) { if (error.name !== 'AbortError') setShareStatus('Unable to share this link on this device.'); }
+        }} style={{ ...buttonStyle, background: '#eef4ff', color: '#2458ae' }}>Share product</button>
+        {selectedVersion.is_free
+          ? <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Free access delivery is being prepared"><ShoppingBag size={17}/> Free access — coming next</button>
+          : <Link to={`/checkout?product=${encodeURIComponent(data.product.slug)}&version=${encodeURIComponent(selectedVersion.id)}`} style={buttonStyle}><ShoppingBag size={17}/> Continue to checkout</Link>}
       </div>
+      {shareStatus && <p role="status" style={mutedStyle}>{shareStatus}</p>}
       <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p>
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
+      <ContentReportForm targetType="product" targetId={data.product.id} targetLabel="product"/>
+      <CopyrightNoticeForm targetType="product" targetId={data.product.id}/>
     </section>
     <section style={{ ...panelStyle, marginTop: 20 }}>
       <h2 style={{ color: '#10243e' }}>What you’ll learn in version {versionName(selectedVersion)}</h2>
@@ -154,6 +229,7 @@ function ProductPresentation({ data }) {
       {lessons.length ? <ol style={{ paddingLeft: 22, lineHeight: 2 }}>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}{lesson.estimated_minutes != null && <small style={mutedStyle}> · {lesson.estimated_minutes} min</small>}</li>)}</ol> : <p style={mutedStyle}>The lesson outline for this version has not been added yet.</p>}
       <p style={mutedStyle}>Full lesson content is available after purchase and entitlement verification.</p>
     </section>
+    <ProductReviews slug={data.product.slug} />
   </>;
 }
 
@@ -170,7 +246,7 @@ function ProductDetailPage() {
       .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
     return () => { active = false; };
   }, [slug]);
-  return <><StoreHeader/><main style={pageStyle}><Link to="/catalogue" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> Back to catalogue</Link>
+  return <><StoreHeader/><main id="main-content" tabIndex="-1" style={pageStyle}><Link to="/catalogue" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> Back to catalogue</Link>
     {status === 'loading' && <p role="status">Loading product…</p>}
     {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
     {status === 'ready' && data && <ProductPresentation key={data.product.id} data={data}/>}
