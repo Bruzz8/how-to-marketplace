@@ -594,3 +594,15 @@ TEST QUEUE
    - Withdrawal submission refreshes the creator's balances and payout history.
    - Empty history and statement states are clear and accessible on mobile and desktop.
    Evidence/CI/manual notes: Added authenticated GET /api/creators/payouts/statement, creator-scoped payout and attempt queries, currency-separated statement totals, validated pagination, creator dashboard history/statement UI and responsive attempt/pagination styling. Unit tests cover creator scoping in query parameters, attempt detail mapping, separate KES/USD totals, pagination and empty history; API smoke test confirms unauthenticated access is rejected. GitHub Actions run 47639612052 passed backend checks, migration preflight/API tests and frontend production build on commit 4cce36d6923fee5ec5312145976ad6b3715d7c9b. Real PostgreSQL ownership/isolation, actual payout-history reconciliation and browser/device accessibility checks remain pending.
+
+
+53. [NOT TESTED] Admin payout queue permissions, approval and operations audit.
+   Required checks:
+   - super_admin, platform_admin and finance_admin receive the intended payouts.manage permission; other roles cannot read or operate the payout queue.
+   - platform_admin receives payout-management permission without automatically receiving full finance.read access.
+   - Queue read, approval and transfer-send endpoints enforce both the allowed administrator role and payouts.manage permission.
+   - Approval requires a valid payout, a review reason, an eligible requested/failed state and a durable audit record.
+   - Sending requires an approved payout and remains disabled unless the owner explicitly enables the server-side Paystack transfer controls.
+   - Admin queue displays current payout status, latest provider reference and failure reason; operations remain traceable through audit events.
+   - Browser navigation and queue controls are visible only to users with payouts.manage and remain usable on mobile and desktop.
+   Evidence/CI/manual notes: Added migration 033_platform_admin_payout_permission.sql granting platform_admin the narrow payouts.manage permission without finance.read; added requirePermission('payouts.manage') to queue, approval and send routes; aligned dashboard loading, navigation and section visibility to the same permission. Static authorization/migration tests and unauthenticated API smoke test pass. GitHub Actions run 47639982893 passed backend checks, migration preflight/API tests and frontend production build on commit 64e2acc7282e1fbacc44e75512506ddc032e812c. Real database role/permission application, positive/negative role-token tests, admin browser/device checks and Paystack sandbox operations remain pending. Transfers remain disabled by default.
