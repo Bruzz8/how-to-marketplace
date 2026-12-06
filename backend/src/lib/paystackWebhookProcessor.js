@@ -3,6 +3,7 @@ const { createOneTimeAccessToken } = require('./customerAccessTokens');
 const { verifyTransaction } = require('./paystack');
 const { processPaystackTransferWebhookEvents } = require('./paystackTransferWebhookProcessor');
 const { enqueuePurchaseEmail } = require('./purchaseEmailOutbox');
+const { enqueueCreatorSaleNotification } = require('./notifications');
 const { runMonitoredCycle, setWorkerEnabled } = require('./workerMonitoring');
 const { postCreatorSaleLedgerTransaction, postCompanySaleLedgerTransaction } = require('./creatorLedger');
 const crypto = require('node:crypto');
@@ -236,7 +237,7 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
         await client.query(`UPDATE orders SET status = 'paid', updated_at = NOW() WHERE id = $1 AND status = 'pending'`, [payment.order_id]);
       }
       const items = await client.query(
-        `SELECT id, product_id, product_version_id, owner_type_snapshot,
+        `SELECT id, product_id, product_version_id, product_title_snapshot, owner_type_snapshot,
                 creator_id_snapshot, line_total_minor, creator_share_minor,
                 platform_share_minor, currency_code
          FROM order_items WHERE order_id = $1 ORDER BY created_at, id`,
@@ -261,6 +262,7 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
         }
         if (item.owner_type_snapshot === 'creator') {
           await postCreatorSaleLedgerTransaction(client, item);
+          await enqueueCreatorSaleNotification(client, item);
         } else if (item.owner_type_snapshot === 'company') {
           await postCompanySaleLedgerTransaction(client, item);
         } else {
