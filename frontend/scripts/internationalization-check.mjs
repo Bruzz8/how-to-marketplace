@@ -24,6 +24,20 @@ assert.match(language, /PATCH/);
 assert.match(dictionary, /^\s*en:\s*\{/m);
 assert.match(dictionary, /^\s*sw:\s*\{/m);
 
+const routedPages = [
+  'AdminAnalyticsPage.jsx', 'AdminAuditLogsPage.jsx', 'AdminDashboard.jsx',
+  'AdminJobsPage.jsx', 'AdminLegalDocumentsPage.jsx', 'AdminOrderOperationsPage.jsx',
+  'AdminProductRequestsPage.jsx', 'AdminSettingsPage.jsx', 'AdminSupportPage.jsx',
+  'AdminUsersPage.jsx', 'CheckoutPage.jsx', 'CreatorDashboard.jsx',
+  'CreatorProfilePage.jsx', 'CreatorTutorials.jsx', 'CustomerAccessPages.jsx',
+  'LegalDocumentPage.jsx', 'NotificationCenterPage.jsx', 'PaymentStatusPage.jsx',
+  'PrivacyControlsPage.jsx', 'ProductRequestsPage.jsx', 'StorefrontPage.jsx', 'SupportPage.jsx',
+];
+for (const page of routedPages) {
+  const source = read('src/pages/' + page);
+  assert.match(source, /useLanguage|LanguageSwitcher/, page + ' must expose the language preference context');
+}
+
 assert.match(storefront, /locale\s*\}\)/);
 assert.match(storefront, /store\.approximatePrice/);
 assert.match(storefront, /store\.rateAsOf/);
