@@ -525,3 +525,16 @@ TEST QUEUE
    - Payout rows link to the reservation transaction and batch; a failed ledger write rolls back batch, payout and reservation together.
    - The worker is opt-in and does not initiate provider transfers or bypass admin approval/destination checks.
    Evidence/CI/manual notes: Added migration 030 idempotency indexes and backend/src/lib/weeklyPayouts.js. The worker is registered in server startup and shutdown but remains disabled unless PAYOUT_SCHEDULER_ENABLED=true. Tests cover UTC periods, multi-currency batches, all positive balances, duplicate-period protection and rollback on ledger failure. GitHub Actions run 47632594176 passed backend checks, migration preflight and API tests. Real PostgreSQL locking, scheduler restart/replay and payout-batch reconciliation remain pending.
+
+
+48. [NOT TESTED] Creator-initiated early withdrawal from available earnings.
+   Required checks:
+   - Authenticated creator can request any positive amount not exceeding their available balance in the selected currency; no invented minimum threshold is enforced.
+   - Pending and reserved balances cannot be withdrawn.
+   - Creator identity is derived from the authenticated account, never from request-body creator IDs.
+   - Available account is locked and balance re-read before reservation to prevent overspending/concurrent withdrawals.
+   - Request is idempotent; replay returns the original payout without reserving funds twice.
+   - Balanced ledger transfer debits creator_available and credits creator_reserved; payout row links to the ledger transaction.
+   - Request and audit record commit atomically; insufficient funds or ledger failure rolls back.
+   - Creator dashboard uses ISO currency precision and explains that destination/provider verification is still required before transfer.
+   Evidence/CI/manual notes: Added migration 031, backend/src/lib/creatorPayouts.js, POST /api/creators/payouts/early-withdrawal and the creator dashboard request form. Tests cover successful reservation, insufficient balance, no available account, idempotency, publishing-suspension status independence and input validation. Frontend money-check validates USD/KES/JPY minor-unit conversion and invalid precision. GitHub Actions run 47633182155 passed backend checks, migration preflight, API tests and frontend production build. Real PostgreSQL concurrent withdrawal tests, dashboard browser testing and verified payout-destination/provider processing remain pending.
