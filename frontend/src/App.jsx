@@ -21,6 +21,7 @@ import ProductRequestsPage from './pages/ProductRequestsPage';
 import AdminProductRequestsPage from './pages/AdminProductRequestsPage';
 import AdminAnalyticsPage from './pages/AdminAnalyticsPage';
 import AdminJobsPage from './pages/AdminJobsPage';
+import AdminUsersPage from './pages/AdminUsersPage';
 import CookieConsentManager from './CookieConsentManager';
 import CheckoutPage from './pages/CheckoutPage';
 import PaymentStatusPage from './pages/PaymentStatusPage';
@@ -615,6 +616,7 @@ export default function App() {
     <Route path="/admin/product-requests" element={<AdminProductRequestsPage />} />
     <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
     <Route path="/admin/jobs" element={<AdminJobsPage />} />
+    <Route path="/admin/users" element={<AdminUsersPage />} />
     <Route path="*" element={<NotFound />} />
   </Routes><CookieConsentManager /></AuthProvider>;
 }
