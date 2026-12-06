@@ -77,7 +77,7 @@ export default function AdminOrderOperationsPage() {
             <button type="button" disabled={loading || page * pagination.pageSize >= pagination.total} onClick={() => setPage(value => value + 1)}>{t('orderOps.next')}</button>
           </div>
         </section>
-        <section aria-label={t('orderOps.orderDetail')} style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 18 }}>
+        <section aria-label={t('orderOps.orderDetail')} aria-busy={busy} aria-live="polite" style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 18 }}>
           {!detail ? <p>{busy ? t('orderOps.loadingDetails') : t('orderOps.selectOrder')}</p> : <>
             <span style={{ color: '#65748b', fontSize: 12 }}>{t('orderOps.orderDetail')}</span>
             <h2 style={{ color: '#10243e', margin: '4px 0' }}>{detail.order.order_reference}</h2>
