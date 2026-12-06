@@ -27,6 +27,9 @@ function makePool() {
         async query(sql, values = []) {
           state.queries.push({ sql, values });
           if (/^(BEGIN|COMMIT|ROLLBACK)/i.test(sql.trim())) return { rowCount: 0, rows: [] };
+          if (sql.includes('INSERT INTO content_reports')) return { rowCount: 1, rows: [{ id: 'content-report-1', status: 'pending' }] };
+          if (sql.includes('INSERT INTO review_reports')) return { rowCount: 1, rows: [{ id: 'review-report-1', status: 'pending' }] };
+          if (sql.includes('INSERT INTO notifications')) return { rowCount: 1, rows: [{ id: 'admin-notification-1' }] };
           if (sql.includes('FROM customer_access_sessions s')) {
             return { rowCount: 1, rows: [{ id: PURCHASE, product_id: PRODUCT, product_version_id: '123e4567-e89b-42d3-a456-426614174002' }] };
           }
