@@ -63,9 +63,30 @@ if (pool) {
   console.warn('API rate limiting is inactive because DATABASE_URL is not configured.');
 }
 
+// Throttle uploads before buffering request bodies so large requests cannot bypass
+// the ingress limit by consuming memory before route-level authorization.
+if (pool) {
+  const uploadIngressLimiter = createRateLimiter({
+    pool, scope: 'upload-ingress', windowMs: 60 * 60 * 1000, maxRequests: 80,
+  });
+  app.post([
+    '/api/admin/company-products/:productId/cover-image',
+    '/api/admin/company-products/:productId/lessons/:lessonId/media',
+    '/api/creators/tutorials/:productId/cover-image',
+    '/api/creators/tutorials/:productId/lessons/:lessonId/media',
+  ], uploadIngressLimiter);
+}
+
 // Raw upload/webhook bodies must be captured before the JSON parser changes them.
-app.use('/api/admin/company-products', express.raw({ type: ['image/*', 'video/mp4', 'video/webm', 'application/pdf'], limit: '100mb' }));
-app.use('/api/creators/tutorials', express.raw({ type: ['image/*', 'video/mp4', 'video/webm', 'application/pdf'], limit: '100mb' }));
+// Reject compressed upload bodies to prevent decompression-based resource exhaustion.
+app.use([
+  '/api/admin/company-products/:productId/cover-image',
+  '/api/creators/tutorials/:productId/cover-image',
+], express.raw({ type: 'image/*', limit: '5mb', inflate: false }));
+app.use([
+  '/api/admin/company-products/:productId/lessons/:lessonId/media',
+  '/api/creators/tutorials/:productId/lessons/:lessonId/media',
+], express.raw({ type: ['image/*', 'video/mp4', 'video/webm', 'application/pdf'], limit: '100mb', inflate: false }));
 app.use('/api/payments/paystack/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 app.use('/api/email/resend/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 app.use(express.json({ limit: '1mb' }));
