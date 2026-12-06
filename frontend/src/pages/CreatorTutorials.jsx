@@ -14,6 +14,12 @@ export default function CreatorTutorials() {
   const [selectedId, setSelectedId] = useState('');
   const [lessons, setLessons] = useState([]);
   const [versions, setVersions] = useState([]);
+  const [translationRows, setTranslationRows] = useState([]);
+  const [translationLocale, setTranslationLocale] = useState('');
+  const [translationForm, setTranslationForm] = useState({ title: '', shortDescription: '', description: '' });
+  const [translationBusy, setTranslationBusy] = useState(false);
+  const [translationError, setTranslationError] = useState('');
+  const [translationNotice, setTranslationNotice] = useState('');
   const [pricing, setPricing] = useState({ currencyCode: 'USD', priceMinor: '0', isFree: true });
   const [pricingBusy, setPricingBusy] = useState(false);
   const [versionForm, setVersionForm] = useState({ id: '', semantic: '', releaseNotes: '' });
@@ -89,6 +95,56 @@ export default function CreatorTutorials() {
     return () => { active = false; };
   }, [selectedId]);
 
+  useEffect(() => {
+    let active = true;
+    if (!selectedId) {
+      setTranslationRows([]);
+      setTranslationLocale('');
+      setTranslationForm({ title: '', shortDescription: '', description: '' });
+      return () => { active = false; };
+    }
+    apiRequest('/api/creators/tutorials/' + selectedId + '/translations')
+      .then(result => {
+        if (!active) return;
+        const rows = result.translations || [];
+        const options = languageOptions.filter(option => option.locale_code !== result.originalLanguage);
+        const nextLocale = options.some(option => option.locale_code === translationLocale) ? translationLocale : (options[0]?.locale_code || '');
+        const selected = rows.find(row => row.locale_code === nextLocale);
+        setTranslationRows(rows);
+        setTranslationLocale(nextLocale);
+        setTranslationForm({
+          title: selected?.draft_title || selected?.approved_title || '',
+          shortDescription: selected?.draft_short_description || selected?.approved_short_description || '',
+          description: selected?.draft_description || selected?.approved_description || '',
+        });
+        setTranslationError('');
+      })
+      .catch(err => { if (active) setTranslationError(err.message || t('creatorTutorials.translationLoadError')); });
+    return () => { active = false; };
+  }, [selectedId, languageOptions]);
+
+  function selectTranslationLocale(nextLocale) {
+    const selected = translationRows.find(row => row.locale_code === nextLocale);
+    setTranslationLocale(nextLocale);
+    setTranslationForm({
+      title: selected?.draft_title || selected?.approved_title || '',
+      shortDescription: selected?.draft_short_description || selected?.approved_short_description || '',
+      description: selected?.draft_description || selected?.approved_description || '',
+    });
+  }
+
+  async function submitTranslation(event) {
+    event.preventDefault();
+    if (!selectedId || !translationLocale) return;
+    setTranslationBusy(true); setTranslationError(''); setTranslationNotice('');
+    try {
+      await apiRequest('/api/creators/tutorials/' + selectedId + '/translations', { method: 'PUT', body: JSON.stringify({ localeCode: translationLocale, ...translationForm }) });
+      const refreshed = await apiRequest('/api/creators/tutorials/' + selectedId + '/translations');
+      setTranslationRows(refreshed.translations || []);
+      setTranslationNotice(t('creatorTutorials.translationSubmitted'));
+    } catch (err) { setTranslationError(err.message || t('creatorTutorials.translationSubmitError')); }
+    finally { setTranslationBusy(false); }
+  }
   async function createTutorial(event) {
     event.preventDefault(); setError(''); setNotice(''); setBusy(true);
     try {
@@ -355,6 +411,30 @@ export default function CreatorTutorials() {
         {selectedProduct?.moderation_status === 'approved' && selectedProduct?.version_status === 'draft' && <button className="button button-primary" type="button" onClick={publishVersion} disabled={busy}>{t('creatorTutorials.publishVersion')}</button>}
         {selectedProduct?.publication_status === 'published' && <button className="button button-secondary" type="button" onClick={unpublishTutorial} disabled={busy}>{t('creatorTutorials.unpublishTutorial')}</button>}
         {selectedProduct?.moderation_status !== 'approved' && canEditSelected && <p className="workspace-empty">{t('creatorTutorials.trustedSubmissionHint')}</p>}
+      </section>}
+      {selectedId && <section className="workspace-panel" aria-labelledby="creator-translation-heading">
+        <span className="workspace-kicker">{t('creatorTutorials.translationWorkspace')}</span>
+        <h2 id="creator-translation-heading">{t('creatorTutorials.translationWorkspace')}</h2>
+        <p className="workspace-footnote">{t('creatorTutorials.translationIntro')}</p>
+        {translationError && <p className="workspace-feedback error" role="alert">{translationError}</p>}
+        {translationNotice && <p className="workspace-feedback success" role="status">{translationNotice}</p>}
+        {translationRows.map(row => <div className="workspace-data-row" key={row.id}>
+          <span><strong>{row.native_name} · {row.language_name}</strong><small>{row.status === 'approved' ? t('creatorTutorials.translationApproved') : row.status === 'rejected' ? t('creatorTutorials.translationRejected') : t('creatorTutorials.translationPending')}</small></span>
+          {row.moderation_notes && <small>{row.moderation_notes}</small>}
+        </div>)}
+        <form className="tutorial-form" onSubmit={submitTranslation}>
+          <label htmlFor="creator-translation-locale">{t("creatorTutorials.translationLanguage")}</label>
+          <select id="creator-translation-locale" value={translationLocale} onChange={event => selectTranslationLocale(event.target.value)} required>
+            {languageOptions.filter(option => option.locale_code !== selectedProduct?.language_code).map(option => <option key={option.locale_code} value={option.locale_code}>{option.native_name} · {option.language_name}</option>)}
+          </select>
+          <label htmlFor="creator-translation-title">{t("creatorTutorials.translationTitle")}</label>
+          <input id="creator-translation-title" value={translationForm.title} onChange={event => setTranslationForm(current => ({ ...current, title: event.target.value }))} minLength={4} maxLength={220} required/>
+          <label htmlFor="creator-translation-short">{t("creatorTutorials.translationShortDescription")}</label>
+          <input id="creator-translation-short" value={translationForm.shortDescription} onChange={event => setTranslationForm(current => ({ ...current, shortDescription: event.target.value }))} maxLength={500}/>
+          <label htmlFor="creator-translation-description">{t("creatorTutorials.translationDescription")}</label>
+          <textarea id="creator-translation-description" value={translationForm.description} onChange={event => setTranslationForm(current => ({ ...current, description: event.target.value }))} rows={5} minLength={40} maxLength={20000} required/>
+          <button className="button button-primary" type="submit" disabled={translationBusy || !translationLocale}>{translationBusy ? t("creatorTutorials.translationSaving") : t("creatorTutorials.translationSubmit")}</button>
+        </form>
       </section>}
       {selectedId && <section className="workspace-panel tutorial-editor-panel" id="lesson-editor">
         <span className="workspace-kicker">{t('creatorTutorials.lessonBuilder')}</span><h2>{editingLesson ? t('creatorTutorials.editLesson') : t('creatorTutorials.addLesson')}</h2>
