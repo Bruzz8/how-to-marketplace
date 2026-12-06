@@ -106,8 +106,7 @@ test('bounce, complaint and suppression states are terminal while provider failu
     if (['bounced', 'complained', 'suppressed'].includes(expectedStatus)) {
       const alert = database.state.queries.find(item => item.sql.includes('INSERT INTO notifications'));
       assert.ok(alert);
-      assert.match(alert.sql, /super_admin/);
-      assert.match(alert.sql, /platform_admin/);
+      assert.deepEqual(alert.values[2], ['super_admin', 'platform_admin']);
       assert.match(alert.sql, /email_verified_at/);
     }
   }
