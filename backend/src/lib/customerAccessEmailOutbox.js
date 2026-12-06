@@ -34,8 +34,8 @@ function buildCustomerAccessEmail(purchase, accessUrl) {
   };
 }
 
-async function claimNextAccessEmail() {
-  const client = await pool.connect();
+async function claimNextAccessEmail(database = pool) {
+  const client = await database.connect();
   try {
     await client.query('BEGIN');
     await client.query(
@@ -68,11 +68,12 @@ async function claimNextAccessEmail() {
 }
 
 async function processOneCustomerAccessEmail(options = {}) {
-  if (!pool) return false;
-  const job = await claimNextAccessEmail();
+  const database = options.database || pool;
+  if (!database) return false;
+  const job = await claimNextAccessEmail(database);
   if (!job) return false;
   try {
-    const result = await pool.query(
+    const result = await database.query(
       `SELECT pu.id AS purchase_id, pu.customer_email, pu.product_id, pu.product_version_id,
               pu.entitlement_status, oi.product_title_snapshot, oi.version_label_snapshot,
               o.order_reference, at.token_hash
@@ -89,7 +90,7 @@ async function processOneCustomerAccessEmail(options = {}) {
     const token = deriveAccessToken(purchase.purchase_id, options.accessTokenSecret || process.env.ACCESS_TOKEN_SECRET);
     const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
     if (tokenHash !== purchase.token_hash) throw new Error('Purchase access token integrity check failed.');
-    const siteUrl = String(process.env.FRONTEND_URL || '').trim();
+    const siteUrl = String(options.frontendUrl || process.env.FRONTEND_URL || '').trim();
     let accessUrl;
     try {
       const base = new URL(siteUrl);
@@ -99,8 +100,9 @@ async function processOneCustomerAccessEmail(options = {}) {
       throw new Error('FRONTEND_URL must be configured as the public HTTPS site origin before sending purchase access.');
     }
     const message = buildCustomerAccessEmail(purchase, accessUrl);
-    const providerReference = await sendTransactionalEmail(message);
-    await pool.query(
+    const sendEmail = options.sendEmail || sendTransactionalEmail;
+    const providerReference = await sendEmail(message);
+    await database.query(
       `UPDATE customer_access_email_outbox
        SET status = 'sent', provider_reference = $2, last_error = NULL,
            sent_at = NOW(), updated_at = NOW()
@@ -111,7 +113,7 @@ async function processOneCustomerAccessEmail(options = {}) {
   } catch (error) {
     const exhausted = job.attempt_count >= MAX_ATTEMPTS;
     const delayMinutes = Math.min(60, 2 ** Math.min(job.attempt_count, 6));
-    await pool.query(
+    await database.query(
       `UPDATE customer_access_email_outbox SET status = $2,
          next_attempt_at = NOW() + ($3 * INTERVAL '1 minute'),
          last_error = $4, updated_at = NOW()
