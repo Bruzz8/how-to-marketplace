@@ -516,3 +516,20 @@ test('payment exception review requires finance reconciliation permission', asyn
   assert.equal(response.status, 401);
   assert.equal((await response.json()).success, false);
 });
+
+
+test('customer access exchange rejects malformed one-time tokens', async () => {
+  const response = await fetch(`${baseUrl}/api/customer-access/exchange`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: 'not-a-valid-access-token' }),
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).success, false);
+});
+
+test('customer learning library requires an access session cookie', async () => {
+  const response = await fetch(`${baseUrl}/api/customer-access/library`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
