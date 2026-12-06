@@ -984,3 +984,15 @@ Required checks:
 - Verify deletion requests trigger a documented retention/legal-hold review; financial/order/payment ledger records must not be automatically erased by the request endpoint.
 - Verify account and customer-session privacy request history appears in the privacy controls UI, and authorized administrators can use the privacy queue.
 Evidence/CI/manual notes: migration 046, verified-account/purchase-session requester endpoints, permission-gated admin queue/status workflow, transactional audit logging, frontend request history and admin review page are implemented. Requester queries now exclude internal resolution notes for both signed-in accounts and purchase-session users; a regression assertion covers the complete requester route module. GitHub Actions backend tests and frontend build are queued; do not mark TESTED until CI and real-account browser review are complete.
+
+
+[IN PROGRESS] Full request validation and authorization review.
+Required checks:
+- Run the backend suite and requestValidation.test.js; verify malformed arrays, unknown enum values, invalid UUIDs and out-of-range pagination are rejected before database access.
+- Review every public, customer-session, creator, company-admin and platform-admin route for correct authentication, role and permission enforcement.
+- Verify all SQL inputs remain parameterized and any dynamic SQL fragments are selected only from fixed allowlists.
+- Verify public catalogue/configuration/legal/rate endpoints expose only intended public fields; customer endpoints are scoped to verified email/account ownership; admin endpoints are permission-scoped.
+- Verify webhook routes reject invalid signatures before database access and preserve raw-body signature verification.
+- Verify malformed JSON, unsupported content types, compressed uploads, oversized payloads and unexpected query/body types return safe 4xx responses.
+- Verify no internal notes, raw tokens, provider secrets, private media keys or another customer's data are returned to unauthorized callers.
+Evidence/CI/manual notes: reviewed all 23 backend route modules for request input and authorization patterns. Added strict query validation for admin audit, analytics and user listing; product-request and support queue filters now reject invalid or array values rather than silently removing the filter. Added backend/test/requestValidation.test.js static contracts. Full route-by-route security review, CI and authenticated browser-role testing remain pending; do not mark TESTED.
