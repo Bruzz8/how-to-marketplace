@@ -61,6 +61,8 @@ function createCustomerSupportRouter(pool) {
   });
 
   router.post('/tickets', async (req, res) => {
+    const enabled = await pool.query("SELECT setting_value FROM platform_settings WHERE setting_key = 'support_tickets_enabled'");
+    if (enabled.rows[0]?.setting_value === false) return res.status(403).json({ success: false, message: 'New support tickets are temporarily disabled.' });
     const subject = typeof req.body?.subject === 'string' ? req.body.subject.trim() : '';
     const message = typeof req.body?.message === 'string' ? req.body.message.trim() : '';
     const category = typeof req.body?.category === 'string' ? req.body.category : 'general';
