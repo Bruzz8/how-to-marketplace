@@ -110,14 +110,15 @@ function buildPurchaseEmail(order) {
   };
 }
 
-async function sendTransactionalEmail(message) {
-  const apiKey = process.env.RESEND_API_KEY;
-  const from = process.env.EMAIL_FROM;
+async function sendTransactionalEmail(message, options = {}) {
+  const apiKey = options.apiKey || process.env.RESEND_API_KEY;
+  const from = options.from || process.env.EMAIL_FROM;
+  const fetcher = options.fetcher || fetch;
   if (!apiKey || !from) {
     throw new Error('Email delivery is not configured. Set RESEND_API_KEY and EMAIL_FROM.');
   }
 
-  const response = await fetch('https://api.resend.com/emails', {
+  const response = await fetcher('https://api.resend.com/emails', {
     method: 'POST',
     headers: {
       authorization: `Bearer ${apiKey}`,
