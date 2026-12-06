@@ -797,6 +797,16 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
   let client;
   let uploaded;
   try {
+    const eligible = await pool.query(
+      `SELECT l.id FROM lessons l JOIN product_versions pv ON pv.id = l.product_version_id
+       JOIN products p ON p.id = pv.product_id
+       WHERE p.id = $1 AND l.id = $2 AND p.owner_type = 'company' AND p.creator_id IS NULL
+         AND pv.status = 'draft'`,
+      [productId, lessonId]
+    );
+    if (!eligible.rowCount) return res.status(404).json({ success: false, message: 'An editable lesson in a company product draft was not found.' });
+    await scanBuffer(buffer);
+    uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.mediaType, filename);
     client = await pool.connect();
     await client.query('BEGIN');
     const lesson = await client.query(
@@ -808,10 +818,10 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
     );
     if (!lesson.rowCount) {
       await client.query('ROLLBACK');
+      await deleteLessonMedia(uploaded.publicId, policy.mediaType);
+      uploaded = null;
       return res.status(404).json({ success: false, message: 'An editable lesson in a company product draft was not found.' });
     }
-    await scanBuffer(buffer);
-    uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.mediaType, filename);
     const order = await client.query('SELECT COALESCE(MAX(display_order), 0)::int + 1 AS next_order FROM lesson_media WHERE lesson_id = $1', [lessonId]);
     const saved = await client.query(
       `INSERT INTO lesson_media (lesson_id, media_type, storage_key, original_filename, content_type, size_bytes, display_order, caption)
