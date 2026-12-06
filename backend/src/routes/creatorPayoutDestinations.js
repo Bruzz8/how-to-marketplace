@@ -99,17 +99,36 @@ function createCreatorPayoutDestinationRouter(database) {
            AND verification_status = 'active'`,
         [profile.rows[0].id]
       );
-      const saved = await client.query(
+      let saved = await client.query(
         `INSERT INTO creator_payout_destinations
            (creator_id, provider, provider_recipient_code, destination_type, currency_code,
             provider_bank_code, masked_account, account_last4, verification_status, creator_confirmed_at)
          VALUES ($1, 'paystack', $2, 'mobile_money', 'KES', $3, $4, $5, 'active', NOW())
-         ON CONFLICT (provider_recipient_code) DO UPDATE
-           SET verification_status = 'active', creator_confirmed_at = NOW(), updated_at = NOW()
+         ON CONFLICT (provider_recipient_code) DO NOTHING
          RETURNING id, provider, destination_type, currency_code, provider_bank_code,
                    masked_account, verification_status, creator_confirmed_at, created_at, updated_at`,
         [profile.rows[0].id, recipient.recipientCode, recipient.bankCode, recipient.maskedAccount, recipient.accountLast4]
       );
+      if (!saved.rowCount) {
+        const existingDestination = await client.query(
+          `SELECT id, creator_id FROM creator_payout_destinations
+           WHERE provider_recipient_code = $1 FOR UPDATE`,
+          [recipient.recipientCode]
+        );
+        if (!existingDestination.rowCount || existingDestination.rows[0].creator_id !== profile.rows[0].id) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ success: false, message: 'This payout destination is already linked to another creator account.' });
+        }
+        saved = await client.query(
+          `UPDATE creator_payout_destinations
+           SET provider_bank_code = $2, masked_account = $3, account_last4 = $4,
+               verification_status = 'active', creator_confirmed_at = NOW(), updated_at = NOW()
+           WHERE id = $1
+           RETURNING id, provider, destination_type, currency_code, provider_bank_code,
+                     masked_account, verification_status, creator_confirmed_at, created_at, updated_at`,
+          [existingDestination.rows[0].id, recipient.bankCode, recipient.maskedAccount, recipient.accountLast4]
+        );
+      }
       await client.query(
         `INSERT INTO audit_logs
            (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
