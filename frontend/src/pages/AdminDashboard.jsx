@@ -383,13 +383,13 @@ function FinancialAnalytics({ financial, payouts }) {
 
   return <section className="workspace-panel workspace-finance" id="financials">
     <div className="workspace-panel-heading">
-      <div><span className="workspace-kicker">FINANCE & RECONCILIATION</span><h2>Platform money overview</h2></div>
+      <div><span className="workspace-kicker">{t('admin.financeKicker')}</span><h2>{t('admin.platformMoneyOverview')}</h2></div>
       <span className="workspace-finance-period">Lifetime totals · grouped by currency</span>
     </div>
-    <p className="workspace-finance-intro">Amounts are shown in their original transaction currencies. Different currencies are never added together or converted using an assumed exchange rate.</p>
-    {currencies.length ? <div className="workspace-table-wrap" role="region" aria-label="Financial overview table" tabIndex="0">
+    <p className="workspace-finance-intro">{t('admin.financeIntro')}</p>
+    {currencies.length ? <div className="workspace-table-wrap" role="region" aria-label={t('admin.financialOverviewTable')} tabIndex="0">
       <table className="workspace-finance-table">
-        <thead><tr><th scope="col">Currency</th><th scope="col">Orders paid</th><th scope="col">Sales subtotal</th><th scope="col">Customer paid</th><th scope="col">Gross creator share</th><th scope="col">Gross platform share</th><th scope="col">Processing fees</th><th scope="col">Refunded</th></tr></thead>
+        <thead><tr><th scope="col">{t('admin.currency')}</th><th scope="col">{t('admin.ordersPaid')}</th><th scope="col">{t('admin.salesSubtotal')}</th><th scope="col">{t('admin.customerPaid')}</th><th scope="col">{t('admin.grossCreatorShare')}</th><th scope="col">{t('admin.grossPlatformShare')}</th><th scope="col">{t('admin.processingFees')}</th><th scope="col">{t('admin.refunded')}</th></tr></thead>
         <tbody>{currencies.map(currency => {
           const row = byCurrency(currency);
           return <tr key={currency}>
@@ -404,30 +404,30 @@ function FinancialAnalytics({ financial, payouts }) {
           </tr>;
         })}</tbody>
       </table>
-    </div> : <p className="workspace-empty">No paid sales or financial activity have been recorded yet.</p>}
+    </div> : <p className="workspace-empty">{t('admin.noFinancialActivity')}</p>}
     <div className="workspace-finance-lower">
       <div>
-        <h3>Ledger balances</h3>
+        <h3>{t('admin.ledgerBalances')}</h3>
         {balances.length ? balances.map(row => <div className="workspace-data-row" key={row.currency_code + row.account_purpose}>
           <span>{purposeLabels[row.account_purpose] || label(row.account_purpose)}<small>{row.currency_code}</small></span>
           <strong>{money(row.balance_minor, row.currency_code)}</strong>
-        </div>) : <p className="workspace-empty">No posted ledger balances are available.</p>}
+        </div>) : <p className="workspace-empty">{t('admin.noLedgerBalances')}</p>}
       </div>
       <div>
-        <h3>Payout commitments</h3>
+        <h3>{t('admin.payoutCommitments')}</h3>
         {(payouts || []).length ? payouts.map((row, index) => <div className="workspace-data-row" key={row.status + row.currency_code + index}>
           <span>{label(row.status)}<small>{row.count} payout(s) · {row.currency_code}</small></span>
           <strong>{money(row.amount_minor, row.currency_code)}</strong>
-        </div>) : <p className="workspace-empty">No payout records are available.</p>}
+        </div>) : <p className="workspace-empty">{t('admin.noPayoutRecords')}</p>}
       </div>
     </div>
     <div className="workspace-finance-trend">
-      <div><h3>Paid orders · last 30 days</h3><p>Daily completed order count, independent of currency.</p></div>
+      <div><h3>{t('admin.paidOrdersLast30Days')}</h3><p>{t('admin.dailyCompletedOrders')}</p></div>
       {trend.length ? <div className="workspace-trend-bars" role="img" aria-label={trend.map(row => `${row.day}: ${row.paid_orders} paid orders`).join('; ')}>
         {trend.map(row => <div className="workspace-trend-day" key={row.day} title={`${row.day}: ${row.paid_orders} paid orders`}>
           <span style={{ height: `${Math.max(4, (Number(row.paid_orders || 0) / peak) * 100)}%` }} />
         </div>)}
-      </div> : <p className="workspace-empty">No daily paid-order data is available.</p>}
+      </div> : <p className="workspace-empty">{t('admin.noDailyPaidOrders')}</p>}
     </div>
     <p className="workspace-finance-note">Gross sales include orders that were paid and later partially or fully refunded; successful refunds are shown separately. Creator/platform shares come from order-item snapshots; balances are derived from posted, active ledger accounts.</p>
   </section>;
@@ -916,21 +916,21 @@ export default function AdminDashboard() {
       </section>
       {canSeeFinance && <FinancialAnalytics financial={metrics.financial} payouts={metrics.payouts} />}
       {canManagePayouts && <article className="workspace-panel" id="creator-payouts">
-        <div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR EARNINGS</span><h2>Creator payout approvals</h2></div><strong>{payoutQueue.filter(item => ['requested', 'approved', 'failed'].includes(item.status)).length} requiring action</strong></div>
+        <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.payoutKicker')}</span><h2>{t('admin.payoutApprovals')}</h2></div><strong>{payoutQueue.filter(item => ['requested', 'approved', 'failed'].includes(item.status)).length} {t('admin.requiringAction')}</strong></div>
         {payoutQueueError && <p className="workspace-feedback error" role="alert">{payoutQueueError}</p>}
         {payoutQueue.length ? payoutQueue.map(item => <div className="workspace-application" key={item.id}>
           <div className="workspace-data-row"><span><strong>{item.creator_name || 'Creator'}</strong><small>{item.request_type.replaceAll('_', ' ')} · {item.payout_reference}</small></span><strong>{money(item.amount_minor, item.currency_code)} {item.currency_code}</strong></div>
-          <div className="workspace-data-row"><span>Payout status</span><strong>{label(item.status)}</strong></div>
+          <div className="workspace-data-row"><span>{t('admin.payoutStatus')}</span><strong>{label(item.status)}</strong></div>
           {item.provider_reference && <p className="workspace-muted">Provider reference: {item.provider_reference}</p>}
           {item.failure_reason && <p className="workspace-feedback error" role="alert">{item.failure_reason}</p>}
           {['requested', 'failed'].includes(item.status) && <>
-            <label className="workspace-kicker" htmlFor={'payout-reason-' + item.id}>Approval reason</label>
-            <textarea id={'payout-reason-' + item.id} rows="2" maxLength="1000" value={payoutApprovalReasons[item.id] || ''} onChange={event => setPayoutApprovalReasons(current => ({ ...current, [item.id]: event.target.value }))} placeholder="Record checks completed and reason for approval."/>
-            <button type="button" className="button button-secondary" disabled={Boolean(payoutQueueBusy)} onClick={() => approveCreatorPayout(item.id)}>{payoutQueueBusy === item.id ? 'Approving…' : 'Approve payout'}</button>
+            <label className="workspace-kicker" htmlFor={'payout-reason-' + item.id}>{t('admin.approvalReason')}</label>
+            <textarea id={'payout-reason-' + item.id} rows="2" maxLength="1000" value={payoutApprovalReasons[item.id] || ''} onChange={event => setPayoutApprovalReasons(current => ({ ...current, [item.id]: event.target.value }))} placeholder={t('admin.approvalPlaceholder')}/>
+            <button type="button" className="button button-secondary" disabled={Boolean(payoutQueueBusy)} onClick={() => approveCreatorPayout(item.id)}>{payoutQueueBusy === item.id ? t('admin.approving') : t('admin.approvePayout')}</button>
           </>}
-          {item.status === 'approved' && <button type="button" className="button button-primary" disabled={Boolean(payoutQueueBusy)} onClick={() => sendCreatorPayout(item.id)}>{payoutQueueBusy === item.id ? 'Submitting…' : 'Submit to Paystack'}</button>}
-        </div>) : <p className="workspace-empty">No creator payout requests are currently awaiting action.</p>}
-        <p className="workspace-muted">Transfers are disabled by default. Failed transfers retain reserved earnings for review; only verified Paystack events update paid balances.</p>
+          {item.status === 'approved' && <button type="button" className="button button-primary" disabled={Boolean(payoutQueueBusy)} onClick={() => sendCreatorPayout(item.id)}>{payoutQueueBusy === item.id ? t('admin.submitting') : t('admin.submitToPaystack')}</button>}
+        </div>) : <p className="workspace-empty">{t('admin.noPayoutRequests')}</p>}
+        <p className="workspace-muted">{t('admin.payoutDisabledNote')}</p>
       </article>}
 
       {permissions.includes('company_products.manage') && <section className="workspace-panel tutorial-create-panel" id="company-products">
