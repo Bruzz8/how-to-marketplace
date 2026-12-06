@@ -1181,4 +1181,184 @@ router.post('/jobs/alerts/:alertId/acknowledge', requirePermission('jobs.manage'
 });
 
 
+router.get('/users', requirePermission('users.read'), async (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 180) : '';
+  const status = ['active', 'suspended', 'closed'].includes(req.query.status) ? req.query.status : '';
+  const page = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
+  const pageSize = Math.max(10, Math.min(100, Number.parseInt(req.query.pageSize, 10) || 25));
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.email, u.display_name, u.email_verified_at, u.account_status, u.created_at,
+              cp.id AS creator_profile_id, cp.public_name AS creator_public_name, cp.status AS creator_status,
+              COALESCE(ARRAY_AGG(DISTINCT r.code) FILTER (WHERE r.code IS NOT NULL), ARRAY[]::VARCHAR[]) AS roles,
+              COUNT(*) OVER()::int AS total_count
+       FROM app_users u
+       LEFT JOIN user_role_assignments ura ON ura.user_id = u.id AND ura.revoked_at IS NULL
+       LEFT JOIN roles r ON r.id = ura.role_id
+       LEFT JOIN creator_profiles cp ON cp.user_id = u.id
+       WHERE ($1 = '' OR u.account_status = $1)
+         AND ($2 = '' OR u.email ILIKE '%' || $2 || '%' OR COALESCE(u.display_name, '') ILIKE '%' || $2 || '%')
+       GROUP BY u.id, cp.id
+       ORDER BY u.created_at DESC, u.id DESC
+       LIMIT $3 OFFSET $4`,
+      [status, search, pageSize, (page - 1) * pageSize]
+    );
+    return res.json({ success: true, users: result.rows, pagination: { page, pageSize, total: result.rows[0]?.total_count || 0 } });
+  } catch (error) {
+    console.error('Admin user list failed:', error.message);
+    return res.status(503).json({ success: false, message: 'User records are temporarily unavailable.' });
+  }
+});
+
+router.get('/users/:userId', requirePermission('users.read'), async (req, res) => {
+  if (!UUID_PATTERN.test(req.params.userId)) return res.status(400).json({ success: false, message: 'A valid user is required.' });
+  try {
+    const result = await pool.query(
+      `SELECT u.id, u.email, u.display_name, u.email_verified_at, u.account_status, u.created_at,
+              cp.id AS creator_profile_id, cp.public_name AS creator_public_name,
+              cp.status AS creator_status, cp.suspension_reason AS creator_suspension_reason,
+              COALESCE(ARRAY_AGG(DISTINCT r.code) FILTER (WHERE r.code IS NOT NULL), ARRAY[]::VARCHAR[]) AS roles
+       FROM app_users u
+       LEFT JOIN user_role_assignments ura ON ura.user_id = u.id AND ura.revoked_at IS NULL
+       LEFT JOIN roles r ON r.id = ura.role_id
+       LEFT JOIN creator_profiles cp ON cp.user_id = u.id
+       WHERE u.id = $1 GROUP BY u.id, cp.id LIMIT 1`,
+      [req.params.userId]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: 'User not found.' });
+    return res.json({ success: true, user: result.rows[0] });
+  } catch (error) {
+    console.error('Admin user detail failed:', error.message);
+    return res.status(503).json({ success: false, message: 'User detail is temporarily unavailable.' });
+  }
+});
+
+router.patch('/users/:userId/status', requireRole('super_admin', 'platform_admin'), requirePermission('users.manage'), async (req, res) => {
+  const { userId } = req.params;
+  const status = typeof req.body?.status === 'string' ? req.body.status : '';
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!UUID_PATTERN.test(userId)) return res.status(400).json({ success: false, message: 'A valid user is required.' });
+  if (!['active', 'suspended', 'closed'].includes(status)) return res.status(400).json({ success: false, message: 'Choose active, suspended or closed.' });
+  if (reason.length < 5 || reason.length > 2000) return res.status(400).json({ success: false, message: 'Provide a reason between 5 and 2,000 characters.' });
+  if (userId === req.user.id && status !== 'active') return res.status(409).json({ success: false, message: 'You cannot suspend or close your own active admin account.' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id, account_status FROM app_users WHERE id = $1 FOR UPDATE', [userId]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'User not found.' });
+    }
+    if (status !== 'active') {
+      const protectedAdmin = await client.query(
+        `SELECT 1 FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id
+         WHERE ura.user_id = $1 AND ura.revoked_at IS NULL AND r.code = 'super_admin'`,
+        [userId]
+      );
+      if (protectedAdmin.rowCount) {
+        const activeAdmins = await client.query(
+          `SELECT COUNT(DISTINCT u.id)::int AS count FROM app_users u
+           JOIN user_role_assignments ura ON ura.user_id = u.id AND ura.revoked_at IS NULL
+           JOIN roles r ON r.id = ura.role_id
+           WHERE r.code = 'super_admin' AND u.account_status = 'active'`
+        );
+        if (Number(activeAdmins.rows[0]?.count || 0) <= 1) {
+          await client.query('ROLLBACK');
+          return res.status(409).json({ success: false, message: 'The last active super administrator cannot be suspended or closed.' });
+        }
+      }
+    }
+    const updated = await client.query(
+      `UPDATE app_users SET account_status = $2, updated_at = NOW()
+       WHERE id = $1 RETURNING id, email, account_status`,
+      [userId, status]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'user.account_status_changed', 'app_user', $2, $3, $4::jsonb)`,
+      [req.user.id, userId, reason, JSON.stringify({ status, previousStatus: current.rows[0].account_status })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, user: updated.rows[0], message: 'Account status updated. Authentication checks will enforce this status on subsequent requests.' });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Admin user status change failed:', error.message);
+    return res.status(503).json({ success: false, message: 'User account status could not be changed.' });
+  } finally { if (client) client.release(); }
+});
+
+router.post('/users/:userId/roles', requireRole('super_admin'), requirePermission('users.manage'), async (req, res) => {
+  const { userId } = req.params;
+  const roleCode = typeof req.body?.roleCode === 'string' ? req.body.roleCode : '';
+  const allowedRoles = new Set(['customer_support', 'content_moderator', 'finance_admin', 'analytics_viewer']);
+  if (!UUID_PATTERN.test(userId) || !allowedRoles.has(roleCode)) return res.status(400).json({ success: false, message: 'Only approved non-owner operational roles can be assigned here.' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const user = await client.query('SELECT id FROM app_users WHERE id = $1 AND account_status = \'active\' FOR UPDATE', [userId]);
+    const role = await client.query('SELECT id FROM roles WHERE code = $1', [roleCode]);
+    if (!user.rowCount || !role.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Active user or role not found.' });
+    }
+    const assignment = await client.query(
+      `INSERT INTO user_role_assignments (user_id, role_id, granted_by)
+       VALUES ($1, $2, $3)
+       ON CONFLICT (user_id, role_id) WHERE revoked_at IS NULL DO NOTHING
+       RETURNING id`,
+      [userId, role.rows[0].id, req.user.id]
+    );
+    if (assignment.rowCount) {
+      await client.query(
+        `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+         VALUES ($1, 'user', 'user.role_granted', 'app_user', $2, $3, $4::jsonb)`,
+        [req.user.id, userId, 'Operational role granted', JSON.stringify({ roleCode })]
+      );
+    }
+    await client.query('COMMIT');
+    return res.json({ success: true, assigned: assignment.rowCount === 1 });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Admin user role grant failed:', error.message);
+    return res.status(503).json({ success: false, message: 'User role could not be assigned.' });
+  } finally { if (client) client.release(); }
+});
+
+router.delete('/users/:userId/roles/:roleCode', requireRole('super_admin'), requirePermission('users.manage'), async (req, res) => {
+  const { userId, roleCode } = req.params;
+  if (!UUID_PATTERN.test(userId) || !['customer_support', 'content_moderator', 'finance_admin', 'analytics_viewer'].includes(roleCode)) {
+    return res.status(400).json({ success: false, message: 'This role cannot be revoked through this endpoint.' });
+  }
+  if (userId === req.user.id) return res.status(409).json({ success: false, message: 'You cannot revoke your own operational role.' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query(
+      `UPDATE user_role_assignments ura SET revoked_at = NOW()
+       FROM roles r WHERE ura.role_id = r.id AND ura.user_id = $1
+         AND r.code = $2 AND ura.revoked_at IS NULL RETURNING ura.id`,
+      [userId, roleCode]
+    );
+    if (!result.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Active role assignment not found.' });
+    }
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'user.role_revoked', 'app_user', $2, 'Operational role revoked', $3::jsonb)`,
+      [req.user.id, userId, JSON.stringify({ roleCode })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Admin user role revoke failed:', error.message);
+    return res.status(503).json({ success: false, message: 'User role could not be revoked.' });
+  } finally { if (client) client.release(); }
+});
+
+
 module.exports = router;
