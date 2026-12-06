@@ -7,6 +7,7 @@ const cors = require('cors');
 const { pool, checkDatabase } = require('./config/database');
 const authRoutes = require('./routes/auth');
 const creatorRoutes = require('./routes/creators');
+const { createCreatorPayoutDestinationRouter } = require('./routes/creatorPayoutDestinations');
 const creatorTutorialRoutes = require('./routes/creatorTutorials');
 const adminRoutes = require('./routes/admin');
 const { startPurchaseEmailWorker, stopPurchaseEmailWorker } = require('./lib/purchaseEmailOutbox');
@@ -38,6 +39,7 @@ app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/auth', authRoutes);
 app.use('/api/creators', creatorRoutes);
+app.use('/api/creators', createCreatorPayoutDestinationRouter(pool));
 app.use('/api/creators/tutorials', creatorTutorialRoutes);
 app.use('/api/admin', adminRoutes);
 app.use('/api/admin/company-products', companyProductRoutes);
