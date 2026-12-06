@@ -22,6 +22,7 @@ test('user account administration is permission-gated, self-protecting and audit
 test('only super administrators can grant or revoke restricted operational roles', () => {
   const admin = fs.readFileSync(path.join(__dirname, '../src/routes/admin.js'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminUsersPage.jsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(admin, /router\.post\('\/users\/:userId\/roles', requireRole\('super_admin'\), requirePermission\('users\.manage'\)/);
   assert.match(admin, /router\.delete\('\/users\/:userId\/roles\/:roleCode', requireRole\('super_admin'\), requirePermission\('users\.manage'\)/);
   assert.match(admin, /new Set\(\['customer_support', 'content_moderator', 'finance_admin', 'analytics_viewer'\]\)/);
