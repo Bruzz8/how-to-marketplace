@@ -24,6 +24,7 @@ import AdminProductRequestsPage from './pages/AdminProductRequestsPage';
 import AdminAnalyticsPage from './pages/AdminAnalyticsPage';
 import AdminJobsPage from './pages/AdminJobsPage';
 import AdminUsersPage from './pages/AdminUsersPage';
+import AdminPrivacyRequestsPage from './pages/AdminPrivacyRequestsPage';
 import NotificationCenterPage from './pages/NotificationCenterPage';
 import CookieConsentManager from './CookieConsentManager';
 import PlatformAnnouncement from './components/PlatformAnnouncement';
@@ -662,6 +663,7 @@ function AppRoutes() {
     <Route path="/admin/analytics" element={<AdminAnalyticsPage />} />
     <Route path="/admin/jobs" element={<AdminJobsPage />} />
     <Route path="/admin/users" element={<AdminUsersPage />} />
+     <Route path="/admin/privacy" element={<AdminPrivacyRequestsPage />} />
     <Route path="*" element={<NotFound />} />
   </Routes><CookieConsentManager /></LanguageProvider>;
 }
