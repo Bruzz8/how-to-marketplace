@@ -28,7 +28,7 @@ function formatPurchaseDate(value, locale = 'en') {
 function accessSupportHref(purchase) {
   if (!SUPPORT_EMAIL) return '';
   const subject = `Help with HOW TO? purchase ${purchase.order_reference || ''}`;
-  const body = `I need help with access to a purchase.\n{t('access.orderReference')}: ${purchase.order_reference || 'Unavailable'}\nProduct: ${purchase.product_title_snapshot || 'Unavailable'}\n{t('library.purchasedVersion')} ${purchase.version_label_snapshot || 'Unavailable'}`;
+  const body = `I need help with access to a purchase.\nOrder reference: ${purchase.order_reference || 'Unavailable'}\nProduct: ${purchase.product_title_snapshot || 'Unavailable'}\nPurchased version: ${purchase.version_label_snapshot || 'Unavailable'}`;
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
@@ -73,7 +73,7 @@ export function CustomerAccessPage() {
     const token = new URLSearchParams(window.location.hash.slice(1)).get('token') || '';
     if (!token) {
       setStatus('invalid');
-      setError('{t('access.missingToken')}');
+      setError(t('access.missingToken'));
       return () => { active = false; };
     }
     customerAccessRequest('/exchange', {
@@ -90,7 +90,7 @@ export function CustomerAccessPage() {
   }, [navigate]);
 
   return (
-    <AccessShell eyebrow={t("access.secureEyebrow")} title={status === 'verifying' ? 'Verifying your access…' : 'We could not open this link.'}>
+    <AccessShell eyebrow={t("access.secureEyebrow")} title={status === 'verifying' ? t('access.verify') : t('access.linkFailed')}>
       {status === 'verifying' ? <p role="status">{t('access.checking')}</p> : <>
         <p role="alert">{error}</p>
         <p>{t('access.oneTime')}</p>
@@ -129,7 +129,7 @@ export function CustomerAccessRecoveryPage() {
   }
 
   return (
-    <AccessShell eyebrow="{t('access.recoveryEyebrow')}" title="{t('access.recoveryTitle')}">
+    <AccessShell eyebrow={t('access.recoveryEyebrow')} title={t('access.recoveryTitle')}>
       <p className="account-lead">{t('access.recoveryDesc')}</p>
       <form className="auth-form" onSubmit={handleSubmit}>
         {error && <p role="alert">{error}</p>}
@@ -138,7 +138,7 @@ export function CustomerAccessRecoveryPage() {
         <input id="recovery-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} maxLength={254} placeholder="you@example.com" required />
         <label htmlFor="recovery-order">{t('access.orderReference')}</label>
         <input id="recovery-order" type="text" autoComplete="off" value={orderReference} onChange={event => setOrderReference(event.target.value.toUpperCase())} maxLength={68} placeholder="HTO-…" required />
-        <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? '{t('access.checkingSecurely')}' : '{t('access.sendFreshLink')}'} <ArrowRight size={16}/></button>
+        <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? t('access.checkingSecurely') : t('access.sendFreshLink')} <ArrowRight size={16}/></button>
       </form>
       <p><Link to="/catalogue">{t('access.returnCatalogue')}</Link></p>
     </AccessShell>
@@ -186,14 +186,14 @@ function PurchaseReviewForm({ purchase }) {
     <h3 style={{ margin: 0, color: '#10243e', fontSize: 16 }}>{t('review.rate')}</h3>
     <label htmlFor={'review-rating-' + purchase.purchase_id}>{t('review.rating')}</label>
     <select id={'review-rating-' + purchase.purchase_id} value={rating} onChange={event => setRating(event.target.value)} required>
-      <option value="5">5 · {t('review.excellent')}</option><option value="4">4 · {t('review.very{t('review.good')}')}</option><option value="3">3 · {t('review.good')}</option><option value="2">2 · {t('review.fair')}</option><option value="1">1 · {t('review.poor')}</option>
+      <option value="5">5 · {t('review.excellent')}</option><option value="4">4 · {t('review.veryGood')}</option><option value="3">3 · {t('review.good')}</option><option value="2">2 · {t('review.fair')}</option><option value="1">1 · {t('review.poor')}</option>
     </select>
     <label htmlFor={'review-title-' + purchase.purchase_id}>{t('review.title')}</label>
     <input id={'review-title-' + purchase.purchase_id} value={title} onChange={event => setTitle(event.target.value)} maxLength={180} />
     <label htmlFor={'review-text-' + purchase.purchase_id}>{t('review.experience')}</label>
-    <textarea id={'review-text-' + purchase.purchase_id} value={reviewText} onChange={event => setReviewText(event.target.value)} maxLength={5000} rows={3} placeholder="{t('review.placeholder')}" />
+    <textarea id={'review-text-' + purchase.purchase_id} value={reviewText} onChange={event => setReviewText(event.target.value)} maxLength={5000} rows={3} placeholder={t('review.placeholder')} />
     {error && <p role="alert">{error}</p>}
-    <button className="button button-secondary" type="submit" disabled={busy || (!title.trim() && !reviewText.trim())}>{busy ? '{t('review.submitting')}' : '{t('review.submit')}'}</button>
+    <button className="button button-secondary" type="submit" disabled={busy || (!title.trim() && !reviewText.trim())}>{busy ? t('review.submitting') : t('review.submit')}</button>
     <small>{t('review.onePerPurchase')}</small>
   </form>;
 }
@@ -230,7 +230,7 @@ export function CustomerLibraryPage() {
     <div className="account-page">
       <header className="account-header">
         <Link className="brand" to="/" aria-label="HOW TO? home"><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link>
-        <button className="button button-secondary signout-button" type="button" onClick={signOut}><LogOut size={16}/> {t('library.signOut')}</button>
+        <LanguageSwitcher/><button className="button button-secondary signout-button" type="button" onClick={signOut}><LogOut size={16}/> {t('library.signOut')}</button>
       </header>
       <main id="main-content" tabIndex="-1" className="account-content">
         <div className="eyebrow">{t('library.eyebrow')}</div>
@@ -246,8 +246,8 @@ export function CustomerLibraryPage() {
             <div className="account-card-icon"><BookOpen size={23}/></div>
             <div>
               <h2>{purchase.product_title_snapshot}</h2>
-              <p>{t('library.purchasedVersion')} {purchase.version_label_snapshot || '{t('library.versionUnavailable')}'}</p>
-              <div className="account-meta"><span>{canAccess ? '{t('library.lifetime')}' : '{t('library.unavailable')}'}</span></div>
+              <p>{t('library.purchasedVersion')} {purchase.version_label_snapshot || t('library.versionUnavailable')}</p>
+              <div className="account-meta"><span>{canAccess ? t('library.lifetime') : t('library.unavailable')}</span></div>
               <p>{t('access.orderReference')}: <strong>{purchase.order_reference || 'Unavailable'}</strong></p>
               <p>{t('library.purchased')} {formatPurchaseDate(purchase.purchased_at, locale)} · {formatPurchaseAmount(purchase, locale)}</p>
               {canAccess
@@ -293,15 +293,15 @@ export function CustomerReaderPage() {
     <div className="account-page">
       <header className="account-header">
         <Link className="brand" to="/library" aria-label="Return to learning library"><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link>
-        <Link className="button button-secondary" to="/library"><Library size={16}/> {t('library.myLibrary')}</Link>
+        <LanguageSwitcher/><Link className="button button-secondary" to="/library"><Library size={16}/> {t('library.myLibrary')}</Link>
       </header>
       <main id="main-content" tabIndex="-1" className="account-content">
         <div className="eyebrow">{t('library.readerEyebrow')}</div>
         {status === 'loading' && <p role="status">{t('library.loadingTutorial')}</p>}
         {status === 'error' && <section className="account-card" role="alert"><div><h1>{t('library.openError')}</h1><p>{error}</p><Link to="/library">{t('library.return')}</Link></div></section>}
         {status === 'ready' && <>
-          <h1>{product?.title || '{t('library.yourTutorial')}'}</h1>
-          <p className="account-lead">{t('library.purchasedVersion')} {product?.version || '{t('library.versionUnavailable')}'}. {t('library.exactVersion')}</p>
+          <h1>{product?.title || t('library.yourTutorial')}</h1>
+          <p className="account-lead">{t('library.purchasedVersion')} {product?.version || t('library.versionUnavailable')}. {t('library.exactVersion')}</p>
           <p className="account-meta" role="note">{t('library.onPlatform')}</p>
           {lessons.length === 0 ? <section className="empty-library"><div className="empty-library-icon"><BookOpen size={25}/></div><h2>{t('library.lessonsPreparing')}</h2><p>{t('library.noLessons')}</p></section> : <div className="account-grid">
             {lessons.map((lesson, index) => <article className="account-card" key={lesson.id}>
