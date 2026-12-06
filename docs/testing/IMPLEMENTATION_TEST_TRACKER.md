@@ -450,3 +450,15 @@ TEST QUEUE
    - A configured VITE_SUPPORT_EMAIL creates a safe prefilled support email containing only the relevant order reference and product/version details.
    - Missing/invalid support email configuration does not render a broken or untrusted mailto link.
    Evidence/CI/manual notes: Updated the library query and customer UI. Backend tests verify email-scoped history includes active and revoked purchase records and returns order/amount fields. GitHub Actions run 47631756860 passed backend checks, migration preflight, API tests and frontend production build. Real database history, currency/date display, configured support mailbox and mobile email-client behavior remain pending.
+
+
+41. [NOT TESTED] Creator sale 80/20 double-entry ledger posting.
+   Required checks:
+   - Only verified paid creator-owned order items create creator-sale ledger transactions.
+   - Creator allocation equals 80% of the immutable order-item line total in minor units; platform receives the remainder.
+   - Posting debits the currency-matched payment-clearing account and credits creator-pending and platform-commission accounts.
+   - Every transaction balances exactly; no zero-value ledger entries are inserted.
+   - Accounts are created/reused safely per creator and currency.
+   - The idempotency key prevents duplicate postings on fulfilment retries or replayed events.
+   - Ledger transaction and entries commit atomically with payment fulfilment and purchase entitlement creation; any failure rolls the whole fulfilment transaction back.
+   Evidence/CI/manual notes: Added backend/src/lib/creatorLedger.js and integrated it into verified Paystack fulfilment. Unit tests cover the 80/20 split, balanced entries, idempotent duplicate handling, invalid allocation rejection and minor-unit edge rounding. The fulfilment integration test asserts three ledger entries are created in the same transaction. GitHub Actions run 47631946839 passed backend checks, migration preflight and API tests. Real PostgreSQL trigger behavior, account uniqueness under concurrency and ledger reconciliation remain pending.
