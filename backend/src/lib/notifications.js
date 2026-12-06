@@ -115,7 +115,7 @@ async function enqueueAdminAlert(client, alert) {
     `INSERT INTO notifications
        (recipient_user_id, recipient_email, notification_type, title, message,
         action_url, delivery_channel, status, source_event_key)
-     SELECT DISTINCT u.id, u.email, $2, $3, $4, $5, 'both', 'pending',
+     SELECT DISTINCT u.id, CASE WHEN u.email_verified_at IS NOT NULL THEN u.email END, $2, $3, $4, $5, 'both', 'pending',
             $6 || ':' || u.id::text
      FROM app_users u
      JOIN user_role_assignments ura ON ura.user_id = u.id AND ura.revoked_at IS NULL
