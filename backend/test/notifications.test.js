@@ -25,7 +25,7 @@ test('creator sale notification is tied to the creator account and idempotent or
     currency_code: 'KES',
   });
   assert.equal(result.queued, true);
-  assert.match(query, /JOIN creator_profiles cp/);
+  assert.match(query, /FROM creator_profiles cp/);
   assert.match(query, /JOIN app_users u/);
   assert.match(query, /'creator_sale'/);
   assert.match(query, /'both'/);
