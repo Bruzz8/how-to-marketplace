@@ -658,3 +658,21 @@ TEST QUEUE
    - No optional tracking is enabled by default and no optional technology should run before consent.
    Evidence/CI/manual notes: Added backend/src/routes/privacy.js authenticated-account and verified-customer consent endpoints plus data-subject request intake, using existing privacy_consents and data_subject_requests tables. Added CookieConsentManager, PrivacyControlsPage, privacy route and footer links. Automated tests verify session-scoped consent, withdrawal as false consent record, privacy request identity and optional-off defaults. GitHub Actions run 47643821423 passed backend checks, PostgreSQL migrations/API tests and frontend production build on commit e7ef0ed8f5acc1340604a4611bf3140a4cc68970. Real account-token flows, browser consent behavior, legal policy publication, retention/deletion operations and jurisdictional review remain outstanding.
 
+59. [NOT TESTED] Creator agreement and legal disclosures.
+   Required checks:
+   - Creator onboarding loads only the latest published creator agreement for the requested language, with English fallback.
+   - Applicant must affirmatively accept the exact current document ID; server rechecks that the same document remains published inside the onboarding transaction.
+   - Acceptance record stores legal document version, user, acceptance context, timestamp, IP and user agent; resubmission after rejection records fresh acceptance.
+   - Creator agreement content is accessible on the public legal-document page; drafts and superseded versions are not public.
+   - Admin legal publishing is restricted to platform.settings.manage and all draft/publish changes are audited.
+   Evidence/CI/manual notes: Existing creator agreement endpoint and onboarding transaction validate the exact current published agreement and insert legal_document_acceptances with creator_registration context, IP and user agent. Added test assertions for exact-version check, acceptance records and affirmative UI checkbox. Shared legal-document management and public policy pages were added. GitHub Actions run 47644167398 passed backend checks, migrations/API tests and frontend production build on commit 18756585e41dced3760925f05afd37186f0750be. Owner/legal counsel must still approve and publish the final creator agreement text; actual creator onboarding browser acceptance remains pending.
+
+60. [NOT TESTED] Clear no-refund policy disclosure before checkout.
+   Required checks:
+   - Checkout displays the no-refund rule before order creation and links to the public no-refund policy document.
+   - Customer must explicitly acknowledge that purchases are final and no refunds are offered; the browser cannot create an order without the acknowledgement.
+   - Backend independently rejects order creation unless policyAccepted is true.
+   - Order records the accepted policy version and acknowledgement timestamp; when a published refund_policy legal document exists, its exact document version is also recorded in legal_document_acceptances with customer_purchase context.
+   - No refund request, approval, processing or refund-ledger feature is introduced.
+   Evidence/CI/manual notes: Added migration 035_purchase_policy_acknowledgement.sql and backend checkout validation/recording. Checkout UI now requires a no-refund checkbox and links to /legal/refund_policy. Orders record purchase_policy_version and purchase_policy_acknowledged_at; a published refund_policy document is captured in legal_document_acceptances. Tests cover rejection without acknowledgement, static policy version recording and published document acceptance. GitHub Actions run 47644167398 passed PostgreSQL migrations, backend tests and frontend production build on commit 18756585e41dced3760925f05afd37186f0750be. Owner/legal counsel must still approve and publish the final no-refund legal document; browser/device testing remains pending.
+
