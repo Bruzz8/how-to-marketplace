@@ -21,6 +21,18 @@ function readCookie(req, name) {
   return '';
 }
 
+function isTrustedMediaRequest(req) {
+  const origin = req.get('origin');
+  if (origin) {
+    try {
+      return origin === new URL(process.env.FRONTEND_URL || 'http://localhost:5173').origin;
+    } catch {
+      return false;
+    }
+  }
+  return req.get('sec-fetch-site') !== 'cross-site';
+}
+
 function createCustomerAccessRouter(database) {
   const router = express.Router();
 
@@ -281,6 +293,9 @@ function createCustomerAccessRouter(database) {
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
     if (!uuidPattern.test(purchaseId) || !uuidPattern.test(mediaId)) {
       return res.status(400).json({ success: false, message: 'A valid purchase and media file are required.' });
+    }
+    if (!isTrustedMediaRequest(req)) {
+      return res.status(403).json({ success: false, message: 'This learning file can only be opened from the official learning platform.' });
     }
     if (!sessionToken || !database) {
       return res.status(sessionToken ? 503 : 401).json({ success: false, message: 'Open your secure purchase access link to continue.' });
