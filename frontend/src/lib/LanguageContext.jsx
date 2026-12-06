@@ -4,6 +4,7 @@ import { UI_LANGUAGES, translate } from './i18n';
 
 const LanguageContext = createContext({
   locale: 'en',
+  timezone: 'UTC',
   t: key => translate('en', key),
   setLocale: async () => {},
   saveError: '',
@@ -40,7 +41,7 @@ export function LanguageProvider({ session, children }) {
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [session?.user?.id]);
+  }, [session?.user?.id, timezone]);
 
   const setLocale = useCallback(async nextLocale => {
     if (!UI_LANGUAGES.some(language => language.code === nextLocale)) return;
