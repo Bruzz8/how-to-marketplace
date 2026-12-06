@@ -19,6 +19,10 @@ function fakeDatabase(events, payment = { id: 'payment-1', amount_minor: '1200',
         ...payment, payment_id: payment.id, order_id: 'order-1', order_reference: 'HTO-ORDER-123',
         customer_email: 'learner@example.com', total_minor: '1200', order_currency: 'KES',
       }] : [] };
+      if (sql.includes('UPDATE payments') || sql.includes('UPDATE orders')) {
+        state.updates.push({ sql, values });
+        return { rowCount: 1, rows: [] };
+      }
       if (sql.includes('UPDATE payment_webhook_events')) {
         state.updates.push({ sql, values });
         return { rowCount: 1, rows: [] };
@@ -119,7 +123,13 @@ test('webhook processor records a verified failed charge without fulfilment', as
     }),
   });
   assert.deepEqual(result, { claimed: 1, verified: 1, failed: 0, ignored: 0 });
-  assert.ok(database.state.queries.some(sql => sql.includes("SET status = 'failed'")));
+  const paymentFailureUpdate = database.state.updates.find(update => update.sql.includes('UPDATE payments'));
+  const orderFailureUpdate = database.state.updates.find(update => update.sql.includes('UPDATE orders'));
+  assert.ok(paymentFailureUpdate, 'the payment record should be marked failed');
+  assert.ok(orderFailureUpdate, 'the order should be marked failed');
+  assert.match(paymentFailureUpdate.sql, /WHERE id = \$1 AND status = 'pending'/);
+  assert.match(orderFailureUpdate.sql, /WHERE id = \$1 AND status = 'pending'/);
+  assert.equal(database.state.updates.filter(update => update.sql.includes('UPDATE payments') || update.sql.includes('UPDATE orders')).length, 2);
 });
 
 test('webhook processor ignores unrelated Paystack events without granting payment status', async () => {
