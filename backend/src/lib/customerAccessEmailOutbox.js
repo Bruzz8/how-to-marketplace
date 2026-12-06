@@ -1,6 +1,7 @@
 const { pool } = require('../config/database');
 const { sendTransactionalEmail } = require('./purchaseEmail');
 const { hashAccessToken, decryptAccessToken } = require('./customerAccessTokens');
+const { runMonitoredCycle, setWorkerEnabled } = require('./workerMonitoring');
 
 const MAX_ATTEMPTS = 8;
 const POLL_INTERVAL_MS = 15000;
@@ -137,10 +138,22 @@ async function processOneCustomerAccessEmail(options = {}) {
 async function runWorkerCycle() {
   if (workerRunning || !pool) return;
   workerRunning = true;
+  const cycleStartedAt = new Date();
   try {
-    for (let index = 0; index < 5; index += 1) {
-      if (!await processOneCustomerAccessEmail()) break;
-    }
+    await runMonitoredCycle(pool, 'customer_access_email', async () => {
+      let succeeded = 0;
+      for (let index = 0; index < 5; index += 1) {
+        if (!await processOneCustomerAccessEmail()) break;
+        succeeded += 1;
+      }
+      const failures = await pool.query(
+        `SELECT COUNT(*)::int AS count FROM customer_access_email_outbox
+         WHERE status IN ('failed', 'dead') AND updated_at >= $1`,
+        [cycleStartedAt]
+      );
+      const failed = Number(failures.rows[0]?.count || 0);
+      return { claimed: succeeded + failed, succeeded, failed, lastError: failed ? 'Customer purchase access email delivery failed; inspect the outbox row for its retry state.' : null };
+    });
   } catch (error) {
     console.error('Customer access email worker cycle failed:', error.message);
   } finally { workerRunning = false; }
@@ -153,6 +166,7 @@ function startCustomerAccessEmailWorker() {
     console.warn('Customer access email worker is not started: configure ACCESS_TOKEN_SECRET and transactional email settings.');
     return;
   }
+  setWorkerEnabled(pool, 'customer_access_email', true).catch(error => console.error('Could not update customer access email worker status:', error.message));
   workerTimer = setInterval(runWorkerCycle, POLL_INTERVAL_MS);
   workerTimer.unref();
   runWorkerCycle();
@@ -161,6 +175,7 @@ function startCustomerAccessEmailWorker() {
 function stopCustomerAccessEmailWorker() {
   if (workerTimer) clearInterval(workerTimer);
   workerTimer = undefined;
+  setWorkerEnabled(pool, 'customer_access_email', false).catch(error => console.error('Could not update customer access email worker status:', error.message));
 }
 
 module.exports = { buildCustomerAccessEmail, processOneCustomerAccessEmail, startCustomerAccessEmailWorker, stopCustomerAccessEmailWorker };
