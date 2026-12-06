@@ -20,6 +20,7 @@ function readSavedLocale() {
 
 export function LanguageProvider({ session, children }) {
   const [locale, setLocaleState] = useState(readSavedLocale);
+  const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   const [saveError, setSaveError] = useState('');
 
   useEffect(() => {
@@ -34,9 +35,8 @@ export function LanguageProvider({ session, children }) {
     apiRequest('/api/auth/me')
       .then(result => {
         const saved = result?.user?.preferredLanguage;
-        if (active && UI_LANGUAGES.some(language => language.code === saved)) {
-          setLocaleState(saved);
-        }
+        if (active && UI_LANGUAGES.some(language => language.code === saved)) setLocaleState(saved);
+        if (active && result?.user?.timezone) setTimezone(result.user.timezone);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -48,10 +48,11 @@ export function LanguageProvider({ session, children }) {
     setSaveError('');
     if (!session?.user?.id) return;
     try {
-      const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || null;
+      const currentTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || timezone || 'UTC';
+      setTimezone(currentTimezone);
       await apiRequest('/api/preferences', {
         method: 'PATCH',
-        body: JSON.stringify({ preferredLanguage: nextLocale, timezone }),
+        body: JSON.stringify({ preferredLanguage: nextLocale, timezone: currentTimezone }),
       });
     } catch {
       setSaveError('Language changed on this device, but your account preference could not be saved.');
@@ -60,10 +61,11 @@ export function LanguageProvider({ session, children }) {
 
   const value = useMemo(() => ({
     locale,
+    timezone,
     t: key => translate(locale, key),
     setLocale,
     saveError,
-  }), [locale, setLocale, saveError]);
+  }), [locale, timezone, setLocale, saveError]);
 
   return <LanguageContext.Provider value={value}>{children}</LanguageContext.Provider>;
 }
