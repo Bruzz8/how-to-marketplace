@@ -288,6 +288,10 @@ function createCustomerAccessRouter(database) {
   });
 
   router.get('/library/:purchaseId/media/:mediaId', async (req, res) => {
+    res.set('Cache-Control', 'private, no-store, max-age=0');
+    res.set('Pragma', 'no-cache');
+    res.set('Vary', 'Cookie, Origin');
+    res.set('X-Content-Type-Options', 'nosniff');
     const sessionToken = readCookie(req, COOKIE_NAME);
     const { purchaseId, mediaId } = req.params;
     const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
