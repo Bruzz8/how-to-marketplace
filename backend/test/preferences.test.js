@@ -54,6 +54,27 @@ test('preference update accepts active language locales and valid IANA time zone
   });
 });
 
+test('time-zone preference can be updated independently without changing the saved language', async () => {
+  let values;
+  const database = {
+    async query(sql, params) {
+      values = params;
+      return { rowCount: 1, rows: [{ preferred_language: 'en', timezone: 'America/New_York' }] };
+    },
+  };
+  await withServer(database, async base => {
+    const response = await fetch(base + '/api/preferences', {
+      method: 'PATCH',
+      headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ timezone: 'America/New_York' }),
+    });
+    const data = await response.json();
+    assert.equal(response.status, 200);
+    assert.deepEqual(data.preferences, { preferredLanguage: 'en', timezone: 'America/New_York' });
+    assert.deepEqual(values, [USER_ID, 'en', 'America/New_York']);
+  });
+});
+
 test('unsupported language and invalid time zone are rejected before database writes', async () => {
   let writes = 0;
   const database = { async query(sql, params) { const rowCount = params[1] === 'sw' ? 1 : 0; writes += rowCount; return { rowCount, rows: rowCount ? [{ preferred_language: 'sw', timezone: params[2] }] : [] }; } };
