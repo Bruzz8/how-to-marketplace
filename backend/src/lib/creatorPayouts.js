@@ -44,13 +44,10 @@ async function requestEarlyWithdrawal(database, userId, amountMinorInput, curren
     }
 
     const profile = await client.query(
-      'SELECT id, status FROM creator_profiles WHERE user_id = $1 FOR UPDATE',
+      'SELECT id FROM creator_profiles WHERE user_id = $1 FOR UPDATE',
       [userId]
     );
     if (!profile.rowCount) throw payoutError(404, 'Creator profile not found.');
-    if (profile.rows[0].status !== 'approved') {
-      throw payoutError(403, 'Only approved creators can request an early withdrawal.');
-    }
     const creatorId = profile.rows[0].id;
 
     const availableAccount = await client.query(
