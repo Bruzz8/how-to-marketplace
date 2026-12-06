@@ -3,6 +3,7 @@ const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate, requireRole, requirePermission } = require('../middleware/authenticate');
 const { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia } = require('../lib/cloudinary');
+const { validateUpload, sanitizeFilename, scanBuffer, UPLOAD_POLICIES } = require('../lib/uploadSecurity');
 const { isSupportedLocale } = require('../lib/supportedLocales');
 
 const router = express.Router();
@@ -651,22 +652,12 @@ router.post('/:productId/cover-image', async (req, res) => {
   const { productId } = req.params;
   const buffer = req.body;
   const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
-  const allowedTypes = new Set(['image/jpeg', 'image/png', 'image/webp']);
   if (!UUID_PATTERN.test(productId)) {
     return res.status(400).json({ success: false, message: 'A valid product is required.' });
   }
-  if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 5 * 1024 * 1024) {
-    return res.status(413).json({ success: false, message: 'Choose an image smaller than 5 MB.' });
-  }
-  const validSignature = Buffer.isBuffer(buffer) && (contentType === 'image/jpeg'
-    ? buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff
-    : contentType === 'image/png'
-      ? buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]))
-      : contentType === 'image/webp'
-        ? buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP'
-        : false);
-  if (!allowedTypes.has(contentType) || !validSignature) {
-    return res.status(415).json({ success: false, message: 'Use a genuine JPEG, PNG or WebP image.' });
+  const validation = validateUpload(buffer, contentType, { maxBytes: 5 * 1024 * 1024 });
+  if (!validation.valid) {
+    return res.status(validation.status).json({ success: false, message: 'Use a genuine JPEG, PNG or WebP image smaller than 5 MB.' });
   }
 
   try {
@@ -680,6 +671,7 @@ router.post('/:productId/cover-image', async (req, res) => {
     if (!product.rowCount) {
       return res.status(404).json({ success: false, message: 'An editable company product draft was not found.' });
     }
+    await scanBuffer(buffer);
     const uploaded = await uploadProductCover(buffer, contentType, productId);
     await pool.query(
       `UPDATE products SET cover_image_key = $2, updated_at = NOW()
@@ -697,6 +689,8 @@ router.post('/:productId/cover-image', async (req, res) => {
       coverImage: { url: uploaded.url, width: uploaded.width, height: uploaded.height, format: uploaded.format },
     });
   } catch (error) {
+    if (error.code === 'UPLOAD_SCANNER_UNAVAILABLE') return res.status(503).json({ success: false, message: error.message });
+    if (error.code === 'MALWARE_DETECTED') return res.status(422).json({ success: false, message: error.message });
     if (error.code === 'STORAGE_NOT_CONFIGURED') {
       return res.status(503).json({ success: false, message: error.message });
     }
@@ -768,25 +762,7 @@ router.post('/:productId/lessons', async (req, res) => {
 });
 
 
-const MEDIA_TYPES = new Map([
-  ['image/jpeg', { type: 'image', max: 10 * 1024 * 1024 }],
-  ['image/png', { type: 'image', max: 10 * 1024 * 1024 }],
-  ['image/webp', { type: 'image', max: 10 * 1024 * 1024 }],
-  ['video/mp4', { type: 'video', max: 100 * 1024 * 1024 }],
-  ['video/webm', { type: 'video', max: 100 * 1024 * 1024 }],
-  ['application/pdf', { type: 'document', max: 20 * 1024 * 1024 }],
-]);
 
-function validMediaSignature(buffer, contentType) {
-  if (!Buffer.isBuffer(buffer)) return false;
-  if (contentType === 'image/jpeg') return buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff;
-  if (contentType === 'image/png') return buffer.length >= 8 && buffer.subarray(0, 8).equals(Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]));
-  if (contentType === 'image/webp') return buffer.length >= 12 && buffer.toString('ascii', 0, 4) === 'RIFF' && buffer.toString('ascii', 8, 12) === 'WEBP';
-  if (contentType === 'video/mp4') return buffer.length >= 12 && buffer.toString('ascii', 4, 8) === 'ftyp';
-  if (contentType === 'video/webm') return buffer.length >= 4 && buffer.subarray(0, 4).equals(Buffer.from([0x1a, 0x45, 0xdf, 0xa3]));
-  if (contentType === 'application/pdf') return buffer.length >= 5 && buffer.toString('ascii', 0, 5) === '%PDF-';
-  return false;
-}
 
 router.get('/:productId/lessons/:lessonId/media', async (req, res) => {
   const { productId, lessonId } = req.params;
@@ -811,16 +787,12 @@ router.get('/:productId/lessons/:lessonId/media', async (req, res) => {
 router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
   const { productId, lessonId } = req.params;
   const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
-  const policy = MEDIA_TYPES.get(contentType);
+  const policy = UPLOAD_POLICIES[contentType];
   const buffer = req.body;
-  let filename = String(req.get('x-file-name') || 'learning-material');
-  try { filename = decodeURIComponent(filename); } catch { filename = 'learning-material'; }
-  filename = filename.replace(/[\\r\\n\\0]/g, '').split(/[\\\\/]/).pop().slice(0, 255) || 'learning-material';
+  const filename = sanitizeFilename(req.get('x-file-name') || 'learning-material');
   if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(lessonId)) return res.status(400).json({ success: false, message: 'A valid product and lesson are required.' });
-  if (!policy || !Buffer.isBuffer(buffer) || buffer.length < 1 || buffer.length > policy.max) {
-    return res.status(413).json({ success: false, message: 'Unsupported file or file exceeds its allowed size.' });
-  }
-  if (!validMediaSignature(buffer, contentType)) return res.status(415).json({ success: false, message: 'The file content does not match its declared format.' });
+  const validation = validateUpload(buffer, contentType);
+  if (!validation.valid) return res.status(validation.status).json({ success: false, message: 'Unsupported file, invalid file content or file exceeds its allowed size.' });
   const caption = typeof req.query.caption === 'string' ? req.query.caption.trim().slice(0, 500) : null;
   let client;
   try {
@@ -837,7 +809,7 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(404).json({ success: false, message: 'An editable lesson in a company product draft was not found.' });
     }
-    const uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.type, filename);
+    const uploaded = await uploadLessonMedia(buffer, contentType, productId, lessonId, policy.mediaType, filename);
     const order = await client.query('SELECT COALESCE(MAX(display_order), 0)::int + 1 AS next_order FROM lesson_media WHERE lesson_id = $1', [lessonId]);
     const saved = await client.query(
       `INSERT INTO lesson_media (lesson_id, media_type, storage_key, original_filename, content_type, size_bytes, display_order, caption)
@@ -855,7 +827,8 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
   } catch (error) {
     if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     console.error('Company lesson media upload failed:', error.message);
-    return res.status(error.code === 'STORAGE_NOT_CONFIGURED' ? 503 : 502).json({ success: false, message: error.code === 'STORAGE_NOT_CONFIGURED' ? error.message : 'The learning file could not be uploaded.' });
+    const status = ['STORAGE_NOT_CONFIGURED', 'UPLOAD_SCANNER_UNAVAILABLE'].includes(error.code) ? 503 : error.code === 'MALWARE_DETECTED' ? 422 : 502;
+    return res.status(status).json({ success: false, message: ['STORAGE_NOT_CONFIGURED', 'UPLOAD_SCANNER_UNAVAILABLE', 'MALWARE_DETECTED'].includes(error.code) ? error.message : 'The learning file could not be uploaded.' });
   } finally {
     if (client) client.release();
   }
