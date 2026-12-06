@@ -6,6 +6,7 @@ const path = require('node:path');
 const admin = fs.readFileSync(path.join(__dirname, '../src/routes/admin.js'), 'utf8');
 const migration = fs.readFileSync(path.join(__dirname, '../../database/migrations/039_platform_settings.sql'), 'utf8');
 const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminSettingsPage.jsx'), 'utf8');
+const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
 const dashboard = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminDashboard.jsx'), 'utf8');
 const app = fs.readFileSync(path.join(__dirname, '../../frontend/src/App.jsx'), 'utf8');
 const creatorsRoute = fs.readFileSync(path.join(__dirname, '../src/routes/creators.js'), 'utf8');
@@ -39,12 +40,13 @@ test('settings migration seeds only the four supported operational controls', ()
 
 test('admin settings UI shows audited operational controls and read-only provider readiness', () => {
   assert.match(page, /\/api\/admin\/settings/);
-  assert.match(page, /Reason for this change/);
-  assert.match(page, /Save ' \+ item\.title\.toLowerCase\(\)/);
-  assert.match(page, /Runtime and provider readiness/);
-  assert.match(page, /Secret keys are never displayed or editable/);
-  assert.match(page, /Paystack checkout credentials/);
-  assert.match(page, /Live payout transfers/);
+  assert.match(page, /t\('settings\.reasonLabel'\)/);
+  assert.match(page, /t\('settings\.runtimeTitle'\)/);
+  assert.match(page, /t\('settings\.secretNotice'\)/);
+  assert.match(translations, /'settings\.runtimeTitle':\s*"Runtime and provider readiness"/);
+  assert.match(translations, /'settings\.runtimeTitle':\s*"Hali ya mfumo na utayari wa watoa huduma"/);
+  assert.match(translations, /'settings\.paystackCheckout':\s*"Paystack checkout credentials"/);
+  assert.match(translations, /'settings\.livePayoutTransfers':\s*"Live payout transfers"/);
   assert.match(dashboard, /\/admin\/settings/);
   assert.match(app, /\/admin\/settings/);
 });
