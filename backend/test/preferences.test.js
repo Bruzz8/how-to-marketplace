@@ -79,3 +79,14 @@ test('time zone validation accepts IANA zones and rejects invalid identifiers', 
   assert.equal(isValidTimezone('x'.repeat(81)), false);
   assert.equal(isValidTimezone(null), true);
 });
+
+test('internationalization migration seeds supported content locales and persists user preferences', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const migration = fs.readFileSync(path.join(__dirname, '../../database/migrations/042_user_language_preferences.sql'), 'utf8');
+  assert.match(migration, /\('en', 'English', 'English'/);
+  assert.match(migration, /\('sw', 'Swahili', 'Kiswahili'/);
+  assert.match(migration, /\('ar', 'Arabic', 'العربية', TRUE/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS preferred_language/);
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS timezone/);
+});
