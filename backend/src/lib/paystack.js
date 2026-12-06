@@ -242,7 +242,7 @@ async function verifyPaystackTransfer(reference, options = {}) {
   if (typeof reference !== 'string' || !/^[a-z0-9_-]{16,50}$/.test(reference)) {
     throw new TypeError('A valid Paystack transfer reference is required.');
   }
-  const data = await requestPaystack(\`/transfer/verify/\${encodeURIComponent(reference)}\`, {
+  const data = await requestPaystack('/transfer/verify/' + encodeURIComponent(reference), {
     ...options,
     secretKey,
   });
