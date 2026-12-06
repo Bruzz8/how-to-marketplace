@@ -62,3 +62,19 @@ test('public exchange-rate endpoint does not fabricate a pair when reference rat
     assert.equal(response.status, 404);
   });
 });
+
+
+test('public currency list exposes only active currency display metadata', async () => {
+  const database = {
+    async query(sql) {
+      assert.match(sql, /WHERE is_active = TRUE/);
+      return { rowCount: 1, rows: [{ currency_code: 'KES', currency_name: 'Kenyan Shilling', decimal_places: 2 }] };
+    },
+  };
+  await withServer(database, async base => {
+    const response = await fetch(base + '/api/exchange-rates/currencies');
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.deepEqual(body.currencies, [{ currency_code: 'KES', currency_name: 'Kenyan Shilling', decimal_places: 2 }]);
+  });
+});
