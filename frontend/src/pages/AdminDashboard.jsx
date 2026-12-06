@@ -443,6 +443,10 @@ export default function AdminDashboard() {
   const [moderationReportError, setModerationReportError] = useState('');
   const [moderationReportNotes, setModerationReportNotes] = useState({});
   const [moderationReportBusy, setModerationReportBusy] = useState('');
+  const [copyrightNotices, setCopyrightNotices] = useState([]);
+  const [copyrightNoticeError, setCopyrightNoticeError] = useState('');
+  const [copyrightNoticeNotes, setCopyrightNoticeNotes] = useState({});
+  const [copyrightNoticeBusy, setCopyrightNoticeBusy] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
   const [companyProducts, setCompanyProducts] = useState([]);
@@ -499,6 +503,14 @@ export default function AdminDashboard() {
             if (active) setModerationReports(queue.reports || []);
           } catch (err) {
             if (active) setModerationReportError(err.message || 'Moderation reports could not be loaded.');
+          }
+        }
+        if (result.permissions?.includes('products.moderate')) {
+          try {
+            const queue = await apiRequest('/api/admin/copyright-notices');
+            if (active) setCopyrightNotices(queue.notices || []);
+          } catch (err) {
+            if (active) setCopyrightNoticeError(err.message || 'Copyright notices could not be loaded.');
           }
         }
         if (result.permissions?.includes('company_products.manage')) {
@@ -699,6 +711,27 @@ export default function AdminDashboard() {
     } finally { setModerationReportBusy(''); }
   }
 
+  async function decideCopyrightNotice(notice, decision) {
+    const reason = String(copyrightNoticeNotes[notice.id] || '').trim();
+    if (reason.length < 5) {
+      setCopyrightNoticeError('Add a decision reason of at least 5 characters.');
+      return;
+    }
+    setCopyrightNoticeError('');
+    setCopyrightNoticeBusy(notice.id);
+    try {
+      await apiRequest(`/api/admin/copyright-notices/${notice.id}`, {
+        method: 'PATCH',
+        body: JSON.stringify({ decision, reason }),
+      });
+      setCopyrightNotices(current => decision === 'reviewing'
+        ? current.map(item => item.id === notice.id ? { ...item, status: 'reviewing' } : item)
+        : current.filter(item => item.id !== notice.id));
+    } catch (err) {
+      setCopyrightNoticeError(err.message || 'The copyright notice decision could not be saved.');
+    } finally { setCopyrightNoticeBusy(''); }
+  }
+
   async function reviewPaymentException(eventId) {
     const note = (paymentReviewNotes[eventId] || '').trim();
     if (note.length < 5) {
@@ -780,7 +813,7 @@ export default function AdminDashboard() {
   const canSeeAudit = permissions.includes('audit.read');
 
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <><a href="#product-review"><BookOpen size={17}/> Content review</a><a href="#moderation-reports"><ShieldCheck size={17}/> Trust & safety</a></>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> My company products</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> Payment exceptions</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canManagePayouts && <a href="#creator-payouts"><CreditCard size={17}/> Creator payouts</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <><a href="#product-review"><BookOpen size={17}/> Content review</a><a href="#moderation-reports"><ShieldCheck size={17}/> Trust & safety</a><a href="#copyright-notices"><ShieldCheck size={17}/> Copyright notices</a></>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> My company products</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> Payment exceptions</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canManagePayouts && <a href="#creator-payouts"><CreditCard size={17}/> Creator payouts</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="main-content" tabIndex="-1">
       <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
@@ -925,6 +958,24 @@ export default function AdminDashboard() {
               </div>
             </div>;
           }) : <p className="workspace-empty">No open product, creator or review reports.</p>}
+        </article>}
+        {permissions.includes('products.moderate') && <article className="workspace-panel" id="copyright-notices">
+          <div className="workspace-panel-heading"><div><span className="workspace-kicker">INTELLECTUAL PROPERTY</span><h2>Copyright notices</h2></div><strong>{copyrightNotices.length} open notice(s)</strong></div>
+          <p className="workspace-footnote">Review the claimant's information and the reported location. A submitted notice does not automatically remove content. Apply the approved legal policy and record a reason for every decision.</p>
+          {copyrightNoticeError && <p className="workspace-feedback error" role="alert">{copyrightNoticeError}</p>}
+          {copyrightNotices.length ? copyrightNotices.map(notice => <div className="workspace-application" key={notice.id}>
+            <div className="workspace-data-row"><span><strong>{notice.claimant_name} · {notice.rights_owner_name}</strong><small>{notice.claimant_email} · Submitted {new Date(notice.created_at).toLocaleString()}</small></span><strong>{label(notice.status)}</strong></div>
+            <p><strong>Original work:</strong> {notice.copyrighted_work_description}</p>
+            <p><strong>Reported location:</strong> <a href={notice.infringing_location_url} target="_blank" rel="noopener noreferrer">{notice.infringing_location_url}</a></p>
+            <small className="workspace-muted">Target: {label(notice.target_type)} · {notice.target_id}</small>
+            <label className="workspace-kicker" htmlFor={'copyright-decision-' + notice.id}>Internal decision reason</label>
+            <textarea id={'copyright-decision-' + notice.id} rows="2" maxLength="2000" value={copyrightNoticeNotes[notice.id] || ''} onChange={event => setCopyrightNoticeNotes(current => ({ ...current, [notice.id]: event.target.value }))} required />
+            <div className="workspace-review-actions">
+              <button className="button button-secondary" type="button" disabled={Boolean(copyrightNoticeBusy)} onClick={() => decideCopyrightNotice(notice, 'reviewing')}>Continue review</button>
+              <button className="button button-primary" type="button" disabled={Boolean(copyrightNoticeBusy) || (notice.target_type === 'creator' && !permissions.includes('creators.suspend'))} onClick={() => decideCopyrightNotice(notice, 'takedown_issued')}>Issue takedown</button>
+              <button className="button button-secondary" type="button" disabled={Boolean(copyrightNoticeBusy)} onClick={() => decideCopyrightNotice(notice, 'rejected')}>Reject notice</button>
+            </div>
+          </div>) : <p className="workspace-empty">No copyright notices currently require review.</p>}
         </article>}
         {canSeeProductMetrics && <article className="workspace-panel" id="products"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CATALOGUE HEALTH</span><h2>Content moderation</h2></div></div>{(metrics.products || []).length ? metrics.products.map((row,i) => <div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No products have been submitted yet.</p>}</article>}
         {canSeePayments && <article className="workspace-panel"><div className="workspace-panel-heading"><div><span className="workspace-kicker">PAYMENT OPERATIONS</span><h2>Payment activity</h2></div></div>{(metrics.payments || []).length ? metrics.payments.map((row,i) => <div className="workspace-data-row" key={row.status + row.currency_code + i}><span>{label(row.status)} · {row.currency_code}</span><strong>{row.count} · {money(row.amount_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No payment records yet.</p>}</article>}
