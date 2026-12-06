@@ -947,4 +947,95 @@ router.get('/audit-logs', requirePermission('audit.read'), async (req, res) => {
 });
 
 
+router.get('/analytics/platform', requirePermission('analytics.platform.read'), async (req, res) => {
+  const requestedDays = Number.parseInt(req.query.days, 10) || 30;
+  const days = [7, 30, 90, 365].includes(requestedDays) ? requestedDays : 30;
+  try {
+    const [totals, revenue, dailyOrders, dailyRevenue, topProducts, paymentHealth, customerGrowth] = await Promise.all([
+      pool.query(
+        `SELECT
+           (SELECT COUNT(*)::int FROM app_users) AS total_users,
+           (SELECT COUNT(*)::int FROM creator_profiles WHERE status = 'approved') AS approved_creators,
+           (SELECT COUNT(*)::int FROM products WHERE moderation_status = 'approved' AND publication_status = 'published') AS published_products,
+           (SELECT COUNT(*)::int FROM orders) AS total_orders,
+           (SELECT COUNT(*)::int FROM orders WHERE status = 'paid') AS paid_orders,
+           (SELECT COUNT(*)::int FROM purchases WHERE entitlement_status = 'active') AS active_entitlements`
+      ),
+      pool.query(
+        `SELECT currency_code, COUNT(*)::int AS paid_orders,
+                COALESCE(SUM(subtotal_minor), 0)::text AS sales_subtotal_minor,
+                COALESCE(SUM(processing_fee_minor), 0)::text AS processing_fees_minor,
+                COALESCE(SUM(total_minor), 0)::text AS customer_paid_minor
+         FROM orders
+         WHERE status = 'paid' AND created_at >= NOW() - ($1 * INTERVAL '1 day')
+         GROUP BY currency_code ORDER BY currency_code`,
+        [days]
+      ),
+      pool.query(
+        `SELECT series.day::date AS day, COUNT(o.id)::int AS paid_orders
+         FROM generate_series(CURRENT_DATE - ($1 - 1) * INTERVAL '1 day', CURRENT_DATE, INTERVAL '1 day') series(day)
+         LEFT JOIN orders o ON o.status = 'paid'
+           AND o.created_at >= series.day AND o.created_at < series.day + INTERVAL '1 day'
+         GROUP BY series.day ORDER BY series.day`,
+        [days]
+      ),
+      pool.query(
+        `SELECT series.day::date AS day, o.currency_code,
+                COALESCE(SUM(o.total_minor), 0)::text AS customer_paid_minor,
+                COUNT(o.id)::int AS paid_orders
+         FROM generate_series(CURRENT_DATE - ($1 - 1) * INTERVAL '1 day', CURRENT_DATE, INTERVAL '1 day') series(day)
+         LEFT JOIN orders o ON o.status = 'paid'
+           AND o.created_at >= series.day AND o.created_at < series.day + INTERVAL '1 day'
+         GROUP BY series.day, o.currency_code ORDER BY series.day, o.currency_code`,
+        [days]
+      ),
+      pool.query(
+        `SELECT oi.product_id, oi.product_title_snapshot, oi.version_label_snapshot,
+                oi.currency_code, COUNT(DISTINCT o.id)::int AS paid_orders,
+                COALESCE(SUM(oi.line_total_minor), 0)::text AS sales_minor
+         FROM order_items oi JOIN orders o ON o.id = oi.order_id
+         WHERE o.status = 'paid' AND o.created_at >= NOW() - ($1 * INTERVAL '1 day')
+         GROUP BY oi.product_id, oi.product_title_snapshot, oi.version_label_snapshot, oi.currency_code
+         ORDER BY SUM(oi.line_total_minor) DESC LIMIT 20`,
+        [days]
+      ),
+      pool.query(
+        `SELECT p.currency_code, p.status, COUNT(*)::int AS payment_count,
+                COALESCE(SUM(p.amount_minor), 0)::text AS amount_minor
+         FROM payments p JOIN orders o ON o.id = p.order_id
+         WHERE o.created_at >= NOW() - ($1 * INTERVAL '1 day')
+         GROUP BY p.currency_code, p.status ORDER BY p.currency_code, p.status`,
+        [days]
+      ),
+      pool.query(
+        `SELECT first_order.day::date AS day, COUNT(*)::int AS new_customers
+         FROM (
+           SELECT LOWER(customer_email) AS customer_email, MIN(created_at)::date AS day
+           FROM orders GROUP BY LOWER(customer_email)
+         ) first_order
+         WHERE first_order.day >= CURRENT_DATE - ($1 - 1) * INTERVAL '1 day'
+         GROUP BY first_order.day ORDER BY first_order.day`,
+        [days]
+      ),
+    ]);
+    return res.json({
+      success: true,
+      generatedAt: new Date().toISOString(),
+      periodDays: days,
+      totals: totals.rows[0],
+      revenueByCurrency: revenue.rows,
+      dailyPaidOrders: dailyOrders.rows,
+      dailyRevenueByCurrency: dailyRevenue.rows,
+      topProducts: topProducts.rows,
+      paymentHealth: paymentHealth.rows,
+      newCustomers: customerGrowth.rows,
+      currencyNote: 'Monetary totals remain separated by ISO currency and are never added across currencies.',
+    });
+  } catch (error) {
+    console.error('Platform analytics query failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Platform analytics are temporarily unavailable.' });
+  }
+});
+
+
 module.exports = router;
