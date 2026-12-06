@@ -564,4 +564,77 @@ router.get('/overview', async (req, res) => {
   }
 });
 
+
+const financePayoutRoles = requireRole('super_admin', 'platform_admin', 'finance_admin');
+
+router.get('/payouts', financePayoutRoles, async (req, res) => {
+  try {
+    const result = await pool.query(
+      "SELECT p.id, p.payout_reference, p.creator_id, cp.public_name AS creator_name, " +
+      "p.currency_code, p.amount_minor::text, p.status, p.request_type, p.requested_at, p.processed_at, " +
+      "pa.provider_reference, pa.status AS attempt_status, pa.failure_reason " +
+      "FROM payouts p JOIN creator_profiles cp ON cp.id = p.creator_id " +
+      "LEFT JOIN LATERAL (SELECT provider_reference, status, failure_reason FROM payout_attempts " +
+      "WHERE payout_id = p.id ORDER BY attempt_number DESC LIMIT 1) pa ON TRUE " +
+      "ORDER BY CASE p.status WHEN 'requested' THEN 0 WHEN 'approved' THEN 1 ELSE 2 END, p.requested_at ASC LIMIT 200"
+    );
+    return res.json({ success: true, payouts: result.rows });
+  } catch (error) {
+    console.error('Admin payout queue failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Payout queue is temporarily unavailable.' });
+  }
+});
+
+router.patch('/payouts/:payoutId/approve', financePayoutRoles, async (req, res) => {
+  const { payoutId } = req.params;
+  const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
+  if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payoutId)) {
+    return res.status(400).json({ success: false, message: 'A valid payout ID is required.' });
+  }
+  if (reason.length < 5 || reason.length > 1000) {
+    return res.status(400).json({ success: false, message: 'Provide an approval reason between 5 and 1,000 characters.' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const current = await client.query('SELECT id, status, currency_code, amount_minor FROM payouts WHERE id = $1 FOR UPDATE', [payoutId]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Payout not found.' });
+    }
+    if (!['requested', 'failed'].includes(current.rows[0].status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Only a requested or failed payout can be approved.' });
+    }
+    const updated = await client.query(
+      "UPDATE payouts SET status = 'approved', updated_at = NOW() WHERE id = $1 RETURNING id, status, currency_code, amount_minor::text",
+      [payoutId]
+    );
+    await client.query(
+      "INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data) " +
+      "VALUES ($1, 'user', 'payout.admin_approved', 'payout', $2, $3, $4::jsonb)",
+      [req.user.id, payoutId, reason, JSON.stringify(updated.rows[0])]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, payout: updated.rows[0] });
+  } catch (error) {
+    try { await client.query('ROLLBACK'); } catch (_) {}
+    console.error('Admin payout approval failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Payout approval could not be completed.' });
+  } finally {
+    client.release();
+  }
+});
+
+router.post('/payouts/:payoutId/send', financePayoutRoles, async (req, res) => {
+  try {
+    const { initiateApprovedPaystackPayout } = require('../lib/creatorPaystackPayouts');
+    const result = await initiateApprovedPaystackPayout(pool, req.params.payoutId);
+    return res.status(result.initiated ? 202 : 200).json({ success: true, ...result });
+  } catch (error) {
+    const status = Number.isInteger(error.status) ? error.status : 503;
+    return res.status(status).json({ success: false, message: error.message || 'Payout transfer could not be started.' });
+  }
+});
+
 module.exports = router;
