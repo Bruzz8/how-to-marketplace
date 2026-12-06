@@ -1140,10 +1140,9 @@ export const messages = {
     'creatorTutorials.trustedSubmissionHint': "Submitting confirms that this tutorial is ready for learners and follows the creator agreement.",
     'creatorTutorials.versionApproved': "Approved",
     'creatorTutorials.versionPrivate': "Private draft",
-  },
-
     'creatorTutorials.currencyNote': "Display-currency estimates do not change the product price or checkout currency.",
     'creatorTutorials.underReview': "Under review",
+  },
 
   sw: {
     'language.label': 'Lugha ya kiolesura',
