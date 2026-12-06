@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import { ArrowLeft, Bell, Check, CheckCheck, Inbox, {t('notifications.refresh')}Cw } from 'lucide-react';
+import { ArrowLeft, Bell, Check, CheckCheck, Inbox, RefreshCw } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { LanguageSwitcher, useLanguage } from '../lib/LanguageContext';
 
