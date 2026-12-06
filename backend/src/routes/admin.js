@@ -15,7 +15,7 @@ const adminRoles = [
 
 function validIntegerQuery(value, min, max) {
   if (value === undefined) return true;
-  if (typeof value !== 'string' || !/^\\d+$/.test(value)) return false;
+  if (typeof value !== 'string' || !/^\d+$/.test(value)) return false;
   const parsed = Number(value);
   return Number.isSafeInteger(parsed) && parsed >= min && parsed <= max;
 }
