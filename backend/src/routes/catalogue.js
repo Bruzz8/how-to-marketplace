@@ -390,7 +390,7 @@ router.get('/:slug', async (req, res) => {
          AND (p.owner_type = 'company' OR cp.status = 'approved')
        GROUP BY p.id, cp.id
        LIMIT 1`,
-      [slug]
+      [slug, locale]
     );
     if (!productResult.rowCount) return res.status(404).json({ success: false, message: 'This learning product is not available.' });
 
