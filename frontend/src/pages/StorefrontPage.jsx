@@ -128,7 +128,7 @@ function CataloguePage() {
       </div>
       {(sort === 'price_low' || sort === 'price_high') && <p role="status" style={{ ...mutedStyle, fontSize: 12, marginBottom: 0 }}>{t('store.currencyCompare').replace('{currency}', currency)}</p>}
     </section>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}><div><h2 style={{ color: '#10243e', margin: 0 }}>{t('store.exploreLearning')}</h2><span style={{ ...mutedStyle, fontSize: 13 }}>{pagination.total} published product(s) · {sort === 'recommended' ? t('store.rankPurchases') : t('store.sortSelection')}</span></div></div>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}><div><h2 style={{ color: '#10243e', margin: 0 }}>{t('store.exploreLearning')}</h2><span style={{ ...mutedStyle, fontSize: 13 }}>{pagination.total} {t('store.publishedProducts')} · {sort === 'recommended' ? t('store.rankPurchases') : t('store.sortSelection')}</span></div></div>
     {status === 'loading' && <p role="status" style={mutedStyle}>{t('store.loading')}</p>}
     {status === 'error' && <div role="alert" style={{ ...panelStyle, color: '#9b2525' }}>{error} <button style={{ ...buttonStyle, marginLeft: 12 }} onClick={() => setRefresh(value => value + 1)}>{t('store.tryAgain')}</button></div>}
     {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>{t('store.noProducts')}</h3><p style={mutedStyle}>{t('store.tryFilters')}</p><button type="button" onClick={clearFilters} style={buttonStyle}>{t('store.clearFilters')}</button></div>}
@@ -200,7 +200,7 @@ function ProductPresentation({ data }) {
     <section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}>
       {data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}
       <div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? t('store.companyOriginal') : t('store.independentCreator')}</div>
-      {data.product.creator_profile_id && data.product.creator_public_name && <p style={{ ...mutedStyle, margin: '0 0 10px' }}{t('store.by')} <Link to={`/creators/${data.product.creator_profile_id}`} style={{ color: '#2458ae', fontWeight: 700 }}>{data.product.creator_public_name}</Link></p>}
+      {data.product.creator_profile_id && data.product.creator_public_name && <p style={{ ...mutedStyle, margin: '0 0 10px' }}>{t('store.by')} <Link to={`/creators/${data.product.creator_profile_id}`} style={{ color: '#2458ae', fontWeight: 700 }}>{data.product.creator_public_name}</Link></p>}
       <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1>
       <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 14, marginTop: 24, alignItems: 'end' }}>
@@ -219,17 +219,17 @@ function ProductPresentation({ data }) {
           } catch (error) { if (error.name !== 'AbortError') setShareStatus(t('store.shareUnavailable')); }
         }} style={{ ...buttonStyle, background: '#eef4ff', color: '#2458ae' }}>{t('store.shareProduct')}</button>
         {selectedVersion.is_free
-          ? <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Free access delivery is being prepared"><ShoppingBag size={17}/> {t('store.freeComing')}</button>
+          ? <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title={t('store.freeComing')}><ShoppingBag size={17}/> {t('store.freeComing')}</button>
           : <Link to={`/checkout?product=${encodeURIComponent(data.product.slug)}&version=${encodeURIComponent(selectedVersion.id)}`} style={buttonStyle}><ShoppingBag size={17}/> {t('store.continueCheckout')}</Link>}
       </div>
       {shareStatus && <p role="status" style={mutedStyle}>{shareStatus}</p>}
-      <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || t('store.finalPurchases')}</p>
+      <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{t('store.finalPurchases')}</p>
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>{t('store.exactVersionAccess')}</p>
       <ContentReportForm targetType="product" targetId={data.product.id} targetLabel="product"/>
       <CopyrightNoticeForm targetType="product" targetId={data.product.id}/>
     </section>
     <section style={{ ...panelStyle, marginTop: 20 }}>
-      <h2 style={{ color: '#10243e' }}>What you’ll learn in version {versionName(selectedVersion)}</h2>
+      <h2 style={{ color: '#10243e' }}>{t('store.whatLearn')} {versionName(selectedVersion)}</h2>
       <p style={mutedStyle}>{t('store.structuredLessons').replace('{count}', String(lessons.length))}</p>
       {lessons.length ? <ol style={{ paddingLeft: 22, lineHeight: 2 }}>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}{lesson.estimated_minutes != null && <small style={mutedStyle}> · {lesson.estimated_minutes} {t('store.estimatedMinutes')}</small>}</li>)}</ol> : <p style={mutedStyle}>{t('store.noLessonOutline')}</p>}
       <p style={mutedStyle}>{t('store.contentAfterPurchase')}</p>
