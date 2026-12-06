@@ -2,6 +2,7 @@ const express = require('express');
 const { hashAccessToken } = require('../lib/customerAccessTokens');
 const { authenticate, requireRole } = require('../middleware/authenticate');
 
+function createReviewRouter(pool) {
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const COOKIE_NAME = 'howto_access';
@@ -22,7 +23,7 @@ router.get('/products/:slug', async (req, res) => {
   const slug = typeof req.params.slug === 'string' ? req.params.slug.trim() : '';
   if (!slug || slug.length > 240) return res.status(400).json({ success: false, message: 'A valid product is required.' });
   try {
-    const product = await require('../config/database').pool.query(
+    const product = await pool.query(
       `SELECT id FROM products
        WHERE slug = $1 AND moderation_status = 'approved' AND publication_status = 'published'
        LIMIT 1`, [slug]
@@ -67,7 +68,6 @@ router.post('/purchases/:purchaseId', async (req, res) => {
   if (title.length > 180 || reviewText.length > 5000 || (!title && !reviewText)) {
     return res.status(400).json({ success: false, message: 'Add a title or review between 1 and 5,000 characters; titles may be up to 180 characters.' });
   }
-  const pool = require('../config/database').pool;
   if (!pool) return res.status(503).json({ success: false, message: 'Reviews are temporarily unavailable.' });
   let client;
   try {
@@ -116,7 +116,7 @@ router.post('/products/:productId/reviews/:reviewId/response', authenticate, req
   const responseText = typeof req.body?.response === 'string' ? req.body.response.trim() : '';
   if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(reviewId)) return res.status(400).json({ success: false, message: 'A valid product review is required.' });
   if (responseText.length < 2 || responseText.length > 2000) return res.status(400).json({ success: false, message: 'Creator responses must be between 2 and 2,000 characters.' });
-  const pool = require('../config/database').pool;
+  if (!pool) return res.status(503).json({ success: false, message: 'Reviews are temporarily unavailable.' });
   try {
     const updated = await pool.query(
       `UPDATE product_reviews r
@@ -142,4 +142,7 @@ router.post('/products/:productId/reviews/:reviewId/response', authenticate, req
   }
 });
 
-module.exports = { router };
+return router;
+}
+
+module.exports = { createReviewRouter };
