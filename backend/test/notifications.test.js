@@ -136,6 +136,20 @@ test('admin alerts target only active role-authorized administrators and are ide
   }), /Admin alert details are invalid/);
 });
 
+test('security and moderation lifecycle routes enqueue transactional admin alerts', () => {
+  const creators = fs.readFileSync(path.join(__dirname, '../src/routes/creators.js'), 'utf8');
+  const admin = fs.readFileSync(path.join(__dirname, '../src/routes/admin.js'), 'utf8');
+  const reviews = fs.readFileSync(path.join(__dirname, '../src/routes/reviews.js'), 'utf8');
+  assert.match(creators, /enqueueAdminAlert\(client,[\s\S]*?sourceEventKey: 'creator_application:'/);
+  assert.match(reviews, /enqueueAdminAlert\(client,[\s\S]*?sourceEventKey: 'content_report:'/);
+  assert.match(reviews, /sourceEventKey: 'review_report:'/);
+  assert.match(reviews, /sourceEventKey: 'copyright_notice:'/);
+  assert.match(admin, /sourceEventKey: 'account_status:'/);
+  assert.match(admin, /sourceEventKey: 'role_granted:'/);
+  assert.match(admin, /sourceEventKey: 'role_revoked:'/);
+  assert.match(admin, /sourceEventKey: 'creator_status:'/);
+});
+
 test('creator sale email safely escapes notification content and restricts action links to the platform origin', () => {
   const message = buildNotificationEmail({
     recipient_email: 'creator@example.com',
