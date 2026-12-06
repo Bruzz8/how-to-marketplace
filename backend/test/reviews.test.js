@@ -19,7 +19,7 @@ function makePool() {
       if (sql.includes('INSERT INTO content_reports')) return { rowCount: 1, rows: [{ id: 'content-report-1', status: 'pending' }] };
       if (sql.includes('INSERT INTO review_reports')) return { rowCount: 1, rows: [{ id: 'review-report-1', status: 'pending' }] };
       if (sql.includes('COUNT(*)::int AS review_count')) return { rowCount: 1, rows: [{ review_count: 1, average_rating: '5.00' }] };
-      if (sql.includes('FROM product_reviews r')) return { rowCount: 1, rows: [{ id: 'review-1', rating: 5, title: 'Excellent', review_text: 'Clear and useful', creator_response: null }] };
+      if (sql.includes('FROM product_reviews r')) return { rowCount: 1, rows: [{ id: '123e4567-e89b-42d3-a456-426614174003', rating: 5, title: 'Excellent', review_text: 'Clear and useful', creator_response: null }] };
       throw new Error('Unexpected pool query: ' + sql);
     },
     async connect() {
@@ -33,7 +33,7 @@ function makePool() {
           if (sql.includes('INSERT INTO product_reviews')) {
             if (state.reviewInserted) return { rowCount: 0, rows: [] };
             state.reviewInserted = true;
-            state.review = { id: 'review-1', rating: Number(values[3]), title: values[4], review_text: values[5], status: 'published' };
+            state.review = { id: '123e4567-e89b-42d3-a456-426614174003', rating: Number(values[3]), title: values[4], review_text: values[5], status: 'published' };
             return { rowCount: 1, rows: [state.review] };
           }
           if (sql.includes('UPDATE customer_access_sessions SET last_used_at')) return { rowCount: 1, rows: [] };
@@ -154,7 +154,7 @@ test('customer can submit product and review reports only through their secure s
       body: JSON.stringify({ targetType: 'product', targetId: PRODUCT, reason: 'misleading', description: 'The published details do not match the tutorial.' }),
     });
     assert.equal(productReport.status, 201);
-    const reviewReport = await fetch(base + '/api/customer-access/reviews/reviews/review-1/reports', {
+    const reviewReport = await fetch(base + '/api/customer-access/reviews/reviews/123e4567-e89b-42d3-a456-426614174003/reports', {
       method: 'POST', headers: { cookie: 'howto_access=session-secret', 'content-type': 'application/json' },
       body: JSON.stringify({ reason: 'spam', details: 'This appears to be promotional spam.' }),
     });
