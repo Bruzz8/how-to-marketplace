@@ -105,4 +105,60 @@ async function postCreatorSaleLedgerTransaction(client, item) {
   return { posted: true, transactionId, entryCount: entries.length };
 }
 
-module.exports = { postCreatorSaleLedgerTransaction };
+
+async function postCompanySaleLedgerTransaction(client, item) {
+  if (item?.owner_type_snapshot !== 'company') return { posted: false, reason: 'not_company_owned' };
+  if (item.creator_id_snapshot !== null && item.creator_id_snapshot !== undefined) {
+    throw new Error('Company-owned sale must not contain a creator ownership snapshot.');
+  }
+  const currencyCode = String(item.currency_code || '').toUpperCase();
+  if (!/^[A-Z]{3}$/.test(currencyCode)) throw new Error('Company sale currency is invalid.');
+
+  let totalMinor;
+  let creatorShareMinor;
+  let platformShareMinor;
+  try {
+    totalMinor = BigInt(item.line_total_minor);
+    creatorShareMinor = BigInt(item.creator_share_minor);
+    platformShareMinor = BigInt(item.platform_share_minor);
+  } catch {
+    throw new Error('Company sale amounts are invalid.');
+  }
+  if (totalMinor <= 0n || creatorShareMinor !== 0n || platformShareMinor !== totalMinor) {
+    throw new Error('Company-owned sale must allocate 100% to company revenue and zero to creator share.');
+  }
+
+  const paymentClearingAccountId = await ensurePlatformAccount(
+    client, `PAYMENT-CLEARING-${currencyCode}`, 'asset', 'payment_clearing', currencyCode
+  );
+  const companyRevenueAccountId = await ensurePlatformAccount(
+    client, `COMPANY-PRODUCT-REVENUE-${currencyCode}`, 'revenue', 'company_product_revenue', currencyCode
+  );
+
+  const idempotencyKey = `company-sale:${item.id}`;
+  const transaction = await client.query(
+    `INSERT INTO ledger_transactions
+       (transaction_reference, source_type, source_id, idempotency_key, description, currency_code)
+     VALUES ($1, 'company_sale', $2, $3, $4, $5)
+     ON CONFLICT (idempotency_key) DO NOTHING
+     RETURNING id`,
+    [
+      `LEDGER-${crypto.randomBytes(16).toString('hex').toUpperCase()}`,
+      item.id,
+      idempotencyKey,
+      `Company-owned product sale for order item ${item.id}`,
+      currencyCode,
+    ]
+  );
+  if (!transaction.rowCount) return { posted: false, duplicate: true };
+
+  const transactionId = transaction.rows[0].id;
+  await client.query(
+    `INSERT INTO ledger_entries (transaction_id, account_id, entry_type, amount_minor)
+     VALUES ($1, $2, 'debit', $3), ($1, $4, 'credit', $3)`,
+    [transactionId, paymentClearingAccountId, totalMinor.toString(), companyRevenueAccountId]
+  );
+  return { posted: true, transactionId, entryCount: 2 };
+}
+
+module.exports = { postCreatorSaleLedgerTransaction, postCompanySaleLedgerTransaction };
