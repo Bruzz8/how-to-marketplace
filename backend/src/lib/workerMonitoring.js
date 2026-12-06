@@ -75,4 +75,12 @@ async function runMonitoredCycle(database, jobKey, task) {
   }
 }
 
-module.exports = { runMonitoredCycle };
+async function setWorkerEnabled(database, jobKey, enabled) {
+  if (!database) return;
+  await database.query(
+    `UPDATE worker_jobs SET enabled = $2, status = CASE WHEN $2 = FALSE AND status = 'running' THEN 'idle' ELSE status END, updated_at = NOW() WHERE job_key = $1`,
+    [jobKey, Boolean(enabled)]
+  );
+}
+
+module.exports = { runMonitoredCycle, setWorkerEnabled };
