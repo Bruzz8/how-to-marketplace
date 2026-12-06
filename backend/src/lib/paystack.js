@@ -180,11 +180,91 @@ async function createKenyanMobileMoneyRecipient(input, options = {}) {
   };
 }
 
+function assertPaystackPayoutTransfersEnabled(options = {}) {
+  const secretKey = getSecretKey(options.secretKey);
+  const enabled = options.enabled ?? (process.env.PAYSTACK_PAYOUT_TRANSFERS_ENABLED === 'true');
+  if (!enabled) throw new Error('Paystack creator transfers are disabled.');
+  const liveAllowed = options.allowLive ?? (process.env.PAYSTACK_PAYOUT_LIVE_ENABLED === 'true');
+  if (secretKey.startsWith('sk_live_') && !liveAllowed) {
+    throw new Error('Live creator payouts require the separate PAYSTACK_PAYOUT_LIVE_ENABLED approval.');
+  }
+  if (!secretKey.startsWith('sk_test_') && !secretKey.startsWith('sk_live_')) {
+    throw new Error('A Paystack secret key is required for creator transfers.');
+  }
+  return secretKey;
+}
+
+async function initiatePaystackTransfer(input, options = {}) {
+  const secretKey = assertPaystackPayoutTransfersEnabled(options);
+  if (!input || typeof input !== 'object') throw new TypeError('Payout transfer details are required.');
+  if (!Number.isSafeInteger(input.amountMinor) || input.amountMinor <= 0) {
+    throw new TypeError('Transfer amount must be a positive safe integer in minor currency units.');
+  }
+  if (String(input.currencyCode || '').toUpperCase() !== 'KES') {
+    throw new TypeError('The initial Paystack payout integration supports KES only.');
+  }
+  if (typeof input.recipientCode !== 'string' || !/^RCP_[A-Za-z0-9]+$/.test(input.recipientCode)) {
+    throw new TypeError('A valid Paystack recipient code is required.');
+  }
+  if (typeof input.reference !== 'string' || !/^[a-z0-9_-]{16,50}$/.test(input.reference)) {
+    throw new TypeError('Transfer reference must contain 16-50 lowercase letters, digits, underscores or hyphens.');
+  }
+  const reason = typeof input.reason === 'string' ? input.reason.trim() : 'HOW TO? creator earnings payout';
+  if (!reason || reason.length > 100) throw new TypeError('Transfer reason must be between 1 and 100 characters.');
+
+  const data = await requestPaystack('/transfer', {
+    ...options,
+    secretKey,
+    method: 'POST',
+    body: {
+      source: 'balance',
+      amount: input.amountMinor,
+      currency: 'KES',
+      recipient: input.recipientCode,
+      reference: input.reference,
+      reason,
+    },
+  });
+  if (data.reference !== input.reference || String(data.currency || '').toUpperCase() !== 'KES') {
+    throw new Error('Paystack returned transfer details that do not match the requested payout.');
+  }
+  return {
+    reference: data.reference,
+    transferCode: typeof data.transfer_code === 'string' ? data.transfer_code : null,
+    status: typeof data.status === 'string' ? data.status : 'pending',
+    amountMinor: data.amount,
+    currencyCode: data.currency,
+  };
+}
+
+async function verifyPaystackTransfer(reference, options = {}) {
+  const secretKey = assertPaystackPayoutTransfersEnabled(options);
+  if (typeof reference !== 'string' || !/^[a-z0-9_-]{16,50}$/.test(reference)) {
+    throw new TypeError('A valid Paystack transfer reference is required.');
+  }
+  const data = await requestPaystack(\`/transfer/verify/\${encodeURIComponent(reference)}\`, {
+    ...options,
+    secretKey,
+  });
+  if (data.reference !== reference || String(data.currency || '').toUpperCase() !== 'KES') {
+    throw new Error('Paystack returned transfer details that do not match the requested payout.');
+  }
+  return {
+    reference: data.reference,
+    transferCode: typeof data.transfer_code === 'string' ? data.transfer_code : null,
+    status: typeof data.status === 'string' ? data.status : 'pending',
+    amountMinor: data.amount,
+    currencyCode: data.currency,
+  };
+}
+
 module.exports = {
   SUPPORTED_CURRENCIES,
   listKenyanMobileMoneyProviders,
   createKenyanMobileMoneyRecipient,
   normalizeKenyanMobileNumber,
+  initiatePaystackTransfer,
+  verifyPaystackTransfer,
   initializeTransaction,
   verifyTransaction,
   verifyWebhookSignature,
