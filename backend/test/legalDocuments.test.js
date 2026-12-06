@@ -6,6 +6,7 @@ const path = require('node:path');
 const route = fs.readFileSync(path.join(__dirname, '../src/routes/legal.js'), 'utf8');
 const governance = fs.readFileSync(path.join(__dirname, '../../database/migrations/007_admin_operations_and_governance.sql'), 'utf8');
 const frontend = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminLegalDocumentsPage.jsx'), 'utf8');
+const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
 const publicPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/LegalDocumentPage.jsx'), 'utf8');
 
 test('public legal documents are served only from published versions with requested-language fallback', () => {
@@ -29,12 +30,14 @@ test('legal document administration requires platform settings permission and im
 
 test('admin legal workspace creates drafts, edits draft text and publishes approved complete content', () => {
   assert.match(frontend, /\/api\/legal\/admin\/documents/);
-  assert.match(frontend, /Create a new version/);
-  assert.match(frontend, /complete approved document text/i);
-  assert.match(frontend, /publish/i);
-  assert.match(frontend, /Never publish placeholder wording/);
+  assert.match(frontend, /t\('legalAdmin\.createVersion'\)/);
+  assert.match(frontend, /t\('legalAdmin\.approvedText'\)/);
+  assert.match(frontend, /t\('legalAdmin\.publishVersion'\)/);
+  assert.match(frontend, /t\('legalAdmin\.description'\)/);
+  assert.match(translations, /'legalAdmin\.createVersion':\s*"Create a new version"/);
+  assert.match(translations, /'legalAdmin\.createVersion':\s*"Unda toleo jipya"/);
+  assert.match(translations, /Never publish placeholder wording/);
 });
-
 test('creator onboarding requires the exact current published agreement and records acceptance atomically', () => {
   const creatorRoutes = fs.readFileSync(path.join(__dirname, '../src/routes/creators.js'), 'utf8');
   const app = fs.readFileSync(path.join(__dirname, '../../frontend/src/App.jsx'), 'utf8');
