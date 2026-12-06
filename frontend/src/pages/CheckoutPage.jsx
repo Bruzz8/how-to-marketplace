@@ -107,6 +107,9 @@ export default function CheckoutPage() {
           <h2>{data.product.title}</h2>
           <p>{data.product.short_description || data.product.description}</p>
           <div className="workspace-data-row"><span>Selected version<small>{data.selectedVersion.version_label}</small></span><strong>{formatMinorAmount(data.selectedVersion.price_minor, data.selectedVersion.currency_code)}</strong></div>
+          <div className="workspace-data-row"><span>Subtotal</span><strong>{formatMinorAmount(data.selectedVersion.price_minor, data.selectedVersion.currency_code)}</strong></div>
+          <div className="workspace-data-row"><span>Processing fee</span><strong>Not applied</strong></div>
+          <p className="workspace-empty">Online payment is currently disabled, so no processing fee is being added. If a customer-paid fee is approved in future, its exact amount and calculation must be shown here before payment.</p>
           <p className="checkout-policy">{data.purchasePolicy?.notice || 'All purchases are final. No refunds are offered after purchase.'}</p>
           <p className="workspace-empty">Lifetime access applies only to the exact version selected. Later major versions are separate purchases.</p>
         </section>
@@ -127,7 +130,10 @@ export default function CheckoutPage() {
         <h2>Your order reference</h2>
         <strong className="checkout-reference">{order.reference}</strong>
         <div className="workspace-data-row"><span>Order status</span><strong>{order.status}</strong></div>
+        <div className="workspace-data-row"><span>Subtotal</span><strong>{formatMinorAmount(order.subtotalMinor, order.currencyCode)}</strong></div>
+        <div className="workspace-data-row"><span>Processing fee</span><strong>{formatMinorAmount(order.processingFeeMinor, order.currencyCode)}</strong></div>
         <div className="workspace-data-row"><span>Order total</span><strong>{formatMinorAmount(order.totalMinor, order.currencyCode)}</strong></div>
+        <p className="workspace-empty">The amount above is the complete order total. No additional fee is added by this checkout flow.</p>
         <p>Payment remains disabled until merchant currency, fee policy, payment verification and secure access delivery are fully tested. Preparing this order did not charge you and did not grant purchase access.</p>
         {paymentError && <p className="workspace-feedback error" role="alert">{paymentError}</p>}
         <div className="tutorial-form-actions"><button type="button" className="button button-primary" onClick={startPayment} disabled={paymentBusy}>{paymentBusy ? 'Connecting securely…' : 'Proceed to secure payment'}</button><Link to={`/payment/status?reference=${encodeURIComponent(order.reference)}`} className="button button-secondary">Check order status</Link><Link to="/catalogue" className="button button-secondary">Continue exploring</Link></div>
