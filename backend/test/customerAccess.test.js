@@ -53,6 +53,7 @@ function createDatabase() {
           ? { rowCount: 1, rows: [{ purchase_id: PURCHASE_ID, product_title_snapshot: 'A useful tutorial', version_label_snapshot: '1.0.0' }] }
           : { rowCount: 0, rows: [] };
       }
+      if (sql.includes('FROM lesson_media lm')) return { rowCount: 0, rows: [] };
       if (sql.includes('FROM lessons WHERE product_version_id')) {
         return { rowCount: 1, rows: [{ id: 'lesson-1', title: 'Getting started', content: 'Welcome to the lesson.', display_order: 1 }] };
       }
