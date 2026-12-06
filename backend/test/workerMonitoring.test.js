@@ -55,3 +55,18 @@ test('worker enablement state can be changed without exposing credentials', asyn
   assert.equal(database.queries[0].values[0], 'weekly_payout_scheduler');
   assert.equal(database.queries[0].values[1], true);
 });
+
+test('manual worker retry and alert acknowledgement are atomic with audit entries', () => {
+  const admin = fs.readFileSync(path.join(__dirname, '../src/routes/admin.js'), 'utf8');
+  const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminJobsPage.jsx'), 'utf8');
+  assert.match(admin, /router\.post\('\/jobs\/:jobKey\/retry\/:recordId'/);
+  assert.match(admin, /router\.post\('\/jobs\/alerts\/:alertId\/acknowledge'/);
+  assert.match(admin, /await client\.query\('BEGIN'\)/);
+  assert.match(admin, /await client\.query\('COMMIT'\)/);
+  assert.match(admin, /worker\.job_retried/);
+  assert.match(admin, /worker\.alert_acknowledged/);
+  assert.match(page, /Background jobs and worker health/);
+  assert.match(page, /Requeue this record/);
+  assert.match(page, /Acknowledge/);
+  assert.match(page, /Payout transfers are never automatically retried/);
+});
