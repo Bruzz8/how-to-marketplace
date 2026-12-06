@@ -482,6 +482,12 @@ export default function AdminDashboard() {
   const [companyIsFree, setCompanyIsFree] = useState(true);
   const [selectedCompanyProduct, setSelectedCompanyProduct] = useState('');
   const [companyCoverBusy, setCompanyCoverBusy] = useState(false);
+  const [companyTranslationRows, setCompanyTranslationRows] = useState([]);
+  const [companyTranslationLocale, setCompanyTranslationLocale] = useState('');
+  const [companyTranslationForm, setCompanyTranslationForm] = useState({ title: '', shortDescription: '', description: '' });
+  const [companyTranslationBusy, setCompanyTranslationBusy] = useState(false);
+  const [companyTranslationError, setCompanyTranslationError] = useState('');
+  const [companyTranslationNotice, setCompanyTranslationNotice] = useState('');
   const [paymentExceptions, setPaymentExceptions] = useState([]);
   const [paymentExceptionsError, setPaymentExceptionsError] = useState('');
   const [paymentReviewNotes, setPaymentReviewNotes] = useState({});
@@ -717,6 +723,42 @@ export default function AdminDashboard() {
     }
   }
 
+  useEffect(() => {
+    let active = true;
+    if (!selectedCompanyProduct) { setCompanyTranslationRows([]); setCompanyTranslationLocale(''); return () => { active = false; }; }
+    apiRequest('/api/admin/company-products/' + selectedCompanyProduct + '/translations')
+      .then(result => {
+        if (!active) return;
+        const rows = result.translations || [];
+        const options = companyLanguageOptions.filter(option => option.locale_code !== result.originalLanguage);
+        const nextLocale = options.some(option => option.locale_code === companyTranslationLocale) ? companyTranslationLocale : (options[0]?.locale_code || '');
+        const selected = rows.find(row => row.locale_code === nextLocale);
+        setCompanyTranslationRows(rows); setCompanyTranslationLocale(nextLocale);
+        setCompanyTranslationForm({ title: selected?.draft_title || selected?.approved_title || '', shortDescription: selected?.draft_short_description || selected?.approved_short_description || '', description: selected?.draft_description || selected?.approved_description || '' });
+        setCompanyTranslationError('');
+      })
+      .catch(err => { if (active) setCompanyTranslationError(err.message || t('creatorTutorials.translationLoadError')); });
+    return () => { active = false; };
+  }, [selectedCompanyProduct, companyLanguageOptions]);
+
+  function selectCompanyTranslationLocale(nextLocale) {
+    const selected = companyTranslationRows.find(row => row.locale_code === nextLocale);
+    setCompanyTranslationLocale(nextLocale);
+    setCompanyTranslationForm({ title: selected?.draft_title || selected?.approved_title || '', shortDescription: selected?.draft_short_description || selected?.approved_short_description || '', description: selected?.draft_description || selected?.approved_description || '' });
+  }
+
+  async function submitCompanyTranslation(event) {
+    event.preventDefault();
+    if (!selectedCompanyProduct || !companyTranslationLocale) return;
+    setCompanyTranslationBusy(true); setCompanyTranslationError(''); setCompanyTranslationNotice('');
+    try {
+      await apiRequest('/api/admin/company-products/' + selectedCompanyProduct + '/translations', { method: 'PUT', body: JSON.stringify({ localeCode: companyTranslationLocale, ...companyTranslationForm }) });
+      const refreshed = await apiRequest('/api/admin/company-products/' + selectedCompanyProduct + '/translations');
+      setCompanyTranslationRows(refreshed.translations || []);
+      setCompanyTranslationNotice(t('creatorTutorials.translationSubmitted'));
+    } catch (err) { setCompanyTranslationError(err.message || t('creatorTutorials.translationSubmitError')); }
+    finally { setCompanyTranslationBusy(false); }
+  }
   async function reviewProductTranslation(translationId, decision) {
     const notes = String(translationReviewNotes[translationId] || '').trim();
     if (decision === 'rejected' && notes.length < 5) {
@@ -933,6 +975,25 @@ export default function AdminDashboard() {
           <input id="company-product-cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCompanyCover} disabled={companyCoverBusy}/>
           {companyCoverBusy && <p role="status">Uploading and optimizing cover image…</p>}
           <small>Use an image at least 320 × 180 pixels. Optimized delivery is generated automatically.</small>
+        </div>}
+        {selectedCompanyProduct && <div className="workspace-panel" style={{ marginTop: 20 }}>
+          <span className="workspace-kicker">{t('creatorTutorials.translationWorkspace')}</span>
+          <h3>{t('creatorTutorials.translationWorkspace')}</h3>
+          <p className="workspace-footnote">{t('creatorTutorials.translationIntro')}</p>
+          {companyTranslationError && <p className="workspace-feedback error" role="alert">{companyTranslationError}</p>}
+          {companyTranslationNotice && <p className="workspace-feedback success" role="status">{companyTranslationNotice}</p>}
+          {companyTranslationRows.map(row => <div className="workspace-data-row" key={row.id}><span><strong>{row.native_name} · {row.language_name}</strong><small>{row.status === 'approved' ? t('creatorTutorials.translationApproved') : row.status === 'rejected' ? t('creatorTutorials.translationRejected') : t('creatorTutorials.translationPending')}</small></span>{row.moderation_notes && <small>{row.moderation_notes}</small>}</div>)}
+          <form className="tutorial-form" onSubmit={submitCompanyTranslation}>
+            <label htmlFor="company-translation-locale">{t('creatorTutorials.translationLanguage')}</label>
+            <select id="company-translation-locale" value={companyTranslationLocale} onChange={event => selectCompanyTranslationLocale(event.target.value)} required>{companyLanguageOptions.filter(option => option.locale_code !== companyProducts.find(item => item.id === selectedCompanyProduct)?.language_code).map(option => <option key={option.locale_code} value={option.locale_code}>{option.native_name} · {option.language_name}</option>)}</select>
+            <label htmlFor="company-translation-title">{t('creatorTutorials.translationTitle')}</label>
+            <input id="company-translation-title" value={companyTranslationForm.title} onChange={event => setCompanyTranslationForm(current => ({ ...current, title: event.target.value }))} minLength={4} maxLength={220} required/>
+            <label htmlFor="company-translation-short">{t('creatorTutorials.translationShortDescription')}</label>
+            <input id="company-translation-short" value={companyTranslationForm.shortDescription} onChange={event => setCompanyTranslationForm(current => ({ ...current, shortDescription: event.target.value }))} maxLength={500}/>
+            <label htmlFor="company-translation-description">{t('creatorTutorials.translationDescription')}</label>
+            <textarea id="company-translation-description" value={companyTranslationForm.description} onChange={event => setCompanyTranslationForm(current => ({ ...current, description: event.target.value }))} rows={5} minLength={40} maxLength={20000} required/>
+            <button className="button button-primary" type="submit" disabled={companyTranslationBusy || !companyTranslationLocale}>{companyTranslationBusy ? t('creatorTutorials.translationSaving') : t('creatorTutorials.translationSubmit')}</button>
+          </form>
         </div>}
         {selectedCompanyProduct && <CompanyProductEditor
           key={selectedCompanyProduct}
