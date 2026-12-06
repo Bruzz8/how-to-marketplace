@@ -676,3 +676,24 @@ TEST QUEUE
    - No refund request, approval, processing or refund-ledger feature is introduced.
    Evidence/CI/manual notes: Added migration 035_purchase_policy_acknowledgement.sql and backend checkout validation/recording. Checkout UI now requires a no-refund checkbox and links to /legal/refund_policy. Orders record purchase_policy_version and purchase_policy_acknowledged_at; a published refund_policy document is captured in legal_document_acceptances. Tests cover rejection without acknowledgement, static policy version recording and published document acceptance. GitHub Actions run 47644167398 passed PostgreSQL migrations, backend tests and frontend production build on commit 18756585e41dced3760925f05afd37186f0750be. Owner/legal counsel must still approve and publish the final no-refund legal document; browser/device testing remains pending.
 
+61. [NOT TESTED] Complaint and dispute-response workflow (not a refund workflow).
+   Required checks:
+   - Customer ticket creation and conversation access require an active verified purchase access session; ticket ownership is derived from the session email.
+   - Optional order references are checked against the same verified customer email before linking.
+   - Support categories include purchase dispute and billing question but exclude refund; no refund request, approval, processing or refund-ledger path is implemented.
+   - Customer messages cannot read internal notes; closed tickets cannot be replied to, while resolved/waiting tickets can be reopened by a customer reply.
+   - Support queue, detail, status/priority updates, replies and internal notes require support.manage and authorized support/admin roles.
+   - Support status changes, messages and internal notes are audited; customer replies and staff responses remain in one ordered conversation.
+   - Customer and admin support interfaces are responsive; notifications use the customer-facing ticket reference.
+   Evidence/CI/manual notes: Added migration 036_support_dispute_categories.sql replacing the legacy refund support category with purchase_dispute/billing_question. Added backend/src/routes/support.js customer-session ticket creation/list/detail/replies and support.manage-protected admin queue/detail/status/reply/internal-note endpoints. Added customer SupportPage and AdminSupportPage with mobile-responsive layout. Tests cover verified identity, refund category rejection, purchase dispute creation, ticket ownership, customer replies, internal-note visibility boundaries and support permission/audit contracts. GitHub Actions run 47644860657 passed PostgreSQL migrations, backend tests and frontend production build on commit 5d88a669e2e008198baab20bf1efaf4d784ead13. Real support-agent role-token tests, notification email delivery and customer/admin browser/device testing remain pending.
+
+62. [NOT TESTED] Cookie/privacy controls where legally required.
+   Required checks:
+   - First-visit privacy banner explains essential versus optional storage and offers accept, reject and customize choices.
+   - Essential storage is always on; analytics, personalization and optional cookies default off and remain off unless affirmatively enabled.
+   - Choices are stored with a version and timestamp and can be changed later through a persistent privacy-controls page.
+   - Privacy controls expose marketing email/SMS and analytics/personalization/optional-cookie preferences; authenticated user or verified customer changes are recorded in privacy_consents as append-only grant/withdrawal events.
+   - No optional tracking or analytics script is loaded before consent; no optional tracker is enabled by this implementation.
+   - Published cookie/privacy policies are linked from the site footer and preference UI.
+   Evidence/CI/manual notes: Added CookieConsentManager with essential-only defaults, accept/reject/customize controls and versioned local preference storage; added PrivacyControlsPage for later preference changes, server consent history and data-subject requests. Added authenticated and verified-customer privacy consent API. Public cookie/privacy policy pages and footer links use the legal document publishing system. Automated tests cover optional-off defaults and consent workflows; GitHub Actions run 47643821423 passed backend tests and frontend production build on commit e7ef0ed8f5acc1340604a4611bf3140a4cc68970. Browser consent persistence, cross-device preference synchronization, jurisdictional cookie policy review and any future analytics vendor integration remain pending.
+
