@@ -40,7 +40,7 @@ function validateUpload(buffer, contentType, options = {}) {
 function sanitizeFilename(value) {
   let filename = typeof value === 'string' ? value : 'learning-material';
   try { filename = decodeURIComponent(filename); } catch { filename = 'learning-material'; }
-  filename = filename.replace(/[\r\n\0]/g, '').split(/[\\\\/]/).pop().slice(0, 255);
+  filename = filename.replace(/[\u0000-\u001f\u007f]/g, '').split(/[\\/]/).pop().replace(/^\.+$/, '').slice(0, 255);
   return filename || 'learning-material';
 }
 
