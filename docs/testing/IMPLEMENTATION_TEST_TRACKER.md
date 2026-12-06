@@ -359,3 +359,14 @@ TEST QUEUE
    - Fulfilment is transactional and idempotent; connection/transaction failures are recorded and automatically retried only up to the configured 24-attempt limit.
    - Repeated webhook/fulfilment attempts cannot create duplicate purchases, access tokens or notifications.
    Evidence/CI/manual notes: Frontend now retains the checkout idempotency key across in-page retries. Backend recovers an order after a unique-key race and tests cover that path. An uncertain Paystack initialization is recorded as an attempted provider reference, blocks another initialization and enters stale-payment reconciliation. Fulfilment retry limits and failure persistence are tested. Backend checks/migration preflight and frontend production build passed in CI runs 47628020536 and 47628172125. Real concurrent PostgreSQL transactions, Paystack sandbox timeouts and process-crash recovery remain pending.
+
+
+33. [NOT TESTED] Automated payment success, failure, replay, mismatch and outage paths.
+   Required checks:
+   - Verified successful payment atomically updates payment/order, creates exact-version purchase entitlement, hashed access token, customer-access email outbox and company purchase-notification outbox.
+   - Any entitlement/token/outbox insert failure rolls back the full transaction and records a retryable exception.
+   - Failed and abandoned events never grant access; delayed success must pass the same verification/fulfilment path.
+   - Duplicate webhook events, fulfilment retries and idempotency conflicts do not duplicate orders, purchases or access tokens.
+   - Provider verification timeout and database connection failure do not mark payment paid.
+   - Mismatched amount, currency, reference, email and order metadata cannot fulfil.
+   Evidence/CI/manual notes: Added processor tests for atomic success, rollback, provider verification outage, database connection outage, delayed success, abandoned late success, failed charge, mismatched provider fields and bounded retries. Webhook tests cover raw signature validation, duplicate event intake, malformed payloads and no personal data in stored event payload. Checkout tests cover idempotency and uncertain provider initialization. Backend checks/migration preflight and frontend build passed in CI run 47628811824. Production PostgreSQL concurrency, Paystack sandbox event replay and provider outage drills remain pending.
