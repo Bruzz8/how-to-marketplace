@@ -106,7 +106,7 @@ function productShareHtml(product) {
   const canonical = absoluteSiteUrl(`/products/${encodeURIComponent(product.slug)}`);
   const title = `${product.title} | HOW TO?`;
   const description = String(product.short_description || product.description || 'Explore this practical learning resource on HOW TO?')
-    .replace(/\\s+/g, ' ').slice(0, 300);
+    .replace(/\s+/g, ' ').trim().slice(0, 300);
   const image = product.cover_image_key ? deliveryUrl(product.cover_image_key) : '';
   const safeCanonical = escapeHtml(canonical);
   const safeTitle = escapeHtml(title);
