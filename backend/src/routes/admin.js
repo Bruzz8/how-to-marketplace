@@ -637,4 +637,96 @@ router.post('/payouts/:payoutId/send', financePayoutRoles, requirePermission('pa
   }
 });
 
+router.get('/reports', requirePermission('products.moderate'), async (req, res) => {
+  try {
+    const [contentReports, reviewReports] = await Promise.all([
+      pool.query(
+        `SELECT id, 'content' AS report_type, target_type, target_id, reason,
+                description AS details, status, reporter_email, created_at
+         FROM content_reports
+         WHERE status IN ('pending', 'reviewing')
+         ORDER BY created_at ASC LIMIT 100`
+      ),
+      pool.query(
+        `SELECT id, 'review' AS report_type, 'review' AS target_type, review_id AS target_id,
+                reason, details, status, reporter_email, created_at
+         FROM review_reports
+         WHERE status IN ('pending', 'reviewing')
+         ORDER BY created_at ASC LIMIT 100`
+      ),
+    ]);
+    const reports = [...contentReports.rows, ...reviewReports.rows]
+      .sort((a, b) => new Date(a.created_at) - new Date(b.created_at))
+      .slice(0, 150);
+    return res.json({ success: true, reports });
+  } catch (error) {
+    console.error('Moderation report queue failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The moderation queue is temporarily unavailable.' });
+  }
+});
+
+router.patch('/reports/:reportType/:reportId', requirePermission('products.moderate'), async (req, res) => {
+  const { reportType, reportId } = req.params;
+  const decision = typeof req.body?.decision === 'string' ? req.body.decision.trim() : '';
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!['content', 'review'].includes(reportType) || !UUID_PATTERN.test(reportId)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid report.' });
+  }
+  if (!['reviewing', 'resolved', 'dismissed'].includes(decision)) {
+    return res.status(400).json({ success: false, message: 'Choose reviewing, resolved or dismissed.' });
+  }
+  if (reason.length < 5 || reason.length > 2000) {
+    return res.status(400).json({ success: false, message: 'Provide a moderation reason between 5 and 2,000 characters.' });
+  }
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const table = reportType === 'content' ? 'content_reports' : 'review_reports';
+    const current = await client.query(`SELECT id, status FROM ${table} WHERE id = $1 FOR UPDATE`, [reportId]);
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Report not found.' });
+    }
+    if (!['pending', 'reviewing'].includes(current.rows[0].status)) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'This report has already been resolved or dismissed.' });
+    }
+    const updated = reportType === 'content'
+      ? await client.query(
+          `UPDATE content_reports
+           SET status = $2, assigned_to = $3,
+               resolved_at = CASE WHEN $2 IN ('resolved', 'dismissed') THEN NOW() ELSE NULL END
+           WHERE id = $1 RETURNING id, status, target_type, target_id`,
+          [reportId, decision, req.user.id]
+        )
+      : await client.query(
+          `UPDATE review_reports
+           SET status = $2, reviewed_by = $3,
+               reviewed_at = CASE WHEN $2 IN ('resolved', 'dismissed') THEN NOW() ELSE NULL END
+           WHERE id = $1 RETURNING id, status, review_id`,
+          [reportId, decision, req.user.id]
+        );
+    await client.query(
+      `INSERT INTO moderation_actions
+         (moderator_id, target_type, target_id, action, reason, internal_notes)
+       VALUES ($1, 'report', $2, $3, $4, $5)`,
+      [req.user.id, reportId, decision === 'dismissed' ? 'report_dismissed' : 'other', reason, JSON.stringify({ reportType, decision })]
+    );
+    await client.query(
+      `INSERT INTO audit_logs
+         (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'moderation.report_updated', $2, $3, $4, $5::jsonb)`,
+      [req.user.id, reportType + '_report', reportId, reason, JSON.stringify({ decision })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, report: updated.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Moderation report update failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The report could not be updated.' });
+  } finally { if (client) client.release(); }
+});
+
+
 module.exports = router;
