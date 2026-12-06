@@ -34,3 +34,16 @@ test('admin legal workspace creates drafts, edits draft text and publishes appro
   assert.match(frontend, /publish/i);
   assert.match(frontend, /Never publish placeholder wording/);
 });
+
+test('creator onboarding requires the exact current published agreement and records acceptance atomically', () => {
+  const creatorRoutes = fs.readFileSync(path.join(__dirname, '../src/routes/creators.js'), 'utf8');
+  const app = fs.readFileSync(path.join(__dirname, '../../frontend/src/App.jsx'), 'utf8');
+  assert.match(creatorRoutes, /router\.get\('\/agreement', authenticate/);
+  assert.match(creatorRoutes, /document_type = 'creator_agreement' AND status = 'published'/);
+  assert.match(creatorRoutes, /router\.post\('\/onboarding', authenticate/);
+  assert.match(creatorRoutes, /SELECT id FROM legal_documents[\s\S]*?document_type = 'creator_agreement' AND status = 'published'/);
+  assert.match(creatorRoutes, /INSERT INTO legal_document_acceptances/);
+  assert.match(creatorRoutes, /acceptance_context, ip_address, user_agent/);
+  assert.match(app, /I have read and agree to this creator agreement/);
+  assert.match(app, /agreementId: agreement\.id/);
+});
