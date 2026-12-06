@@ -388,10 +388,10 @@ TEST QUEUE
    - Token hash is stored for lookup and the raw token is encrypted with authenticated encryption only while awaiting email delivery.
    - Email token expires after 30 minutes, is single-use, and cannot be exchanged after consumption, expiry or entitlement revocation.
    - Successful exchange consumes the email token atomically and creates a separate random session whose hash is stored server-side.
-   - Session cookie is HttpOnly, SameSite=Lax, scoped to customer-access endpoints and expires after 30 days.
+   - Session cookie is HttpOnly, scoped to customer-access endpoints and expires after 30 days; SameSite=Lax in development and SameSite=None; Secure in production for cross-origin credentialed access.
    - Sign-out revokes the server-side session; expired/revoked sessions cannot read the library.
    - Concurrent token exchange cannot create multiple valid sessions from the same one-time link.
-   Evidence/CI/manual notes: Added migration 023, AES-256-GCM encrypted outbox token storage, SHA-256 token/session hashes, atomic one-time exchange and revocable HttpOnly sessions. GitHub Actions run 47630483540 passed migration preflight and all 118 backend tests, including dedicated one-time exchange, replay rejection, HttpOnly cookie and hashed-session library tests. Production-domain cookie, expiry timing and live database concurrency checks remain pending. Production-domain cookie, expiry timing and live database concurrency checks remain pending.
+   Evidence/CI/manual notes: Added migration 023, AES-256-GCM encrypted outbox token storage, SHA-256 token/session hashes, atomic one-time exchange and revocable HttpOnly sessions. GitHub Actions run 47631198200 passed backend checks, migration preflight and API tests after the email-scoped session changes. Dedicated tests cover one-time exchange, replay rejection, HttpOnly cookie, hashed session and email binding. Production-domain cookie behavior, expiry timing and live database concurrency checks remain pending.
 
 
 36. [NOT TESTED] Customer learning library and exact-version purchase listing.
@@ -402,7 +402,7 @@ TEST QUEUE
    - Product and exact purchased version identifiers are returned for reader navigation.
    - No customer can enumerate another customer's purchases by changing identifiers or query parameters.
    - Empty, expired-session and database-error states are clear and accessible on mobile and desktop.
-   Evidence/CI/manual notes: Added protected /api/customer-access/library endpoint and customer-facing /library page displaying exact purchased version snapshots. GitHub Actions run 47630483540 passed 118 backend tests, including a focused test proving lesson content is scoped to the exact active purchase version. The reader UI has been added; the latest frontend production build is still running. Database-backed entitlement isolation and browser/device checks remain pending.
+   Evidence/CI/manual notes: Added protected /api/customer-access/library endpoint and customer-facing /library page displaying immutable order-item title/version snapshots. Migration 024 adds verified-email session scope and backfills existing sessions; one verified email session lists all active purchases for that email, without exposing other email addresses' purchases. GitHub Actions run 47631198200 passed backend checks and API tests, including multi-purchase listing coverage. Live database migration and browser/device checks remain pending.
 
 
 37. [NOT TESTED] Protected purchased-version tutorial reader.
@@ -415,4 +415,16 @@ TEST QUEUE
    - Content responses use private no-store cache directives and do not expose storage keys or public media URLs.
    - A customer cannot read lessons for another purchase by changing the URL identifier.
    - Loading, empty, expired-session and error states remain accessible and responsive.
-   Evidence/CI/manual notes: Added session-protected exact-purchase lesson endpoint and customer reader page. Backend run 47630483540 passed 118 tests, including exact-purchase lesson authorization and cross-purchase denial. Frontend production build and browser/manual reading workflow verification are pending. Protected private-media delivery is tracked separately and is not yet implemented.
+   Evidence/CI/manual notes: Added session-protected reader and lesson endpoint. Lessons are selected only through the purchase's stored product_version_id and active entitlement; React renders lesson content as text. Backend tests cover no-session denial, cross-purchase denial and no-store responses. Frontend build and browser/manual reading workflow verification remain pending.
+
+
+38. [NOT TESTED] Protected lesson media delivery and inline streaming.
+   Required checks:
+   - Media is uploaded to Cloudinary using authenticated delivery type, never public upload delivery.
+   - Server-generated signed delivery URLs match Cloudinary's documented signing rules for the final resource path and file extension.
+   - Media metadata and storage keys are never exposed in the customer library/lesson JSON response.
+   - Image, video and PDF media are accessible only through a valid session, an active purchase, the verified customer email and the exact purchased version.
+   - The API streams media inline with no-store/private headers, nosniff, safe filenames and correct content/range headers.
+   - Multi-range requests are not forwarded as if they were a single-range response; valid single byte ranges work for video seeking.
+   - Expired/revoked sessions and cross-email/cross-purchase media IDs are denied.
+   Evidence/CI/manual notes: Added authenticated Cloudinary upload references, server-side signed delivery URL generation, email-scoped and exact-version media authorization, API streaming and single-range forwarding. GitHub Actions run 47631198200 passed backend checks and API tests, including protected media streaming, unauthorized request denial, signed URL construction and multi-range rejection. The URL signature test mirrors the implementation and does not replace a live Cloudinary delivery test. Live Cloudinary credentials, real image/video/PDF playback, range seeking, production cookie/CORS and mobile browser verification remain pending.
