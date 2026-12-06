@@ -78,7 +78,7 @@ test('copyright notice requires secure customer session, accurate claimant detai
     assert.match(result.message, /does not automatically remove content/i);
     assert.equal(pool.state.inserted[0], 'buyer@example.com');
     assert.equal(pool.state.inserted[2], 'rights@example.com');
-    assert.equal(pool.state.inserted[8], 'https://example.com/products/copy');
+    assert.equal(pool.state.inserted[7], 'https://example.com/products/copy');
   });
 });
 
