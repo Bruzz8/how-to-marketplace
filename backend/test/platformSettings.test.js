@@ -8,6 +8,8 @@ const migration = fs.readFileSync(path.join(__dirname, '../../database/migration
 const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminSettingsPage.jsx'), 'utf8');
 const dashboard = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminDashboard.jsx'), 'utf8');
 const app = fs.readFileSync(path.join(__dirname, '../../frontend/src/App.jsx'), 'utf8');
+const creatorsRoute = fs.readFileSync(path.join(__dirname, '../src/routes/creators.js'), 'utf8');
+const supportRoute = fs.readFileSync(path.join(__dirname, '../src/routes/support.js'), 'utf8');
 
 test('operational settings are permission-gated and restricted to an explicit allow-list', () => {
   assert.match(admin, /router\.get\('\/settings', requirePermission\('platform\.settings\.manage'\)/);
@@ -48,11 +50,11 @@ test('admin settings UI shows audited operational controls and read-only provide
 });
 
 test('creator applications and customer support controls are enforced by backend routes', () => {
-  assert.match(creators.result.content, /creator_applications_enabled/);
-  assert.match(creators.result.content, /New creator applications are temporarily closed/);
-  assert.match(support.result.content, /support_tickets_enabled/g);
-  assert.match(support.result.content, /New support tickets are temporarily disabled/);
-  assert.match(support.result.content, /Customer replies are temporarily disabled/);
+  assert.match(creatorsRoute, /creator_applications_enabled/);
+  assert.match(creatorsRoute, /New creator applications are temporarily closed/);
+  assert.match(supportRoute, /support_tickets_enabled/g);
+  assert.match(supportRoute, /New support tickets are temporarily disabled/);
+  assert.match(supportRoute, /Customer replies are temporarily disabled/);
 });
 
 test('public storefront announcement is rendered from the public configuration API', () => {
