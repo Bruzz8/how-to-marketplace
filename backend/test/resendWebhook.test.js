@@ -128,7 +128,7 @@ test('webhook events that arrive before provider references are reconciled after
   const applied = await reconcileUnmatchedResendEvents(database, EMAIL_ID);
   assert.equal(applied, 1);
   assert.ok(database.state.queries.some(item => item.sql.includes('UPDATE purchase_email_outbox')));
-  assert.ok(database.state.updates.some(item => item.values[1] === 'applied'));
+  assert.ok(database.state.updates.some(item => /processing_status = 'applied'/.test(item.sql)));
 });
 
 test('email delivery migration records idempotent provider events and permanent outcomes', () => {
