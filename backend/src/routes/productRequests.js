@@ -37,9 +37,10 @@ function createCustomerProductRequestRouter(pool) {
       const result = await pool.query(
         `SELECT r.id, r.request_reference, r.title, r.description, r.category,
                 r.requested_language, r.status, r.priority, r.published_at,
-                r.linked_product_id,
+                r.linked_product_id, p.slug AS linked_product_slug, p.title AS linked_product_title,
                 COUNT(s.id)::int AS supporter_count
          FROM product_requests r
+         LEFT JOIN products p ON p.id = r.linked_product_id
          LEFT JOIN product_request_support s ON s.request_id = r.id
          WHERE r.is_public = TRUE AND r.status IN ('under_review', 'planned', 'in_progress', 'available')
          GROUP BY r.id
