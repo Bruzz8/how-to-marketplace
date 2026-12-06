@@ -99,7 +99,7 @@ router.post('/onboarding', authenticate, async (req, res) => {
         sourceEventKey: 'creator_application:' + profile.rows[0].id + ':resubmitted:' + String(new Date(profile.rows[0].updated_at).getTime()),
         title: 'Creator application resubmitted',
         message: 'A previously rejected creator application has been updated and resubmitted for review.',
-        actionUrl: '/admin/creators',
+        actionUrl: '/admin',
       });
       await client.query('COMMIT');
       return res.status(200).json({ success: true, profile: profile.rows[0], resubmitted: true });
@@ -135,7 +135,7 @@ router.post('/onboarding', authenticate, async (req, res) => {
       sourceEventKey: 'creator_application:' + profile.rows[0].id + ':submitted',
       title: 'New creator application',
       message: 'A new creator application is awaiting moderation review.',
-      actionUrl: '/admin/creators',
+      actionUrl: '/admin',
     });
     await client.query('COMMIT');
     return res.status(201).json({ success: true, profile: profile.rows[0] });
