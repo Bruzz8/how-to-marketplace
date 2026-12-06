@@ -22,7 +22,7 @@ function formatPurchaseAmount(purchase, locale = 'en', unavailable = 'Amount una
 
 function formatPurchaseDate(value, locale = 'en', timezone = 'UTC', unavailable = 'Date unavailable') {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? unavailable : date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: timezone });
+  return Number.isNaN(date.getTime()) ? unavailable : date.toLocaleString(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: timezone });
 }
 
 function accessSupportHref(purchase) {
