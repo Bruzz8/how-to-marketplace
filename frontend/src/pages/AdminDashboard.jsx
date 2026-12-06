@@ -691,7 +691,9 @@ export default function AdminDashboard() {
         method: 'PATCH',
         body: JSON.stringify({ decision, reason }),
       });
-      setModerationReports(current => current.filter(item => item.id !== report.id || item.report_type !== report.report_type));
+      setModerationReports(current => decision === 'reviewing'
+        ? current.map(item => item.id === report.id && item.report_type === report.report_type ? { ...item, status: 'reviewing' } : item)
+        : current.filter(item => item.id !== report.id || item.report_type !== report.report_type));
     } catch (err) {
       setModerationReportError(err.message || 'The report could not be updated.');
     } finally { setModerationReportBusy(''); }
