@@ -318,7 +318,7 @@ TEST QUEUE
    - Verified abandoned outcomes mark only pending payment/order records abandoned/cancelled.
    - Delayed success is queued as a normal verified webhook event; reconciliation itself never grants paid status or access.
    - Duplicate and mismatched events remain idempotent and cannot create duplicate fulfilment.
-   Evidence/CI/manual notes: Added tests for pending, failed, abandoned and delayed-success reconciliation paths. Backend checks passed in CI run 47626975900. Earlier failed-charge mock test was corrected and rerun successfully. Live Paystack sandbox tests, out-of-order delivery simulation and real PostgreSQL concurrency/recovery tests remain pending. Late-success-after-abandonment exception visibility is tracked under payment reconciliation/admin exception handling below.
+   Evidence/CI/manual notes: Added tests for pending, failed, abandoned and delayed-success reconciliation paths. Backend checks passed in CI run 47626975900. Earlier failed-charge mock test was corrected and rerun successfully. Live Paystack sandbox tests, out-of-order delivery simulation and real PostgreSQL concurrency/recovery tests remain pending. Late-success-after-abandonment and exhausted uncertain-initialization exceptions are exposed to finance admins in the exception queue; review notes are audited without changing payment/order/access state.
 
 29. [NOT TESTED] Customer-facing payment status and confirmation pages.
    Required checks:
