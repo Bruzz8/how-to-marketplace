@@ -102,7 +102,7 @@ export default function AdminJobsPage() {
     <section style={{ marginTop: 20, border: '1px solid #e6ebf2', borderRadius: 16, padding: 18 }}>
       <h2 style={{ color: '#10243e', marginTop: 0 }}>{t('jobs.recentRuns')}</h2>
       {data.recentRuns.length ? <div style={{ overflowX: 'auto' }}><table style={{ width: '100%', minWidth: 650, borderCollapse: 'collapse' }}>
-        <thead><tr><th scope="col" align="left">{t('jobs.job')}</th><th align="left">{t('jobs.status')}</th><th scope="col" align="right">{t('jobs.claimed')}</th><th align="right">{t('jobs.succeeded')}</th><th align="right">{t('jobs.failed')}</th><th align="left">{t('jobs.started')}</th><th align="right">{t('jobs.duration')}</th></tr></thead>
+        <caption className="sr-only">{t('jobs.recentRuns')}</caption><thead><tr><th scope="col" align="left">{t('jobs.job')}</th><th align="left">{t('jobs.status')}</th><th scope="col" align="right">{t('jobs.claimed')}</th><th align="right">{t('jobs.succeeded')}</th><th align="right">{t('jobs.failed')}</th><th align="left">{t('jobs.started')}</th><th align="right">{t('jobs.duration')}</th></tr></thead>
         <tbody>{data.recentRuns.map(run => <tr key={run.id} style={{ borderTop: '1px solid #e6ebf2' }}>
           <td style={{ padding: 9 }}>{run.job_key}</td><td>{run.status}</td><td align="right">{run.claimed_count}</td><td align="right">{run.succeeded_count}</td><td align="right">{run.failed_count}</td><td>{new Date(run.started_at).toLocaleString(locale)}</td><td align="right">{run.duration_ms ?? '—'} ms</td>
         </tr>)}</tbody>
