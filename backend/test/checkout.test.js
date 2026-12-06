@@ -345,3 +345,55 @@ test('customer order status lookup requires the matching email and does not expo
     assert.equal(mismatch.status, 404);
   });
 });
+
+
+test('checkout recovers the committed order after a concurrent idempotency-key insert conflict', async () => {
+  const database = createFakeDatabase();
+  const existingOrder = {
+    id: '55555555-5555-4555-8555-555555555555',
+    order_reference: 'HTO-CONCURRENT-ORDER-1234567890',
+    customer_email: 'learner@example.com',
+    currency_code: 'KES',
+    subtotal_minor: '12501',
+    processing_fee_minor: '0',
+    total_minor: '12501',
+    status: 'pending',
+    provider_reference: 'HTO-CONCURRENT-ORDER-1234567890',
+    product_id: PRODUCT_ID,
+    product_version_id: VERSION_ID,
+  };
+  const originalConnect = database.connect.bind(database);
+  database.connect = async () => {
+    const client = await originalConnect();
+    const originalQuery = client.query.bind(client);
+    client.query = async (sql, values = []) => {
+      if (sql.includes('INSERT INTO orders')) {
+        database.state.existing = existingOrder;
+        const conflict = new Error('duplicate idempotency key');
+        conflict.code = '23505';
+        throw conflict;
+      }
+      return originalQuery(sql, values);
+    };
+    return client;
+  };
+  const originalRootQuery = database.query.bind(database);
+  database.query = async (sql, values = []) => {
+    if (sql.includes('FROM orders o') && sql.includes('checkout_idempotency_key')) {
+      const match = database.state.existing &&
+        database.state.existing.order_reference === existingOrder.order_reference &&
+        values[0] === IDEMPOTENCY_KEY;
+      return { rowCount: match ? 1 : 0, rows: match ? [existingOrder] : [] };
+    }
+    return originalRootQuery(sql, values);
+  };
+
+  await withCheckout(database, async baseUrl => {
+    const response = await checkoutRequest(baseUrl);
+    const body = await response.json();
+    assert.equal(response.status, 200);
+    assert.equal(body.success, true);
+    assert.equal(body.reused, true);
+    assert.equal(body.order.reference, existingOrder.order_reference);
+  });
+});
