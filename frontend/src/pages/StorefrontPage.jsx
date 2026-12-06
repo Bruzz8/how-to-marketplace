@@ -5,6 +5,7 @@ import { formatMinorAmount } from '../lib/money';
 import ContentReportForm from '../ContentReportForm';
 import CopyrightNoticeForm from '../CopyrightNoticeForm';
 import PlatformAnnouncement from '../components/PlatformAnnouncement';
+import { useLanguage, LanguageSwitcher } from '../lib/LanguageContext';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const pageStyle = { maxWidth: 1180, margin: '0 auto', padding: '36px 22px 80px' };
@@ -12,7 +13,7 @@ const panelStyle = { background: '#fff', border: '1px solid #e6ebf2', borderRadi
 const buttonStyle = { display: 'inline-flex', alignItems: 'center', justifyContent: 'center', gap: 9, padding: '11px 15px', borderRadius: 10, background: '#246bfd', color: '#fff', textDecoration: 'none', border: 0, fontWeight: 700, cursor: 'pointer' };
 const mutedStyle = { color: '#65748b', lineHeight: 1.65 };
 const controlStyle = { width: '100%', minWidth: 0, padding: '11px 12px', borderRadius: 10, border: '1px solid #dce3ed', background: '#fff', color: '#10243e', font: 'inherit' };
-const money = product => product.is_free ? 'Free' : formatMinorAmount(product.price_minor, product.currency_code || 'USD');
+const money = (product, locale = 'en') => product.is_free ? 'Free' : formatMinorAmount(product.price_minor, product.currency_code || 'USD', locale);
 const versionName = version => version.version_label || `${version.major_version}.${version.minor_version}.${version.patch_version}`;
 function setSeoMetadata({ title, description, canonical, image, type = 'website' }) {
   if (typeof document === 'undefined') return;
@@ -43,11 +44,13 @@ async function publicRequest(path) {
 }
 
 function StoreHeader() {
-  return <header style={{ borderBottom: '1px solid #e9edf3', background: '#fff' }}><div style={{ ...pageStyle, paddingTop: 18, paddingBottom: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}><Link to="/" style={{ color: '#10243e', fontWeight: 900, fontSize: 20, textDecoration: 'none' }}>HOW TO<span style={{ color: '#246bfd' }}>?</span></Link><nav aria-label="Store navigation" style={{ display: 'flex', gap: 16, alignItems: 'center' }}><Link to="/catalogue" style={{ color: '#246bfd', fontWeight: 700 }}>Discover</Link><Link to="/sign-in" style={{ color: '#10243e' }}>Sign in</Link></nav></div></header>;
+  const { t } = useLanguage();
+  return <header style={{ borderBottom: '1px solid #e9edf3', background: '#fff' }}><div style={{ ...pageStyle, paddingTop: 18, paddingBottom: 18, display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 16 }}><Link to="/" style={{ color: '#10243e', fontWeight: 900, fontSize: 20, textDecoration: 'none' }}>HOW TO<span style={{ color: '#246bfd' }}>?</span></Link><nav aria-label="Store navigation" style={{ display: 'flex', gap: 16, alignItems: 'center' }}><Link to="/catalogue" style={{ color: '#246bfd', fontWeight: 700 }}>{t('nav.discover')}</Link><LanguageSwitcher/><Link to="/sign-in" style={{ color: '#10243e' }}>{t('nav.signIn')}</Link></nav></div></header>;
 }
 
 function CataloguePage() {
-  useEffect(() => { setSeoMetadata({ title: 'Discover Practical Tutorials and Guides | HOW TO?', description: 'Explore practical tutorials and guides from HOW TO? and approved independent creators. Find learning resources to build useful skills.', canonical: siteCanonical('/catalogue') }); }, []);
+  const { t, locale } = useLanguage();
+  useEffect(() => { setSeoMetadata({ title: 'Discover Practical Tutorials and Guides | HOW TO?', description: '{t('store.description')} Find learning resources to build useful skills.', canonical: siteCanonical('/catalogue') }); }, []);
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [facets, setFacets] = useState({ languages: [], currencies: [] });
@@ -111,32 +114,32 @@ function CataloguePage() {
   };
 
   return <><StoreHeader/><PlatformAnnouncement/><main id="main-content" tabIndex="-1" style={pageStyle}>
-    <div style={{ marginBottom: 28 }}><div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.4, fontSize: 12 }}>THE HOW TO? LIBRARY</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '10px 0' }}>Find knowledge that moves you.</h1><p style={mutedStyle}>Explore practical tutorials and guides from HOW TO? and approved independent creators.</p></div>
+    <div style={{ marginBottom: 28 }}><div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.4, fontSize: 12 }}>{t('store.eyebrow')}</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '10px 0' }}>{t('store.title')}</h1><p style={mutedStyle}>{t('store.description')}</p></div>
     <section aria-label="Search and filter learning products" style={{ ...panelStyle, marginBottom: 26 }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px', marginBottom: 16 }}><Search size={18} aria-hidden="true"/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>Search products</span><input aria-label="Search products" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search tutorials and guides" style={{ width: '100%', minWidth: 0, border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#10243e', fontWeight: 800 }}><SlidersHorizontal size={17}/> Refine your results</div><button type="button" onClick={clearFilters} disabled={!activeFilterCount && sort === 'recommended'} style={{ border: 0, background: 'transparent', color: '#2458ae', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}><X size={15}/> Clear filters</button></div>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px', marginBottom: 16 }}><Search size={18} aria-hidden="true"/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>{t('store.searchProducts')}</span><input aria-label="{t('store.searchProducts')}" value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="{t('store.searchPlaceholder')}" style={{ width: '100%', minWidth: 0, border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
+      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#10243e', fontWeight: 800 }}><SlidersHorizontal size={17}/> {t('store.refine')}</div><button type="button" onClick={clearFilters} disabled={!activeFilterCount && sort === 'recommended'} style={{ border: 0, background: 'transparent', color: '#2458ae', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}><X size={15}/> {t('store.clearFilters')}</button></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))', gap: 12 }}>
-        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Category<select aria-label="Filter by category" value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} style={controlStyle}><option value="">All categories</option>{categories.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label>
-        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Language<select aria-label="Filter by language" value={language} onChange={e => { setLanguage(e.target.value); setPage(1); }} style={controlStyle}><option value="">All languages</option>{facets.languages.map(code => <option key={code} value={code}>{code.toUpperCase()}</option>)}</select></label>
-        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Publisher<select aria-label="Filter by publisher" value={ownerType} onChange={e => { setOwnerType(e.target.value); setPage(1); }} style={controlStyle}><option value="">All publishers</option><option value="company">HOW TO? originals</option><option value="creator">Independent creators</option></select></label>
-        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Price<select aria-label="Filter by price" value={priceType} onChange={e => { setPriceType(e.target.value); setPage(1); }} style={controlStyle}><option value="">All prices</option><option value="free">Free</option><option value="paid">Paid</option></select></label>
-        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Currency<select aria-label="Filter by currency" value={currency} onChange={e => { setCurrency(e.target.value); setPage(1); }} style={controlStyle}><option value="">All currencies</option>{facets.currencies.map(code => <option key={code} value={code}>{code}</option>)}</select></label>
-        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Sort by<select aria-label="Sort catalogue" value={sort} onChange={e => { setSort(e.target.value); setPage(1); }} style={controlStyle}><option value="recommended">Recommended · paid purchases</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title_asc">Title · A to Z</option><option value="price_low" disabled={!currency}>Price · low to high</option><option value="price_high" disabled={!currency}>Price · high to low</option></select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>{t('store.category')}<select aria-label="Filter by category" value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} style={controlStyle}><option value="">{t('store.allCategories')}</option>{categories.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>{t('store.language')}<select aria-label="Filter by language" value={language} onChange={e => { setLanguage(e.target.value); setPage(1); }} style={controlStyle}><option value="">{t('store.allLanguages')}</option>{facets.languages.map(code => <option key={code} value={code}>{new Intl.DisplayNames([locale], { type: 'language' }).of(code) || code.toUpperCase()}</option>)}</select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>{t('store.publisher')}<select aria-label="Filter by publisher" value={ownerType} onChange={e => { setOwnerType(e.target.value); setPage(1); }} style={controlStyle}><option value="">{t('store.allPublishers')}</option><option value="company">{t('store.originals')}</option><option value="creator">{t('store.independentCreators')}</option></select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>{t('store.price')}<select aria-label="Filter by price" value={priceType} onChange={e => { setPriceType(e.target.value); setPage(1); }} style={controlStyle}><option value="">{t('store.allPrices')}</option><option value="free">Free</option><option value="paid">Paid</option></select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>{t('store.currency')}<select aria-label="Filter by currency" value={currency} onChange={e => { setCurrency(e.target.value); setPage(1); }} style={controlStyle}><option value="">{t('store.allCurrencies')}</option>{facets.currencies.map(code => <option key={code} value={code}>{code}</option>)}</select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>{t('store.sortBy')}<select aria-label="Sort catalogue" value={sort} onChange={e => { setSort(e.target.value); setPage(1); }} style={controlStyle}><option value="recommended">{t('store.recommendedSales')}</option><option value="newest">{t('store.newest')}</option><option value="oldest">{t('store.oldest')}</option><option value="title_asc">{t('store.titleAZ')}</option><option value="price_low" disabled={!currency}>{t('store.priceLow')}</option><option value="price_high" disabled={!currency}>{t('store.priceHigh')}</option></select></label>
       </div>
-      {(sort === 'price_low' || sort === 'price_high') && <p role="status" style={{ ...mutedStyle, fontSize: 12, marginBottom: 0 }}>Prices are compared only within {currency}; products in different currencies are never mixed in a price ranking.</p>}
+      {(sort === 'price_low' || sort === 'price_high') && <p role="status" style={{ ...mutedStyle, fontSize: 12, marginBottom: 0 }}>{t('store.currencyCompare').replace('{currency}', currency)}</p>}
     </section>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}><div><h2 style={{ color: '#10243e', margin: 0 }}>Explore learning</h2><span style={{ ...mutedStyle, fontSize: 13 }}>{pagination.total} published product(s) · {sort === 'recommended' ? 'ranked by paid purchases' : 'sorted by your selection'}</span></div></div>
-    {status === 'loading' && <p role="status" style={mutedStyle}>Loading the catalogue…</p>}
-    {status === 'error' && <div role="alert" style={{ ...panelStyle, color: '#9b2525' }}>{error} <button style={{ ...buttonStyle, marginLeft: 12 }} onClick={() => setRefresh(value => value + 1)}>Try again</button></div>}
-    {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>No matching products found</h3><p style={mutedStyle}>Try changing or clearing one or more filters. New tutorials and guides will appear here when they are published.</p><button type="button" onClick={clearFilters} style={buttonStyle}>Clear filters</button></div>}
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', flexWrap: 'wrap', gap: 10, marginBottom: 16 }}><div><h2 style={{ color: '#10243e', margin: 0 }}>{t('store.exploreLearning')}</h2><span style={{ ...mutedStyle, fontSize: 13 }}>{pagination.total} published product(s) · {sort === 'recommended' ? 'ranked by paid purchases' : 'sorted by your selection'}</span></div></div>
+    {status === 'loading' && <p role="status" style={mutedStyle}>{t('store.loading')}</p>}
+    {status === 'error' && <div role="alert" style={{ ...panelStyle, color: '#9b2525' }}>{error} <button style={{ ...buttonStyle, marginLeft: 12 }} onClick={() => setRefresh(value => value + 1)}>{t('store.tryAgain')}</button></div>}
+    {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>{t('store.noProducts')}</h3><p style={mutedStyle}>Try changing or clearing one or more filters. New tutorials and guides will appear here when they are published.</p><button type="button" onClick={clearFilters} style={buttonStyle}>{t('store.clearFilters')}</button></div>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 18 }}>
       {products.map(product => <article key={product.id} style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 12 }}>
         {product.cover_image_url && <img src={product.cover_image_url} alt={`Cover for ${product.title}`} loading="lazy" decoding="async" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12 }}/>}
-        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>{(product.categories || []).map(item => <span key={item.id} style={{ background: '#eef4ff', color: '#2458ae', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{item.name}</span>)}{Number(product.paid_sales) > 0 && <span style={{ background: '#eaf7ef', color: '#17663a', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>Purchased by learners</span>}</div>
+        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>{(product.categories || []).map(item => <span key={item.id} style={{ background: '#eef4ff', color: '#2458ae', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{item.name}</span>)}{Number(product.paid_sales) > 0 && <span style={{ background: '#eaf7ef', color: '#17663a', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{t('store.purchasedByLearners')}</span>}</div>
         <h3 style={{ color: '#10243e', fontSize: 20, margin: 0 }}>{product.title}</h3>
         <p style={{ ...mutedStyle, margin: 0, flex: 1 }}>{product.short_description || product.description || 'A practical learning resource.'}</p>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><strong style={{ color: '#10243e', fontSize: 18 }}>{money(product)}</strong><span style={{ color: '#65748b', fontSize: 12 }}>{product.owner_type === 'company' ? 'HOW TO? original' : 'Creator resource'}</span></div>
-        <Link to={`/products/${encodeURIComponent(product.slug)}`} style={buttonStyle}>View details <ArrowRight size={16}/></Link>
+        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><strong style={{ color: '#10243e', fontSize: 18 }}>{money(product, locale)}</strong><span style={{ color: '#65748b', fontSize: 12 }}>{product.owner_type === 'company' ? 'HOW TO? original' : 'Creator resource'}</span></div>
+        <Link to={`/products/${encodeURIComponent(product.slug)}`} style={buttonStyle}>{t('store.viewDetails')} <ArrowRight size={16}/></Link>
       </article>)}
     </div>
     {pagination.pages > 1 && <nav aria-label="Catalogue pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 28 }}><button style={{ ...buttonStyle, opacity: page <= 1 ? .5 : 1 }} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span aria-live="polite">Page {page} of {pagination.pages}</span><button style={buttonStyle} disabled={page >= pagination.pages} onClick={() => setPage(value => value + 1)}>Next</button></nav>}
@@ -144,6 +147,7 @@ function CataloguePage() {
 }
 
 function ProductReviews({ slug }) {
+  const { t } = useLanguage();
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
   useEffect(() => {
@@ -160,25 +164,26 @@ function ProductReviews({ slug }) {
   }, [slug]);
 
   return <section style={{ ...panelStyle, marginTop: 20 }} aria-labelledby="product-reviews-heading">
-    <h2 id="product-reviews-heading" style={{ color: '#10243e' }}>Learner reviews</h2>
-    {status === 'loading' && <p role="status" style={mutedStyle}>Loading verified-purchase reviews…</p>}
-    {status === 'error' && <p style={mutedStyle}>Reviews are temporarily unavailable.</p>}
+    <h2 id="product-reviews-heading" style={{ color: '#10243e' }}>{t('store.learnerReviews')}</h2>
+    {status === 'loading' && <p role="status" style={mutedStyle}>{t('store.loadingReviews')}</p>}
+    {status === 'error' && <p style={mutedStyle}>{t('store.reviewsUnavailable')}</p>}
     {status === 'ready' && <>
       <p style={{ ...mutedStyle, marginTop: 0 }}><strong style={{ color: '#10243e', fontSize: 24 }}>{Number(data?.summary?.average_rating || 0).toFixed(2)} / 5</strong> · {Number(data?.summary?.review_count || 0)} verified-purchase review(s)</p>
       {data.reviews.length ? <div style={{ display: 'grid', gap: 14 }}>
         {data.reviews.map(review => <article key={review.id} style={{ borderTop: '1px solid #e6ebf2', paddingTop: 14 }}>
-          <div aria-label={review.rating + ' out of 5 stars'} style={{ color: '#a66a00', fontWeight: 800 }}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)} <span style={{ color: '#65748b', fontWeight: 500 }}>{review.rating}/5 · Verified purchaser</span></div>
+          <div aria-label={review.rating + ' out of 5 stars'} style={{ color: '#a66a00', fontWeight: 800 }}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)} <span style={{ color: '#65748b', fontWeight: 500 }}>{review.rating}/5 · {t('store.verifiedPurchaser')}</span></div>
           {review.title && <h3 style={{ color: '#10243e', margin: '8px 0' }}>{review.title}</h3>}
           {review.review_text && <p style={mutedStyle}>{review.review_text}</p>}
           <ContentReportForm targetType="review" targetId={review.id} targetLabel="review"/>
-          {review.creator_response && <div style={{ background: '#f4f7fb', borderRadius: 10, padding: 12 }}><strong>Creator response</strong><p style={{ ...mutedStyle, marginBottom: 0 }}>{review.creator_response}</p></div>}
+          {review.creator_response && <div style={{ background: '#f4f7fb', borderRadius: 10, padding: 12 }}><strong>{t('store.creatorResponse')}</strong><p style={{ ...mutedStyle, marginBottom: 0 }}>{review.creator_response}</p></div>}
         </article>)}
-      </div> : <p style={mutedStyle}>No reviews yet. Verified purchasers can share their experience from their learning library.</p>}
+      </div> : <p style={mutedStyle}>No reviews yet. {t('store.verifiedPurchaser')}s can share their experience from their learning library.</p>}
     </>}
   </section>;
 }
 
 function ProductPresentation({ data }) {
+  const { t, locale } = useLanguage();
   const [shareStatus, setShareStatus] = useState('');
   useEffect(() => { const product = data.product; setSeoMetadata({ title: product.title + ' | HOW TO?', description: String(product.short_description || product.description || 'Explore this practical learning resource on HOW TO?').slice(0, 300), canonical: siteCanonical('/products/' + encodeURIComponent(product.slug)), image: product.cover_image_url || '', type: 'product' }); }, [data]);
   const versions = data.versions?.length ? data.versions : [{
@@ -199,12 +204,12 @@ function ProductPresentation({ data }) {
       <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1>
       <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 14, marginTop: 24, alignItems: 'end' }}>
-        <label style={{ display: 'grid', gap: 7, color: '#65748b', fontSize: 13, fontWeight: 700 }} htmlFor="product-version-select">Choose a published version
+        <label style={{ display: 'grid', gap: 7, color: '#65748b', fontSize: 13, fontWeight: 700 }} htmlFor="product-version-select">{t('store.chooseVersion')}
           <select id="product-version-select" value={selectedVersion.id} onChange={event => setSelectedVersionId(event.target.value)} style={controlStyle}>
-            {versions.map(version => <option key={version.id} value={version.id}>Version {versionName(version)} · {money(version)}</option>)}
+            {versions.map(version => <option key={version.id} value={version.id}>Version {versionName(version)} · {money(version, locale)}</option>)}
           </select>
         </label>
-        <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Selected version price</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Version {versionName(selectedVersion)}</span></div>
+        <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>{t('store.selectedPrice')}</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion, locale)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Version {versionName(selectedVersion)}</span></div>
         <button type="button" onClick={async () => {
           const shareUrl = API_BASE_URL + '/api/catalogue/share/' + encodeURIComponent(data.product.slug);
           try {
@@ -212,28 +217,29 @@ function ProductPresentation({ data }) {
             else if (navigator.clipboard && navigator.clipboard.writeText) { await navigator.clipboard.writeText(shareUrl); setShareStatus('Social preview link copied.'); }
             else setShareStatus('Share this link: ' + shareUrl);
           } catch (error) { if (error.name !== 'AbortError') setShareStatus('Unable to share this link on this device.'); }
-        }} style={{ ...buttonStyle, background: '#eef4ff', color: '#2458ae' }}>Share product</button>
+        }} style={{ ...buttonStyle, background: '#eef4ff', color: '#2458ae' }}>{t('store.shareProduct')}</button>
         {selectedVersion.is_free
-          ? <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Free access delivery is being prepared"><ShoppingBag size={17}/> Free access — coming next</button>
-          : <Link to={`/checkout?product=${encodeURIComponent(data.product.slug)}&version=${encodeURIComponent(selectedVersion.id)}`} style={buttonStyle}><ShoppingBag size={17}/> Continue to checkout</Link>}
+          ? <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Free access delivery is being prepared"><ShoppingBag size={17}/> {t('store.freeComing')}</button>
+          : <Link to={`/checkout?product=${encodeURIComponent(data.product.slug)}&version=${encodeURIComponent(selectedVersion.id)}`} style={buttonStyle}><ShoppingBag size={17}/> {t('store.continueCheckout')}</Link>}
       </div>
       {shareStatus && <p role="status" style={mutedStyle}>{shareStatus}</p>}
-      <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p>
-      <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
+      <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || t('store.finalPurchases')}</p>
+      <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>{t('store.exactVersionAccess')}</p>
       <ContentReportForm targetType="product" targetId={data.product.id} targetLabel="product"/>
       <CopyrightNoticeForm targetType="product" targetId={data.product.id}/>
     </section>
     <section style={{ ...panelStyle, marginTop: 20 }}>
       <h2 style={{ color: '#10243e' }}>What you’ll learn in version {versionName(selectedVersion)}</h2>
-      <p style={mutedStyle}>This version contains {lessons.length} structured lesson(s).</p>
-      {lessons.length ? <ol style={{ paddingLeft: 22, lineHeight: 2 }}>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}{lesson.estimated_minutes != null && <small style={mutedStyle}> · {lesson.estimated_minutes} min</small>}</li>)}</ol> : <p style={mutedStyle}>The lesson outline for this version has not been added yet.</p>}
-      <p style={mutedStyle}>Full lesson content is available after purchase and entitlement verification.</p>
+      <p style={mutedStyle}>{t('store.structuredLessons').replace('{count}', String(lessons.length))}</p>
+      {lessons.length ? <ol style={{ paddingLeft: 22, lineHeight: 2 }}>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}{lesson.estimated_minutes != null && <small style={mutedStyle}> · {lesson.estimated_minutes} min</small>}</li>)}</ol> : <p style={mutedStyle}>{t('store.noLessonOutline')}</p>}
+      <p style={mutedStyle}>{t('store.contentAfterPurchase')}</p>
     </section>
     <ProductReviews slug={data.product.slug} />
   </>;
 }
 
 function ProductDetailPage() {
+  const { t } = useLanguage();
   const { slug } = useParams();
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
@@ -246,8 +252,8 @@ function ProductDetailPage() {
       .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
     return () => { active = false; };
   }, [slug]);
-  return <><StoreHeader/><main id="main-content" tabIndex="-1" style={pageStyle}><Link to="/catalogue" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> Back to catalogue</Link>
-    {status === 'loading' && <p role="status">Loading product…</p>}
+  return <><StoreHeader/><main id="main-content" tabIndex="-1" style={pageStyle}><Link to="/catalogue" style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> {t('store.backCatalogue')}</Link>
+    {status === 'loading' && <p role="status">{t('store.loadingProduct')}</p>}
     {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
     {status === 'ready' && data && <ProductPresentation key={data.product.id} data={data}/>}
   </main></>;
