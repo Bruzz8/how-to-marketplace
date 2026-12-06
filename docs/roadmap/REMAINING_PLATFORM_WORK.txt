@@ -108,7 +108,7 @@ F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 [COMPLETE] Post company-owned sales correctly without creator share.
 [COMPLETE] Immutable double-entry ledger posting on verified paid orders.
 [COMPLETE] Record earnings by order item, creator, product version and currency.
-[INCOMPLETE] Separate balances per currency.
+[COMPLETE] Separate balances per currency.
 [INCOMPLETE] Pending, reserved and available earnings calculations.
 [INCOMPLETE] Weekly scheduled payout processing.
 [INCOMPLETE] Creator-initiated early withdrawal from eligible available balance.
@@ -189,6 +189,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
+- Ledger-derived financial_account_balances and creator_financial_balances views now calculate normal debit/credit balances from immutable ledger entries and group by currency. Creator pending, available, reserved and paid amounts are exposed as separate columns for each creator/currency pair; no cross-currency totals or implicit conversion are performed. Schema tests and migration preflight passed; real PostgreSQL balance reconciliation remains pending.
 - Creator sale earnings are now queryable through creator_sale_earnings_ledger, a database view joining each posted creator-pending credit to its source order item, creator account, product/version snapshots and transaction currency. This preserves traceability without duplicating earnings in a mutable side table. Backend migration preflight and schema tests passed; live view query and reconciliation remain pending.
 - The financial schema now prevents UPDATE/DELETE on ledger_transactions as well as ledger_entries. Deferred database constraints require at least two balanced entries per transaction, and a currency trigger prevents cross-currency postings. Verified payment fulfilment posts sale ledger transactions and entries inside the same database transaction as payment/order/purchase/access fulfilment; a ledger failure rolls the entire fulfilment transaction back. Automated schema/ledger tests passed; actual PostgreSQL trigger execution remains a production-database verification requirement.
 - Company-owned verified sales now post a separate balanced ledger transaction: debit the currency-matched payment-clearing account and credit company-product revenue for 100% of the line total, with zero creator share. A dedicated company_product_revenue account purpose was added; posting is idempotent by order item and runs in the same transaction as payment fulfilment and access creation. Mixed creator/company carts are covered by the fulfilment integration test. Real PostgreSQL trigger and reconciliation verification remains pending.
