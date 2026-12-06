@@ -35,6 +35,14 @@ function createDatabase() {
     },
     async query(sql, values = []) {
       state.queries.push({ sql, values });
+      if (sql.includes('JOIN lesson_media lm')) {
+        return values[0] === state.sessionHash && values[1] === PURCHASE_ID
+          ? { rowCount: 1, rows: [{
+              storage_key: `how-to/products/123e4567-e89b-42d3-a456-426614174000/lessons/123e4567-e89b-42d3-a456-426614174001/document/asset-0123456789abcdef01234567`,
+              media_type: 'document', content_type: 'application/pdf', original_filename: 'lesson.pdf',
+            }] }
+          : { rowCount: 0, rows: [] };
+      }
       if (sql.includes('FROM customer_access_sessions s') && sql.includes('AND pu.id = $2')) {
         return values[0] === state.sessionHash && values[1] === PURCHASE_ID
           ? { rowCount: 1, rows: [{ purchase_id: PURCHASE_ID, product_version_id: 'version-1', product_title_snapshot: 'A useful tutorial', version_label_snapshot: '1.0.0' }] }
@@ -124,4 +132,52 @@ test('protected lesson content is scoped to the exact active purchase version', 
     const otherPurchase = await fetch(`${baseUrl}/api/customer-access/library/123e4567-e89b-42d3-a456-426614174001/lessons`, { headers: { cookie } });
     assert.equal(otherPurchase.status, 404);
   });
+});
+
+
+test('private lesson media is streamed only through an active purchase session', async () => {
+  const database = createDatabase();
+  const originalFetch = global.fetch;
+  const previous = {
+    cloud: process.env.CLOUDINARY_CLOUD_NAME,
+    key: process.env.CLOUDINARY_API_KEY,
+    secret: process.env.CLOUDINARY_API_SECRET,
+  };
+  process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+  process.env.CLOUDINARY_API_KEY = 'test-key';
+  process.env.CLOUDINARY_API_SECRET = 'test-cloudinary-secret';
+  let requestedUrl = '';
+  global.fetch = async url => {
+    requestedUrl = String(url);
+    return new Response(Buffer.from('private-pdf-content'), {
+      status: 200,
+      headers: { 'content-type': 'application/pdf', 'content-length': '18', 'accept-ranges': 'bytes' },
+    });
+  };
+  try {
+    await withServer(database, async baseUrl => {
+      const denied = await fetch(`${baseUrl}/api/customer-access/library/${PURCHASE_ID}/media/123e4567-e89b-42d3-a456-426614174002`);
+      assert.equal(denied.status, 401);
+
+      const exchange = await fetch(`${baseUrl}/api/customer-access/exchange`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ token: 'a'.repeat(43) }),
+      });
+      const cookie = exchange.headers.get('set-cookie').split(';')[0];
+      const response = await fetch(`${baseUrl}/api/customer-access/library/${PURCHASE_ID}/media/123e4567-e89b-42d3-a456-426614174002`, { headers: { cookie } });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'application/pdf');
+      assert.match(response.headers.get('content-disposition'), /^inline/);
+      assert.match(response.headers.get('cache-control'), /no-store/);
+      assert.equal(await response.text(), 'private-pdf-content');
+      assert.match(requestedUrl, /\/raw\/authenticated\/s--[A-Za-z0-9_-]{8}--\//);
+      assert.doesNotMatch(response.url, /res\.cloudinary\.com/);
+    });
+  } finally {
+    global.fetch = originalFetch;
+    if (previous.cloud === undefined) delete process.env.CLOUDINARY_CLOUD_NAME; else process.env.CLOUDINARY_CLOUD_NAME = previous.cloud;
+    if (previous.key === undefined) delete process.env.CLOUDINARY_API_KEY; else process.env.CLOUDINARY_API_KEY = previous.key;
+    if (previous.secret === undefined) delete process.env.CLOUDINARY_API_SECRET; else process.env.CLOUDINARY_API_SECRET = previous.secret;
+  }
 });
