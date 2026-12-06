@@ -3,7 +3,7 @@ import { useState } from 'react';
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 export default function ContentReportForm({ targetType, targetId, targetLabel = 'content' }) {
-  const [reason, setReason] = useState('misleading');
+  const [reason, setReason] = useState(targetType === 'review' ? 'fake_review' : 'misleading');
   const [description, setDescription] = useState('');
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState('');
