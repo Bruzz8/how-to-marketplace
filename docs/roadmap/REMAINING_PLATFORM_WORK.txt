@@ -117,7 +117,7 @@ F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 [COMPLETE] Failed payout retry/recovery and traceable payout attempts.
 [COMPLETE] Creator payout history and statements.
 [COMPLETE] Admin payout queue, approval/operations and audit trail.
-[INCOMPLETE] Ledger balancing, idempotency and reconciliation tests.
+[COMPLETE] Ledger balancing, idempotency and reconciliation tests.
 
 G. REVIEWS, TRUST AND LEGAL
 [INCOMPLETE] Verified-purchase reviews and ratings.
