@@ -144,7 +144,7 @@ export default function AdminSupportPage() {
           {detail.order_reference && <p>{t('supportAdmin.relatedOrder')}: {detail.order_reference}</p>}
           <form onSubmit={saveTicket} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'end', borderTop: '1px solid #e6ebf2', paddingTop: 14 }}>
             <label>{t('supportAdmin.status')}<select value={ticketStatus} onChange={e => setTicketStatus(e.target.value)}>{STATUSES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'supportAdmin.open')}</option>)}</select></label>
-            <label>{t('supportAdmin.priority')}<select value={priority} onChange={e => setPriority(e.target.value)}>{PRIORITIES.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label>{t('supportAdmin.priority')}<select value={priority} onChange={e => setPriority(e.target.value)}>{PRIORITIES.map(value => <option key={value} value={value}>{t(PRIORITY_KEYS[value] || 'supportAdmin.normal')}</option>)}</select></label>
             <button type="submit" disabled={busy}>{t('supportAdmin.saveStatus')}</button>
           </form>
           <div style={{ display: 'grid', gap: 10, margin: '18px 0', maxHeight: 460, overflowY: 'auto' }}>

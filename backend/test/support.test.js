@@ -107,6 +107,7 @@ test('admin support routes require support.manage and keep internal notes separa
 test('customer access assistance is permission-gated, audited and never exposes raw access tokens', () => {
   const source = fs.readFileSync(path.join(__dirname, '../src/routes/customerAccessAdmin.js'), 'utf8');
   const adminPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminSupportPage.jsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(source, /requirePermission\('support\.manage'\)/);
   assert.match(source, /router\.post\('\/purchases\/:purchaseId\/recover'/);
   assert.match(source, /customer_access_email_outbox/);
