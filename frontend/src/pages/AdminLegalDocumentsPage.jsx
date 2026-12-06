@@ -91,22 +91,22 @@ export default function AdminLegalDocumentsPage() {
     {error && <p role="alert" style={{ color: '#9b2525' }}>{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,300px),1fr))', gap: 20 }}>
-      <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
-        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><h2 style={{ color: '#10243e', marginTop: 0 }}>{t('legalAdmin.drafts')}</h2><button type="button" onClick={startNew}>{t('legalAdmin.newDraft')}</button></div>
+      <section aria-labelledby="legal-drafts-heading" style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
+        <div style={{ display: 'flex', justifyContent: 'space-between', gap: 12, alignItems: 'center' }}><h2 id="legal-drafts-heading" style={{ color: '#10243e', marginTop: 0 }}>{t('legalAdmin.drafts')}</h2><button type="button" onClick={startNew}>{t('legalAdmin.newDraft')}</button></div>
         {status === 'loading' && <p role="status">{t('legalAdmin.loading')}</p>}
         {documents.length ? documents.map(document => <article key={document.id} style={{ borderTop: '1px solid #e6ebf2', padding: '12px 0' }}>
           <strong>{document.title}</strong><p style={{ margin: '4px 0', color: '#65748b' }}>{document.document_type} · {document.version} · {document.language_code} · {document.status}</p>
           {document.status === 'draft' && <button type="button" onClick={() => edit(document.id)} disabled={busy}>{t('legalAdmin.selectDraft')}</button>}
         </article>) : status === 'ready' ? <p>{t('legalAdmin.noDrafts')}</p> : null}
       </section>
-      <form onSubmit={save} style={{ display: 'grid', gap: 10, border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
-        <h2 style={{ color: '#10243e', marginTop: 0 }}>{selectedId ? 'Edit draft' : 'Create a new version'}</h2>
+      <form aria-labelledby="legal-editor-heading" onSubmit={save} style={{ display: 'grid', gap: 10, border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
+        <h2 id="legal-editor-heading" style={{ color: '#10243e', marginTop: 0 }}>{selectedId ? t('legalAdmin.editDraft') : t('legalAdmin.createVersion')}</h2>
         <label>{t('legalAdmin.documentType')}<select value={form.documentType} onChange={e => setForm(current => ({ ...current, documentType: e.target.value }))} disabled={Boolean(selectedId)}>{TYPES.map(([value, label]) => <option value={value} key={value}>{t(label)}</option>)}</select></label>
         <label>{t('legalAdmin.version')}<input value={form.version} onChange={e => setForm(current => ({ ...current, version: e.target.value }))} maxLength={40} required disabled={Boolean(selectedId)}/></label>
         <label>{t('legalAdmin.languageCode')}<input value={form.languageCode} onChange={e => setForm(current => ({ ...current, languageCode: e.target.value }))} maxLength={12} required disabled={Boolean(selectedId)}/></label>
         <label>{t('legalAdmin.publicTitle')}<input value={form.title} onChange={e => setForm(current => ({ ...current, title: e.target.value }))} maxLength={220} required/></label>
         <label>{t('legalAdmin.approvedText')}<textarea value={form.content} onChange={e => setForm(current => ({ ...current, content: e.target.value }))} rows={14} minLength={50} maxLength={100000} required/></label>
-        <button type="submit" disabled={busy || form.content.trim().length < 50}>{busy ? 'Saving…' : selectedId ? 'Save draft' : 'Create draft'}</button>
+        <button type="submit" disabled={busy || form.content.trim().length < 50}>{busy ? t('legalAdmin.saving') : selectedId ? t('legalAdmin.saveDraft') : t('legalAdmin.createDraft')}</button>
         {selectedId && documentStatus === 'draft' && <button type="button" disabled={busy || form.content.trim().length < 50} onClick={publish}>{t('legalAdmin.publishVersion')}</button>}
         <small>{t('legalAdmin.publishNote')}</small>
       </form>
