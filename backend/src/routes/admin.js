@@ -1,6 +1,7 @@
 const express = require('express');
 const { pool } = require('../config/database');
 const { authenticate, requireRole, requirePermission } = require('../middleware/authenticate');
+const { enqueuePayoutStatusNotification } = require('../lib/notifications');
 
 const router = express.Router();
 const adminRoles = [
@@ -607,9 +608,10 @@ router.patch('/payouts/:payoutId/approve', financePayoutRoles, requirePermission
       return res.status(409).json({ success: false, message: 'Only a requested or failed payout can be approved.' });
     }
     const updated = await client.query(
-      "UPDATE payouts SET status = 'approved', updated_at = NOW() WHERE id = $1 RETURNING id, status, currency_code, amount_minor::text",
+      "UPDATE payouts SET status = 'approved', updated_at = NOW() WHERE id = $1 RETURNING id, status, currency_code, amount_minor::text, updated_at",
       [payoutId]
     );
+    await enqueuePayoutStatusNotification(client, payoutId, 'approved', updated.rows[0].updated_at.toISOString());
     await client.query(
       "INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data) " +
       "VALUES ($1, 'user', 'payout.admin_approved', 'payout', $2, $3, $4::jsonb)",
