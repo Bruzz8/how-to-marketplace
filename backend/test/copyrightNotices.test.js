@@ -75,7 +75,7 @@ test('copyright notice requires secure customer session, accurate claimant detai
     const result = await response.json();
     assert.equal(response.status, 201);
     assert.equal(result.notice.status, 'pending');
-    assert.match(result.message, /does not automatically remove content/i);
+    assert.match(result.message, /not automatically removed/i);
     assert.equal(pool.state.inserted[0], 'buyer@example.com');
     assert.equal(pool.state.inserted[2], 'rights@example.com');
     assert.equal(pool.state.inserted[7], 'https://example.com/products/copy');
