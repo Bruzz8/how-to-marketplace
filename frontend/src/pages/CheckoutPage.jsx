@@ -115,7 +115,7 @@ export default function CheckoutPage() {
           <div className="workspace-data-row"><span>{t('checkout.subtotal')}</span><strong>{formatMinorAmount(data.selectedVersion.price_minor, data.selectedVersion.currency_code)}</strong></div>
           <div className="workspace-data-row"><span>{t('checkout.processingFee')}</span><strong>Not applied</strong></div>
           <p className="workspace-empty">{t('checkout.paymentDisabled')}</p>
-          <p className="checkout-policy">{data.purchasePolicy?.notice || '{t('store.finalPurchases')}'}</p>
+          <p className="checkout-policy">{t('store.finalPurchases')}</p>
           <p className="workspace-empty">{t('store.exactVersionAccess')}</p>
         </section>
         <section className="workspace-panel">
@@ -130,7 +130,7 @@ export default function CheckoutPage() {
               <input id="no-refund-acknowledgement" type="checkbox" checked={policyAccepted} onChange={event => setPolicyAccepted(event.target.checked)} required />
               {t('checkout.finalNotice')} <Link to="/legal/refund_policy">{t('checkout.noRefundPolicy')}</Link>.
             </label>
-            <button className="button button-primary" type="submit" disabled={busy || !policyAccepted}>{busy ? '{t('checkout.preparing')}' : '{t('checkout.prepareOrder')}'}</button>
+            <button className="button button-primary" type="submit" disabled={busy || !policyAccepted}>{busy ? t('checkout.preparing') : t('checkout.prepareOrder')}</button>
           </form>
         </section>
       </div>}
@@ -146,7 +146,7 @@ export default function CheckoutPage() {
         <p className="checkout-policy">You confirmed that all purchases are final and no refunds are offered. <Link to="/legal/refund_policy">View the {t('checkout.noRefundPolicy')}.</Link></p>
         <p>{t('checkout.paymentDisabledNotice')}</p>
         {paymentError && <p className="workspace-feedback error" role="alert">{paymentError}</p>}
-        <div className="tutorial-form-actions"><button type="button" className="button button-primary" onClick={startPayment} disabled={paymentBusy}>{paymentBusy ? '{t('checkout.connecting')}' : '{t('checkout.proceedPayment')}'}</button><Link to={`/payment/status?reference=${encodeURIComponent(order.reference)}`} className="button button-secondary">{t('checkout.checkStatus')}</Link><Link to="/catalogue" className="button button-secondary">{t('checkout.continueExploring')}</Link></div>
+        <div className="tutorial-form-actions"><button type="button" className="button button-primary" onClick={startPayment} disabled={paymentBusy}>{paymentBusy ? t('checkout.connecting') : t('checkout.proceedPayment')}</button><Link to={`/payment/status?reference=${encodeURIComponent(order.reference)}`} className="button button-secondary">{t('checkout.checkStatus')}</Link><Link to="/catalogue" className="button button-secondary">{t('checkout.continueExploring')}</Link></div>
       </section>}
     </div>
   </main>;
