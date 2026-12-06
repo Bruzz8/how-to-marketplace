@@ -935,43 +935,43 @@ export default function AdminDashboard() {
       </article>}
 
       {permissions.includes('company_products.manage') && <section className="workspace-panel tutorial-create-panel" id="company-products">
-        <div className="workspace-panel-heading"><div><span className="workspace-kicker">YB HOW TO? COMPANY CATALOGUE</span><h2>My company products</h2></div><strong>{companyProducts.length} drafts / products</strong></div>
-        <p className="workspace-empty">This catalogue belongs to the company, not external creators. Company products do not enter creator moderation. New products remain private drafts until the separate publishing and checkout workflows are completed.</p>
+        <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.companyCatalogueKicker')}</span><h2>{t('admin.myCompanyProducts')}</h2></div><strong>{companyProducts.length} {t('admin.draftsProducts')}</strong></div>
+        <p className="workspace-empty">{t('admin.companyCatalogueIntro')}</p>
         {companyError && <p className="workspace-feedback error" role="alert">{companyError}</p>}
         {companyNotice && <p className="workspace-feedback success" role="status">{companyNotice}</p>}
-        <h3>Create a company product</h3>
+        <h3>{t('admin.createCompanyProduct')}</h3>
         <form className="tutorial-form" onSubmit={createCompanyProduct}>
-          <label htmlFor="company-product-title">Product title</label>
-          <input id="company-product-title" value={companyTitle} onChange={event => setCompanyTitle(event.target.value)} minLength={4} maxLength={220} required placeholder="e.g. Complete beginner's guide to web development"/>
-          <label htmlFor="company-product-short">Short description</label>
-          <input id="company-product-short" value={companyShortDescription} onChange={event => setCompanyShortDescription(event.target.value)} maxLength={500} placeholder="A concise product summary"/>
-          <label htmlFor="company-product-description">Full description</label>
-          <textarea id="company-product-description" rows="4" maxLength={20000} value={companyDescription} onChange={event => setCompanyDescription(event.target.value)} placeholder="Explain what the learner will get."/>
-          <label htmlFor="company-product-category">Product category</label>
-          <select id="company-product-category" value={companyCategoryId} onChange={event => setCompanyCategoryId(event.target.value)}><option value="">Choose a category</option>{companyCategories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
+          <label htmlFor="company-product-title">{t('admin.productTitle')}</label>
+          <input id="company-product-title" value={companyTitle} onChange={event => setCompanyTitle(event.target.value)} minLength={4} maxLength={220} required placeholder={t('admin.companyProductPlaceholderTitle')}/>
+          <label htmlFor="company-product-short">{t('admin.shortDescription')}</label>
+          <input id="company-product-short" value={companyShortDescription} onChange={event => setCompanyShortDescription(event.target.value)} maxLength={500} placeholder={t('admin.companyProductShortPlaceholder')}/>
+          <label htmlFor="company-product-description">{t('admin.fullDescription')}</label>
+          <textarea id="company-product-description" rows="4" maxLength={20000} value={companyDescription} onChange={event => setCompanyDescription(event.target.value)} placeholder={t('admin.companyProductDescriptionPlaceholder')}/>
+          <label htmlFor="company-product-category">{t('admin.category')}</label>
+          <select id="company-product-category" value={companyCategoryId} onChange={event => setCompanyCategoryId(event.target.value)}><option value="">{t('admin.chooseCategory')}</option>{companyCategories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
           <label htmlFor="company-product-language">{t('creator.contentLanguage')}</label>
           <select id="company-product-language" value={companyLanguage} onChange={event => setCompanyLanguage(event.target.value)} required>
             {companyLanguageOptions.map(language => <option key={language.locale_code} value={language.locale_code}>{language.native_name} · {language.language_name}</option>)}
           </select>
           <p className="field-hint">{t('creator.contentLanguageHint')}</p>
-          <label htmlFor="company-product-currency">Price currency (ISO 4217)</label>
+          <label htmlFor="company-product-currency">{t('admin.currencyCode')} (ISO 4217)</label>
           <input id="company-product-currency" value={companyCurrency} onChange={event => setCompanyCurrency(event.target.value.toUpperCase())} maxLength={3} minLength={3} required/>
-          <label htmlFor="company-product-free"><input id="company-product-free" type="checkbox" checked={companyIsFree} onChange={event => setCompanyIsFree(event.target.checked)}/> This product is free</label>
-          {!companyIsFree && <><label htmlFor="company-product-price">Price in minor currency units (smallest unit, e.g. USD cents)</label><input id="company-product-price" type="number" min="1" step="1" value={companyPriceMinor} onChange={event => setCompanyPriceMinor(event.target.value)} required/></>}
-          <button className="button button-primary" type="submit" disabled={companyBusy}>{companyBusy ? 'Saving…' : 'Create company product draft'}</button>
+          <label htmlFor="company-product-free"><input id="company-product-free" type="checkbox" checked={companyIsFree} onChange={event => setCompanyIsFree(event.target.checked)}/> {t('admin.companyProductFree')}</label>
+          {!companyIsFree && <><label htmlFor="company-product-price">{t('admin.priceMinor')} (smallest unit, e.g. USD cents)</label><input id="company-product-price" type="number" min="1" step="1" value={companyPriceMinor} onChange={event => setCompanyPriceMinor(event.target.value)} required/></>}
+          <button className="button button-primary" type="submit" disabled={companyBusy}>{companyBusy ? t('admin.saving') : t('admin.createCompanyProductDraft')}</button>
         </form>
         <div className="tutorial-list-panel">
-          <h3>Company catalogue</h3>
+          <h3>{t('admin.companyCatalogue')}</h3>
           {companyProducts.length ? <div className="tutorial-list">{companyProducts.map(product => <button type="button" key={product.id} className={selectedCompanyProduct === product.id ? 'tutorial-list-item selected' : 'tutorial-list-item'} onClick={() => setSelectedCompanyProduct(product.id)}>
             <span><strong>{product.title}</strong><small>{product.lesson_count || 0} lessons · {product.currency_code || 'USD'} {product.is_free ? 'Free' : product.price_minor} · {product.publication_status || 'draft'}</small></span>
             <span className="tutorial-state">{product.version_status || 'draft'}</span>
-          </button>)}</div> : <p className="workspace-empty">No company products yet. Create your first product above.</p>}
+          </button>)}</div> : <p className="workspace-empty">{t('admin.noCompanyProducts')}</p>}
         </div>
         {selectedCompanyProduct && <div className="tutorial-form" style={{ marginTop: 20 }}>
-          <h3>Product cover image</h3>
+          <h3>{t('admin.productCoverImage')}</h3>
           {companyProducts.find(product => product.id === selectedCompanyProduct)?.cover_image_url
             ? <img src={companyProducts.find(product => product.id === selectedCompanyProduct).cover_image_url} alt="Selected product cover preview" style={{ display: 'block', width: '100%', maxWidth: 480, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12, marginBottom: 12 }}/>
-            : <p className="workspace-empty">No cover image has been uploaded for this product.</p>}
+            : <p className="workspace-empty">{t('admin.noCoverImage')}</p>}
           <label htmlFor="company-product-cover">Upload JPEG, PNG or WebP (maximum 5 MB)</label>
           <input id="company-product-cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCompanyCover} disabled={companyCoverBusy}/>
           {companyCoverBusy && <p role="status">Uploading and optimizing cover image…</p>}
