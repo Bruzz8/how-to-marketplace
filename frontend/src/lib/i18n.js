@@ -1125,8 +1125,6 @@ export const messages = {
     'creator.preferredLanguageHint': 'Choose the main language you use for your creator profile and communication.',
 
 
-  },
-
     'creatorTutorials.awaitingPricing': "Pricing setup is waiting for the current version to be selected.",
     'creatorTutorials.confirmSubmission': "Submit this tutorial for publication?",
     'creatorTutorials.editLesson': "Edit lesson",
@@ -1142,6 +1140,8 @@ export const messages = {
     'creatorTutorials.trustedSubmissionHint': "Submitting confirms that this tutorial is ready for learners and follows the creator agreement.",
     'creatorTutorials.versionApproved': "Approved",
     'creatorTutorials.versionPrivate': "Private draft",
+  },
+
   sw: {
     'language.label': 'Lugha ya kiolesura',
     'creatorDash.loading': "Inaandaa eneo lako la ubunifu…",
