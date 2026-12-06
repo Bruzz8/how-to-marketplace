@@ -732,3 +732,12 @@ TEST QUEUE
    - Status changes, support replies and internal notes are transactionally audited; reply notifications reference the customer-facing ticket reference.
    Evidence/CI/manual notes: Added migration 036_support_dispute_categories.sql, customer ticket creation/list/detail/reply endpoints, support-admin queue and conversation endpoints, customer SupportPage and AdminSupportPage. The same admin workspace includes customer access assistance. Tests cover verified session ownership, purchase disputes, refund-category rejection, customer replies and admin permission/audit contracts. GitHub Actions run 47645463540 passed PostgreSQL migrations, backend tests and frontend production build on commit eb986f06573c3aca50f5f647aa028e651a15a720. Real support email delivery, live staff role authorization and customer/admin browser/device tests remain pending.
 
+67. [NOT TESTED] Complete immutable admin audit trail for sensitive actions.
+   Required checks:
+   - PostgreSQL audit_logs records are protected by a database trigger that rejects UPDATE and DELETE.
+   - Audit history supports actor, action, entity, description, timestamps and correlation identifiers with investigation indexes.
+   - Authorized audit.read administrators can search/filter/paginate audit events; the general viewer does not expose raw before/after payloads containing potential personal data.
+   - Sensitive finance, payout, moderation, support, legal publishing and customer access actions write audit events with actor, target, reason/context.
+   - Database integration test proves immutability against actual PostgreSQL triggers, not only application code.
+   Evidence/CI/manual notes: Existing migration 007 provides append-only audit_logs and prevent_audit_log_mutation trigger. Added GET /api/admin/audit-logs requiring audit.read, paginated filters and AdminAuditLogsPage linked from AdminDashboard. Added PostgreSQL integration test that inserts a system audit event and asserts both UPDATE and DELETE fail at the trigger. GitHub Actions run 47645731522 passed PostgreSQL migrations, backend tests and frontend production build on commit 8cb55a87555b2bc5c3e8ce16a8b9dc48c4470223. Production permission review, end-to-end audit coverage for every sensitive action and browser/device testing remain pending.
+
