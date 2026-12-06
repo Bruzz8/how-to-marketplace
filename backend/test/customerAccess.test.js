@@ -236,11 +236,11 @@ test('private lesson media is streamed only through an active purchase session',
       assert.match(mediaQuery.sql, /JOIN purchases pu ON LOWER\(pu\.customer_email\) = LOWER\(s\.customer_email\)/, 'media must be authorized across purchases belonging to the verified email session');
       assert.match(requestedUrl, /\/raw\/authenticated\/s--[A-Za-z0-9_-]{8}--\//);
       assert.doesNotMatch(response.url, /res\.cloudinary\.com/);
-      const otherPurchase = await fetch(`${baseUrl}/api/customer-access/library/123e4567-e89b-42d3-a456-426614174003/media/123e4567-e89b-42d3-a456-426614174002`, { headers: { cookie } });
+      const otherPurchase = await fetch(`${baseUrl}/api/customer-access/library/123e4567-e89b-42d3-a456-426614174003/media/123e4567-e89b-42d3-a456-426614174002`, { headers: { cookie, origin: 'https://storefront.example' } });
       assert.equal(otherPurchase.status, 404, 'a session cannot fetch a media ID through another purchase reference');
       await otherPurchase.arrayBuffer();
       database.state.sessionActive = false;
-      const revokedSession = await fetch(mediaUrl, { headers: { cookie } });
+      const revokedSession = await fetch(mediaUrl, { headers: { cookie, origin: 'https://storefront.example' } });
       assert.equal(revokedSession.status, 404, 'revoked or expired sessions must not retrieve protected media');
       await revokedSession.arrayBuffer();
     });
