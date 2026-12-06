@@ -182,13 +182,14 @@ function createCustomerAccessRouter(database) {
       const tokenHash = hashAccessToken(sessionToken);
       const result = await database.query(
         `SELECT pu.id AS purchase_id, pu.product_id, pu.product_version_id,
-                oi.product_title_snapshot, oi.version_label_snapshot, pu.granted_at
+                pu.entitlement_status, oi.product_title_snapshot, oi.version_label_snapshot,
+                oi.line_total_minor, oi.currency_code, o.order_reference, o.created_at AS purchased_at
          FROM customer_access_sessions s
          JOIN purchases pu ON LOWER(pu.customer_email) = LOWER(s.customer_email)
          JOIN order_items oi ON oi.id = pu.order_item_id
+         JOIN orders o ON o.id = oi.order_id
          WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
-           AND pu.entitlement_status = 'active'
-         ORDER BY pu.granted_at DESC`,
+         ORDER BY o.created_at DESC, pu.granted_at DESC`,
         [tokenHash]
       );
       if (!result.rowCount) {
