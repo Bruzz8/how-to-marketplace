@@ -30,11 +30,11 @@ router.get('/products/:slug', async (req, res) => {
     );
     if (!product.rowCount) return res.status(404).json({ success: false, message: 'Product not found.' });
     const [summary, reviews] = await Promise.all([
-      require('../config/database').pool.query(
+      pool.query(
         `SELECT COUNT(*)::int AS review_count, COALESCE(ROUND(AVG(rating)::numeric, 2), 0)::numeric AS average_rating
          FROM product_reviews WHERE product_id = $1 AND status = 'published'`, [product.rows[0].id]
       ),
-      require('../config/database').pool.query(
+      pool.query(
         `SELECT r.id, r.rating, r.title, r.review_text, r.reviewed_at,
                 r.creator_response, r.creator_responded_at,
                 COALESCE(cp.public_name, 'Verified customer') AS reviewer_name
