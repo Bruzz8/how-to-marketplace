@@ -43,9 +43,9 @@ export default function LegalDocumentPage() {
       <p role="status">{error}</p>
       <p>{t('legalPage.notPublished')}</p>
     </section>}
-    {status === 'ready' && document && <article style={{ marginTop: 24, padding: 'clamp(20px,4vw,42px)', border: '1px solid #e6ebf2', borderRadius: 18, background: '#fff' }}>
+    {status === 'ready' && document && <article aria-labelledby="published-legal-document-title" style={{ marginTop: 24, padding: 'clamp(20px,4vw,42px)', border: '1px solid #e6ebf2', borderRadius: 18, background: '#fff' }}>
       <span style={{ color: '#246bfd', fontSize: 12, fontWeight: 800, letterSpacing: 1 }}>YB TECH COMPANY · HOW TO?</span>
-      <h1 style={{ color: '#10243e', fontSize: 'clamp(28px,4vw,40px)' }}>{document.title}</h1>
+      <h1 id="published-legal-document-title" style={{ color: '#10243e', fontSize: 'clamp(28px,4vw,40px)' }}>{document.title}</h1>
       <p style={{ color: '#65748b', fontSize: 13 }}>{t('legalPage.version')} {document.version} · {document.language_code.toUpperCase()} · {t('legalPage.published')} {new Date(document.published_at).toLocaleDateString(locale)}</p>
       <div style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', color: '#344054', lineHeight: 1.8 }}>{document.content}</div>
     </article>}
