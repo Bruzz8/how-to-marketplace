@@ -20,6 +20,7 @@ function createFakeDatabase(options = {}) {
     initializedAt: null,
     lastInitializationError: null,
   };
+  const publishedPolicy = options.publishedPolicy || null;
   const product = options.product === undefined ? {
     product_id: PRODUCT_ID,
     title: 'Practical JavaScript',
@@ -57,7 +58,8 @@ function createFakeDatabase(options = {}) {
             state.initializationCount += 1;
             return { rowCount: 1, rows: [{ id: 'payment-id' }] };
           }
-          if (sql.includes('FROM legal_documents') && sql.includes("document_type = 'refund_policy'")) return { rowCount: 0, rows: [] };
+          if (sql.includes('FROM legal_documents') && sql.includes("document_type = 'refund_policy'")) return { rowCount: publishedPolicy ? 1 : 0, rows: publishedPolicy ? [publishedPolicy] : [] };
+          if (sql.includes('INSERT INTO legal_document_acceptances')) { state.legalAcceptanceValues = values; return { rowCount: 1, rows: [] }; }
           if (sql.includes('FROM products p') && sql.includes('FOR SHARE OF p, pv')) {
             return { rowCount: product ? 1 : 0, rows: product ? [product] : [] };
           }
@@ -73,6 +75,7 @@ function createFakeDatabase(options = {}) {
               total_minor: String(values[6]),
             };
             state.createdOrder = order;
+            state.purchasePolicyVersion = values[7];
             state.idempotencyKey = values[1];
             state.email = values[2];
             return { rowCount: 1, rows: [order] };
@@ -205,6 +208,18 @@ test('checkout creates an order using the published database price and snapshots
     assert.equal(database.state.orderItemValues[8], 10000);
     assert.equal(database.state.orderItemValues[9], 2501);
     assert.equal(database.state.paymentValues[2], 12501);
+    assert.equal(database.state.purchasePolicyVersion, 'no-refund-policy-1.0');
+  });
+});
+
+test('checkout records acceptance of the published no-refund legal document version', async () => {
+  const database = createFakeDatabase({ publishedPolicy: { id: '77777777-7777-4777-8777-777777777777', version: '2.1' } });
+  await withCheckout(database, async baseUrl => {
+    const response = await checkoutRequest(baseUrl);
+    assert.equal(response.status, 201);
+    assert.equal(database.state.purchasePolicyVersion, '2.1');
+    assert.equal(database.state.legalAcceptanceValues[0], '77777777-7777-4777-8777-777777777777');
+    assert.equal(database.state.legalAcceptanceValues[1], 'learner@example.com');
   });
 });
 
