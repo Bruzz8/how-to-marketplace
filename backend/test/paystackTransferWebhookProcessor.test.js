@@ -73,8 +73,8 @@ test('transfer.success posts reserved-to-paid ledger movement and marks payout p
   assert.equal(result.status, 'success');
   assert.equal(db.state.committed, true);
   assert.equal(db.state.released, true);
-  assert.ok(db.state.queries.some(q => q.sql.includes("'creator_reserved'")));
-  assert.ok(db.state.queries.some(q => q.sql.includes("'creator_paid'")));
+  assert.ok(db.state.queries.some(q => q.values.includes('creator_reserved')));
+  assert.ok(db.state.queries.some(q => q.values.includes('creator_paid')));
   assert.ok(db.state.queries.some(q => q.sql.includes("status = 'paid'")));
 });
 
@@ -92,8 +92,8 @@ test('transfer.reversed moves paid earnings back to available with a new immutab
   const result = await reconcilePaystackTransferEvent(db, event('transfer.reversed'), { verifyTransfer: verifyReversed });
   assert.equal(result.status, 'reversed');
   assert.ok(db.state.queries.some(q => q.sql.includes("'creator_paid'")));
-  assert.ok(db.state.queries.some(q => q.sql.includes("'creator_available'")));
-  assert.ok(db.state.queries.some(q => q.sql.includes('creator-payout-reversed:')));
+  assert.ok(db.state.queries.some(q => q.values.includes('creator_available')));
+  assert.ok(db.state.queries.some(q => q.values.some(value => String(value).startsWith('creator-payout-reversed:'))));
 });
 
 test('mismatched provider verification is rejected and transaction rolls back', async () => {
@@ -104,7 +104,8 @@ test('mismatched provider verification is rejected and transaction rolls back', 
     }),
     /does not match the signed event/
   );
-  assert.equal(db.state.rolledBack, true);
+  assert.equal(db.state.rolledBack, false);
+  assert.equal(db.state.queries.length, 0);
 });
 
 test('unknown transfer references are rejected without changing payout records', async () => {
