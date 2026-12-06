@@ -2,6 +2,7 @@ const { pool } = require('../config/database');
 const { sendTransactionalEmail } = require('./purchaseEmail');
 const { hashAccessToken, decryptAccessToken } = require('./customerAccessTokens');
 const { runMonitoredCycle, setWorkerEnabled } = require('./workerMonitoring');
+const { reconcileUnmatchedResendEvents } = require('./resendWebhook');
 
 const MAX_ATTEMPTS = 8;
 const POLL_INTERVAL_MS = 15000;
@@ -114,11 +115,13 @@ async function processOneCustomerAccessEmail(options = {}) {
     const providerReference = await sendEmail(message);
     await database.query(
       `UPDATE customer_access_email_outbox
-       SET status = 'sent', provider_reference = $2, encrypted_access_token = NULL, last_error = NULL,
+       SET status = 'sent', provider_reference = $2, last_error = NULL,
            sent_at = NOW(), updated_at = NOW()
        WHERE id = $1 AND status = 'processing'`,
       [job.id, providerReference]
     );
+    // Keep the encrypted token until Resend confirms delivery so a bounce can be diagnosed safely.
+    await reconcileUnmatchedResendEvents(database, providerReference);
     return true;
   } catch (error) {
     const exhausted = job.attempt_count >= MAX_ATTEMPTS;
