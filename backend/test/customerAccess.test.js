@@ -148,9 +148,11 @@ test('private lesson media is streamed only through an active purchase session',
   process.env.CLOUDINARY_API_KEY = 'test-key';
   process.env.CLOUDINARY_API_SECRET = 'test-cloudinary-secret';
   let requestedUrl = '';
+  let forwardedRange = null;
   global.fetch = async (url, options) => {
     if (!String(url).includes('res.cloudinary.com')) return originalFetch(url, options);
     requestedUrl = String(url);
+    forwardedRange = options.headers?.Range || null;
     return new Response(Buffer.from('private-pdf-content'), {
       status: 200,
       headers: { 'content-type': 'application/pdf', 'content-length': '19', 'accept-ranges': 'bytes' },
@@ -167,12 +169,13 @@ test('private lesson media is streamed only through an active purchase session',
         body: JSON.stringify({ token: 'a'.repeat(43) }),
       });
       const cookie = exchange.headers.get('set-cookie').split(';')[0];
-      const response = await fetch(`${baseUrl}/api/customer-access/library/${PURCHASE_ID}/media/123e4567-e89b-42d3-a456-426614174002`, { headers: { cookie } });
+      const response = await fetch(`${baseUrl}/api/customer-access/library/${PURCHASE_ID}/media/123e4567-e89b-42d3-a456-426614174002`, { headers: { cookie, range: 'bytes=0-3,5-8' } });
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('content-type'), 'application/pdf');
       assert.match(response.headers.get('content-disposition'), /^inline/);
       assert.match(response.headers.get('cache-control'), /no-store/);
       assert.equal(await response.text(), 'private-pdf-content');
+      assert.equal(forwardedRange, null, 'multi-range requests must not be forwarded as a single media response');
       assert.match(requestedUrl, /\/raw\/authenticated\/s--[A-Za-z0-9_-]{8}--\//);
       assert.doesNotMatch(response.url, /res\.cloudinary\.com/);
     });
