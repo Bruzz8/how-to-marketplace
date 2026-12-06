@@ -25,7 +25,7 @@ function makePool() {
           if (/^(BEGIN|COMMIT|ROLLBACK)/i.test(sql.trim())) return { rowCount: 0, rows: [] };
           if (sql.includes('SELECT id FROM orders')) return { rowCount: 0, rows: [] };
           if (sql.includes('INSERT INTO support_tickets')) {
-            const ticket = { id: '123e4567-e89b-42d3-a456-426614174000', ticket_reference: values[0], customer_email: values[1], subject: values[2], category: values[3], priority: 'normal', status: 'open', created_at: new Date().toISOString() };
+            const ticket = { id: '123e4567-e89b-42d3-a456-426614174000', ticket_reference: values[0], customer_email: values[1], subject: values[3], category: values[4], priority: 'normal', status: 'open', created_at: new Date().toISOString() };
             state.tickets.push(ticket);
             return { rowCount: 1, rows: [ticket] };
           }
