@@ -11,8 +11,11 @@ function createOrderOperationsRouter(pool) {
   router.use(authenticate, requireRole(...ADMIN_ROLES), requirePermission('orders.read'));
 
   router.get('/', async (req, res) => {
-    const status = typeof req.query.status === 'string' && ORDER_STATUSES.has(req.query.status) ? req.query.status : '';
-    const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 180) : '';
+    if (req.query.status !== undefined && (typeof req.query.status !== 'string' || !ORDER_STATUSES.has(req.query.status))) return res.status(400).json({ success: false, message: 'Choose a valid order status.' });
+    if (req.query.search !== undefined && (typeof req.query.search !== 'string' || req.query.search.length > 180)) return res.status(400).json({ success: false, message: 'Order search filter is invalid.' });
+    if (![ [req.query.page, 1, 100000], [req.query.pageSize, 10, 100] ].every(([value, min, max]) => value === undefined || (typeof value === 'string' && /^\\d+$/.test(value) && Number.isSafeInteger(Number(value)) && Number(value) >= min && Number(value) <= max))) return res.status(400).json({ success: false, message: 'Order pagination values are invalid.' });
+    const status = typeof req.query.status === 'string' ? req.query.status : '';
+    const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
     const page = Math.max(1, Math.min(100000, Number.parseInt(req.query.page, 10) || 1));
     const pageSize = Math.max(10, Math.min(100, Number.parseInt(req.query.pageSize, 10) || 25));
     const offset = (page - 1) * pageSize;
