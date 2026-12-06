@@ -152,6 +152,10 @@ function fakeReconciliationDatabase(candidate) {
       if (sql.includes('SELECT p.id AS payment_id')) {
         return { rowCount: candidate ? 1 : 0, rows: candidate ? [candidate] : [] };
       }
+      if (sql.includes('INSERT INTO payment_webhook_events')) {
+        state.updates.push({ sql, values });
+        return { rowCount: 1, rows: [{ id: 'reconciled-event-1' }] };
+      }
       if (sql.includes('UPDATE payments') || sql.includes('UPDATE orders')) {
         state.updates.push({ sql, values });
         return { rowCount: 1, rows: [] };
