@@ -84,7 +84,7 @@ export default function AdminSupportPage() {
     <p style={{ color: '#65748b', lineHeight: 1.6 }}>Manage complaints, purchase questions and dispute conversations. This workflow does not offer or process refunds. Internal notes are never shown to customers.</p>
     {error && <p role="alert" style={{ color: '#9b2525' }}>{error}</p>}
     {notice && <p role="status">{notice}</p>}
-    <div style={{ display: 'grid', gridTemplateColumns: 'minmax(280px, .9fr) minmax(320px, 1.5fr)', gap: 18, alignItems: 'start' }}>
+    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 18, alignItems: 'start' }}>
       <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 16 }}>
         <label htmlFor="support-status-filter">Filter by status</label>
         <select id="support-status-filter" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">All open and closed</option>{STATUSES.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select>
