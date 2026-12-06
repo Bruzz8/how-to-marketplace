@@ -90,7 +90,7 @@ function createOrderOperationsRouter(pool) {
           `SELECT e.event_type, e.processing_status, e.processing_attempts,
                   e.received_at, e.processed_at, e.last_error
            FROM payment_webhook_events e
-           JOIN payments p ON p.provider = e.provider AND p.provider_reference = e.payload->>'data'->>'reference'
+           JOIN payments p ON p.provider = e.provider AND p.provider_reference = (e.payload->'data'->>'reference')
            WHERE p.order_id = $1
            ORDER BY e.received_at DESC LIMIT 50`,
           [req.params.orderId]
