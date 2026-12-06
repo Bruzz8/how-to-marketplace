@@ -1382,8 +1382,10 @@ router.get('/settings', requirePermission('platform.settings.manage'), async (re
   try {
     const result = await pool.query(
       `SELECT setting_key, setting_value, description, updated_at
-       FROM platform_settings ORDER BY setting_key`
-    );
+       FROM platform_settings
+       WHERE setting_key = ANY($1::varchar[])
+       ORDER BY setting_key`
+    , [Object.keys(PLATFORM_SETTING_RULES)]);
     return res.json({
       success: true,
       settings: result.rows,
