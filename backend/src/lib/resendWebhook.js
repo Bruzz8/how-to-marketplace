@@ -61,7 +61,6 @@ async function applyResendDeliveryEvent(client, emailId, eventType) {
   const status = EVENT_STATUS[eventType];
   if (!status || !emailId) return 0;
   const errorText = status === 'delivered' ? null : 'Resend event: ' + eventType;
-  const retryAt = status === 'failed';
 
   const purchase = await client.query(
     `UPDATE purchase_email_outbox
