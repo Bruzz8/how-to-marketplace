@@ -8,7 +8,7 @@ const { hashAccessToken } = require('../src/lib/customerAccessTokens');
 const PURCHASE_ID = '123e4567-e89b-42d3-a456-426614174000';
 
 function createDatabase() {
-  const state = { consumed: false, sessionHash: null, customerEmail: null, queries: [] };
+  const state = { consumed: false, sessionHash: null, sessionActive: true, customerEmail: null, queries: [] };
   return {
     state,
     async connect() {
@@ -37,7 +37,7 @@ function createDatabase() {
     async query(sql, values = []) {
       state.queries.push({ sql, values });
       if (sql.includes('JOIN lesson_media lm')) {
-        return values[0] === state.sessionHash && values[1] === PURCHASE_ID
+        return state.sessionActive && values[0] === state.sessionHash && values[1] === PURCHASE_ID
           ? { rowCount: 1, rows: [{
               storage_key: `how-to/products/123e4567-e89b-42d3-a456-426614174000/lessons/123e4567-e89b-42d3-a456-426614174001/document/asset-0123456789abcdef01234567`,
               media_type: 'document', content_type: 'application/pdf', original_filename: '../lesson\nrésumé.pdf',
@@ -230,6 +230,13 @@ test('private lesson media is streamed only through an active purchase session',
       assert.match(mediaQuery.sql, /JOIN purchases pu ON LOWER\(pu\.customer_email\) = LOWER\(s\.customer_email\)/, 'media must be authorized across purchases belonging to the verified email session');
       assert.match(requestedUrl, /\/raw\/authenticated\/s--[A-Za-z0-9_-]{8}--\//);
       assert.doesNotMatch(response.url, /res\.cloudinary\.com/);
+      const otherPurchase = await fetch(`${baseUrl}/api/customer-access/library/123e4567-e89b-42d3-a456-426614174003/media/123e4567-e89b-42d3-a456-426614174002`, { headers: { cookie } });
+      assert.equal(otherPurchase.status, 404, 'a session cannot fetch a media ID through another purchase reference');
+      await otherPurchase.arrayBuffer();
+      database.state.sessionActive = false;
+      const revokedSession = await fetch(mediaUrl, { headers: { cookie } });
+      assert.equal(revokedSession.status, 404, 'revoked or expired sessions must not retrieve protected media');
+      await revokedSession.arrayBuffer();
     });
   } finally {
     global.fetch = originalFetch;
