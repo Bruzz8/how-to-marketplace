@@ -28,6 +28,7 @@ export default function CheckoutPage() {
   const [order, setOrder] = useState(null);
   const [paymentBusy, setPaymentBusy] = useState(false);
   const [paymentError, setPaymentError] = useState('');
+  const [policyAccepted, setPolicyAccepted] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -78,13 +79,14 @@ export default function CheckoutPage() {
   async function submitOrder(event) {
     event.preventDefault();
     setError('');
+    if (!policyAccepted) { setError('Confirm that all purchases are final and no refunds are offered.'); return; }
     setBusy(true);
     try {
       await preflightEmail(email);
       const response = await fetch(`${API_BASE_URL}/api/checkout/orders`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': idempotencyKeyRef.current, Accept: 'application/json' },
-        body: JSON.stringify({ email: email.trim().toLowerCase(), productId: data.product.id, productVersionId: data.selectedVersion.id }),
+        body: JSON.stringify({ email: email.trim().toLowerCase(), productId: data.product.id, productVersionId: data.selectedVersion.id, policyAccepted }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || payload.success !== true) throw new Error(payload.message || 'Your order could not be prepared.');
@@ -122,7 +124,11 @@ export default function CheckoutPage() {
             <label htmlFor="checkout-email">Email address</label>
             <input id="checkout-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254} placeholder="you@example.com"/>
             <p className="workspace-empty">Use an email address you can access. No password account is created. Secure purchase access will be sent after payment fulfilment is enabled and verified.</p>
-            <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Preparing order…' : 'Prepare order'}</button>
+            <label className="checkbox-label" htmlFor="no-refund-acknowledgement">
+              <input id="no-refund-acknowledgement" type="checkbox" checked={policyAccepted} onChange={event => setPolicyAccepted(event.target.checked)} required />
+              I understand that all purchases are final and no refunds are offered. I have read the <Link to="/legal/refund_policy">no-refund policy</Link>.
+            </label>
+            <button className="button button-primary" type="submit" disabled={busy || !policyAccepted}>{busy ? 'Preparing order…' : 'Prepare order'}</button>
           </form>
         </section>
       </div>}
@@ -135,6 +141,7 @@ export default function CheckoutPage() {
         <div className="workspace-data-row"><span>Processing fee</span><strong>{formatMinorAmount(order.processingFeeMinor, order.currencyCode)}</strong></div>
         <div className="workspace-data-row"><span>Order total</span><strong>{formatMinorAmount(order.totalMinor, order.currencyCode)}</strong></div>
         <p className="workspace-empty">The amount above is the complete order total. No additional fee is added by this checkout flow.</p>
+        <p className="checkout-policy">You confirmed that all purchases are final and no refunds are offered. <Link to="/legal/refund_policy">View the no-refund policy.</Link></p>
         <p>Payment remains disabled until merchant currency, fee policy, payment verification and secure access delivery are fully tested. Preparing this order did not charge you and did not grant purchase access.</p>
         {paymentError && <p className="workspace-feedback error" role="alert">{paymentError}</p>}
         <div className="tutorial-form-actions"><button type="button" className="button button-primary" onClick={startPayment} disabled={paymentBusy}>{paymentBusy ? 'Connecting securely…' : 'Proceed to secure payment'}</button><Link to={`/payment/status?reference=${encodeURIComponent(order.reference)}`} className="button button-secondary">Check order status</Link><Link to="/catalogue" className="button button-secondary">Continue exploring</Link></div>
