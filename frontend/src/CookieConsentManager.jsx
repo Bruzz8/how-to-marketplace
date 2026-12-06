@@ -35,10 +35,10 @@ export default function CookieConsentManager() {
     <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h2 id="cookie-consent-heading" style={{ margin: '0 0 8px', fontSize: 19 }}>{t('cookie.title')}</h2><LanguageSwitcher /></div>
     <p style={{ margin: '0 0 14px', color: '#53647a', lineHeight: 1.6 }}>{t('cookie.description')}</p>
     {customizing && <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}>
-      <label><input type="checkbox" checked disabled/> Essential storage (always active)</label>
-      <label><input type="checkbox" checked={draftChoices.analytics} onChange={event => setDraftChoices(current => ({ ...current, analytics: event.target.checked }))}/> Analytics</label>
-      <label><input type="checkbox" checked={draftChoices.personalization} onChange={event => setDraftChoices(current => ({ ...current, personalization: event.target.checked }))}/> Personalization</label>
-      <label><input type="checkbox" checked={draftChoices.optionalCookies} onChange={event => setDraftChoices(current => ({ ...current, optionalCookies: event.target.checked }))}/> Optional cookies and similar technologies</label>
+      <label><input type="checkbox" checked disabled/>{t('cookie.essential')}</label>
+      <label><input type="checkbox" checked={draftChoices.analytics} onChange={event => setDraftChoices(current => ({ ...current, analytics: event.target.checked }))}/>{t('cookie.analytics')}</label>
+      <label><input type="checkbox" checked={draftChoices.personalization} onChange={event => setDraftChoices(current => ({ ...current, personalization: event.target.checked }))}/>{t('cookie.personalization')}</label>
+      <label><input type="checkbox" checked={draftChoices.optionalCookies} onChange={event => setDraftChoices(current => ({ ...current, optionalCookies: event.target.checked }))}/>{t('cookie.optionalCookies')}</label>
     </div>}
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
       <button type="button" onClick={() => save({ analytics: true, personalization: true, optionalCookies: true })}>{t('cookie.acceptOptional')}</button>
