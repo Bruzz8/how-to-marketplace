@@ -98,3 +98,19 @@ test('admin support routes require support.manage and keep internal notes separa
   assert.match(adminPage, /Internal note/);
   assert.match(adminPage, /not offer or process refunds/i);
 });
+
+test('customer access assistance is permission-gated, audited and never exposes raw access tokens', () => {
+  const source = fs.readFileSync(path.join(__dirname, '../src/routes/customerAccessAdmin.js'), 'utf8');
+  const adminPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminSupportPage.jsx'), 'utf8');
+  assert.match(source, /requirePermission\('support\.manage'\)/);
+  assert.match(source, /router\.post\('\/purchases\/:purchaseId\/recover'/);
+  assert.match(source, /customer_access_email_outbox/);
+  assert.match(source, /customer_access\.link_reissued/);
+  assert.match(source, /router\.post\('\/purchases\/:purchaseId\/revoke-sessions'/);
+  assert.match(source, /customer_access\.sessions_revoked/);
+  assert.match(source, /SELECT id, expires_at, revoked_at, last_used_at, created_at/);
+  assert.match(adminPage, /Customer access assistance/);
+  assert.match(adminPage, /Reissue secure access link/);
+  assert.match(adminPage, /Revoke active sessions/);
+  assert.match(adminPage, /Raw access tokens are never displayed/);
+});
