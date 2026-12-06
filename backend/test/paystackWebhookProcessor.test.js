@@ -407,7 +407,7 @@ test('verified successful payment posts creator and company sale allocations wit
   assert.match(statementsText, /INSERT INTO purchase_email_outbox/);
   assert.match(statementsText, /INSERT INTO notifications/);
   assert.equal(statements.filter(item => item.sql.includes('INSERT INTO notifications')).length, 1);
-  assert.ok(statements.some(item => item.sql.includes('creator_sale:order_item:')));
+  assert.ok(statements.some(item => item.values.includes('creator_sale:order_item:order-item-1')));
   assert.match(statementsText, /INSERT INTO ledger_transactions/);
   assert.equal(statements.some(item => item.values.includes('company_product_revenue')), true);
   assert.equal(statements.filter(item => item.sql.includes('INSERT INTO ledger_transactions')).length, 2);
