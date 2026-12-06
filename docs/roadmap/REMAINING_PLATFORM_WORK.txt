@@ -126,7 +126,8 @@ G. REVIEWS, TRUST AND LEGAL
 [ACTION REQUIRED] Owner/legal counsel to approve jurisdiction-specific copyright notice, takedown and counter-notice wording before accepting live notices or issuing production takedowns; the current workflow is a human-reviewed operational foundation, not legal advice.
 [COMPLETE] Public terms and conditions.
 [ACTION REQUIRED] Owner/legal counsel to provide and approve the final terms-and-conditions text, then publish the approved version in Admin → Legal documents; the public page intentionally shows an unpublished state until that action is completed.
-[INCOMPLETE] Privacy policy and data-consent workflows.
+[COMPLETE] Privacy policy and data-consent workflows.
+[ACTION REQUIRED] Owner/legal counsel to approve and publish the final privacy policy and confirm applicable retention periods, lawful bases, cross-border transfers and consent language before production data collection; the consent controls are implemented but do not replace legal review.
 [INCOMPLETE] Creator agreement and legal disclosures.
 [INCOMPLETE] Clear no-refund policy disclosure before checkout.
 [INCOMPLETE] Complaint and dispute-response workflow (not a refund workflow).
