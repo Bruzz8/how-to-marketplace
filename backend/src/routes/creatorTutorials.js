@@ -436,8 +436,6 @@ router.post('/:productId/cover-image', async (req, res) => {
   } catch (error) {
     if (error.code === 'UPLOAD_SCANNER_UNAVAILABLE') return res.status(503).json({ success: false, message: error.message });
     if (error.code === 'MALWARE_DETECTED') return res.status(422).json({ success: false, message: error.message });
-    if (error.code === 'UPLOAD_SCANNER_UNAVAILABLE') return res.status(503).json({ success: false, message: error.message });
-    if (error.code === 'MALWARE_DETECTED') return res.status(422).json({ success: false, message: error.message });
     if (error.code === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ success: false, message: error.message });
     if (error.code === 'IMAGE_DIMENSIONS_TOO_SMALL') return res.status(400).json({ success: false, message: error.message });
     console.error('Creator tutorial cover upload failed:', error.message);
@@ -679,14 +677,14 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
        VALUES ($1, 'user', 'creator.lesson_media_uploaded', 'lesson_media', $2, 'Creator uploaded private lesson media', $3::jsonb)`,
-      [req.user.id, saved.rows[0].id, JSON.stringify({ productId, lessonId, mediaType: policy.type, bytes: buffer.length })]
+      [req.user.id, saved.rows[0].id, JSON.stringify({ productId, lessonId, mediaType: policy.mediaType, bytes: buffer.length })]
     );
     await client.query('COMMIT');
     return res.status(201).json({ success: true, media: saved.rows[0] });
   } catch (error) {
     if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     if (uploaded?.publicId) {
-      try { await deleteLessonMedia(uploaded.publicId, policy.type); } catch (cleanupError) { console.error('Creator media orphan cleanup failed:', cleanupError.message); }
+      try { await deleteLessonMedia(uploaded.publicId, policy.mediaType); } catch (cleanupError) { console.error('Creator media orphan cleanup failed:', cleanupError.message); }
     }
     if (error.code === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ success: false, message: error.message });
     console.error('Creator lesson media upload failed:', error.message);
