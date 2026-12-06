@@ -31,16 +31,30 @@ export default function CreatorDashboard() {
   const [payoutDestinationNotice, setPayoutDestinationNotice] = useState('');
   const [payoutDestinationError, setPayoutDestinationError] = useState('');
   const [payoutSetupOpen, setPayoutSetupOpen] = useState(false);
+  const [payoutStatement, setPayoutStatement] = useState(null);
+  const [payoutStatementError, setPayoutStatementError] = useState('');
+  const [payoutPage, setPayoutPage] = useState(1);
 
   useEffect(() => {
     let active = true;
     if (refreshKey > 0) setRefreshing(true);
-    apiRequest('/api/creators/dashboard')
-      .then(result => { if (active) { setData(result); setProfileForm({ publicName: result.creator.public_name || '', biography: result.creator.biography || '', countryCode: result.creator.country_code || '', preferredLanguage: result.creator.preferred_language || 'en', timezone: result.creator.timezone || '' }); const available = (result.metrics?.balances || []).find(row => row.account_purpose === 'creator_available' && isPositiveMinor(row.balance_minor)); setWithdrawalCurrency(current => current || available?.currency_code || ''); setStatus('ready'); } })
-      .catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } })
+    Promise.all([
+      apiRequest('/api/creators/dashboard'),
+      apiRequest(`/api/creators/payouts/statement?page=${payoutPage}&pageSize=20`)
+        .catch(err => ({ statementError: err.message || 'Payout statement could not be loaded.' })),
+    ]).then(([result, statement]) => {
+      if (!active) return;
+      setData(result);
+      setProfileForm({ publicName: result.creator.public_name || '', biography: result.creator.biography || '', countryCode: result.creator.country_code || '', preferredLanguage: result.creator.preferred_language || 'en', timezone: result.creator.timezone || '' });
+      const available = (result.metrics?.balances || []).find(row => row.account_purpose === 'creator_available' && isPositiveMinor(row.balance_minor));
+      setWithdrawalCurrency(current => current || available?.currency_code || '');
+      if (statement.statementError) setPayoutStatementError(statement.statementError);
+      else { setPayoutStatement(statement); setPayoutStatementError(''); }
+      setStatus('ready');
+    }).catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } })
       .finally(() => { if (active) setRefreshing(false); });
     return () => { active = false; };
-  }, [refreshKey]);
+  }, [refreshKey, payoutPage]);
 
   async function saveProfile(event) {
     event.preventDefault();
@@ -77,6 +91,7 @@ export default function CreatorDashboard() {
       setWithdrawalNotice(result.message || 'Your early withdrawal request has been recorded.');
       setWithdrawalAmount('');
       setWithdrawalIdempotencyKey(createIdempotencyKey());
+      setPayoutPage(1);
       setRefreshKey(value => value + 1);
     } catch (err) {
       setWithdrawalError(err.message || 'Your withdrawal request could not be submitted.');
@@ -207,7 +222,38 @@ export default function CreatorDashboard() {
           <input id="withdrawal-amount" type="text" inputMode="decimal" autoComplete="off" value={withdrawalAmount} onChange={event => { setWithdrawalAmount(event.target.value); setWithdrawalIdempotencyKey(createIdempotencyKey()); }} placeholder="Enter amount" required />
           <p className="workspace-footnote">Only available earnings can be withdrawn; pending and reserved funds are excluded. There is no additional minimum threshold. Use a period for decimal amounts (for example, 12.50). Your request reserves the amount and awaits payout destination verification and provider processing.</p>
           <button className="button button-primary" type="submit" disabled={withdrawalBusy}>{withdrawalBusy ? 'Submitting…' : 'Request early withdrawal'}</button>
-        </form>}{availableBalances.length === 0 && <p className="workspace-empty">No earnings are currently available to withdraw. Pending and reserved earnings cannot be withdrawn.</p>}{(metrics.payouts || []).length ? metrics.payouts.map((row,i)=><div className="workspace-data-row" key={row.currency_code + row.status + row.request_type + i}><span>{label(row.request_type)} · {label(row.status)} · {row.currency_code}</span><strong>{row.count} · {formatMinorAmount(row.amount_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No payout requests yet.</p>}</article>
+        </form>}{availableBalances.length === 0 && <p className="workspace-empty">No earnings are currently available to withdraw. Pending and reserved earnings cannot be withdrawn.</p>}<div className="payout-statement-summary" aria-label="Payout statement totals by currency">
+            <h3>Statement summary by currency</h3>
+            {(payoutStatement?.statements || []).length ? payoutStatement.statements.map(row => <div className="workspace-data-row" key={row.currency_code}>
+              <span><strong>{row.currency_code}</strong><small>Total requested {formatMinorAmount(row.total_requested_minor, row.currency_code)} · In progress {formatMinorAmount(row.in_progress_minor, row.currency_code)} · Failed and held for review {formatMinorAmount(row.failed_held_minor, row.currency_code)} · Cancelled {formatMinorAmount(row.cancelled_minor, row.currency_code)}</small></span>
+              <strong>Paid {formatMinorAmount(row.paid_minor, row.currency_code)}</strong>
+            </div>) : <p className="workspace-empty">Your currency-separated payout statement will appear when a payout is recorded.</p>}
+          </div>
+          <div className="payout-history-list" aria-label="Individual payout history">
+            <h3>Individual payout history</h3>
+            {payoutStatementError && <p className="workspace-feedback error" role="alert">{payoutStatementError}</p>}
+            {(payoutStatement?.history || []).length ? payoutStatement.history.map(payout => <div className="workspace-data-row payout-history-row" key={payout.id}>
+              <span>
+                <strong>{label(payout.request_type)} · {label(payout.status)} · {payout.currency_code}</strong>
+                <small>Reference: {payout.payout_reference} · Requested {new Date(payout.requested_at).toLocaleString()}{payout.processed_at ? ` · Processed ${new Date(payout.processed_at).toLocaleString()}` : ''}</small>
+                {payout.reservation_transaction_reference && <small>Ledger reservation: {payout.reservation_transaction_reference}</small>}
+                {(payout.attempts || []).length > 0 && <details className="payout-attempt-details">
+                  <summary>{payout.attempts.length} provider attempt{payout.attempts.length === 1 ? '' : 's'}</summary>
+                  {payout.attempts.map(attempt => <div className="payout-attempt-row" key={attempt.id}>
+                    <strong>Attempt {attempt.attempt_number} · {label(attempt.status)}</strong>
+                    <small>{attempt.provider} · {attempt.provider_reference || 'No provider reference'} · {new Date(attempt.attempted_at).toLocaleString()}</small>
+                    {attempt.failure_reason && <small className="payout-failure-reason">Failure: {attempt.failure_reason}</small>}
+                  </div>)}
+                </details>}
+              </span>
+              <strong>{formatMinorAmount(payout.amount_minor, payout.currency_code)}</strong>
+            </div>) : <p className="workspace-empty">No payout requests have been recorded yet.</p>}
+            {payoutStatement?.pagination?.totalPages > 1 && <div className="payout-history-pagination">
+              <button className="button button-secondary" type="button" onClick={() => setPayoutPage(page => Math.max(1, page - 1))} disabled={payoutPage <= 1 || refreshing}>Newer payouts</button>
+              <span>Page {payoutStatement.pagination.page} of {payoutStatement.pagination.totalPages} · {payoutStatement.pagination.total} records</span>
+              <button className="button button-secondary" type="button" onClick={() => setPayoutPage(page => Math.min(payoutStatement.pagination.totalPages, page + 1))} disabled={payoutPage >= payoutStatement.pagination.totalPages || refreshing}>Older payouts</button>
+            </div>}
+          </div></article>
       </section>
       <p className="workspace-footnote">Only successfully paid orders are included in sales performance. Currency totals are kept separate and are never combined into misleading cross-currency figures.</p>
     </main>

@@ -62,6 +62,11 @@ test('public creator profile rejects malformed identifiers safely', async () => 
   assert.equal((await response.json()).success, false);
 });
 
+test('creator payout statement requires creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/payouts/statement`);
+  assert.equal(response.status, 401);
+});
+
 test('creator analytics dashboard requires creator authentication', async () => {
   const response = await fetch(`${baseUrl}/api/creators/dashboard`);
   assert.equal(response.status, 401);

@@ -2,6 +2,7 @@ const express = require('express');
 const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
 const { requestEarlyWithdrawal } = require('../lib/creatorPayouts');
+const { getCreatorPayoutStatement } = require('../lib/creatorPayoutStatements');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -185,6 +186,19 @@ router.post('/payouts/early-withdrawal', authenticate, requireRole('creator'), a
       success: false,
       message: status >= 500 ? 'Your withdrawal request is temporarily unavailable. Please try again later.' : error.message,
     });
+  }
+});
+
+router.get('/payouts/statement', authenticate, requireRole('creator'), async (req, res) => {
+  try {
+    const profile = await pool.query('SELECT id FROM creator_profiles WHERE user_id = $1 LIMIT 1', [req.user.id]);
+    if (!profile.rowCount) return res.status(404).json({ success: false, message: 'Creator profile not found.' });
+    const statement = await getCreatorPayoutStatement(pool, profile.rows[0].id, { page: req.query.page, pageSize: req.query.pageSize });
+    return res.json({ success: true, ...statement });
+  } catch (error) {
+    const status = Number.isInteger(error.status) ? error.status : 503;
+    if (status >= 500) console.error('Creator payout statement failed:', error.message);
+    return res.status(status).json({ success: false, message: status >= 500 ? 'Your payout statement is temporarily unavailable.' : error.message });
   }
 });
 
