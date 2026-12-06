@@ -40,10 +40,10 @@ function createCreatorPayoutDestinationRouter(database) {
     try {
       const result = await database.query(
         `SELECT id, provider, destination_type, currency_code, provider_bank_code,
-                masked_account, verification_status, creator_confirmed_at, created_at, updated_at
+                masked_account, provider_status, creator_confirmed_at, created_at, updated_at
          FROM creator_payout_destinations
          WHERE creator_id = (SELECT id FROM creator_profiles WHERE user_id = $1)
-           AND verification_status = 'active'
+           AND provider_status = 'active'
          ORDER BY created_at DESC
          LIMIT 1`,
         [req.user.id]
@@ -94,19 +94,19 @@ function createCreatorPayoutDestinationRouter(database) {
       }
       await client.query(
         `UPDATE creator_payout_destinations
-         SET verification_status = 'inactive', updated_at = NOW()
+         SET provider_status = 'inactive', updated_at = NOW()
          WHERE creator_id = $1 AND provider = 'paystack' AND currency_code = 'KES'
-           AND verification_status = 'active'`,
+           AND provider_status = 'active'`,
         [profile.rows[0].id]
       );
       let saved = await client.query(
         `INSERT INTO creator_payout_destinations
            (creator_id, provider, provider_recipient_code, destination_type, currency_code,
-            provider_bank_code, masked_account, account_last4, verification_status, creator_confirmed_at)
+            provider_bank_code, masked_account, account_last4, provider_status, creator_confirmed_at)
          VALUES ($1, 'paystack', $2, 'mobile_money', 'KES', $3, $4, $5, 'active', NOW())
          ON CONFLICT (provider_recipient_code) DO NOTHING
          RETURNING id, provider, destination_type, currency_code, provider_bank_code,
-                   masked_account, verification_status, creator_confirmed_at, created_at, updated_at`,
+                   masked_account, provider_status, creator_confirmed_at, created_at, updated_at`,
         [profile.rows[0].id, recipient.recipientCode, recipient.bankCode, recipient.maskedAccount, recipient.accountLast4]
       );
       if (!saved.rowCount) {
@@ -122,10 +122,10 @@ function createCreatorPayoutDestinationRouter(database) {
         saved = await client.query(
           `UPDATE creator_payout_destinations
            SET provider_bank_code = $2, masked_account = $3, account_last4 = $4,
-               verification_status = 'active', creator_confirmed_at = NOW(), updated_at = NOW()
+               provider_status = 'active', creator_confirmed_at = NOW(), updated_at = NOW()
            WHERE id = $1
            RETURNING id, provider, destination_type, currency_code, provider_bank_code,
-                     masked_account, verification_status, creator_confirmed_at, created_at, updated_at`,
+                     masked_account, provider_status, creator_confirmed_at, created_at, updated_at`,
           [existingDestination.rows[0].id, recipient.bankCode, recipient.maskedAccount, recipient.accountLast4]
         );
       }
@@ -157,9 +157,9 @@ function createCreatorPayoutDestinationRouter(database) {
       await client.query('BEGIN');
       const result = await client.query(
         `UPDATE creator_payout_destinations
-         SET verification_status = 'inactive', updated_at = NOW()
+         SET provider_status = 'inactive', updated_at = NOW()
          WHERE creator_id = (SELECT id FROM creator_profiles WHERE user_id = $1)
-           AND provider = 'paystack' AND verification_status = 'active'
+           AND provider = 'paystack' AND provider_status = 'active'
          RETURNING id`,
         [req.user.id]
       );
