@@ -137,6 +137,7 @@ async function createWeeklyPayoutBatches(database, options = {}) {
 }
 
 let schedulerTimer;
+let schedulerDatabase;
 
 function startWeeklyPayoutScheduler(database, options = {}) {
   if (schedulerTimer || process.env.PAYOUT_SCHEDULER_ENABLED !== 'true') return;
@@ -152,6 +153,7 @@ function startWeeklyPayoutScheduler(database, options = {}) {
       console.error('Weekly payout batch preparation failed:', error.message);
     }
   };
+  schedulerDatabase = database;
   setWorkerEnabled(database, 'weekly_payout_scheduler', true).catch(error => console.error('Could not update weekly payout worker status:', error.message));
   schedulerTimer = setInterval(run, intervalMs);
   schedulerTimer.unref();
@@ -161,7 +163,8 @@ function startWeeklyPayoutScheduler(database, options = {}) {
 function stopWeeklyPayoutScheduler() {
   if (schedulerTimer) clearInterval(schedulerTimer);
   schedulerTimer = undefined;
-  // The scheduler is optional and remains disabled unless the owner explicitly enables it.
+  if (schedulerDatabase) setWorkerEnabled(schedulerDatabase, 'weekly_payout_scheduler', false).catch(error => console.error('Could not update weekly payout worker status:', error.message));
+  schedulerDatabase = undefined;
 }
 
 module.exports = { previousCompletedWeek, createWeeklyPayoutBatches, startWeeklyPayoutScheduler, stopWeeklyPayoutScheduler };
