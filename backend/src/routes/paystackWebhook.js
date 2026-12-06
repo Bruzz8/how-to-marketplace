@@ -32,6 +32,8 @@ function createPaystackWebhookRouter(database = pool, options = {}) {
       event: eventType,
       data: {
         id: data.id ?? null,
+        transfer_code: typeof data.transfer_code === 'string' ? data.transfer_code.slice(0, 100) : null,
+        recipient_code: typeof data.recipient?.recipient_code === 'string' ? data.recipient.recipient_code.slice(0, 100) : (typeof data.recipient_code === 'string' ? data.recipient_code.slice(0, 100) : null),
         reference: typeof data.reference === 'string' ? data.reference.slice(0, 100) : null,
         status: typeof data.status === 'string' ? data.status.slice(0, 40) : null,
         amount: Number.isSafeInteger(data.amount) ? data.amount : null,
