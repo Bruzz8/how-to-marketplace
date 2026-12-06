@@ -1,0 +1,69 @@
+'use strict';
+
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const net = require('node:net');
+const { validateUpload, sanitizeFilename, scanBuffer } = require('../src/lib/uploadSecurity');
+
+test('upload validation checks allowed formats, signatures and per-type size limits', () => {
+  const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x00]);
+  assert.equal(validateUpload(jpeg, 'image/jpeg').valid, true);
+  assert.equal(validateUpload(Buffer.from('not jpeg'), 'image/jpeg').reason, 'signature_mismatch');
+  assert.equal(validateUpload(jpeg, 'image/svg+xml').status, 415);
+  assert.equal(validateUpload(Buffer.alloc(5 * 1024 * 1024 + 1), 'image/jpeg').status, 413);
+  assert.equal(validateUpload(Buffer.from('%PDF-1.7'), 'application/pdf').valid, true);
+});
+
+test('upload filenames cannot contain paths, control characters or unbounded data', () => {
+  assert.equal(sanitizeFilename('..%2F..%2Freport.pdf'), 'report.pdf');
+  assert.equal(sanitizeFilename('bad%0Aname.pdf'), 'badname.pdf');
+  assert.equal(sanitizeFilename(''), 'learning-material');
+  assert.equal(sanitizeFilename('a'.repeat(300)).length, 255);
+});
+
+test('production uploads fail closed when no malware scanner is configured', async () => {
+  const oldNodeEnv = process.env.NODE_ENV;
+  const oldHost = process.env.CLAMAV_HOST;
+  process.env.NODE_ENV = 'production';
+  delete process.env.CLAMAV_HOST;
+  try {
+    await assert.rejects(scanBuffer(Buffer.from('file')), { code: 'UPLOAD_SCANNER_UNAVAILABLE' });
+  } finally {
+    if (oldNodeEnv === undefined) delete process.env.NODE_ENV; else process.env.NODE_ENV = oldNodeEnv;
+    if (oldHost === undefined) delete process.env.CLAMAV_HOST; else process.env.CLAMAV_HOST = oldHost;
+  }
+});
+
+test('ClamAV INSTREAM clean response is accepted', async () => {
+  const server = net.createServer(socket => {
+    socket.on('data', data => {
+      if (data.includes(Buffer.from('INSTREAM\0'))) socket.end(Buffer.from('stream: OK\0'));
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    const result = await scanBuffer(Buffer.from('safe fixture'), {
+      host: '127.0.0.1', port: server.address().port, timeoutMs: 2000,
+    });
+    assert.deepEqual(result, { scanned: true, clean: true });
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
+
+test('ClamAV malware response rejects the upload', async () => {
+  const server = net.createServer(socket => {
+    socket.on('data', data => {
+      if (data.includes(Buffer.from('INSTREAM\0'))) socket.end(Buffer.from('stream: Eicar-Test-Signature FOUND\0'));
+    });
+  });
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try {
+    await assert.rejects(
+      scanBuffer(Buffer.from('unsafe fixture'), { host: '127.0.0.1', port: server.address().port, timeoutMs: 2000 }),
+      { code: 'MALWARE_DETECTED' },
+    );
+  } finally {
+    await new Promise(resolve => server.close(resolve));
+  }
+});
