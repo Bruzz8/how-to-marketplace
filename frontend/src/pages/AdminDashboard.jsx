@@ -663,7 +663,7 @@ export default function AdminDashboard() {
     try {
       await apiRequest(`/api/admin/payments/exceptions/${eventId}/review`, {
         method: 'PATCH',
-        body: JSON.stringify({ note }),
+        body: JSON.stringify({ note, exceptionType: paymentExceptions.find(item => item.id === eventId)?.exception_type || 'webhook' }),
       });
       setPaymentExceptions(current => current.map(item =>
         item.id === eventId ? { ...item, review_note: note, reviewed_at: new Date().toISOString() } : item
