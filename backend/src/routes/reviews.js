@@ -134,6 +134,29 @@ router.post('/purchases/:purchaseId', async (req, res) => {
   } finally { if (client) client.release(); }
 });
 
+// Creator Studio can view and respond only to reviews on the signed-in creator's own products.
+router.get('/creator/products', authenticate, requireRole('creator'), async (req, res) => {
+  if (!pool) return res.status(503).json({ success: false, message: 'Reviews are temporarily unavailable.' });
+  try {
+    const result = await pool.query(
+      `SELECT p.id AS product_id, p.title AS product_title,
+              r.id AS review_id, r.rating, r.title AS review_title,
+              r.review_text, r.reviewed_at, r.creator_response, r.creator_responded_at
+       FROM creator_profiles cp
+       JOIN products p ON p.creator_id = cp.id AND p.owner_type = 'creator'
+       JOIN product_reviews r ON r.product_id = p.id AND r.status = 'published'
+       WHERE cp.user_id = $1
+       ORDER BY r.reviewed_at DESC, r.id DESC
+       LIMIT 100`,
+      [req.user.id]
+    );
+    return res.json({ success: true, reviews: result.rows });
+  } catch (error) {
+    console.error('Creator review list failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Your product reviews are temporarily unavailable.' });
+  }
+});
+
 // Only the creator who owns the reviewed product can publish a response.
 router.post('/products/:productId/reviews/:reviewId/response', authenticate, requireRole('creator'), async (req, res) => {
   const { productId, reviewId } = req.params;
