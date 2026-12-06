@@ -80,9 +80,12 @@ test('privacy API uses explicit consent categories and supports withdrawal as a 
 test('cookie preferences default to optional-off and expose a privacy controls center', () => {
   const banner = fs.readFileSync(path.join(__dirname, '../../frontend/src/CookieConsentManager.jsx'), 'utf8');
   const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/PrivacyControlsPage.jsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(banner, /analytics: false, personalization: false, optionalCookies: false/);
   assert.match(banner, /Reject optional/);
-  assert.match(page, /Save privacy choices/);
-  assert.match(page, /Submit privacy request/);
+  assert.match(page, /t\('privacy\.saveChoices'\)/);
+  assert.match(page, /t\('privacy\.submitRequest'\)/);
+  assert.match(translations, /'privacy\.saveChoices':\s*"Save privacy choices"/);
+  assert.match(translations, /'privacy\.saveChoices':\s*"Hifadhi chaguo za faragha"/);
   assert.match(page, /api\/customer-access\/privacy\/consents/);
 });
