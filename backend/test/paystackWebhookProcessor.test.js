@@ -307,3 +307,17 @@ test('payment fulfilment records a retryable exception when a worker cannot acqu
   assert.deepEqual(result, { fulfilled: 0, failed: 1 });
   assert.ok(statements.some(item => item.sql.includes('last_error = $2')));
 });
+
+
+test('provider verification outage records a retryable webhook failure without changing payment or order state', async () => {
+  const database = fakeDatabase([successEvent]);
+  const result = await processPaystackWebhookEvents(database, {
+    verifyTransaction: async () => { throw new Error('Paystack verification timed out'); },
+  });
+  assert.deepEqual(result, { claimed: 1, verified: 0, failed: 1, ignored: 0 });
+  assert.equal(database.state.updates.some(update => update.sql.includes('UPDATE payments')), false);
+  assert.equal(database.state.updates.some(update => update.sql.includes('UPDATE orders')), false);
+  const eventFailure = database.state.updates.find(update => update.sql.includes("processing_status = 'failed'"));
+  assert.ok(eventFailure);
+  assert.match(eventFailure.values[1], /timed out/);
+});
