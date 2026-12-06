@@ -149,7 +149,6 @@ export default function PrivacyControlsPage() {
         </div>
         <span>{t(({ access: 'privacy.requestAccess', correction: 'privacy.requestCorrection', deletion: 'privacy.requestDeletion', portability: 'privacy.requestPortability', restriction: 'privacy.requestRestriction', objection: 'privacy.requestObjection', other: 'privacy.requestOther' })[item.request_type] || 'privacy.requestOther')}</span>
         <small style={{ color: '#65748b' }}>{new Date(item.received_at).toLocaleString(locale)}</small>
-        {item.resolution_notes && <p style={{ margin: 0, color: '#43536a' }}>{item.resolution_notes}</p>}
       </article>) : <p style={{ color: '#65748b' }}>{t('privacy.noRequests')}</p>}
     </section>
     <form aria-labelledby="privacy-request-heading" onSubmit={submitRequest} style={{ display: 'grid', gap: 10, marginTop: 22, padding: 22, border: '1px solid #e6ebf2', borderRadius: 16 }}>
