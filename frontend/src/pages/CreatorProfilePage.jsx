@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { formatMinorAmount } from '../lib/money';
+import ContentReportForm from '../ContentReportForm';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -36,6 +37,7 @@ export default function CreatorProfilePage() {
           <h1>{data.creator.public_name}</h1>
           {data.creator.country_code && <p>{data.creator.country_code}</p>}
           {data.creator.biography && <p>{data.creator.biography}</p>}
+          <ContentReportForm targetType="creator" targetId={data.creator.id} targetLabel="creator profile"/>
         </section>
         <section className="creator-public-products">
           <div><span className="workspace-kicker">PUBLISHED LEARNING RESOURCES</span><h2>Created by {data.creator.public_name}</h2></div>
