@@ -92,15 +92,16 @@ E. CUSTOMER PURCHASE ACCESS AND LEARNING READER
 [COMPLETE] Secure email-link access and token exchange.
 [COMPLETE] Hashed, expiring, one-time/revocable access token handling.
 [COMPLETE] Customer library showing purchased products and versions.
-[IN PROGRESS] Protected e-book/tutorial reader (text lesson reader implemented; media delivery remains).
-[INCOMPLETE] Enforce lifetime entitlement to exact purchased version.
-[INCOMPLETE] Later major versions remain separately purchasable.
-[IN PROGRESS] Protected lesson and media delivery authorization (text lesson authorization implemented; media authorization remains).
-[INCOMPLETE] Avoid ordinary direct downloads of protected content where technically
-             feasible; document browser screenshot limitations honestly.
+[COMPLETE] Protected e-book/tutorial reader with exact-version lesson presentation and authenticated media viewer.
+[COMPLETE] Enforce lifetime entitlement to exact purchased version.
+[COMPLETE] Later major versions remain separately purchasable.
+[COMPLETE] Protected lesson and media delivery authorization, including verified-email ownership, active entitlement and exact-version checks.
+[COMPLETE] Avoid ordinary direct downloads of protected content where technically
+             feasible through private authenticated storage, server-side authorized streaming,
+             inline delivery and no-store headers; document browser screenshot limitations honestly.
 [INCOMPLETE] Resend/recover access links safely.
 [INCOMPLETE] Purchase history and customer access-support workflow.
-[INCOMPLETE] Tests proving unauthorized users cannot access protected content.
+[COMPLETE] Tests proving unauthorized users cannot access protected content.
 
 F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 [INCOMPLETE] Post 80% creator / 20% platform split for eligible creator sales.
@@ -188,6 +189,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
+- Customer purchase access now creates a verified-email-scoped session: the library can list all active purchases for that verified email, while lesson and media requests still check that the selected purchase belongs to the same verified email and exact purchased version. Existing sessions are backfilled by migration 024. Private media is streamed through the API from authenticated Cloudinary assets; only a single byte range is forwarded, and responses are inline/no-store. Browser screenshot and screen-recording limitations remain disclosed. Real Cloudinary, production-cookie, live database and browser/device verification remain pending in the test tracker.
 - Catalogue discovery now supports server-validated category, language, publisher, free/paid and currency filters; newest, oldest, title and currency-scoped price sorting; and a transparent recommendation order based on actual paid purchases with recency as the tie-breaker. Available language/currency filter options are derived from published catalogue data. Testing is tracked separately and remains pending.
 - Product detail presentation now lists every published product version, allows customers to select a version, displays that version's own price and lesson outline, and clearly states exact-version lifetime access and separate later major-version purchases. Currency formatting uses ISO currency precision rather than assuming every currency has two decimal places. Automated currency-format tests have been added; verification is tracked separately.
 - SEO foundations now include dynamic page titles/descriptions/canonical URLs, Open Graph and Twitter metadata, crawler-readable product share-preview HTML, a live sitemap generated from approved/published products and published versions, and crawler rules. Configure VITE_SITE_URL and production FRONTEND_URL to the public canonical site origin.
