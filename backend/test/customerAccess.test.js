@@ -171,6 +171,9 @@ test('private lesson media is streamed only through an active purchase session',
     if (forwardedRange === 'bytes=999-') {
       return new Response(null, { status: 416, headers: { 'content-range': 'bytes */19', 'accept-ranges': 'bytes' } });
     }
+    if (forwardedRange === 'bytes=0-3') {
+      return new Response(Buffer.from('priv'), { status: 206, headers: { 'content-type': 'application/pdf', 'content-length': '4', 'content-range': 'bytes 0-3/19', 'accept-ranges': 'bytes' } });
+    }
     return new Response(Buffer.from('private-pdf-content'), {
       status: forwardedRange ? 206 : 200,
       headers: {
@@ -203,11 +206,13 @@ test('private lesson media is streamed only through an active purchase session',
       assert.equal(redirectMode, 'error', 'protected media fetches must not follow untrusted redirects');
       const partial = await fetch(mediaUrl, { headers: { cookie, range: 'bytes=0-3' } });
       assert.equal(partial.status, 206);
-      assert.equal(partial.headers.get('content-range'), 'bytes 0-18/19');
+      assert.equal(partial.headers.get('content-range'), 'bytes 0-3/19');
       assert.equal(forwardedRange, 'bytes=0-3');
+      assert.equal(await partial.text(), 'priv');
       const unsatisfiable = await fetch(mediaUrl, { headers: { cookie, range: 'bytes=999-' } });
       assert.equal(unsatisfiable.status, 416);
       assert.equal(unsatisfiable.headers.get('content-range'), 'bytes */19');
+      await unsatisfiable.arrayBuffer();
       const mediaQuery = database.state.queries.find(query => query.sql.includes('JOIN lesson_media lm'));
       assert.match(mediaQuery.sql, /JOIN purchases pu ON LOWER\(pu\.customer_email\) = LOWER\(s\.customer_email\)/, 'media must be authorized across purchases belonging to the verified email session');
       assert.match(requestedUrl, /\/raw\/authenticated\/s--[A-Za-z0-9_-]{8}--\//);
