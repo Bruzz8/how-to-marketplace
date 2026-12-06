@@ -1335,6 +1335,13 @@ router.post('/users/:userId/roles', requireRole('super_admin'), requirePermissio
          VALUES ($1, 'user', 'user.role_granted', 'app_user', $2, $3, $4::jsonb)`,
         [req.user.id, userId, 'Operational role granted', JSON.stringify({ roleCode })]
       );
+      await enqueueAdminAlert(client, {
+        audience: 'security',
+        sourceEventKey: 'role_granted:' + assignment.rows[0].id,
+        title: 'Operational administrator role granted',
+        message: 'A super administrator granted the ' + roleCode + ' role to an account. Review the immutable audit record if this was unexpected.',
+        actionUrl: '/admin/users',
+      });
     }
     await client.query('COMMIT');
     return res.json({ success: true, assigned: assignment.rowCount === 1 });
@@ -1370,6 +1377,13 @@ router.delete('/users/:userId/roles/:roleCode', requireRole('super_admin'), requ
        VALUES ($1, 'user', 'user.role_revoked', 'app_user', $2, 'Operational role revoked', $3::jsonb)`,
       [req.user.id, userId, JSON.stringify({ roleCode })]
     );
+    await enqueueAdminAlert(client, {
+      audience: 'security',
+      sourceEventKey: 'role_revoked:' + result.rows[0].id,
+      title: 'Operational administrator role revoked',
+      message: 'A super administrator revoked the ' + roleCode + ' role from an account. Review the immutable audit record if this was unexpected.',
+      actionUrl: '/admin/users',
+    });
     await client.query('COMMIT');
     return res.json({ success: true });
   } catch (error) {
