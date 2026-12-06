@@ -1426,8 +1426,8 @@ router.patch('/settings/:settingKey', requirePermission('platform.settings.manag
     }
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
-       VALUES ($1, 'user', 'platform.setting_updated', 'platform_setting', $2, $3, $4::jsonb)`,
-      [req.user.id, settingKey, reason, JSON.stringify({ value })]
+       VALUES ($1, 'user', 'platform.setting_updated', 'platform_setting', NULL, $2, $3::jsonb)`,
+      [req.user.id, reason, JSON.stringify({ settingKey, value })]
     );
     await client.query('COMMIT');
     return res.json({ success: true, setting: updated.rows[0] });
