@@ -11,6 +11,7 @@ import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
 import CreatorProfilePage from './pages/CreatorProfilePage';
 import CheckoutPage from './pages/CheckoutPage';
+import PaymentStatusPage from './pages/PaymentStatusPage';
 import CreatorTutorials from './pages/CreatorTutorials';
 import StorefrontPage from './pages/StorefrontPage';
 
@@ -573,6 +574,7 @@ export default function App() {
     <Route path="/products/:slug" element={<StorefrontPage />} />
 <Route path="/creators/:creatorId" element={<CreatorProfilePage />} />
 <Route path="/checkout" element={<CheckoutPage />} />
+    <Route path="/payment/status" element={<PaymentStatusPage />} />
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/sign-up" element={<SignUpPage />} />
     <Route path="/verify-email" element={<VerifyEmailPage />} />
