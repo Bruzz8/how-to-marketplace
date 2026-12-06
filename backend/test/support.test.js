@@ -89,7 +89,6 @@ test('admin support routes require support.manage and keep internal notes separa
   const customerPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/SupportPage.jsx'), 'utf8');
   const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   const adminPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminSupportPage.jsx'), 'utf8');
-  const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(source, /router\.use\(authenticate, requireRole\('super_admin', 'platform_admin', 'customer_support'\), requirePermission\('support\.manage'\)\)/);
   assert.match(source, /is_internal_note = FALSE/);
   assert.match(source, /isInternalNote/);
