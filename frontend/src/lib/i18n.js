@@ -793,16 +793,6 @@ export const messages = {
     'workspace.payoutHistory': 'Historia ya malipo',
   },
 };
-  },
-};
-  },
-};
-  },
-};
-  },
-};
-  },
-};
 
 export function translate(locale, key) {
   return messages[locale]?.[key] || messages.en[key] || key;
