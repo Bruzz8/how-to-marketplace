@@ -931,3 +931,17 @@ TEST QUEUE
    - Verify purchase receipt and payout/admin timestamps format correctly in representative IANA zones, including daylight-saving transitions.
    - Verify keyboard navigation, screen-reader labels, responsive layouts and locale-specific text wrapping at mobile, tablet and desktop widths.
    Evidence/CI/manual notes: Added frontend/scripts/internationalization-check.mjs to the production build. It checks cross-surface language preference, locale-aware storefront queries and conversion disclosure, product request language options, payment status language controls, and saved-time-zone formatting for creator payout, admin and customer purchase-history timestamps. This is an integration contract check, not a substitute for real browser E2E or fluent-language QA. GitHub Actions run 47678736461 passed backend checks/API tests and frontend production build with the internationalization integration gate enabled. The integration gate now also asserts that all 22 routed page files expose the language preference context; GitHub Actions run 47679683482 passed both jobs. Browser/device, DST, accessibility and manual locale tests remain outstanding; keep the roadmap end-to-end item INCOMPLETE until those checks pass.
+
+
+SECTION K — SECURITY, RELIABILITY AND LAUNCH READINESS
+
+[NOT TESTED] API rate limiting and abuse protection across sensitive endpoints.
+Required checks:
+- Run node --test backend/test/rateLimit.test.js (or the backend test suite) and confirm allow, limit-exceeded/429, Retry-After, and fail-closed/503 behavior.
+- Run the migration preflight and apply migration 045_api_rate_limiting.sql to a disposable/test PostgreSQL database.
+- Verify concurrent requests across two API instances share the same PostgreSQL counter and cannot exceed the configured threshold.
+- Verify separate auth, checkout, customer-access and global scopes do not share counters.
+- Verify spoofed X-Forwarded-For is ignored unless TRUST_PROXY_HOPS is explicitly configured to the actual trusted proxy topology.
+- Verify only HMAC digests are persisted and inactive counters older than 24 hours are removed.
+- Confirm normal customer, creator and admin browser journeys stay below limits; confirm webhooks and uploads remain functional under expected traffic.
+Evidence/CI/manual notes: implementation and focused tests committed on feat/advanced-catalogue-discovery. Awaiting GitHub Actions execution and PostgreSQL-backed concurrency/migration verification; do not mark TESTED yet.
