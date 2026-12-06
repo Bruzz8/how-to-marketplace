@@ -1237,6 +1237,13 @@ export const messages = {
     'paymentStatus.stateCancelled': "Cancelled",
     'library.amountUnavailable': "Amount unavailable",
     'library.dateUnavailable': "Date unavailable",
+    'access.verifyLinkError': "We could not verify this access link.",
+    'access.recoveryUnavailable': "Access recovery is temporarily unavailable. Please try again later.",
+    'access.reviewSubmitError': "Your review could not be submitted.",
+    'library.libraryLoadError': "We could not load your learning library.",
+    'access.readerOpenError': "We could not open this tutorial.",
+    'access.homeLabel': "HOW TO? home",
+    'access.returnLibrary': "Return to learning library",
   },
 
   sw: {
@@ -2473,6 +2480,13 @@ export const messages = {
     'paymentStatus.stateCancelled': "Yameghairiwa",
     'library.amountUnavailable': "Kiasi hakipatikani",
     'library.dateUnavailable': "Tarehe haipatikani",
+    'access.verifyLinkError': "Hatukuweza kuthibitisha kiungo hiki cha ufikiaji.",
+    'access.recoveryUnavailable': "Urejeshaji wa ufikiaji haupatikani kwa sasa. Tafadhali jaribu tena baadaye.",
+    'access.reviewSubmitError': "Tathmini yako haikuweza kuwasilishwa.",
+    'library.libraryLoadError': "Hatukuweza kupakia maktaba yako ya kujifunzia.",
+    'access.readerOpenError': "Hatukuweza kufungua mafunzo haya.",
+    'access.homeLabel': "Nyumbani HOW TO?",
+    'access.returnLibrary': "Rudi kwenye maktaba ya kujifunzia",
   },
 };
 
