@@ -248,7 +248,7 @@ function SignInPage() {
   const [showPassword, setShowPassword] = useState(false);
   const verificationNotice = location.state?.verificationNotice || '';
 
-  if (!authConfigured) return <AuthLayout eyebrow="ACCOUNT ACCESS" title="Sign in" description="Access your HOW TO? account."><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
+  if (!authConfigured) return <AuthLayout eyebrow={t("auth.accountAccess")} title={t("auth.signIn")} description={t("auth.accessAccount")}><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
 
   async function handleSubmit(event) {
     event.preventDefault(); setError('');
@@ -264,16 +264,16 @@ function SignInPage() {
     finally { setBusy(false); }
   }
 
-  return <AuthLayout eyebrow="WELCOME BACK" title="Good to see you." description="Sign in to continue your learning journey." alternate={<>New to HOW TO? <Link to="/sign-up">Apply as a creator <ArrowRight size={14} /></Link></>}>
+  return <AuthLayout eyebrow={t("auth.welcomeBack")} title={t("auth.goodToSee")} description={t("auth.signInDesc")} alternate={<>{t("auth.newTo")} <Link to="/sign-up">{t("auth.applyCreator")} <ArrowRight size={14} /></Link></>}>
     <form className="auth-form" onSubmit={handleSubmit}>
       <AuthNotice>{error}</AuthNotice>
       <AuthNotice type="success">{verificationNotice}</AuthNotice>
-      <label htmlFor="signin-email">Email address</label><input id="signin-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
-      <div className="label-row"><label htmlFor="signin-password">Password</label><Link to="/forgot-password">Forgot password?</Link></div>
-      <div className="password-field"><input id="signin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" required /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
-      <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Signing you in…' : 'Sign in'} <ArrowRight size={17} /></button>
+      <label htmlFor="signin-email">{t("auth.email")}</label><input id="signin-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
+      <div className="label-row"><label htmlFor="signin-password">{t("auth.password")}</label><Link to="/forgot-password">{t("auth.forgotPassword")}</Link></div>
+      <div className="password-field"><input id="signin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={t("auth.enterPassword")} required /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? t('auth.hide') : t('auth.show')}</button></div>
+      <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? t('auth.signingIn') : t('auth.signIn')} <ArrowRight size={17} /></button>
     </form>
-    <div className="secure-caption"><LockKeyhole size={14} /> Your credentials are handled securely by Neon Auth.</div>
+    <div className="secure-caption"><LockKeyhole size={14} /> {t("auth.secureNeon")}</div>
   </AuthLayout>;
 }
 
@@ -290,7 +290,7 @@ function SignUpPage() {
   const [error, setError] = useState('');
   const [success, setSuccess] = useState('');
 
-  if (!authConfigured) return <AuthLayout eyebrow="CREATE YOUR ACCOUNT" title="Apply as a creator." description="Create your creator sign-in and apply to publish practical learning resources."><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
+  if (!authConfigured) return <AuthLayout eyebrow={t("auth.createEyebrow")} title={t("auth.applyTitle")} description={t("auth.createDescription")}><AuthNotice>Authentication is not configured yet. Add VITE_NEON_AUTH_URL to frontend/.env and restart the frontend.</AuthNotice></AuthLayout>;
 
   async function handleSubmit(event) {
     event.preventDefault(); setError(''); setSuccess('');
@@ -313,17 +313,17 @@ function SignUpPage() {
     finally { setBusy(false); }
   }
 
-  return <AuthLayout eyebrow="YOUR NEXT CHAPTER" title="Create your creator account." description="Set up secure creator access, verify your email and submit your application." alternate={<>Already have a creator account? <Link to="/sign-in">Sign in <ArrowRight size={14} /></Link></>}>
+  return <AuthLayout eyebrow={t("auth.nextChapter")} title={t("auth.createCreatorTitle")} description={t("auth.createCreatorDesc")} alternate={<>{t("auth.alreadyHave")} <Link to="/sign-in">Sign in <ArrowRight size={14} /></Link></>}>
     <form className="auth-form" onSubmit={handleSubmit}>
       <AuthNotice>{error}</AuthNotice><AuthNotice type="success">{success}</AuthNotice>
-      <label htmlFor="signup-name">Your name</label><input id="signup-name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder="How should we address you?" maxLength={160} required />
+      <label htmlFor="signup-name">{t("auth.yourName")}</label><input id="signup-name" autoComplete="name" value={name} onChange={e => setName(e.target.value)} placeholder={t("auth.namePlaceholder")} maxLength={160} required />
       <label htmlFor="signup-email">Email address</label><input id="signup-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required />
-      <label htmlFor="signup-password">Create password</label><div className="password-field"><input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="At least 8 characters" minLength={8} required /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
-      <label htmlFor="signup-confirm">Confirm password</label><div className="password-field"><input id="signup-confirm" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder="Enter your password again" required /><button type="button" className="password-toggle" aria-label={showConfirm ? 'Hide confirmation password' : 'Show confirmation password'} aria-pressed={showConfirm} onClick={() => setShowConfirm(!showConfirm)}>{showConfirm ? 'Hide' : 'Show'}</button></div>
-      <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Creating your account…' : 'Create account'} <ArrowRight size={17} /></button>
-      <p className="form-hint">Use at least 8 characters. Never reuse a password from another service.</p>
+      <label htmlFor="signup-password">{t("auth.createPassword")}</label><div className="password-field"><input id="signup-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" value={password} onChange={e => setPassword(e.target.value)} placeholder={t("auth.passwordMin")} minLength={8} required /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? t('auth.hide') : t('auth.show')}</button></div>
+      <label htmlFor="signup-confirm">{t("auth.confirmPassword")}</label><div className="password-field"><input id="signup-confirm" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" value={confirm} onChange={e => setConfirm(e.target.value)} placeholder={t("auth.enterAgain")} required /><button type="button" className="password-toggle" aria-label={showConfirm ? 'Hide confirmation password' : 'Show confirmation password'} aria-pressed={showConfirm} onClick={() => setShowConfirm(!showConfirm)}>{showConfirm ? 'Hide' : 'Show'}</button></div>
+      <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? t('auth.creatingAccount') : t('auth.createAccount')} <ArrowRight size={17} /></button>
+      <p className="form-hint">{t("auth.passwordHint")}</p>
     </form>
-    <div className="secure-caption"><ShieldCheck size={14} /> Your account is protected by Neon Auth.</div>
+    <div className="secure-caption"><ShieldCheck size={14} /> {t("auth.secureAccount")}</div>
   </AuthLayout>;
 }
 
@@ -344,8 +344,8 @@ function ForgotPasswordPage() {
     finally { setBusy(false); }
   }
 
-  return <AuthLayout eyebrow="ACCOUNT RECOVERY" title="Let's get you back in." description="Enter the email address associated with your account." alternate={<>Remembered your password? <Link to="/sign-in">Back to sign in <ArrowRight size={14} /></Link></>}>
-    <form className="auth-form" onSubmit={handleSubmit}><AuthNotice>{error}</AuthNotice><AuthNotice type="success">{success}</AuthNotice><label htmlFor="reset-email">Email address</label><input id="reset-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required /><button className="button button-primary button-full" disabled={busy || !authConfigured}>{busy ? 'Sending…' : 'Send reset instructions'} <ArrowRight size={17} /></button></form>
+  return <AuthLayout eyebrow={t("auth.accountRecovery")} title={t("auth.getBackIn")} description={t("auth.recoveryDescription")} alternate={<>{t("auth.rememberPassword")} <Link to="/sign-in">{t("auth.backToSignIn")} <ArrowRight size={14} /></Link></>}>
+    <form className="auth-form" onSubmit={handleSubmit}><AuthNotice>{error}</AuthNotice><AuthNotice type="success">{success}</AuthNotice><label htmlFor="reset-email">{t("auth.email")}</label><input id="reset-email" type="email" autoComplete="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="you@example.com" required /><button className="button button-primary button-full" disabled={busy || !authConfigured}>{busy ? 'Sending…' : 'Send reset instructions'} <ArrowRight size={17} /></button></form>
   </AuthLayout>;
 }
 
@@ -475,7 +475,7 @@ function ResetPasswordPage() {
       <AuthNotice>{error}</AuthNotice>
       <AuthNotice type="success">{success}</AuthNotice>
       <label htmlFor="new-password">New password</label>
-      <div className="password-field"><input id="new-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} required /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide new password' : 'Show new password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
+      <div className="password-field"><input id="new-password" type={showPassword ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} required /><button type="button" className="password-toggle" aria-label={showPassword ? 'Hide new password' : 'Show new password'} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? t('auth.hide') : t('auth.show')}</button></div>
       <label htmlFor="confirm-new-password">Confirm new password</label>
       <div className="password-field"><input id="confirm-new-password" type={showConfirm ? 'text' : 'password'} autoComplete="new-password" minLength={8} value={confirm} onChange={e => setConfirm(e.target.value)} required /><button type="button" className="password-toggle" aria-label={showConfirm ? 'Hide confirmation password' : 'Show confirmation password'} aria-pressed={showConfirm} onClick={() => setShowConfirm(!showConfirm)}>{showConfirm ? 'Hide' : 'Show'}</button></div>
       <button className="button button-primary button-full" type="submit" disabled={busy || !authConfigured || Boolean(success)}>{busy ? 'Updating password…' : 'Update password'} <ArrowRight size={17} /></button>
