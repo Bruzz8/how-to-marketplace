@@ -39,7 +39,7 @@ const { createCreatorProductTranslationsRouter, createCompanyProductTranslations
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 const trustProxyHops = process.env.TRUST_PROXY_HOPS;
-if (trustProxyHops !== undefined && (!/^\\d+$/.test(trustProxyHops) || Number(trustProxyHops) < 1)) {
+if (trustProxyHops !== undefined && (!/^\d+$/.test(trustProxyHops) || Number(trustProxyHops) < 1)) {
   throw new Error('TRUST_PROXY_HOPS must be a positive integer when configured.');
 }
 if (trustProxyHops !== undefined) app.set('trust proxy', Number(trustProxyHops));
