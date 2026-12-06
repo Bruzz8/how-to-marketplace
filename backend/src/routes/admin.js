@@ -1124,19 +1124,27 @@ router.post('/jobs/:jobKey/retry/:recordId', requirePermission('jobs.manage'), a
   };
   if (!retryTargets[jobKey] || !UUID_PATTERN.test(recordId)) return res.status(400).json({ success: false, message: 'This job record is not eligible for manual retry.' });
   if (reason.length < 5 || reason.length > 1000) return res.status(400).json({ success: false, message: 'Provide a retry reason between 5 and 1,000 characters.' });
+  let client;
   try {
-    const result = await pool.query(retryTargets[jobKey].sql, [recordId]);
-    if (!result.rowCount) return res.status(409).json({ success: false, message: 'The record is not in a retryable failed/dead state.' });
-    await pool.query(
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query(retryTargets[jobKey].sql, [recordId]);
+    if (!result.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'The record is not in a retryable failed/dead state.' });
+    }
+    await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
        VALUES ($1, 'user', 'worker.job_retried', $2, $3, $4, $5::jsonb)`,
       [req.user.id, retryTargets[jobKey].table, recordId, reason, JSON.stringify({ jobKey })]
     );
+    await client.query('COMMIT');
     return res.json({ success: true, message: 'The failed job record has been requeued for automatic processing.' });
   } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     console.error('Worker record retry failed:', error.message);
     return res.status(503).json({ success: false, message: 'The job record could not be requeued.' });
-  }
+  } finally { if (client) client.release(); }
 });
 
 router.post('/jobs/alerts/:alertId/acknowledge', requirePermission('jobs.manage'), async (req, res) => {
@@ -1144,24 +1152,32 @@ router.post('/jobs/alerts/:alertId/acknowledge', requirePermission('jobs.manage'
   if (!UUID_PATTERN.test(alertId)) return res.status(400).json({ success: false, message: 'A valid worker alert is required.' });
   const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
   if (note.length < 5 || note.length > 1000) return res.status(400).json({ success: false, message: 'Provide an acknowledgement note between 5 and 1,000 characters.' });
+  let client;
   try {
-    const result = await pool.query(
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query(
       `UPDATE worker_job_alerts SET status = 'acknowledged', acknowledged_by = $2,
          acknowledged_at = NOW(), message = message || E'\\nAcknowledged: ' || $3
        WHERE id = $1 AND status = 'open' RETURNING id, job_key, status, acknowledged_at`,
       [alertId, req.user.id, note]
     );
-    if (!result.rowCount) return res.status(409).json({ success: false, message: 'This alert is no longer open.' });
-    await pool.query(
+    if (!result.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'This alert is no longer open.' });
+    }
+    await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description)
        VALUES ($1, 'user', 'worker.alert_acknowledged', 'worker_job_alert', $2, $3)`,
       [req.user.id, alertId, note]
     );
+    await client.query('COMMIT');
     return res.json({ success: true, alert: result.rows[0] });
   } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
     console.error('Worker alert acknowledgement failed:', error.message);
     return res.status(503).json({ success: false, message: 'The worker alert could not be acknowledged.' });
-  }
+  } finally { if (client) client.release(); }
 });
 
 
