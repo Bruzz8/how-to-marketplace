@@ -63,7 +63,7 @@ export default function AdminOrderOperationsPage() {
           <h2 style={{ color: '#10243e', marginTop: 0 }}>Orders <small>({pagination.total})</small></h2>
           {loading && <p role="status">{t('orderOps.loading')}</p>}
           {orders.length ? <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 500 }}>
-            <thead><tr><th scope="col" align="left">{t('orderOps.order')}</th><th align="left">{t('orderOps.customer')}</th><th align="left">{t('orderOps.total')}</th><th align="left">{t('orderOps.status')}</th></tr></thead>
+            <caption className="sr-only">{t('orderOps.orders')}</caption><thead><tr><th scope="col" align="left">{t('orderOps.order')}</th><th align="left">{t('orderOps.customer')}</th><th align="left">{t('orderOps.total')}</th><th align="left">{t('orderOps.status')}</th></tr></thead>
             <tbody>{orders.map(order => <tr key={order.id} style={{ borderTop: '1px solid #e6ebf2' }}>
               <td style={{ padding: '10px 6px' }}><button type="button" onClick={() => openOrder(order.id)} style={{ border: 0, background: 'none', color: '#2458ae', fontWeight: 700, textAlign: 'left' }}>{order.order_reference}</button><small style={{ display: 'block', color: '#65748b' }}>{order.product_titles || '—'}</small></td>
               <td>{order.customer_email}</td>
