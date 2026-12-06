@@ -180,6 +180,7 @@ function makeNotificationDatabase() {
         async query(sql, values = []) {
           state.queries.push({ sql, values });
           if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+          if (sql.includes('SELECT id, event_type FROM email_delivery_events')) return { rowCount: 0, rows: [] };
           if (sql.includes('UPDATE notification_deliveries') && sql.includes("status = 'failed'")) return { rowCount: 0, rows: [] };
           if (sql.includes('SELECT n.id, n.recipient_email')) return {
             rowCount: 1,
