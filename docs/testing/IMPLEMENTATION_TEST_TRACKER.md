@@ -908,3 +908,14 @@ TEST QUEUE
    - Verify the static Paystack-supported currency guard still rejects currencies outside the provider adapter's supported set.
    - Verify storefront reference conversions never change the product/order/Paystack charge currency.
    Evidence/CI/manual notes: Existing checkout initialization validates the order currency against PAYSTACK_SUPPORTED_CURRENCIES and returns HTTP 422 before calling Paystack when the merchant has not approved that currency. Added a regression test using an NGN order with a KES-only merchant allow-list and asserting no provider call occurs. GitHub Actions run 47673445022 passed backend checks/API tests and frontend production build on commit cc452d2f95853d37d26a375d9fa79d6e15602631. OWNER VERIFICATION REMAINS REQUIRED: after confirming the merchant account's actual enabled currencies, set PAYSTACK_SUPPORTED_CURRENCIES accordingly; no generic provider currency list is sufficient evidence.
+
+
+85. [NOT TESTED] IANA time-zone-aware payout periods, operational timestamps and purchase receipts.
+   Required checks:
+   - Verify preferred IANA time zone is loaded and saved independently of interface language; changing language must not overwrite the saved time zone.
+   - Verify weekly payout preparation is idempotent and uses the documented UTC Monday–Sunday period, without initiating a transfer.
+   - Verify creator payout request, processing and provider-attempt timestamps display in the creator's saved time zone and selected locale.
+   - Verify admin operational/review timestamps display in the administrator's saved time zone and selected locale.
+   - Verify customer purchase-history/receipt timestamps display in the customer's saved time zone and selected locale.
+   - Verify invalid/missing time-zone preferences fall back safely and test daylight-saving transitions and cross-device preference persistence.
+   Evidence/CI/manual notes: LanguageContext loads and saves IANA time-zone preferences separately from language. Weekly batch preparation remains an idempotent UTC Monday–Sunday draft process and does not transfer funds. Creator payout history, provider attempts, admin operation/review timestamps and customer purchase-history receipt timestamps use locale-aware formatting with the saved time zone. The creator payout history explains the UTC batch boundary and local timestamp display. GitHub Actions runs 47678132645 and 47678177369 passed backend checks/API tests and frontend production build for admin and customer receipt formatting. Manual DST, saved-preference persistence, cross-device and real-browser checks remain outstanding; roadmap item is COMPLETE — AWAITING TESTING.
