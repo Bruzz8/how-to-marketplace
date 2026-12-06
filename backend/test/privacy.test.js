@@ -82,7 +82,10 @@ test('cookie preferences default to optional-off and expose a privacy controls c
   const page = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/PrivacyControlsPage.jsx'), 'utf8');
   const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(banner, /analytics: false, personalization: false, optionalCookies: false/);
-  assert.match(banner, /Reject optional/);
+  assert.match(banner, /t\('cookie\.rejectOptional'\)/);
+  assert.match(banner, /LanguageSwitcher/);
+  assert.match(translations, /'cookie\.rejectOptional':\s*"Reject optional"/);
+  assert.match(translations, /'cookie\.rejectOptional':\s*"Kataa vya hiari"/);
   assert.match(page, /t\('privacy\.saveChoices'\)/);
   assert.match(page, /t\('privacy\.submitRequest'\)/);
   assert.match(translations, /'privacy\.saveChoices':\s*"Save privacy choices"/);

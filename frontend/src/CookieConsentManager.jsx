@@ -1,9 +1,11 @@
 import { useEffect, useState } from 'react';
+import { LanguageSwitcher, useLanguage } from './lib/LanguageContext';
 
 const STORAGE_KEY = 'howto_cookie_consent_v1';
 const DEFAULTS = { essential: true, analytics: false, personalization: false, optionalCookies: false };
 
 export default function CookieConsentManager() {
+  const { t } = useLanguage();
   const [savedChoices, setSavedChoices] = useState(null);
   const [draftChoices, setDraftChoices] = useState(DEFAULTS);
   const [customizing, setCustomizing] = useState(false);
@@ -29,9 +31,9 @@ export default function CookieConsentManager() {
 
   if (savedChoices && !customizing) return null;
 
-  return <aside role="dialog" aria-label="Privacy and cookie preferences" aria-live="polite" style={{ position: 'fixed', zIndex: 1000, left: 16, right: 16, bottom: 16, maxWidth: 760, margin: '0 auto', padding: 20, borderRadius: 16, border: '1px solid #dce3ed', background: '#fff', boxShadow: '0 12px 44px rgba(16,36,62,.22)', color: '#10243e' }}>
-    <h2 style={{ margin: '0 0 8px', fontSize: 19 }}>Your privacy choices</h2>
-    <p style={{ margin: '0 0 14px', color: '#53647a', lineHeight: 1.6 }}>Essential storage supports security and core site functions. Optional analytics, personalization and similar technologies remain off unless you choose to enable them. You can change your choice at any time.</p>
+  return <aside role="dialog" aria-label={t('cookie.dialogLabel')} aria-live="polite" style={{ position: 'fixed', zIndex: 1000, left: 16, right: 16, bottom: 16, maxWidth: 760, margin: '0 auto', padding: 20, borderRadius: 16, border: '1px solid #dce3ed', background: '#fff', boxShadow: '0 12px 44px rgba(16,36,62,.22)', color: '#10243e' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h2 style={{ margin: '0 0 8px', fontSize: 19 }}>{t('cookie.title')}</h2><LanguageSwitcher /></div>
+    <p style={{ margin: '0 0 14px', color: '#53647a', lineHeight: 1.6 }}>{t('cookie.description')}</p>
     {customizing && <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}>
       <label><input type="checkbox" checked disabled/> Essential storage (always active)</label>
       <label><input type="checkbox" checked={draftChoices.analytics} onChange={event => setDraftChoices(current => ({ ...current, analytics: event.target.checked }))}/> Analytics</label>
@@ -39,12 +41,12 @@ export default function CookieConsentManager() {
       <label><input type="checkbox" checked={draftChoices.optionalCookies} onChange={event => setDraftChoices(current => ({ ...current, optionalCookies: event.target.checked }))}/> Optional cookies and similar technologies</label>
     </div>}
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-      <button type="button" onClick={() => save({ analytics: true, personalization: true, optionalCookies: true })}>Accept optional</button>
-      <button type="button" onClick={() => save(DEFAULTS)}>Reject optional</button>
+      <button type="button" onClick={() => save({ analytics: true, personalization: true, optionalCookies: true })}>{t('cookie.acceptOptional')}</button>
+      <button type="button" onClick={() => save(DEFAULTS)}>{t('cookie.rejectOptional')}</button>
       {customizing
-        ? <button type="button" onClick={() => save(draftChoices)}>Save my choices</button>
-        : <button type="button" onClick={() => { setDraftChoices(savedChoices || DEFAULTS); setCustomizing(true); }}>Customize</button>}
-      <a href="/legal/privacy_policy" style={{ alignSelf: 'center', color: '#2458ae', fontWeight: 700 }}>Privacy policy</a>
+        ? <button type="button" onClick={() => save(draftChoices)}>{t('cookie.saveChoices')}</button>
+        : <button type="button" onClick={() => { setDraftChoices(savedChoices || DEFAULTS); setCustomizing(true); }}>{t('cookie.customize')}</button>}
+      <a href="/legal/privacy_policy" style={{ alignSelf: 'center', color: '#2458ae', fontWeight: 700 }}>{t('cookie.privacyPolicy')}</a>
     </div>
   </aside>;
 }
