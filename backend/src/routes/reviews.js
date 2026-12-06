@@ -240,7 +240,7 @@ router.post('/content-reports', async (req, res) => {
         sourceEventKey: 'content_report:' + inserted.rows[0].id,
         title: 'New content report',
         message: 'A verified customer submitted a ' + reason + ' report for ' + targetType + ' content. Review the report in the moderation queue.',
-        actionUrl: '/admin/reports',
+        actionUrl: '/admin',
       });
       await client.query('COMMIT');
       return res.status(201).json({ success: true, report: inserted.rows[0] });
@@ -292,7 +292,7 @@ router.post('/reviews/:reviewId/reports', async (req, res) => {
         sourceEventKey: 'review_report:' + inserted.rows[0].id,
         title: 'New review report',
         message: 'A verified customer submitted a ' + reason + ' report about a published review. Review it in the moderation queue.',
-        actionUrl: '/admin/reports',
+        actionUrl: '/admin',
       });
       await client.query('COMMIT');
       return res.status(201).json({ success: true, report: inserted.rows[0] });
@@ -367,7 +367,7 @@ router.post('/copyright-notices', async (req, res) => {
         sourceEventKey: 'copyright_notice:' + inserted.rows[0].id,
         title: 'New copyright notice',
         message: 'A copyright notice has been submitted and requires human review. No content was automatically removed.',
-        actionUrl: '/admin/copyright',
+        actionUrl: '/admin',
       });
       await client.query('COMMIT');
       return res.status(201).json({ success: true, notice: inserted.rows[0], message: 'Your notice has been received for human review. Content is not automatically removed when a notice is submitted.' });
