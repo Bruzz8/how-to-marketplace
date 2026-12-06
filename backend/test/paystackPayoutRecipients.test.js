@@ -8,6 +8,22 @@ const {
   verifyPaystackTransfer,
 } = require('../src/lib/paystack');
 
+async function withPayoutEnvironment(values, callback) {
+  const keys = ['PAYSTACK_PAYOUT_TRANSFERS_ENABLED', 'PAYSTACK_PAYOUT_LIVE_ENABLED'];
+  const previous = Object.fromEntries(keys.map(key => [key, process.env[key]]));
+  for (const key of keys) {
+    if (Object.prototype.hasOwnProperty.call(values, key)) process.env[key] = values[key];
+    else delete process.env[key];
+  }
+  try { return await callback(); }
+  finally {
+    for (const [key, value] of Object.entries(previous)) {
+      if (value === undefined) delete process.env[key];
+      else process.env[key] = value;
+    }
+  }
+}
+
 function response(payload, ok = true) {
   return { ok, status: ok ? 200 : 400, async json() { return payload; } };
 }
@@ -89,28 +105,32 @@ test('rejects provider codes not returned by Paystack', async () => {
 });
 
 
-test('Paystack creator transfer is disabled unless explicitly enabled', async () => {
-  await assert.rejects(
-    initiatePaystackTransfer({
-      amountMinor: 1200,
-      currencyCode: 'KES',
-      recipientCode: 'RCP_1234567890',
-      reference: 'payout_1234567890',
-    }, { secretKey: 'sk_test_example', fetchImpl: async () => { throw new Error('must not call provider'); } }),
-    /transfers are disabled/i
-  );
+test('Paystack creator transfer is disabled unless explicitly enabled in the server environment', async () => {
+  await withPayoutEnvironment({}, async () => {
+    await assert.rejects(
+      initiatePaystackTransfer({
+        amountMinor: 1200,
+        currencyCode: 'KES',
+        recipientCode: 'RCP_1234567890',
+        reference: 'payout_1234567890',
+      }, { secretKey: 'sk_test_example', fetchImpl: async () => { throw new Error('must not call provider'); } }),
+      /transfers are disabled/i
+    );
+  });
 });
 
 test('Paystack creator transfer requires separate approval before a live key can be used', async () => {
-  await assert.rejects(
-    initiatePaystackTransfer({
-      amountMinor: 1200,
-      currencyCode: 'KES',
-      recipientCode: 'RCP_1234567890',
-      reference: 'payout_1234567890',
-    }, { secretKey: 'sk_live_example', enabled: true, fetchImpl: async () => { throw new Error('must not call provider'); } }),
-    /separate PAYSTACK_PAYOUT_LIVE_ENABLED approval/i
-  );
+  await withPayoutEnvironment({ PAYSTACK_PAYOUT_TRANSFERS_ENABLED: 'true' }, async () => {
+    await assert.rejects(
+      initiatePaystackTransfer({
+        amountMinor: 1200,
+        currencyCode: 'KES',
+        recipientCode: 'RCP_1234567890',
+        reference: 'payout_1234567890',
+      }, { secretKey: 'sk_live_example', fetchImpl: async () => { throw new Error('must not call provider'); } }),
+      /separate PAYSTACK_PAYOUT_LIVE_ENABLED approval/i
+    );
+  });
 });
 
 test('Paystack transfer adapter sends only validated KES transfers and returns a traceable reference', async () => {
@@ -125,13 +145,15 @@ test('Paystack transfer adapter sends only validated KES transfers and returns a
       currency: 'KES',
     } });
   };
-  const result = await initiatePaystackTransfer({
-    amountMinor: 1200,
-    currencyCode: 'KES',
-    recipientCode: 'RCP_1234567890',
-    reference: 'payout_1234567890',
-    reason: 'Creator payout',
-  }, { secretKey: 'sk_test_example', enabled: true, fetchImpl });
+  const result = await withPayoutEnvironment({ PAYSTACK_PAYOUT_TRANSFERS_ENABLED: 'true' }, () =>
+    initiatePaystackTransfer({
+      amountMinor: 1200,
+      currencyCode: 'KES',
+      recipientCode: 'RCP_1234567890',
+      reference: 'payout_1234567890',
+      reason: 'Creator payout',
+    }, { secretKey: 'sk_test_example', fetchImpl })
+  );
 
   assert.equal(captured.url, 'https://api.paystack.co/transfer');
   assert.equal(captured.options.method, 'POST');
@@ -154,11 +176,13 @@ test('Paystack transfer adapter sends only validated KES transfers and returns a
 
 test('Paystack transfer adapter rejects invalid amount, currency, recipient and reference before provider calls', async () => {
   const input = { amountMinor: 100, currencyCode: 'KES', recipientCode: 'RCP_1234567890', reference: 'payout_1234567890' };
-  const options = { secretKey: 'sk_test_example', enabled: true, fetchImpl: async () => { throw new Error('must not call provider'); } };
-  await assert.rejects(initiatePaystackTransfer({ ...input, amountMinor: 0 }, options), TypeError);
-  await assert.rejects(initiatePaystackTransfer({ ...input, currencyCode: 'USD' }, options), /KES only/i);
-  await assert.rejects(initiatePaystackTransfer({ ...input, recipientCode: 'invalid' }, options), /recipient code/i);
-  await assert.rejects(initiatePaystackTransfer({ ...input, reference: 'bad' }, options), /reference/i);
+  const options = { secretKey: 'sk_test_example', fetchImpl: async () => { throw new Error('must not call provider'); } };
+  await withPayoutEnvironment({ PAYSTACK_PAYOUT_TRANSFERS_ENABLED: 'true' }, async () => {
+    await assert.rejects(initiatePaystackTransfer({ ...input, amountMinor: 0 }, options), TypeError);
+    await assert.rejects(initiatePaystackTransfer({ ...input, currencyCode: 'USD' }, options), /KES only/i);
+    await assert.rejects(initiatePaystackTransfer({ ...input, recipientCode: 'invalid' }, options), /recipient code/i);
+    await assert.rejects(initiatePaystackTransfer({ ...input, reference: 'bad' }, options), /reference/i);
+  });
 });
 
 test('Paystack transfer verification requires matching reference and KES response', async () => {
@@ -173,11 +197,12 @@ test('Paystack transfer verification requires matching reference and KES respons
       currency: 'KES',
     } });
   };
-  const result = await verifyPaystackTransfer('payout_1234567890', {
-    secretKey: 'sk_test_example',
-    enabled: true,
-    fetchImpl,
-  });
+  const result = await withPayoutEnvironment({ PAYSTACK_PAYOUT_TRANSFERS_ENABLED: 'true' }, () =>
+    verifyPaystackTransfer('payout_1234567890', {
+      secretKey: 'sk_test_example',
+      fetchImpl,
+    })
+  );
   assert.equal(requestedUrl, 'https://api.paystack.co/transfer/verify/payout_1234567890');
   assert.equal(result.status, 'success');
   assert.equal(result.amountMinor, 1200);
