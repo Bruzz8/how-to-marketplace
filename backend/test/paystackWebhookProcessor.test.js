@@ -354,12 +354,22 @@ test('verified successful payment fulfils exact-version access and both email ou
           if (sql.includes('FROM order_items WHERE order_id')) {
             return { rowCount: 1, rows: [{
               id: 'order-item-1', product_id: 'product-1',
-              product_version_id: 'version-1', creator_id_snapshot: null,
+              product_version_id: 'version-1', owner_type_snapshot: 'creator',
+              creator_id_snapshot: '123e4567-e89b-42d3-a456-426614174000',
+              line_total_minor: '1200', creator_share_minor: '960',
+              platform_share_minor: '240', currency_code: 'KES',
             }] };
           }
           if (sql.includes('INSERT INTO purchases')) {
             return { rowCount: 1, rows: [{ id: 'purchase-1' }] };
           }
+          if (sql.includes('INSERT INTO financial_accounts')) {
+            if (sql.includes("'creator_pending'")) return { rowCount: 1, rows: [{ id: 'creator-pending-account' }] };
+            if (values[2] === 'payment_clearing') return { rowCount: 1, rows: [{ id: 'payment-clearing-account' }] };
+            if (values[2] === 'platform_commission') return { rowCount: 1, rows: [{ id: 'platform-commission-account' }] };
+          }
+          if (sql.includes('INSERT INTO ledger_transactions')) return { rowCount: 1, rows: [{ id: 'ledger-transaction-1' }] };
+          if (sql.includes('INSERT INTO ledger_entries')) return { rowCount: 1, rows: [] };
           if (sql.includes('INSERT INTO access_tokens') ||
               sql.includes('INSERT INTO customer_access_email_outbox') ||
               sql.includes('INSERT INTO purchase_email_outbox') ||
@@ -385,6 +395,8 @@ test('verified successful payment fulfils exact-version access and both email ou
   assert.match(statementsText, /INSERT INTO access_tokens/);
   assert.match(statementsText, /INSERT INTO customer_access_email_outbox/);
   assert.match(statementsText, /INSERT INTO purchase_email_outbox/);
+  assert.match(statementsText, /INSERT INTO ledger_transactions/);
+  assert.equal(statements.filter(item => item.sql.includes('INSERT INTO ledger_entries')).length, 3);
   assert.match(statementsText, /'completed', true/);
   assert.equal(statements.filter(item => item.sql.includes('INSERT INTO purchases')).length, 1);
   assert.equal(statements.some(item => item.sql.includes('ROLLBACK')), false);
