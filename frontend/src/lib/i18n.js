@@ -1244,6 +1244,13 @@ export const messages = {
     'access.readerOpenError': "We could not open this tutorial.",
     'access.homeLabel': "HOW TO? home",
     'access.returnLibrary': "Return to learning library",
+    'creatorDashboard.reviewResponsePublished': "Your response has been published.",
+    'creatorDashboard.reviewResponseError': "Your response could not be published.",
+    'creatorDashboard.profileUpdated': "Your public creator profile has been updated.",
+    'creatorDashboard.profileUpdateError': "Your profile could not be updated.",
+    'creatorDashboard.withdrawalAmountInvalid': "Enter a valid positive amount using the selected currency precision.",
+    'creatorDashboard.withdrawalRecorded': "Your early withdrawal request has been recorded.",
+    'creatorDashboard.withdrawalSubmitError': "Your withdrawal request could not be submitted.",
   },
 
   sw: {
@@ -2488,6 +2495,13 @@ export const messages = {
     'access.homeLabel': "Nyumbani HOW TO?",
     'access.returnLibrary': "Rudi kwenye maktaba ya kujifunzia",
 
+    'creatorDashboard.reviewResponsePublished': "Jibu lako limechapishwa.",
+    'creatorDashboard.reviewResponseError': "Jibu lako halikuweza kuchapishwa.",
+    'creatorDashboard.profileUpdated': "Wasifu wako wa umma wa mbunifu umesasishwa.",
+    'creatorDashboard.profileUpdateError': "Wasifu wako haukuweza kusasishwa.",
+    'creatorDashboard.withdrawalAmountInvalid': "Weka kiasi chanya halali kwa kutumia usahihi wa sarafu uliyochagua.",
+    'creatorDashboard.withdrawalRecorded': "Ombi lako la kutoa mapato mapema limerekodiwa.",
+    'creatorDashboard.withdrawalSubmitError': "Ombi lako la kutoa mapato halikuweza kuwasilishwa.",
   },
 };
 
