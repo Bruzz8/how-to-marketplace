@@ -1,0 +1,41 @@
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const read = relative => fs.readFileSync(path.join(root, relative), 'utf8');
+const language = read('src/lib/LanguageContext.jsx');
+const dictionary = read('src/lib/i18n.js');
+const storefront = read('src/pages/StorefrontPage.jsx');
+const creatorProfile = read('src/pages/CreatorProfilePage.jsx');
+const creatorDashboard = read('src/pages/CreatorDashboard.jsx');
+const adminDashboard = read('src/pages/AdminDashboard.jsx');
+const customerAccess = read('src/pages/CustomerAccessPages.jsx');
+const paymentStatus = read('src/pages/PaymentStatusPage.jsx');
+const productRequests = read('src/pages/ProductRequestsPage.jsx');
+
+assert.match(language, /preferredLanguage/);
+assert.match(language, /preferredTimezone|timezone/);
+assert.match(language, /PATCH/);
+assert.match(dictionary, /'en':\s*\{/);
+assert.match(dictionary, /'sw':\s*\{/);
+
+assert.match(storefront, /locale\s*\}\)/);
+assert.match(storefront, /store\.approximatePrice/);
+assert.match(storefront, /store\.rateAsOf/);
+assert.match(storefront, /store\.rateUpdated/);
+assert.match(storefront, /store\.rateDisclosure/);
+assert.match(storefront, /money\(product, locale\)/);
+assert.match(creatorProfile, /\?locale=\$\{encodeURIComponent\(locale\)\}/);
+
+assert.match(productRequests, /\/api\/catalogue\/languages/);
+assert.match(productRequests, /LanguageSwitcher/);
+assert.match(paymentStatus, /useLanguage/);
+assert.match(paymentStatus, /LanguageSwitcher/);
+
+assert.match(customerAccess, /toLocaleString\(locale, \{ dateStyle: 'medium', timeStyle: 'short', timeZone: timezone \}\)/);
+assert.match(creatorDashboard, /toLocaleString\(locale, \{ timeZone: timezone \}\)/);
+assert.match(adminDashboard, /toLocaleString\(locale, \{ timeZone: timezone \}\)/);
+
+console.log('Internationalization integration contract checks passed.');
