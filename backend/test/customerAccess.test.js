@@ -201,6 +201,12 @@ test('private lesson media is streamed only through an active purchase session',
       const allowedOrigin = await fetch(mediaUrl, { headers: { cookie, origin: 'https://storefront.example' } });
       assert.equal(allowedOrigin.status, 200, 'the configured storefront origin must be allowed');
       await allowedOrigin.arrayBuffer();
+      const allowedReferer = await fetch(mediaUrl, { headers: { cookie, referer: 'https://storefront.example/reader' } });
+      assert.equal(allowedReferer.status, 200, 'official storefront PDF links must remain usable across origins');
+      await allowedReferer.arrayBuffer();
+      const hostileReferer = await fetch(mediaUrl, { headers: { cookie, referer: 'https://attacker.example/steal' } });
+      assert.equal(hostileReferer.status, 403);
+      await hostileReferer.arrayBuffer();
       const crossOrigin = await fetch(mediaUrl, { headers: { cookie, origin: 'https://attacker.example' } });
       assert.equal(crossOrigin.status, 403, 'cross-origin sites must not be able to embed cookie-authenticated media');
       const crossSite = await fetch(mediaUrl, { headers: { cookie, 'sec-fetch-site': 'cross-site' } });
