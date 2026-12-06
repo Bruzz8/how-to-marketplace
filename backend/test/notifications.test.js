@@ -1,0 +1,149 @@
+const { test } = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const {
+  enqueueCreatorSaleNotification,
+  buildNotificationEmail,
+  processOneNotificationEmail,
+} = require('../src/lib/notifications');
+
+test('creator sale notification is tied to the creator account and idempotent order item source key', async () => {
+  let query;
+  let values;
+  const result = await enqueueCreatorSaleNotification({
+    async query(sql, params) {
+      query = sql;
+      values = params;
+      return { rowCount: 1, rows: [{ id: 'notification-1' }] };
+    },
+  }, {
+    id: 'order-item-1',
+    creator_id_snapshot: '123e4567-e89b-42d3-a456-426614174000',
+    product_title_snapshot: 'Creator photography course',
+    creator_share_minor: '96000',
+    currency_code: 'KES',
+  });
+  assert.equal(result.queued, true);
+  assert.match(query, /JOIN creator_profiles cp/);
+  assert.match(query, /JOIN app_users u/);
+  assert.match(query, /'creator_sale'/);
+  assert.match(query, /'both'/);
+  assert.match(query, /ON CONFLICT \(source_event_key\)/);
+  assert.deepEqual(values, [
+    '123e4567-e89b-42d3-a456-426614174000',
+    'New sale: Creator photography course',
+    /Your creator share for this sale is/.test(values[2]) ? values[2] : '',
+    'creator_sale:order_item:order-item-1',
+  ]);
+  assert.match(values[2], /KES/);
+  assert.doesNotMatch(values[2], /buyer@example\.com/);
+});
+
+test('creator sale email safely escapes notification content and restricts action links to the platform origin', () => {
+  const message = buildNotificationEmail({
+    recipient_email: 'creator@example.com',
+    title: '<img src=x onerror=alert(1)>',
+    message: 'A sale was made for <script>alert(1)</script>.',
+    action_url: '/creator/dashboard',
+  }, 'https://learn.example');
+  assert.equal(message.to, 'creator@example.com');
+  assert.doesNotMatch(message.html, /<img src=x/);
+  assert.doesNotMatch(message.html, /<script>/);
+  assert.match(message.html, /&lt;script&gt;/);
+  assert.match(message.html, /https:\/\/learn\.example\/creator\/dashboard/);
+  assert.throws(() => buildNotificationEmail({
+    recipient_email: 'creator@example.com', title: 'Sale', message: 'Sale', action_url: 'https://attacker.example/path',
+  }, 'https://learn.example'), /stay on the HOW TO\? site/);
+  assert.throws(() => buildNotificationEmail({
+    recipient_email: 'creator@example.com', title: 'Sale', message: 'Sale', action_url: '/creator/dashboard',
+  }, 'http://learn.example'), /HTTPS/);
+});
+
+function makeNotificationDatabase() {
+  const state = { queries: [], deliveryUpdates: [], notificationUpdates: [] };
+  return {
+    state,
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          state.queries.push({ sql, values });
+          if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+          if (sql.includes('UPDATE notification_deliveries') && sql.includes("status = 'failed'")) return { rowCount: 0, rows: [] };
+          if (sql.includes('SELECT n.id, n.recipient_email')) return {
+            rowCount: 1,
+            rows: [{
+              id: 'notification-1',
+              recipient_email: 'creator@example.com',
+              notification_type: 'creator_sale',
+              title: 'New sale: Photography course',
+              message: 'Your creator share is KES 960.00.',
+              action_url: '/creator/dashboard',
+              last_attempt: 0,
+            }],
+          };
+          if (sql.includes('INSERT INTO notification_deliveries')) return { rowCount: 1, rows: [{ id: 'delivery-1' }] };
+          throw new Error('Unexpected notification claim query: ' + sql);
+        },
+        release() {},
+      };
+    },
+    async query(sql, values = []) {
+      state.queries.push({ sql, values });
+      if (sql.includes('UPDATE notification_deliveries') && sql.includes("status = 'sent'")) {
+        state.deliveryUpdates.push({ sql, values });
+        return { rowCount: 1, rows: [] };
+      }
+      if (sql.includes('UPDATE notification_deliveries') && sql.includes("status = 'failed'")) {
+        state.deliveryUpdates.push({ sql, values });
+        return { rowCount: 1, rows: [] };
+      }
+      if (sql.includes('UPDATE notifications')) {
+        state.notificationUpdates.push({ sql, values });
+        return { rowCount: 1, rows: [] };
+      }
+      throw new Error('Unexpected notification update query: ' + sql);
+    },
+  };
+}
+
+test('notification email worker claims, sends and records a successful email delivery', async () => {
+  const database = makeNotificationDatabase();
+  let delivered;
+  const result = await processOneNotificationEmail({
+    database,
+    frontendUrl: 'https://learn.example',
+    sendEmail: async message => { delivered = message; return 'resend-notification-1'; },
+  });
+  assert.equal(result, true);
+  assert.equal(delivered.to, 'creator@example.com');
+  assert.match(delivered.text, /KES 960\.00/);
+  assert.equal(database.state.deliveryUpdates.length, 1);
+  assert.match(database.state.deliveryUpdates[0].sql, /status = 'sent'/);
+  assert.equal(database.state.notificationUpdates.length, 1);
+  assert.match(database.state.notificationUpdates[0].sql, /status = 'sent'/);
+});
+
+test('notification email failure is recorded for retry without deleting the in-app notification', async () => {
+  const database = makeNotificationDatabase();
+  const result = await processOneNotificationEmail({
+    database,
+    frontendUrl: 'https://learn.example',
+    sendEmail: async () => { throw new Error('provider temporarily unavailable'); },
+  });
+  assert.equal(result, false);
+  assert.equal(database.state.deliveryUpdates.length, 1);
+  assert.match(database.state.deliveryUpdates[0].sql, /status = 'failed'/);
+  assert.equal(database.state.notificationUpdates.length, 1);
+  assert.match(database.state.notificationUpdates[0].sql, /status = 'failed'/);
+});
+
+test('notification schema supports durable idempotent source events and delivery attempts', () => {
+  const migration = fs.readFileSync(path.join(__dirname, '../../database/migrations/040_notification_idempotency.sql'), 'utf8');
+  const schema = fs.readFileSync(path.join(__dirname, '../../database/migrations/006_notifications_and_support.sql'), 'utf8');
+  assert.match(migration, /ADD COLUMN IF NOT EXISTS source_event_key/);
+  assert.match(migration, /UNIQUE INDEX IF NOT EXISTS notifications_source_event_key_idx/);
+  assert.match(schema, /CREATE TABLE notifications/);
+  assert.match(schema, /CREATE TABLE notification_deliveries/);
+  assert.match(schema, /UNIQUE \(notification_id, channel, attempt_number\)/);
+});
