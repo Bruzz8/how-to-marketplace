@@ -209,6 +209,7 @@ function createCustomerAccessRouter(database) {
         return;
       }
       console.error('Protected learning media request failed:', error.message);
+      if (error.code === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ success: false, message: 'Protected learning media storage is not configured.' });
       return res.status(502).json({ success: false, message: 'The learning file is temporarily unavailable.' });
     }
   });
