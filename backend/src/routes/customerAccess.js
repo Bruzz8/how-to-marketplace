@@ -1,6 +1,7 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { Readable } = require('node:stream');
+const { pipeline } = require('node:stream/promises');
 const { authenticatedLessonMediaUrl } = require('../lib/cloudinary');
 const { hashAccessToken, createSessionToken, createOneTimeAccessToken } = require('../lib/customerAccessTokens');
 
@@ -13,7 +14,9 @@ function readCookie(req, name) {
   for (const part of header.split(';')) {
     const index = part.indexOf('=');
     if (index < 0) continue;
-    if (part.slice(0, index).trim() === name) return decodeURIComponent(part.slice(index + 1).trim());
+    if (part.slice(0, index).trim() === name) {
+      try { return decodeURIComponent(part.slice(index + 1).trim()); } catch { return ''; }
+    }
   }
   return '';
 }
@@ -306,8 +309,17 @@ function createCustomerAccessRouter(database) {
       if (/^bytes=(?:\d+-\d*|-\d+)$/.test(range) && range.length <= 120) headers.Range = range;
       const controller = new AbortController();
       res.on('close', () => controller.abort());
-      const upstream = await fetch(deliveryUrl, { headers, signal: controller.signal });
-      if (!upstream.ok || !upstream.body) {
+      const upstream = await fetch(deliveryUrl, { headers, signal: controller.signal, redirect: 'error' });
+      if (upstream.status === 416) {
+        res.status(416);
+        res.set('Cache-Control', 'private, no-store, max-age=0');
+        res.set('Pragma', 'no-cache');
+        const contentRange = upstream.headers.get('content-range');
+        if (contentRange) res.set('Content-Range', contentRange);
+        res.set('Accept-Ranges', upstream.headers.get('accept-ranges') || 'bytes');
+        return res.end();
+      }
+      if (![200, 206].includes(upstream.status) || !upstream.body) {
         console.error('Authenticated learning media delivery failed with status:', upstream.status);
         return res.status(upstream.status === 404 ? 404 : 502).json({ success: false, message: 'The learning file is temporarily unavailable.' });
       }
@@ -325,7 +337,8 @@ function createCustomerAccessRouter(database) {
       if (contentLength) res.set('Content-Length', contentLength);
       if (contentRange) res.set('Content-Range', contentRange);
       await database.query('UPDATE customer_access_sessions SET last_used_at = NOW() WHERE token_hash = $1', [tokenHash]);
-      return Readable.fromWeb(upstream.body).pipe(res);
+      await pipeline(Readable.fromWeb(upstream.body), res);
+      return;
     } catch (error) {
       if (res.headersSent) {
         res.destroy(error);
