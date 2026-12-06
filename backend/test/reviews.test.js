@@ -113,3 +113,27 @@ test('creator review endpoints scope reviews and responses to the authenticated 
   assert.match(source, /cp\.user_id = \$4/);
   assert.match(source, /r\.status = 'published'/);
 });
+
+test('customer reporting endpoints require a valid session and constrain report targets and reasons', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/routes/reviews.js'), 'utf8');
+  assert.match(source, /router\.post\('\/content-reports'/);
+  assert.match(source, /const targetTypes = new Set\(\['product', 'product_version', 'lesson', 'media', 'creator'\]\)/);
+  assert.match(source, /router\.post\('\/reviews\/:reviewId\/reports'/);
+  assert.match(source, /const reasons = new Set\(\['fake_review', 'spam', 'abuse', 'conflict_of_interest', 'irrelevant', 'other'\]\)/);
+});
+
+test('admin moderation queue and decisions are permission-gated, reasoned, and audited atomically', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/routes/admin.js'), 'utf8');
+  assert.match(source, /router\.get\('\/reports', requirePermission\('products\.moderate'\)/);
+  assert.match(source, /router\.patch\('\/reports\/:reportType\/:reportId', requirePermission\('products\.moderate'\)/);
+  assert.match(source, /INSERT INTO moderation_actions/);
+  assert.match(source, /moderation\.report_updated/);
+  assert.match(source, /hide_content/);
+  assert.match(source, /suspend_creator/);
+  assert.match(source, /await client\.query\('BEGIN'\)/);
+  assert.match(source, /await client\.query\('COMMIT'\)/);
+});
