@@ -116,7 +116,7 @@ F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 [IN PROGRESS] Paystack payout integration (initial Kenyan mobile-money recipient onboarding, guarded transfer/verification API adapter, approved-payout orchestration, finance-admin payout queue/approval/send APIs, responsive admin dashboard payout review controls, transfer webhook reconciliation and ledger settlement/reversal handling, durable failed-attempt records, safe same-reference retry after ambiguous timeouts and new attempts after definitive rejection plus admin re-approval are implemented; production provider verification, real PostgreSQL concurrency and admin browser testing remain outstanding).
 [COMPLETE] Failed payout retry/recovery and traceable payout attempts.
 [COMPLETE] Creator payout history and statements.
-[INCOMPLETE] Admin payout queue, approval/operations and audit trail.
+[COMPLETE] Admin payout queue, approval/operations and audit trail.
 [INCOMPLETE] Ledger balancing, idempotency and reconciliation tests.
 
 G. REVIEWS, TRUST AND LEGAL
