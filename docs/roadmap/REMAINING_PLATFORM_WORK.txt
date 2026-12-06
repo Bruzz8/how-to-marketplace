@@ -128,8 +128,10 @@ G. REVIEWS, TRUST AND LEGAL
 [ACTION REQUIRED] Owner/legal counsel to provide and approve the final terms-and-conditions text, then publish the approved version in Admin → Legal documents; the public page intentionally shows an unpublished state until that action is completed.
 [COMPLETE] Privacy policy and data-consent workflows.
 [ACTION REQUIRED] Owner/legal counsel to approve and publish the final privacy policy and confirm applicable retention periods, lawful bases, cross-border transfers and consent language before production data collection; the consent controls are implemented but do not replace legal review.
-[INCOMPLETE] Creator agreement and legal disclosures.
-[INCOMPLETE] Clear no-refund policy disclosure before checkout.
+[COMPLETE] Creator agreement and legal disclosures.
+[ACTION REQUIRED] Owner/legal counsel to approve the final creator agreement text, including rights, permitted use, content warranties, payout and tax disclosures, and publish the approved version in Admin → Legal documents before accepting new creator applications.
+[COMPLETE] Clear no-refund policy disclosure before checkout.
+[ACTION REQUIRED] Owner/legal counsel to approve and publish the final no-refund policy document; checkout already displays the no-refund notice and requires an explicit acknowledgement, with the accepted policy version/time stored on the order.
 [INCOMPLETE] Complaint and dispute-response workflow (not a refund workflow).
 [INCOMPLETE] Cookie/privacy controls where legally required.
 
