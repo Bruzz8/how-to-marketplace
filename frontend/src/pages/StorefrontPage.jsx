@@ -102,9 +102,11 @@ function ApproximatePrice({ item, pricing, locale, t }) {
   const convertedMinor = Math.round(sourceMinor * Number(reference.rate) * (10 ** (Number(targetMeta.decimal_places) - Number(sourceMeta.decimal_places))));
   if (!Number.isSafeInteger(convertedMinor) || convertedMinor < 0) return null;
   const date = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeZone: 'UTC' }).format(new Date(reference.effectiveAt));
+  const fetchedDate = new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'short', timeZone: 'UTC' }).format(new Date(reference.fetchedAt));
   return <div style={{ display: 'grid', gap: 3 }}>
     <small style={{ color: '#2458ae', fontWeight: 700 }}>{t('store.approximatePrice')}: {formatMinorAmount(String(convertedMinor), target, locale)}</small>
     <small style={{ ...mutedStyle, fontSize: 11 }}>{t('store.rateAsOf').replace('{date}', date).replace('{source}', reference.source)}</small>
+    <small style={{ ...mutedStyle, fontSize: 11 }}>{t('store.rateUpdated').replace('{date}', fetchedDate)}</small>
     <small style={{ ...mutedStyle, fontSize: 11 }}>{t('store.rateDisclosure')}</small>
   </div>;
 }
