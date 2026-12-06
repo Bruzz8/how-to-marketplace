@@ -493,3 +493,13 @@ TEST QUEUE
    - Earnings are derived from immutable ledger entries and order-item snapshots, not mutable frontend-supplied values.
    - Reports preserve currency separation and do not combine different currencies.
    Evidence/CI/manual notes: Added migration 028 and the creator_sale_earnings_ledger view, joining creator-pending ledger credits to source order items, creator financial accounts, product/version snapshots and transaction currency. GitHub Actions run 47632325651 passed backend checks, migration preflight and schema/API tests. Actual PostgreSQL view results and reconciliation against source orders remain pending.
+
+
+45. [NOT TESTED] Ledger-derived creator balances separated by currency.
+   Required checks:
+   - Account balances are calculated from ledger debits/credits using the normal balance for each account type.
+   - Creator pending, available, reserved and paid balances are reported separately.
+   - Each balance row is scoped to one creator and one ISO currency code.
+   - No query adds different currencies together or applies an implicit exchange rate.
+   - Balances reconcile to underlying immutable ledger entries, including reversals/adjustments if later authorized.
+   Evidence/CI/manual notes: Added migration 029 with financial_account_balances and creator_financial_balances views. Static schema tests verify ledger-derived balance expressions and grouping by creator_id/currency_code. GitHub Actions run 47632392004 passed backend checks, migration preflight and API tests. Real PostgreSQL sample-ledger reconciliation and cross-currency isolation checks remain pending.
