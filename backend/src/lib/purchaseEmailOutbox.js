@@ -1,6 +1,7 @@
 const { pool } = require('../config/database');
 const { buildPurchaseEmail, sendTransactionalEmail } = require('./purchaseEmail');
 const { runMonitoredCycle, setWorkerEnabled } = require('./workerMonitoring');
+const { reconcileUnmatchedResendEvents } = require('./resendWebhook');
 
 const MAX_ATTEMPTS = 8;
 const POLL_INTERVAL_MS = 15000;
@@ -134,6 +135,7 @@ async function processOnePurchaseEmail() {
        WHERE id = $1 AND status = 'processing'`,
       [job.id, providerReference]
     );
+    await reconcileUnmatchedResendEvents(pool, providerReference);
     return true;
   } catch (error) {
     console.error('Purchase email delivery attempt failed:', error.message);
