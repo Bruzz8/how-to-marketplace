@@ -380,3 +380,26 @@ TEST QUEUE
    - Product/version/order details are escaped in HTML and the email states lifetime access only to the exact purchased version.
    - Delivery retries are bounded, recover stale worker leases and preserve failure details.
    Evidence/CI/manual notes: customer_access_email_outbox is enqueued transactionally with purchase fulfilment. Worker now supports injected dependencies for testing and verifies token hash, active entitlement, revoked status and HTTPS URL before sending. Added email content, HTML escaping, exact-version policy, token-integrity, HTTPS enforcement and delivery success tests. Backend checks/migration preflight and frontend build passed in CI run 47629015656. Live Resend delivery, verified sender-domain, public domain and end-to-end inbox testing remain pending.
+
+
+35. [NOT TESTED] One-time customer access-link exchange and session security.
+   Required checks:
+   - Access email contains a random high-entropy token; raw token is never stored in plaintext in the database.
+   - Token hash is stored for lookup and the raw token is encrypted with authenticated encryption only while awaiting email delivery.
+   - Email token expires after 30 minutes, is single-use, and cannot be exchanged after consumption, expiry or entitlement revocation.
+   - Successful exchange consumes the email token atomically and creates a separate random session whose hash is stored server-side.
+   - Session cookie is HttpOnly, SameSite=Lax, scoped to customer-access endpoints and expires after 30 days.
+   - Sign-out revokes the server-side session; expired/revoked sessions cannot read the library.
+   - Concurrent token exchange cannot create multiple valid sessions from the same one-time link.
+   Evidence/CI/manual notes: Added migration 023, AES-256-GCM encrypted outbox token storage, SHA-256 token/session hashes, atomic one-time exchange and revocable HttpOnly sessions. Backend CI run 47630114513 passed migration preflight and all 115 then-discovered tests; dedicated exchange/session integration tests were added in commit 9c84b0c and still require a fresh CI run. Production-domain cookie, expiry timing and live database concurrency checks remain pending.
+
+
+36. [NOT TESTED] Customer learning library and exact-version purchase listing.
+   Required checks:
+   - Library is available only with a valid active customer access session.
+   - Only active purchase entitlements are returned; revoked/suspended entitlements are excluded.
+   - Product title and version displayed are immutable order-item snapshots, not current catalogue metadata.
+   - Product and exact purchased version identifiers are returned for reader navigation.
+   - No customer can enumerate another customer's purchases by changing identifiers or query parameters.
+   - Empty, expired-session and database-error states are clear and accessible on mobile and desktop.
+   Evidence/CI/manual notes: Added protected /api/customer-access/library endpoint and customer-facing /library page displaying exact purchased version snapshots. Backend CI run 47630114513 passed the API contract checks and frontend production build; dedicated access-session tests were added in commit 9c84b0c and still require a fresh CI run. Database-backed entitlement isolation and browser/device checks remain pending.
