@@ -36,26 +36,26 @@ export default function CheckoutPage() {
     let active = true;
     if (!slug || !versionId) {
       setStatus('error');
-      setError('Choose a product and published version before checkout.');
+      setError(t('checkout.productVersionRequired'));
       return () => { active = false; };
     }
     fetch(`${API_BASE_URL}/api/catalogue/${encodeURIComponent(slug)}`, { headers: { Accept: 'application/json' } })
       .then(async response => {
         const payload = await response.json().catch(() => ({}));
-        if (!response.ok) throw new Error(payload.message || 'The selected product is unavailable.');
+        if (!response.ok) throw new Error(payload.message || t('checkout.selectedProductUnavailable'));
         return payload;
       })
       .then(result => {
         if (!active) return;
         const version = (result.versions || []).find(item => item.id === versionId);
-        if (!version) throw new Error('The selected version is no longer available. Return to the product page and choose a published version.');
-        if (version.is_free) throw new Error('This product version is free and does not require paid checkout.');
+        if (!version) throw new Error(t('checkout.selectedVersionUnavailable'));
+        if (version.is_free) throw new Error(t('checkout.freeCheckout'));
         setData({ ...result, selectedVersion: version });
         setStatus('ready');
       })
-      .catch(err => { if (active) { setError(err.message || 'Checkout could not be prepared.'); setStatus('error'); } });
+      .catch(err => { if (active) { setError(err.message || t('checkout.prepareError')); setStatus('error'); } });
     return () => { active = false; };
-  }, [slug, versionId]);
+  }, [slug, versionId, t]);
 
   async function startPayment() {
     if (!order?.reference) return;
@@ -68,20 +68,20 @@ export default function CheckoutPage() {
         body: JSON.stringify({ email: email.trim().toLowerCase() }),
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || payload.success !== true) throw new Error(payload.message || 'Online payment is not enabled yet.');
+      if (!response.ok || payload.success !== true) throw new Error(payload.message || t('checkout.onlinePaymentDisabled'));
       if (typeof payload.authorizationUrl !== 'string' || !payload.authorizationUrl.startsWith('https://checkout.paystack.com/')) {
-        throw new Error('The payment provider returned an invalid checkout address.');
+        throw new Error(t('checkout.invalidProviderAddress'));
       }
       window.location.assign(payload.authorizationUrl);
     } catch (err) {
-      setPaymentError(err.message || 'Payment could not be initialized. No charge has been confirmed.');
+      setPaymentError(err.message || t('checkout.paymentInitializeError'));
     } finally { setPaymentBusy(false); }
   }
 
   async function submitOrder(event) {
     event.preventDefault();
     setError('');
-    if (!policyAccepted) { setError('Confirm that all purchases are final and no refunds are offered.'); return; }
+    if (!policyAccepted) { setError(t('checkout.finalPurchasePolicy')); return; }
     setBusy(true);
     try {
       await preflightEmail(email);
@@ -91,10 +91,10 @@ export default function CheckoutPage() {
         body: JSON.stringify({ email: email.trim().toLowerCase(), productId: data.product.id, productVersionId: data.selectedVersion.id, policyAccepted }),
       });
       const payload = await response.json().catch(() => ({}));
-      if (!response.ok || payload.success !== true) throw new Error(payload.message || 'Your order could not be prepared.');
+      if (!response.ok || payload.success !== true) throw new Error(payload.message || t('checkout.orderPrepareError'));
       setOrder(payload.order);
     } catch (err) {
-      setError(err.message || 'Checkout could not be completed. Please try again.');
+      setError(err.message || t('checkout.submitError'));
     } finally { setBusy(false); }
   }
 
@@ -124,7 +124,7 @@ export default function CheckoutPage() {
           {error && <p className="workspace-feedback error" role="alert">{error}</p>}
           <form className="tutorial-form" onSubmit={submitOrder}>
             <label htmlFor="checkout-email">{t('checkout.emailAddress')}</label>
-            <input id="checkout-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254} placeholder="you@example.com"/>
+            <input id="checkout-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254} placeholder={t('checkout.emailPlaceholder')}/>
             <p className="workspace-empty">{t('checkout.emailHint')}</p>
             <label className="checkbox-label" htmlFor="no-refund-acknowledgement">
               <input id="no-refund-acknowledgement" type="checkbox" checked={policyAccepted} onChange={event => setPolicyAccepted(event.target.checked)} required />
