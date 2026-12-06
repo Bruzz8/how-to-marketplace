@@ -1,4 +1,5 @@
 const { pool } = require('../config/database');
+const { createOneTimeAccessToken } = require('./customerAccessTokens');
 const { verifyTransaction } = require('./paystack');
 const { enqueuePurchaseEmail } = require('./purchaseEmailOutbox');
 const crypto = require('node:crypto');
@@ -252,18 +253,22 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
           if (!existing.rowCount) throw new Error('Purchase entitlement could not be confirmed.');
           purchaseId = existing.rows[0].id;
         }
-        const token = deriveAccessToken(purchaseId, secret);
-        const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+        const accessLink = createOneTimeAccessToken(secret);
         await client.query(
-          `INSERT INTO access_tokens (purchase_id, token_hash)
-           VALUES ($1, $2) ON CONFLICT (token_hash) DO NOTHING`,
-          [purchaseId, tokenHash]
+          `INSERT INTO access_tokens (purchase_id, token_hash, expires_at)
+           VALUES ($1, $2, NOW() + INTERVAL '30 minutes')
+           ON CONFLICT (token_hash) DO NOTHING`,
+          [purchaseId, accessLink.tokenHash]
         );
         await client.query(
-          `INSERT INTO customer_access_email_outbox (purchase_id, recipient_email)
-           SELECT $1, customer_email FROM purchases WHERE id = $1
-           ON CONFLICT (purchase_id) DO NOTHING`,
-          [purchaseId]
+          `INSERT INTO customer_access_email_outbox
+             (purchase_id, recipient_email, encrypted_access_token)
+           SELECT $1, customer_email, $2 FROM purchases WHERE id = $1
+           ON CONFLICT (purchase_id) DO UPDATE
+             SET encrypted_access_token = EXCLUDED.encrypted_access_token,
+                 status = 'pending', attempt_count = 0,
+                 next_attempt_at = NOW(), last_error = NULL, updated_at = NOW()`,
+          [purchaseId, accessLink.encryptedToken]
         );
       }
       await enqueuePurchaseEmail(client, payment.order_id);
