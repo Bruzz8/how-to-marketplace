@@ -8,21 +8,21 @@ const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const configuredSupportEmail = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
 const SUPPORT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuredSupportEmail) ? configuredSupportEmail : '';
 
-function formatPurchaseAmount(purchase, locale = 'en') {
+function formatPurchaseAmount(purchase, locale = 'en', unavailable = 'Amount unavailable') {
   const currency = String(purchase.currency_code || '').toUpperCase();
   const minor = Number(purchase.line_total_minor);
-  if (!/^[A-Z]{3}$/.test(currency) || !Number.isFinite(minor)) return 'Amount unavailable';
+  if (!/^[A-Z]{3}$/.test(currency) || !Number.isFinite(minor)) return unavailable;
   try {
     const digits = new Intl.NumberFormat(locale, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
-    return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(minor / (10 ** digits));
+    return new Intl.NumberFormat(locale, { style: 'currency', currency }).format(minor / (10 ** digits));
   } catch {
     return 'Amount unavailable';
   }
 }
 
-function formatPurchaseDate(value, locale = 'en', timezone = 'UTC') {
+function formatPurchaseDate(value, locale = 'en', timezone = 'UTC', unavailable = 'Date unavailable') {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: timezone });
+  return Number.isNaN(date.getTime()) ? unavailable : date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric', timeZone: timezone });
 }
 
 function accessSupportHref(purchase) {
@@ -249,7 +249,7 @@ export function CustomerLibraryPage() {
               <p>{t('library.purchasedVersion')} {purchase.version_label_snapshot || t('library.versionUnavailable')}</p>
               <div className="account-meta"><span>{canAccess ? t('library.lifetime') : t('library.unavailable')}</span></div>
               <p>{t('access.orderReference')}: <strong>{purchase.order_reference || 'Unavailable'}</strong></p>
-              <p>{t('library.purchased')} {formatPurchaseDate(purchase.purchased_at, locale, timezone)} · {formatPurchaseAmount(purchase, locale)}</p>
+              <p>{t('library.purchased')} {formatPurchaseDate(purchase.purchased_at, locale, timezone, t('library.dateUnavailable'))} · {formatPurchaseAmount(purchase, locale, t('library.amountUnavailable'))}</p>
               {canAccess
                 ? <Link className="button button-primary" to={`/library/${purchase.purchase_id}`}>{t('library.openTutorial')} <ArrowRight size={16}/></Link>
                 : <p role="status">{t('library.inactive')}</p>}
