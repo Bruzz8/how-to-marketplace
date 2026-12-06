@@ -124,7 +124,8 @@ G. REVIEWS, TRUST AND LEGAL
 [COMPLETE] Product/creator reporting and moderation workflow.
 [COMPLETE] Copyright infringement reporting and takedown process.
 [ACTION REQUIRED] Owner/legal counsel to approve jurisdiction-specific copyright notice, takedown and counter-notice wording before accepting live notices or issuing production takedowns; the current workflow is a human-reviewed operational foundation, not legal advice.
-[INCOMPLETE] Public terms and conditions.
+[COMPLETE] Public terms and conditions.
+[ACTION REQUIRED] Owner/legal counsel to provide and approve the final terms-and-conditions text, then publish the approved version in Admin → Legal documents; the public page intentionally shows an unpublished state until that action is completed.
 [INCOMPLETE] Privacy policy and data-consent workflows.
 [INCOMPLETE] Creator agreement and legal disclosures.
 [INCOMPLETE] Clear no-refund policy disclosure before checkout.
