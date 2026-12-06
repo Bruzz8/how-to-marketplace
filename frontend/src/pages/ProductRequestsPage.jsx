@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
+import { LanguageSwitcher, useLanguage } from '../lib/LanguageContext';
 
 async function publicRequest(path, options = {}) {
   const response = await fetch('/api/product-requests' + path, { headers: { 'Content-Type': 'application/json' }, ...options });
@@ -17,6 +18,7 @@ async function customerRequest(path, options = {}) {
 }
 
 export default function ProductRequestsPage() {
+  const { t } = useLanguage();
   const [publicRequests, setPublicRequests] = useState([]);
   const [myRequests, setMyRequests] = useState([]);
   const [subject, setSubject] = useState('');
@@ -50,10 +52,10 @@ export default function ProductRequestsPage() {
         method: 'POST',
         body: JSON.stringify({ title: subject, description, category, language, isPublic }),
       });
-      setNotice('Request submitted: ' + result.request.request_reference + '. We will review it. You are subscribed to availability updates.');
+      setNotice(t('productRequests.requestSubmitted', { reference: result.request.request_reference }));
       setSubject(''); setDescription('');
       await load();
-    } catch (err) { setError(err.message || 'Open your secure purchase access link to submit a request.'); }
+    } catch (err) { setError(err.message || t('productRequests.verifiedAccessRequired')); }
     finally { setBusy(false); }
   }
 
@@ -61,53 +63,53 @@ export default function ProductRequestsPage() {
     setBusy(true); setError(''); setNotice('');
     try {
       const result = await customerRequest('/' + requestId + '/support', { method: 'POST', body: JSON.stringify({}) });
-      setNotice(result.alreadySupported ? 'You are already supporting this request.' : 'Your support has been recorded. You will be notified if it becomes available.');
+      setNotice(result.alreadySupported ? t('productRequests.alreadySupported') : t('productRequests.supportRecorded'));
       await load();
-    } catch (err) { setError(err.message || 'Open your secure purchase access link to support a request.'); }
+    } catch (err) { setError(err.message || t('productRequests.verifiedAccessRequired')); }
     finally { setBusy(false); }
   }
 
   return <main id="main-content" tabIndex="-1" style={{ maxWidth: 1100, margin: '0 auto', padding: '36px 22px 80px' }}>
-    <Link to="/" style={{ color: '#2458ae', fontWeight: 700 }}>← HOW TO? home</Link>
-    <h1 style={{ color: '#10243e' }}>Request a tutorial or e-book</h1>
-    <p style={{ color: '#65748b', lineHeight: 1.7 }}>Tell us what you would like to learn. You can keep your request private or share it with other customers. Support public requests to show interest. Your email and purchase identity are never shown publicly. Creators cannot view or manage this portal.</p>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><Link to="/" style={{ color: '#2458ae', fontWeight: 700 }}>{t('productRequests.home')}</Link><LanguageSwitcher/></div>
+    <h1 style={{ color: '#10243e' }}>{t('productRequests.title')}</h1>
+    <p style={{ color: '#65748b', lineHeight: 1.7 }}>{t('productRequests.intro')}</p>
     {error && <p role="alert" style={{ color: '#9b2525' }}>{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,340px),1fr))', gap: 20, marginTop: 18 }}>
       <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
-        <h2 style={{ color: '#10243e', marginTop: 0 }}>Submit a request</h2>
+        <h2 style={{ color: '#10243e', marginTop: 0 }}>{t('productRequests.submitTitle')}</h2>
         <form onSubmit={submit} style={{ display: 'grid', gap: 10 }}>
-          <label htmlFor="request-title">What should we create?</label><input id="request-title" value={subject} onChange={e => setSubject(e.target.value)} minLength={5} maxLength={220} required placeholder="e.g. Practical React Native course"/>
-          <label htmlFor="request-description">Describe the topics or outcome you need</label><textarea id="request-description" value={description} onChange={e => setDescription(e.target.value)} minLength={20} maxLength={5000} rows={5} required/>
-          <label htmlFor="request-category">Category</label><input id="request-category" value={category} onChange={e => setCategory(e.target.value)} maxLength={80} required/>
-          <label htmlFor="request-language">Preferred language code</label><input id="request-language" value={language} onChange={e => setLanguage(e.target.value)} maxLength={12} required/>
-          <label><input type="checkbox" checked={isPublic} onChange={e => setIsPublic(e.target.checked)}/> Share this request publicly without showing my identity</label>
-          <small>Availability notifications are enabled automatically. A verified purchase access session is required to submit requests.</small>
-          <button type="submit" disabled={busy || subject.trim().length < 5 || description.trim().length < 20}>{busy ? 'Submitting…' : 'Submit tutorial request'}</button>
+          <label htmlFor="request-title">{t('productRequests.whatCreate')}</label><input id="request-title" value={subject} onChange={e => setSubject(e.target.value)} minLength={5} maxLength={220} required placeholder={t('productRequests.titlePlaceholder')}/>
+          <label htmlFor="request-description">{t('productRequests.describeNeed')}</label><textarea id="request-description" value={description} onChange={e => setDescription(e.target.value)} minLength={20} maxLength={5000} rows={5} required/>
+          <label htmlFor="request-category">{t('productRequests.category')}</label><input id="request-category" value={category} onChange={e => setCategory(e.target.value)} maxLength={80} required/>
+          <label htmlFor="request-language">{t('productRequests.preferredLanguage')}</label><input id="request-language" value={language} onChange={e => setLanguage(e.target.value)} maxLength={12} required/>
+          <label><input type="checkbox" checked={isPublic} onChange={e => setIsPublic(e.target.checked)}/> {t('productRequests.publicShare')}</label>
+          <small>{t('productRequests.availabilityNotice')}</small>
+          <button type="submit" disabled={busy || subject.trim().length < 5 || description.trim().length < 20}>{busy ? t('productRequests.submitting') : t('productRequests.submitButton')}</button>
         </form>
       </section>
       <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
-        <h2 style={{ color: '#10243e', marginTop: 0 }}>My requests</h2>
+        <h2 style={{ color: '#10243e', marginTop: 0 }}>{t('productRequests.myRequests')}</h2>
         {myRequests.length ? myRequests.map(item => <article key={item.id} style={{ borderTop: '1px solid #e6ebf2', padding: '12px 0' }}>
-          <strong>{item.title}</strong><p style={{ color: '#65748b', margin: '4px 0' }}>{item.request_reference} · {item.status} · {item.supporter_count} supporters</p>
-          <p>{item.moderation_reason || 'Your request is being reviewed.'}</p>
-        </article>) : <p style={{ color: '#65748b' }}>Open your verified purchase library to view requests submitted with that email.</p>}
+          <strong>{item.title}</strong><p style={{ color: '#65748b', margin: '4px 0' }}>{item.request_reference} · {t(({ open: 'productRequests.statusOpen', in_review: 'productRequests.statusInReview', available: 'productRequests.statusAvailable', closed: 'productRequests.statusClosed' })[item.status] || 'productRequests.statusOpen')} · {item.supporter_count} {t('productRequests.supporters')}</p>
+          <p>{item.moderation_reason || t('productRequests.beingReviewed')}</p>
+        </article>) : <p style={{ color: '#65748b' }}>{t('productRequests.libraryHint')}</p>}
       </section>
     </div>
     <section style={{ marginTop: 26 }}>
-      <h2 style={{ color: '#10243e' }}>Requests from the community</h2>
-      {status === 'loading' && <p role="status">Loading requests…</p>}
+      <h2 style={{ color: '#10243e' }}>{t('productRequests.communityRequests')}</h2>
+      {status === 'loading' && <p role="status">{t('productRequests.loading')}</p>}
       {publicRequests.length ? <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,280px),1fr))', gap: 14 }}>
         {publicRequests.map(item => <article key={item.id} style={{ border: '1px solid #e6ebf2', borderRadius: 14, padding: 16 }}>
           <span style={{ color: '#65748b', fontSize: 12 }}>{item.category} · {item.requested_language.toUpperCase()}</span>
           <h3 style={{ color: '#10243e' }}>{item.title}</h3>
           <p style={{ color: '#53647a', whiteSpace: 'pre-wrap' }}>{item.description}</p>
-          <p style={{ color: '#65748b' }}>{item.status.replaceAll('_', ' ')} · {item.supporter_count} supporters</p>
+          <p style={{ color: '#65748b' }}>{t(({ open: 'productRequests.statusOpen', in_review: 'productRequests.statusInReview', available: 'productRequests.statusAvailable', closed: 'productRequests.statusClosed' })[item.status] || 'productRequests.statusOpen')} · {item.supporter_count} {t('productRequests.supporters')}</p>
           {item.status === 'available' && item.linked_product_id
-            ? <Link to={item.linked_product_slug ? '/products/' + item.linked_product_slug : '/catalogue'}>View the available tutorial</Link>
-            : <button type="button" disabled={busy} onClick={() => support(item.id)}>Support this request</button>}
+            ? <Link to={item.linked_product_slug ? '/products/' + item.linked_product_slug : '/catalogue'} >{t('productRequests.viewAvailable')}</Link>
+            : <button type="button" disabled={busy} onClick={() => support(item.id)} >{t('productRequests.supportRequest')}</button>}
         </article>)}
-      </div> : status === 'ready' ? <p>No public requests are available yet.</p> : null}
+      </div> : status === 'ready' ? <p>{t('productRequests.noPublic')}</p> : null}
     </section>
   </main>;
 }
