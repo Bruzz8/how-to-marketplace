@@ -5,6 +5,7 @@ const { hashAccessToken, createSessionToken } = require('../lib/customerAccessTo
 
 const SESSION_DAYS = 30;
 const COOKIE_NAME = 'howto_access';
+const COOKIE_SAME_SITE = process.env.NODE_ENV === 'production' ? 'none' : 'lax';
 
 function readCookie(req, name) {
   const header = String(req.headers.cookie || '');
@@ -57,7 +58,7 @@ function createCustomerAccessRouter(database) {
       res.cookie(COOKIE_NAME, sessionToken, {
         httpOnly: true,
         secure: process.env.NODE_ENV === 'production',
-        sameSite: 'lax',
+        sameSite: COOKIE_SAME_SITE,
         path: '/api/customer-access',
         maxAge: SESSION_DAYS * 24 * 60 * 60 * 1000,
       });
