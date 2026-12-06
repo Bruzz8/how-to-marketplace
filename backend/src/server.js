@@ -18,6 +18,7 @@ const { createPaystackWebhookRouter } = require('./routes/paystackWebhook');
 const { startPaystackWebhookWorker, stopPaystackWebhookWorker } = require('./lib/paystackWebhookProcessor');
 const { startCustomerAccessEmailWorker, stopCustomerAccessEmailWorker } = require('./lib/customerAccessEmailOutbox');
 const { createCustomerAccessRouter } = require('./routes/customerAccess');
+const { createReviewRouter } = require('./routes/reviews');
 const { startWeeklyPayoutScheduler, stopWeeklyPayoutScheduler } = require('./lib/weeklyPayouts');
 
 const app = express();
@@ -47,6 +48,8 @@ app.use('/api/catalogue', catalogueRoutes);
 app.use('/api/checkout', createCheckoutRouter(pool));
 app.use('/api/payments/paystack/webhook', createPaystackWebhookRouter(pool));
 app.use('/api/customer-access', createCustomerAccessRouter(pool));
+app.use('/api/customer-access/reviews', createReviewRouter(pool));
+app.use('/api/reviews', createReviewRouter(pool));
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
