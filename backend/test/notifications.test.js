@@ -119,6 +119,7 @@ test('admin alerts target only active role-authorized administrators and are ide
   });
   assert.deepEqual(result, { queued: 2, audience: 'moderation' });
   assert.match(query, /u\.account_status = 'active'/);
+  assert.match(query, /CASE WHEN u\.email_verified_at IS NOT NULL THEN u\.email END/);
   assert.match(query, /JOIN user_role_assignments/);
   assert.match(query, /r\.code = ANY\(\$1::text\[\]\)/);
   assert.match(query, /ON CONFLICT \(source_event_key\)/);
