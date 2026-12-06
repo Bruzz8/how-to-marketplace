@@ -88,6 +88,7 @@ test('admin support routes require support.manage and keep internal notes separa
   const migration = fs.readFileSync(path.join(__dirname, '../../database/migrations/036_support_dispute_categories.sql'), 'utf8');
   const customerPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/SupportPage.jsx'), 'utf8');
   const adminPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminSupportPage.jsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(source, /router\.use\(authenticate, requireRole\('super_admin', 'platform_admin', 'customer_support'\), requirePermission\('support\.manage'\)\)/);
   assert.match(source, /is_internal_note = FALSE/);
   assert.match(source, /isInternalNote/);
@@ -96,8 +97,11 @@ test('admin support routes require support.manage and keep internal notes separa
   assert.match(migration, /'purchase_dispute'/);
   assert.doesNotMatch(migration, /'refund'/);
   assert.match(customerPage, /Create a support ticket/);
-  assert.match(adminPage, /Internal note/);
-  assert.match(adminPage, /not offer or process refunds/i);
+  assert.match(adminPage, /t\('supportAdmin\.internalNote'\)/);
+  assert.match(adminPage, /t\('supportAdmin\.description'\)/);
+  assert.match(translations, /'supportAdmin\.title':\s*"Customer support and disputes"/);
+  assert.match(translations, /'supportAdmin\.title':\s*"Usaidizi kwa wateja na migogoro"/);
+  assert.match(translations, /does not offer or process refunds/i);
 });
 
 test('customer access assistance is permission-gated, audited and never exposes raw access tokens', () => {
@@ -110,10 +114,10 @@ test('customer access assistance is permission-gated, audited and never exposes 
   assert.match(source, /router\.post\('\/purchases\/:purchaseId\/revoke-sessions'/);
   assert.match(source, /customer_access\.sessions_revoked/);
   assert.match(source, /SELECT id, expires_at, revoked_at, last_used_at, created_at/);
-  assert.match(adminPage, /Customer access assistance/);
-  assert.match(adminPage, /Reissue secure access link/);
-  assert.match(adminPage, /Revoke active sessions/);
-  assert.match(adminPage, /Raw access tokens are never displayed/);
+  assert.match(adminPage, /t\('supportAdmin\.accessTitle'\)/);
+  assert.match(adminPage, /t\('supportAdmin\.reissueLink'\)/);
+  assert.match(adminPage, /t\('supportAdmin\.revokeSessions'\)/);
+  assert.match(translations, /Raw access tokens are never displayed/);
 });
 
 test('disabled support setting blocks new customer tickets and replies without deleting ticket history', async () => {
