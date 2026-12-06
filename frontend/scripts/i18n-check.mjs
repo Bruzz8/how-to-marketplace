@@ -21,7 +21,8 @@ for (const file of files) {
 const missing = [];
 for (const key of [...usedKeys].sort()) {
   for (const language of UI_LANGUAGES) {
-    if (!messages[language.code]?.[key]) missing.push(language.code + ':' + key);
+    const value = messages[language.code]?.[key];
+    if (typeof value !== 'string' || !value.trim()) missing.push(language.code + ':' + key);
   }
 }
 if (missing.length) {
