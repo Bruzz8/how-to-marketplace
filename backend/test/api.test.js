@@ -499,3 +499,20 @@ test('product social preview HTML safely escapes metadata and provides canonical
     if (previous.apiSecret === undefined) delete process.env.CLOUDINARY_API_SECRET; else process.env.CLOUDINARY_API_SECRET = previous.apiSecret;
   }
 });
+
+
+test('payment exception queue requires finance reconciliation permission', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/payments/exceptions`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('payment exception review requires finance reconciliation permission', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/payments/exceptions/00000000-0000-4000-8000-000000000001/review`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ note: 'Reviewed payment provider exception.' }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
