@@ -148,9 +148,9 @@ async function runWorkerCycle() {
 
 function startCustomerAccessEmailWorker() {
   if (workerTimer) return;
-  if (process.env.PAYMENTS_ENABLED !== 'true' || !process.env.ACCESS_TOKEN_SECRET ||
-      process.env.ACCESS_TOKEN_SECRET.length < 32 || !process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
-    console.warn('Customer access email worker is not started: configure payment fulfilment, ACCESS_TOKEN_SECRET and transactional email settings.');
+  if (!process.env.ACCESS_TOKEN_SECRET || process.env.ACCESS_TOKEN_SECRET.length < 32 ||
+      !process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
+    console.warn('Customer access email worker is not started: configure ACCESS_TOKEN_SECRET and transactional email settings.');
     return;
   }
   workerTimer = setInterval(runWorkerCycle, POLL_INTERVAL_MS);
