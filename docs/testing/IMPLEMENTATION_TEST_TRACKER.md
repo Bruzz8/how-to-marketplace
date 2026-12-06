@@ -697,3 +697,19 @@ TEST QUEUE
    - Published cookie/privacy policies are linked from the site footer and preference UI.
    Evidence/CI/manual notes: Added CookieConsentManager with essential-only defaults, accept/reject/customize controls and versioned local preference storage; added PrivacyControlsPage for later preference changes, server consent history and data-subject requests. Added authenticated and verified-customer privacy consent API. Public cookie/privacy policy pages and footer links use the legal document publishing system. Automated tests cover optional-off defaults and consent workflows; GitHub Actions run 47643821423 passed backend tests and frontend production build on commit e7ef0ed8f5acc1340604a4611bf3140a4cc68970. Browser consent persistence, cross-device preference synchronization, jurisdictional cookie policy review and any future analytics vendor integration remain pending.
 
+63. [NOT TESTED] Complete order and payment operations dashboard.
+   Required checks:
+   - Order list is permission-gated by orders.read, supports status/search filters and bounded pagination.
+   - Order detail shows order totals/currency, product/version snapshots, payment references/status/verification/failure, purchase entitlements and webhook processing metadata without exposing raw provider payloads or secrets.
+   - The operational dashboard is read-only; immutable financial records cannot be edited through this view.
+   - Purchase-policy version and acknowledgement timestamp are visible for checkout compliance review.
+   Evidence/CI/manual notes: Added backend/src/routes/orderOperations.js, mounted at /api/admin/order-operations, and AdminOrderOperationsPage with search, status filter, pagination and order/payment/entitlement/webhook detail. API is restricted to authorized orders.read roles and exposes no mutation endpoints. GitHub Actions run 47645184688 passed PostgreSQL migrations, backend checks/tests and frontend production build on commit 21dcc51a490cc6d2430b45d6a781ea5a192be23a. Live production order data, finance-role access and browser/device verification remain pending.
+
+64. [NOT TESTED] Creator payout operations dashboard.
+   Required checks:
+   - Finance-admin payout queue displays requested, approved, processing, failed and paid creator payouts with currency-separated amounts and latest provider attempt details.
+   - Approval requires an authorized finance role, explicit reason and immutable audit event.
+   - Sending is a separate explicit action and remains disabled unless the owner enables server-side Paystack transfer controls.
+   - Payout status, attempt history, failure reason and ledger reservation are traceable; no reserved balance is silently released on failure.
+   Evidence/CI/manual notes: Existing admin payout queue/approval/send APIs and responsive dashboard panel were implemented with finance-admin permission checks, approval reason/audit, explicit send controls and provider attempt status. Full CI run 47637060769 passed backend checks and frontend production build; run 47637060769 and subsequent runs include payout lifecycle tests. Real PostgreSQL concurrency, Paystack sandbox transfer/webhook delivery, production finance-role browser tests and owner confirmation of merchant Transfers eligibility remain pending. No live payout was sent.
+
