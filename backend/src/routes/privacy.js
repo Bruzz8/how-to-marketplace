@@ -108,7 +108,7 @@ function createPrivacyRouter(pool, { customerSession = false } = {}) {
         const email = String(req.user.email || '');
         if (!email) return res.status(401).json({ success: false, message: 'A verified account email is required.' });
         result = await pool.query(
-          `SELECT request_reference, request_type, status, description, resolution_notes,
+          `SELECT request_reference, request_type, status, description,
                   received_at, due_at, completed_at
            FROM data_subject_requests
            WHERE user_id = $1 OR LOWER(requester_email) = LOWER($2)
