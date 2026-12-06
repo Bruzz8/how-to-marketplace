@@ -48,6 +48,8 @@ function fakeDatabase(options = {}) {
             return { rowCount: 1, rows: [] };
           }
           if (sql.includes('UPDATE payouts')) return { rowCount: 1, rows: [] };
+          if (sql.includes('FROM payouts p') && sql.includes('JOIN creator_profiles cp')) return { rowCount: 1, rows: [{ id: 'payout-1', creator_id: 'creator-1', payout_reference: 'PAYOUT-EARLY-1', amount_minor: '4000', currency_code: 'KES', user_id: USER_ID, email: 'creator@example.com' }] };
+          if (sql.includes('INSERT INTO notifications')) return { rowCount: 1, rows: [{ id: 'notification-1' }] };
           if (sql.includes('INSERT INTO audit_logs')) return { rowCount: 1, rows: [] };
           throw new Error('Unexpected payout query: ' + sql);
         },
