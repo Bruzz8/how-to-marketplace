@@ -13,7 +13,7 @@ function fakeDatabase(options = {}) {
       return {
         async query(sql, values = []) {
           state.queries.push({ sql, values });
-          if (/^\\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) {
+          if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) {
             if (sql === 'COMMIT') state.committed = true;
             if (sql === 'ROLLBACK') state.rolledBack = true;
             return { rowCount: 0, rows: [] };
