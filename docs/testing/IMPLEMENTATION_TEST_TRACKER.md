@@ -638,3 +638,13 @@ TEST QUEUE
    - Public product and creator pages provide the notice form; admin dashboard exposes the queue and decisions.
    Evidence/CI/manual notes: Added migration 034_copyright_notices.sql, verified-session copyright notice intake, claimant/work/location/declaration validation, admin notice queue and reasoned reviewing/takedown/rejection decisions. Takedown is a human decision; a product is unpublished/suspended or a creator suspended only with the required permission. Added public product/creator notice forms and admin controls. Automated migration/API/permission/audit tests pass; GitHub Actions run 47642989518 passed PostgreSQL migrations, backend tests and frontend production build on commit 2c1f2fbcbb9da8d6b085e8db60e580b76ae1a17d. Production legal wording, jurisdictional review, counter-notice process and real browser testing remain owner/legal-review items; do not represent the workflow as jurisdiction-specific legal compliance.
 
+57. [NOT TESTED] Public terms and conditions.
+   Required checks:
+   - Public legal-document endpoint serves only the latest published document for the requested language, with English fallback; drafts and superseded versions are never public.
+   - Admin legal-document list, detail, draft creation, draft editing and publish operations require platform.settings.manage and an authorized admin role.
+   - Document type, version, language, title and content are validated; document type/version/language uniqueness is enforced by the database.
+   - Published versions are immutable; publishing a new version supersedes the previous published version for the same document type and language in one transaction.
+   - Publication and draft changes are written to the immutable admin audit trail.
+   - Public legal page handles unavailable/unpublished documents honestly; footer links expose terms and related policy pages.
+   Evidence/CI/manual notes: Added backend/src/routes/legal.js public published-document API and permission-gated admin draft/list/detail/edit/publish endpoints, version supersession and audit records. Added LegalDocumentPage.jsx, AdminLegalDocumentsPage.jsx, App routes and footer policy links. Existing legal_documents schema enforces unique document_type/version/language. Automated governance/API static checks passed. GitHub Actions run 47643423386 passed backend syntax checks, migration preflight, API tests and frontend production build on commit c319f4a79a4f03969946bce2958dd56bcb0ea562. Owner/legal counsel must still supply and publish the approved final terms text; production legal review and browser/device checks remain pending.
+
