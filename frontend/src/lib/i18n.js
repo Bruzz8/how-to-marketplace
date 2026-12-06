@@ -195,6 +195,11 @@ export const messages = {
     'checkout.connecting': 'Connecting securely…',
     'checkout.checkStatus': 'Check order status',
     'checkout.continueExploring': 'Continue exploring',
+    'checkout.customerDetails': 'CUSTOMER DETAILS',
+    'checkout.notApplied': 'Not applied',
+    'checkout.confirmedFinal': 'You confirmed that all purchases are final and no refunds are offered.',
+    'checkout.viewPolicy': 'View the policy.',
+
     'access.secureEyebrow': 'SECURE PURCHASE ACCESS',
     'access.verify': 'Verifying your access…',
     'access.linkFailed': 'We could not open this link.',
@@ -589,6 +594,11 @@ export const messages = {
     'checkout.connecting': 'Inaunganisha kwa usalama…',
     'checkout.checkStatus': 'Angalia hali ya oda',
     'checkout.continueExploring': 'Endelea kuchunguza',
+    'checkout.customerDetails': 'TAARIFA ZA MTEJA',
+    'checkout.notApplied': 'Haijaongezwa',
+    'checkout.confirmedFinal': 'Umethibitisha kuwa manunuzi yote ni ya mwisho na hakuna marejesho ya fedha.',
+    'checkout.viewPolicy': 'Tazama sera.',
+
     'access.secureEyebrow': 'UFIKIAJI SALAMA WA UNUNUZI',
     'access.verify': 'Inathibitisha ufikiaji wako…',
     'access.linkFailed': 'Imeshindikana kufungua kiungo hiki.',
