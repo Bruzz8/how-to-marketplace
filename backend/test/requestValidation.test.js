@@ -13,6 +13,7 @@ test('admin audit, analytics and user routes reject malformed query filters and 
   assert.match(source, /req\.query\.status !== undefined/);
   assert.match(source, /validIntegerQuery\(req\.query\.page, 1, 100000\)/);
   assert.match(source, /validIntegerQuery\(req\.query\.pageSize, 10, 100\)/);
+  assert.match(source, /req\.query\.search !== undefined/);
 });
 
 test('support and product-request administration reject invalid status filters instead of broadening the result set', () => {
@@ -22,6 +23,13 @@ test('support and product-request administration reject invalid status filters i
     assert.match(source, /typeof req\.query\.status !== 'string'/);
     assert.match(source, /!STATUSES\.has\(req\.query\.status\)/);
   }
+});
+
+  const orders = read('orderOperations.js');
+  const notifications = read('notifications.js');
+  assert.match(orders, /req\.query\.status !== undefined/);
+  assert.match(orders, /req\.query\.pageSize/);
+  assert.match(notifications, /req\.query\.pageSize/);
 });
 
 test('administrative route modules retain authentication, role and permission gates', () => {
