@@ -161,7 +161,7 @@ function createCustomerSupportRouter(pool) {
         [ticket.rows[0].id, email, message]
       );
       await client.query(
-        `UPDATE support_tickets SET status = CASE WHEN status = 'waiting_for_customer' THEN 'open' ELSE status END,
+        `UPDATE support_tickets SET status = CASE WHEN status IN ('waiting_for_customer', 'resolved') THEN 'open' ELSE status END,
            updated_at = NOW(), resolved_at = NULL WHERE id = $1`,
         [ticket.rows[0].id]
       );
