@@ -370,3 +370,13 @@ TEST QUEUE
    - Provider verification timeout and database connection failure do not mark payment paid.
    - Mismatched amount, currency, reference, email and order metadata cannot fulfil.
    Evidence/CI/manual notes: Added processor tests for atomic success, rollback, provider verification outage, database connection outage, delayed success, abandoned late success, failed charge, mismatched provider fields and bounded retries. Webhook tests cover raw signature validation, duplicate event intake, malformed payloads and no personal data in stored event payload. Checkout tests cover idempotency and uncertain provider initialization. Backend checks/migration preflight and frontend build passed in CI run 47628811824. Production PostgreSQL concurrency, Paystack sandbox event replay and provider outage drills remain pending.
+
+
+34. [NOT TESTED] Secure customer purchase/access email.
+   Required checks:
+   - Access email is enqueued only inside verified successful payment fulfilment.
+   - Worker sends only for an active purchase with an unrevoked access token whose stored hash matches the derived token.
+   - Link uses the configured public HTTPS origin and does not expose token data in logs or database records.
+   - Product/version/order details are escaped in HTML and the email states lifetime access only to the exact purchased version.
+   - Delivery retries are bounded, recover stale worker leases and preserve failure details.
+   Evidence/CI/manual notes: customer_access_email_outbox is enqueued transactionally with purchase fulfilment. Worker now supports injected dependencies for testing and verifies token hash, active entitlement, revoked status and HTTPS URL before sending. Added email content, HTML escaping, exact-version policy, token-integrity, HTTPS enforcement and delivery success tests. Backend checks/migration preflight and frontend build passed in CI run 47629015656. Live Resend delivery, verified sender-domain, public domain and end-to-end inbox testing remain pending.
