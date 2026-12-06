@@ -43,7 +43,7 @@ export default function CreatorProfilePage() {
           <ContentReportForm targetType="creator" targetId={data.creator.id} targetLabel={t('creatorProfile.reportTarget')}/>
           <CopyrightNoticeForm targetType="creator" targetId={data.creator.id}/>
         </section>
-        <section className="creator-public-products">
+        <section aria-label={t('creatorProfile.publishedResources')} className="creator-public-products">
           <div><span className="workspace-kicker">{t('creatorProfile.publishedResources')}</span><h2>{t('creatorProfile.createdBy')} {data.creator.public_name}</h2></div>
           {data.products.length ? <div className="creator-public-grid">{data.products.map(product => <article className="workspace-panel creator-public-product" key={product.id}>
             {product.cover_image_url && <img src={product.cover_image_url} alt={t('creatorProfile.coverFor') + ' ' + product.title} loading="lazy"/>}
