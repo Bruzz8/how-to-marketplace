@@ -339,10 +339,15 @@ function createCustomerAccessRouter(database) {
         return res.status(upstream.status === 404 ? 404 : 502).json({ success: false, message: 'The learning file is temporarily unavailable.' });
       }
 
-      const safeFilename = String(media.original_filename || 'learning-material').replace(/[\r\n"\\]/g, '_').slice(0, 180);
+      const safeFilename = String(media.original_filename || 'learning-material')
+        .replace(/[\u0000-\u001f\u007f"\\/]/g, '_').slice(0, 180) || 'learning-material';
+      const fallbackFilename = safeFilename.replace(/[^\x20-\x7e]/g, '_');
+      const encodedFilename = encodeURIComponent(safeFilename).replace(/['()*]/g, character =>
+        `%${character.charCodeAt(0).toString(16).toUpperCase()}`
+      );
       res.status(upstream.status);
       res.set('Content-Type', media.content_type);
-      res.set('Content-Disposition', `inline; filename="${safeFilename}"`);
+      res.set('Content-Disposition', `inline; filename="${fallbackFilename}"; filename*=UTF-8''${encodedFilename}`);
       res.set('X-Content-Type-Options', 'nosniff');
       res.set('Cache-Control', 'private, no-store, max-age=0');
       res.set('Pragma', 'no-cache');
