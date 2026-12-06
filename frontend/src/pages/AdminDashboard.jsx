@@ -438,7 +438,7 @@ function Metric({ icon: Icon, title, value, detail }) {
 }
 
 export default function AdminDashboard() {
-  const { t } = useLanguage();
+  const { t, locale, timezone } = useLanguage();
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
