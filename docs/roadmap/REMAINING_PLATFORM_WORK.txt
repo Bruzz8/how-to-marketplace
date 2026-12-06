@@ -175,7 +175,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
 [COMPLETE] API rate limiting and abuse protection across sensitive endpoints.
 [COMPLETE] Secure file upload validation, malware scanning and storage policies.
 [COMPLETE] Protected media storage and signed/authorized delivery.
-[IN PROGRESS] Privacy/data export and deletion request workflows.
+[COMPLETE] Privacy/data export and deletion request workflows.
 [INCOMPLETE] Full request validation and authorization review.
 [INCOMPLETE] Browser end-to-end tests for critical customer/creator/admin journeys.
 [INCOMPLETE] Mobile, tablet and desktop end-to-end testing.
@@ -253,4 +253,4 @@ tell the owner exactly what to do, and resume once completed. Never report
 
 - Section K, protected media delivery: existing lesson media is stored as Cloudinary authenticated assets and streamed through a purchase-session API after exact-version entitlement checks. Hardened the stream path with configured-storefront origin/referer checks, redirect rejection, robust stream piping, malformed-cookie handling, safe internationalized filenames, no-store/nosniff headers, and correct 206/416 byte-range responses. Session activity is recorded before response headers are sent. Focused tests and GitHub Actions are pending; live Cloudinary/browser/device verification remains in the test tracker.
 
-- Section K, privacy requests: migration 046 adds a restricted privacy.manage permission for super_admin/platform_admin. Verified account and purchase-session users can submit and track access, correction, portability, restriction, objection and deletion requests; authorized administrators can review, update status and record immutable audit events. The privacy controls page now shows request history and the admin dashboard links to a dedicated review queue. Deletion remains a reviewed process (not automatic erasure) so financial/legal retention duties can be checked; export delivery is handled through verified review. Automated tests/CI and live account/browser verification remain pending.
+- Section K, privacy requests: migration 046 adds a restricted privacy.manage permission for super_admin/platform_admin. Verified account and purchase-session users can submit and track access, correction, portability, restriction, objection and deletion requests; authorized administrators can review, update status and record immutable audit events. The privacy controls page shows request history and the admin dashboard links to a dedicated review queue. Requester APIs exclude internal resolution notes for both signed-in accounts and purchase-session users. Deletion remains a reviewed process (not automatic erasure) so financial/legal retention duties can be checked; export delivery is handled through verified review. Automated tests/CI and live account/browser verification remain pending.
