@@ -1,6 +1,7 @@
 const express = require('express');
 const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
+const { isSupportedLocale } = require('../lib/supportedLocales');
 const { requestEarlyWithdrawal } = require('../lib/creatorPayouts');
 const { getCreatorPayoutStatement } = require('../lib/creatorPayoutStatements');
 const { enqueueAdminAlert } = require('../lib/notifications');
@@ -53,6 +54,9 @@ router.post('/onboarding', authenticate, async (req, res) => {
   }
   if (preferredLanguage.length > 12 || (timezone && timezone.length > 80) || (biography && biography.length > 5000)) {
     return res.status(400).json({ success: false, message: 'One or more profile fields are too long.' });
+  }
+  if (!await isSupportedLocale(pool, preferredLanguage.toLowerCase())) {
+    return res.status(400).json({ success: false, message: 'Choose a supported creator language.' });
   }
 
   const client = await pool.connect();
@@ -159,6 +163,9 @@ router.patch('/profile', authenticate, requireRole('creator'), async (req, res) 
       !/^[a-z]{2,12}(?:-[a-z0-9]{2,8})?$/.test(preferredLanguage) ||
       (timezone && timezone.length > 80)) {
     return res.status(400).json({ success: false, message: 'Check the public name, biography, country, language and time zone.' });
+  }
+  if (!await isSupportedLocale(pool, preferredLanguage)) {
+    return res.status(400).json({ success: false, message: 'Choose a supported creator language.' });
   }
   let client;
   try {
