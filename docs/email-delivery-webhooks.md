@@ -21,7 +21,7 @@ The receiver verifies the Svix headers `svix-id`, `svix-timestamp`, and `svix-si
 
 The `svix-id` is the provider-event idempotency key. Duplicate event deliveries are acknowledged without applying state changes again. The event table stores only the event ID, type, Resend email ID, a one-way recipient hash and processing metadata; it does not store the full email body or recipient address.
 
-If a webhook arrives before the sending worker saves the Resend email ID, it is stored as unmatched. The sending worker reconciles unmatched events immediately after it saves the provider reference, preventing a fast webhook from being lost.
+If a webhook arrives before the sending worker saves the Resend email ID, it is stored as unmatched. The sending worker reconciles unmatched events immediately after it saves the provider reference, preventing a fast webhook from being lost. Resend API HTTP 408, 429 and 5xx failures are retryable; other 4xx rejections are dead-lettered without repeated automatic attempts.
 
 ## Delivery-state behavior
 
