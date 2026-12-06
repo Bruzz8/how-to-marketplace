@@ -128,7 +128,7 @@ export default function AdminSupportPage() {
     {error && <p role="alert" style={{ color: '#9b2525' }}>{error}</p>}
     {notice && <p role="status">{notice}</p>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(100%, 320px), 1fr))', gap: 18, alignItems: 'start' }}>
-      <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 16 }}>
+      <section aria-label={t('supportAdmin.ticketQueue')} style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 16 }}>
         <label htmlFor="support-status-filter">{t('supportAdmin.filterStatus')}</label>
         <select id="support-status-filter" value={statusFilter} onChange={e => setStatusFilter(e.target.value)}><option value="">{t('supportAdmin.allStatuses')}</option>{STATUSES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'supportAdmin.open')}</option>)}</select>
         {loading && <p role="status">{t('supportAdmin.loadingTickets')}</p>}
@@ -163,8 +163,8 @@ export default function AdminSupportPage() {
         </>}
       </section>
     </div>
-    <section style={{ marginTop: 24, border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
-      <h2 style={{ color: '#10243e', marginTop: 0 }}>{t('supportAdmin.accessTitle')}</h2>
+    <section aria-labelledby="customer-access-assistance-heading" style={{ marginTop: 24, border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
+      <h2 id="customer-access-assistance-heading" style={{ color: '#10243e', marginTop: 0 }}>{t('supportAdmin.accessTitle')}</h2>
       <p style={{ color: '#65748b' }}>{t('supportAdmin.accessDescription')}</p>
       <form onSubmit={lookupCustomerAccess} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <label htmlFor="access-customer-email" style={{ position: 'absolute', left: '-9999px' }}>{t('supportAdmin.customerEmail')}</label>
