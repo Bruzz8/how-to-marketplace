@@ -7,7 +7,7 @@ function createPlatformConfigRouter(pool) {
       const result = await pool.query(
         `SELECT setting_key, setting_value
          FROM platform_settings
-         WHERE setting_key IN (
+         WHERE is_public = TRUE AND setting_key IN (
            'creator_applications_enabled',
            'product_requests_enabled',
            'support_tickets_enabled',
