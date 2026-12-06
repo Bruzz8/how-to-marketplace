@@ -282,3 +282,28 @@ test('late verified success for an abandoned order is recorded for admin review 
   assert.match(exception.sql, /fulfilment/);
   assert.equal(state.statements.some(item => item.sql.includes('INSERT INTO purchases')), false);
 });
+
+
+test('payment fulfilment records a retryable exception when a worker cannot acquire a database connection', async () => {
+  const statements = [];
+  const database = {
+    async query(sql, values = []) {
+      statements.push({ sql, values });
+      if (sql.includes('SELECT id FROM payment_webhook_events')) {
+        return { rowCount: 1, rows: [{ id: 'event-db-unavailable' }] };
+      }
+      if (sql.includes('UPDATE payment_webhook_events') && sql.includes('last_error = $2')) {
+        return { rowCount: 1, rows: [] };
+      }
+      throw new Error('Unexpected database query: ' + sql);
+    },
+    async connect() {
+      throw new Error('Database connection unavailable');
+    },
+  };
+  const result = await fulfilVerifiedPaystackEvents(database, {
+    accessTokenSecret: 'test-access-token-secret-that-is-long-enough',
+  });
+  assert.deepEqual(result, { fulfilled: 0, failed: 1 });
+  assert.ok(statements.some(item => item.sql.includes('last_error = $2')));
+});
