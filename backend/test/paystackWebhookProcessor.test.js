@@ -321,3 +321,71 @@ test('provider verification outage records a retryable webhook failure without c
   assert.ok(eventFailure);
   assert.match(eventFailure.values[1], /timed out/);
 });
+
+
+test('verified successful payment fulfils exact-version access and both email outboxes in one transaction', async () => {
+  const statements = [];
+  const database = {
+    async query(sql, values = []) {
+      statements.push({ sql, values });
+      if (sql.includes('SELECT id FROM payment_webhook_events')) {
+        return { rowCount: 1, rows: [{ id: 'event-success' }] };
+      }
+      throw new Error('Unexpected root query: ' + sql);
+    },
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          statements.push({ sql, values });
+          if (/^\\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+          if (sql.includes('SELECT id, payload FROM payment_webhook_events')) {
+            return { rowCount: 1, rows: [{
+              id: 'event-success',
+              payload: { data: { reference: 'HTO-ORDER-123', amount: 1200, currency: 'KES' } },
+            }] };
+          }
+          if (sql.includes('FROM payments p JOIN orders o')) {
+            return { rowCount: 1, rows: [{
+              payment_id: 'payment-1', amount_minor: '1200', currency_code: 'KES',
+              payment_status: 'pending', order_id: 'order-1', order_status: 'pending',
+              total_minor: '1200', order_currency: 'KES',
+            }] };
+          }
+          if (sql.includes('FROM order_items WHERE order_id')) {
+            return { rowCount: 1, rows: [{
+              id: 'order-item-1', product_id: 'product-1',
+              product_version_id: 'version-1', creator_id_snapshot: null,
+            }] };
+          }
+          if (sql.includes('INSERT INTO purchases')) {
+            return { rowCount: 1, rows: [{ id: 'purchase-1' }] };
+          }
+          if (sql.includes('INSERT INTO access_tokens') ||
+              sql.includes('INSERT INTO customer_access_email_outbox') ||
+              sql.includes('INSERT INTO purchase_email_outbox') ||
+              sql.includes('UPDATE payments') ||
+              sql.includes('UPDATE orders') ||
+              sql.includes('UPDATE payment_webhook_events')) {
+            return { rowCount: 1, rows: [] };
+          }
+          throw new Error('Unexpected fulfilment query: ' + sql);
+        },
+        release() {},
+      };
+    },
+  };
+  const result = await fulfilVerifiedPaystackEvents(database, {
+    accessTokenSecret: 'test-access-token-secret-that-is-long-enough',
+  });
+  assert.deepEqual(result, { fulfilled: 1, failed: 0 });
+  const statementsText = statements.map(item => item.sql).join('\n');
+  assert.match(statementsText, /BEGIN/);
+  assert.match(statementsText, /COMMIT/);
+  assert.match(statementsText, /product_version_id/);
+  assert.match(statementsText, /INSERT INTO access_tokens/);
+  assert.match(statementsText, /INSERT INTO customer_access_email_outbox/);
+  assert.match(statementsText, /INSERT INTO purchase_email_outbox/);
+  assert.match(statementsText, /'completed', true/);
+  assert.equal(statements.filter(item => item.sql.includes('INSERT INTO purchases')).length, 1);
+  assert.equal(statements.some(item => item.sql.includes('ROLLBACK')), false);
+});
