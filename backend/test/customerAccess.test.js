@@ -196,7 +196,11 @@ test('private lesson media is streamed only through an active purchase session',
         body: JSON.stringify({ token: 'a'.repeat(43) }),
       });
       const cookie = exchange.headers.get('set-cookie').split(';')[0];
-      const response = await fetch(`${baseUrl}/api/customer-access/library/${PURCHASE_ID}/media/123e4567-e89b-42d3-a456-426614174002`, { headers: { cookie, range: 'bytes=0-3,5-8' } });
+      const crossOrigin = await fetch(mediaUrl, { headers: { cookie, origin: 'https://attacker.example' } });
+      assert.equal(crossOrigin.status, 403, 'cross-origin sites must not be able to embed cookie-authenticated media');
+      const crossSite = await fetch(mediaUrl, { headers: { cookie, 'sec-fetch-site': 'cross-site' } });
+      assert.equal(crossSite.status, 403, 'cross-site requests without an allowed Origin must be rejected');
+      const response = await fetch(mediaUrl, { headers: { cookie, range: 'bytes=0-3,5-8' } });
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('content-type'), 'application/pdf');
       assert.match(response.headers.get('content-disposition'), /^inline/);
