@@ -606,3 +606,15 @@ TEST QUEUE
    - Admin queue displays current payout status, latest provider reference and failure reason; operations remain traceable through audit events.
    - Browser navigation and queue controls are visible only to users with payouts.manage and remain usable on mobile and desktop.
    Evidence/CI/manual notes: Added migration 033_platform_admin_payout_permission.sql granting platform_admin the narrow payouts.manage permission without finance.read; added requirePermission('payouts.manage') to queue, approval and send routes; aligned dashboard loading, navigation and section visibility to the same permission. Static authorization/migration tests and unauthenticated API smoke test pass. GitHub Actions run 47639982893 passed backend checks, migration preflight/API tests and frontend production build on commit 64e2acc7282e1fbacc44e75512506ddc032e812c. Real database role/permission application, positive/negative role-token tests, admin browser/device checks and Paystack sandbox operations remain pending. Transfers remain disabled by default.
+
+54. [NOT TESTED] Verified-purchase reviews and ratings.
+   Required checks:
+   - Review creation requires a live, unexpired, unrevoked customer access session and an active entitlement tied to a paid order.
+   - The review is linked by purchase_id, product_id and exact product_version_id; client-supplied email/product/version identifiers are never trusted.
+   - Rating is constrained to 1–5; title/review text lengths are bounded; one review per purchase is enforced by the database unique constraint.
+   - Public rating aggregates and review lists include only published reviews for publicly approved/published products.
+   - Customer reviewer identity is not exposed; public attribution is "Verified purchaser".
+   - Only the authenticated creator who owns the product can respond to a published review; response and audit record commit atomically.
+   - Customer library provides review submission/status UI, product pages display review aggregates and entries, and Creator Studio lists own product reviews and supports public responses.
+   Evidence/CI/manual notes: Reused migration 005 product_reviews schema and its unique purchase constraint. Added backend/src/routes/reviews.js with customer-session-scoped review submission/status, public rating aggregates/reviews, creator-scoped review inbox and owner-checked response endpoints. Mounted review endpoints under the customer-access cookie path and public /api/reviews. Added customer library review form, product-page review display and Creator Studio response controls. Tests cover public published-only visibility, verified session/paid active purchase eligibility, rating validation, duplicate purchase review rejection and creator ownership/role boundaries. GitHub Actions run 47641779897 passed backend syntax checks, all PostgreSQL migrations, backend tests and frontend production build on commit e6cd88e9c08bb6c1bbe4b666d624a93a00852de5. Manual browser/device checks, real production database verification and moderation/reporting integration remain outstanding.
+
