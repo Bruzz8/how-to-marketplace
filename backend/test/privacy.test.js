@@ -26,7 +26,15 @@ function makePool() {
         return { rowCount: 1, rows: [row] };
       }
       if (sql.includes('FROM data_subject_requests') && !sql.includes('FOR UPDATE')) {
-        const rows = state.requestRows.filter(row => sql.includes('LOWER(requester_email)') && row.requester_email.toLowerCase() === String(values[0] || '').toLowerCase());
+        let rows = state.requestRows;
+        if (sql.includes('WHERE request_reference = $1')) {
+          rows = rows.filter(row => row.request_reference === values[0] && row.requester_email.toLowerCase() === String(values[1] || '').toLowerCase());
+        } else if (sql.includes('WHERE ($1 =')) {
+          rows = values[0] ? rows.filter(row => row.status === values[0]) : rows;
+        } else if (sql.includes('LOWER(requester_email)')) {
+          const email = sql.includes('user_id = $1 OR') ? values[1] : values[0];
+          rows = rows.filter(row => row.requester_email.toLowerCase() === String(email || '').toLowerCase());
+        }
         return { rowCount: rows.length, rows };
       }
       throw new Error('Unexpected privacy query: ' + sql);
