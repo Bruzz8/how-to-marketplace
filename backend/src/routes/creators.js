@@ -27,6 +27,15 @@ router.get('/agreement', authenticate, async (req, res) => {
 });
 
 router.post('/onboarding', authenticate, async (req, res) => {
+  try {
+    const setting = await pool.query("SELECT setting_value FROM platform_settings WHERE setting_key = 'creator_applications_enabled'");
+    if (setting.rows[0]?.setting_value === false) {
+      return res.status(403).json({ success: false, message: 'New creator applications are temporarily closed.' });
+    }
+  } catch (error) {
+    console.error('Creator application availability check failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Creator registration is temporarily unavailable.' });
+  }
   const publicName = typeof req.body.publicName === 'string' ? req.body.publicName.trim() : '';
   const countryCode = typeof req.body.countryCode === 'string' ? req.body.countryCode.trim().toUpperCase() : null;
   const preferredLanguage = typeof req.body.preferredLanguage === 'string' ? req.body.preferredLanguage.trim() : 'en';
