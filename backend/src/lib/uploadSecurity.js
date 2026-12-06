@@ -87,13 +87,13 @@ function scanBuffer(buffer, options = {}) {
       chunks.push(chunk);
       const response = Buffer.concat(chunks).toString('utf8').replace(/\0/g, '').trim();
       if (!response) return;
-      if (/\\bOK$/.test(response)) return finish(null, { scanned: true, clean: true });
-      if (/\\bFOUND$/.test(response)) {
+      if (/\bOK$/.test(response)) return finish(null, { scanned: true, clean: true });
+      if (/\bFOUND$/.test(response)) {
         const error = new Error('The uploaded file was identified as unsafe.');
         error.code = 'MALWARE_DETECTED';
         return finish(error);
       }
-      if (/\\bERROR$/.test(response)) {
+      if (/\bERROR$/.test(response)) {
         const error = new Error('The file scanning service could not inspect this file.');
         error.code = 'UPLOAD_SCANNER_UNAVAILABLE';
         return finish(error);
