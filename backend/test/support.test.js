@@ -78,7 +78,7 @@ test('customer support conversation is scoped to verified email and customer rep
     assert.equal(detail.status, 200);
     const reply = await fetch(base + '/api/customer-access/support/tickets/HTS-ABC/messages', { method: 'POST', headers: { cookie: 'howto_access=token', 'content-type': 'application/json' }, body: JSON.stringify({ message: 'Here is the additional information you requested.' }) });
     assert.equal(reply.status, 201);
-    assert.ok(pool.state.queries.some(q => q.sql.includes("status = 'waiting_for_customer'")));
+    assert.ok(pool.state.queries.some(q => q.sql.includes("status IN ('waiting_for_customer', 'resolved')")));
   });
 });
 
