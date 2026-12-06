@@ -315,3 +315,8 @@ Decision: Weekly scheduled payouts AND creator-initiated withdrawals.
 - Creators must see withdrawal status and transaction history.
 
 This is a confirmed business requirement.
+
+
+## Payout destination provider decision required
+
+Provider-specific payout destination collection and verification are intentionally not implemented until the owner selects the payout provider and confirms supported creator payout countries and currencies. Do not collect bank or wallet details, invent KYC fields, or enable payout transfers before that decision and provider onboarding.
