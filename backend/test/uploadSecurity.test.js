@@ -10,7 +10,8 @@ test('upload validation checks allowed formats, signatures and per-type size lim
   assert.equal(validateUpload(jpeg, 'image/jpeg').valid, true);
   assert.equal(validateUpload(Buffer.from('not jpeg'), 'image/jpeg').reason, 'signature_mismatch');
   assert.equal(validateUpload(jpeg, 'image/svg+xml').status, 415);
-  assert.equal(validateUpload(Buffer.alloc(5 * 1024 * 1024 + 1), 'image/jpeg').status, 413);
+  assert.equal(validateUpload(Buffer.alloc(10 * 1024 * 1024 + 1), 'image/jpeg').status, 413);
+  assert.equal(validateUpload(Buffer.alloc(5 * 1024 * 1024 + 1, 0xff), 'image/jpeg', { maxBytes: 5 * 1024 * 1024 }).status, 413);
   assert.equal(validateUpload(Buffer.from('%PDF-1.7'), 'application/pdf').valid, true);
 });
 
