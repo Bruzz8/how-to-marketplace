@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { Activity, Bell, BookOpen, CircleDollarSign, Clock3, LogOut, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
-import { LanguageSwitcher } from '../lib/LanguageContext';
+import { LanguageSwitcher, useLanguage } from '../lib/LanguageContext';
 import { authClient } from '../lib/auth';
 import { formatMinorAmount, parseMajorToMinor } from '../lib/money';
 
@@ -11,6 +11,7 @@ const createIdempotencyKey = () => globalThis.crypto?.randomUUID?.() || `${Date.
 const isPositiveMinor = value => { try { return BigInt(value || 0) > 0n; } catch { return false; } };
 
 export default function CreatorDashboard() {
+  const { t, locale, timezone } = useLanguage();
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -199,9 +200,9 @@ export default function CreatorDashboard() {
   const metrics = data.metrics || {};
   const availableBalances = (metrics.balances || []).filter(row => row.account_purpose === 'creator_available' && isPositiveMinor(row.balance_minor));
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">CREATOR STUDIO</span><nav aria-label="Workspace navigation"><LanguageSwitcher/><Link to="/notifications"><Bell size={17}/> Notifications</Link><a className="active" href="#overview"><Activity size={17}/> Overview</a><a href="#products"><BookOpen size={17}/> My tutorials</a><a href="#earnings"><CircleDollarSign size={17}/> Earnings</a><a href="#payouts"><Clock3 size={17}/> Payout history</a></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">{t('workspace.creatorStudio')}</span><nav aria-label="Workspace navigation"><LanguageSwitcher/><Link to="/notifications"><Bell size={17}/> {t('nav.notifications')}</Link><a className="active" href="#overview"><Activity size={17}/> {t('workspace.overview')}</a><a href="#products"><BookOpen size={17}/> {t('workspace.myTutorials')}</a><a href="#earnings"><CircleDollarSign size={17}/> {t('workspace.earnings')}</a><a href="#payouts"><Clock3 size={17}/> {t('workspace.payoutHistory')}</a></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> {t('workspace.signOut')}</button></aside>
     <main className="workspace-main" id="main-content" tabIndex="-1">
-      <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">CREATOR STUDIO</span><h1>Welcome, {creator.public_name}</h1><p>Your content, performance and creator finances in one place.</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className={'workspace-status status-' + creator.status}>{label(creator.status)}</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
+      <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">{t('workspace.creatorStudio')}</span><h1>{t('workspace.welcome')}, {creator.public_name}</h1><p>{t('workspace.creatorSubtitle')}</p>{data.generatedAt && <small className="workspace-updated">{t('workspace.lastUpdated')} {new Date(data.generatedAt).toLocaleString(locale, { timeZone: timezone })}</small>}</div><div className="workspace-topbar-actions"><span className={'workspace-status status-' + creator.status}>{label(creator.status)}</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? t('workspace.refreshing') : t('workspace.refreshData')}</button></div></header>
       {creator.status !== 'approved' && <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Your creator application is {label(creator.status).toLowerCase()}.</strong><p>Content publishing and monetization features unlock after the required review is complete.</p>{creator.status === 'rejected' && creator.rejection_reason && <p><strong>Review feedback:</strong> {creator.rejection_reason}</p>}{creator.status === 'suspended' && creator.suspension_reason && <p><strong>Suspension reason:</strong> {creator.suspension_reason}</p>}{creator.status === 'rejected' && <Link className="button button-primary" to="/creator/onboarding">Update and resubmit application</Link>}{creator.status === 'suspended' && <p>Creator publishing and account changes are disabled while this suspension is active. Contact platform support if you believe this is incorrect.</p>}</div></div>}
       {creator.status === 'approved' && <section className="workspace-panel" id="public-profile">
         <div className="workspace-panel-heading"><div><span className="workspace-kicker">YOUR PUBLIC PRESENCE</span><h2>Creator profile</h2></div><Link to={`/creators/${creator.id}`} className="button button-secondary">View public profile</Link></div>
