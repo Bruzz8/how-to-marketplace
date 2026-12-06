@@ -85,7 +85,7 @@ D. CHECKOUT AND PAYMENT FULFILMENT
 [ACTION REQUIRED] Owner to confirm the customer-paid processing-fee calculation/rate or provider-quoted fee policy before checkout can be enabled; no fee is to be guessed.
 [COMPLETE] Payment reconciliation and admin exception handling.
 [COMPLETE] Prevent duplicate charges/orders and safely recover partial failures.
-[INCOMPLETE] Automated tests for success, failure, replay, mismatch and outage paths.
+[IN PROGRESS] Automated tests for success, failure, replay, mismatch and outage paths.
 
 E. CUSTOMER PURCHASE ACCESS AND LEARNING READER
 [INCOMPLETE] Secure purchase/access email to customer.
