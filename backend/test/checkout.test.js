@@ -97,6 +97,20 @@ function createFakeDatabase(options = {}) {
     },
     async query(sql, values = []) {
       state.queries.push({ sql, values });
+      if (sql.includes('FROM orders o') && sql.includes('INNER JOIN payments p')) {
+        const matches = state.existing &&
+          state.existing.order_reference === values[0] &&
+          state.existing.customer_email.toLowerCase() === values[1];
+        return { rowCount: matches ? 1 : 0, rows: matches ? [{
+          order_reference: state.existing.order_reference,
+          order_status: state.existing.status,
+          currency_code: state.existing.currency_code,
+          total_minor: state.existing.total_minor,
+          payment_status: 'pending',
+          provider: 'paystack',
+          payment_updated_at: new Date().toISOString(),
+        }] : [] };
+      }
       if (sql.includes('SET authorization_url = $2')) {
         state.savedAuthorizationUrl = values[1];
         state.initializing = false;
@@ -300,3 +314,34 @@ test('Paystack initialization remains disabled until payment and fee policy are 
   }
 });
 
+
+
+test('customer order status lookup requires the matching email and does not expose customer details', async () => {
+  const database = createFakeDatabase();
+  await withCheckout(database, async baseUrl => {
+    const created = await checkoutRequest(baseUrl);
+    const order = (await created.json()).order;
+    const valid = await fetch(`${baseUrl}/api/checkout/orders/${order.reference}/status`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'LEARNER@example.com' }),
+    });
+    assert.equal(valid.status, 200);
+    assert.equal(valid.headers.get('cache-control'), 'no-store, private');
+    const body = await valid.json();
+    assert.deepEqual(body.order, {
+      reference: order.reference,
+      status: 'pending',
+      paymentStatus: 'pending',
+      currencyCode: 'KES',
+      totalMinor: '12501',
+      updatedAt: body.order.updatedAt,
+    });
+    assert.equal(JSON.stringify(body).includes('learner@example.com'), false);
+
+    const mismatch = await fetch(`${baseUrl}/api/checkout/orders/${order.reference}/status`, {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ email: 'someone-else@example.com' }),
+    });
+    assert.equal(mismatch.status, 404);
+  });
+});
