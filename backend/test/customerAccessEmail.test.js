@@ -97,6 +97,7 @@ test('customer access email worker verifies stored token hash before sending a s
   assert.match(delivered.html, /https:\/\/learn\.example\/access#token=/);
   assert.match(delivered.text, /HTO-ORDER-123/);
   assert.equal(database.state.sentUpdates.length, 1);
+  assert.doesNotMatch(database.state.sentUpdates[0].sql, /encrypted_access_token = NULL/);
   assert.equal(database.state.failureUpdates.length, 0);
   assert.ok(database.state.queries.some(query => query.sql.includes('at.revoked_at IS NULL')));
 });
