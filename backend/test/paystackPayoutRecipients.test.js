@@ -24,7 +24,7 @@ test('rejects malformed or non-Kenyan mobile numbers', () => {
 
 test('lists only active Paystack Kenya mobile-money providers', async () => {
   const fetchImpl = async url => {
-    assert.match(url, /bank\\?currency=KES&type=mobile_money$/);
+    assert.match(url, /bank\?currency=KES&type=mobile_money$/);
     return response({ status: true, data: [
       { code: 'MPESA', name: 'M-PESA', active: true },
       { code: 'ATL_KE', name: 'Airtel Kenya', active: false },
