@@ -41,7 +41,7 @@ for (const [name, source] of [
 
 requirePattern(storefront, /<input[^>]*aria-label=(?:"Search products"|\{t\('store\.searchProducts'\)\})/, 'Catalogue search input needs an explicit accessible name.');
 requirePattern(storefront, /aria-live="polite"/, 'Product version price changes need a polite live announcement.');
-requirePattern(adminDashboard, /role="region" aria-label="Financial overview table" tabIndex="0"/, 'Scrollable financial table is not keyboard accessible.');
+requirePattern(adminDashboard, /role="region" aria-label=(?:"Financial overview table"|\{t\('admin\.financialOverviewTable'\)\}) tabIndex="0"/, 'Scrollable financial table is not keyboard accessible.');
 requirePattern(adminDashboard, /<th scope="col">/, 'Financial data table column headers need explicit scope.');
 requirePattern(styles, /\.mobile-menu-toggle\{min-width:44px;min-height:44px/, 'Mobile navigation toggle touch target is too small.');
 
