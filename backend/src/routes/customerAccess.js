@@ -1,4 +1,6 @@
 const express = require('express');
+const { Readable } = require('node:stream');
+const { authenticatedLessonMediaUrl } = require('../lib/cloudinary');
 const { hashAccessToken, createSessionToken } = require('../lib/customerAccessTokens');
 
 const SESSION_DAYS = 30;
@@ -145,6 +147,69 @@ function createCustomerAccessRouter(database) {
     } catch (error) {
       console.error('Protected lesson content request failed:', error.message);
       return res.status(500).json({ success: false, message: 'Lesson content is temporarily unavailable.' });
+    }
+  });
+
+  router.get('/library/:purchaseId/media/:mediaId', async (req, res) => {
+    const sessionToken = readCookie(req, COOKIE_NAME);
+    const { purchaseId, mediaId } = req.params;
+    const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+    if (!uuidPattern.test(purchaseId) || !uuidPattern.test(mediaId)) {
+      return res.status(400).json({ success: false, message: 'A valid purchase and media file are required.' });
+    }
+    if (!sessionToken || !database) {
+      return res.status(sessionToken ? 503 : 401).json({ success: false, message: 'Open your secure purchase access link to continue.' });
+    }
+
+    try {
+      const tokenHash = hashAccessToken(sessionToken);
+      const result = await database.query(
+        `SELECT lm.storage_key, lm.media_type, lm.content_type, lm.original_filename
+         FROM customer_access_sessions s
+         JOIN purchases pu ON pu.id = s.purchase_id
+         JOIN lessons l ON l.product_version_id = pu.product_version_id
+         JOIN lesson_media lm ON lm.lesson_id = l.id
+         WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
+           AND pu.id = $2 AND pu.entitlement_status = 'active' AND lm.id = $3
+         LIMIT 1`,
+        [tokenHash, purchaseId, mediaId]
+      );
+      if (!result.rowCount) return res.status(404).json({ success: false, message: 'This learning file is not available in your purchased version.' });
+
+      const media = result.rows[0];
+      const deliveryUrl = authenticatedLessonMediaUrl(media.storage_key, media.media_type, media.content_type);
+      const range = String(req.get('range') || '');
+      const headers = {};
+      if (/^bytes=\d*-\d*(,\d*-\d*)*$/.test(range) && range.length <= 120) headers.Range = range;
+      const controller = new AbortController();
+      res.on('close', () => controller.abort());
+      const upstream = await fetch(deliveryUrl, { headers, signal: controller.signal });
+      if (!upstream.ok || !upstream.body) {
+        console.error('Authenticated learning media delivery failed with status:', upstream.status);
+        return res.status(upstream.status === 404 ? 404 : 502).json({ success: false, message: 'The learning file is temporarily unavailable.' });
+      }
+
+      const safeFilename = String(media.original_filename || 'learning-material').replace(/[\r\n"\\]/g, '_').slice(0, 180);
+      res.status(upstream.status);
+      res.set('Content-Type', media.content_type);
+      res.set('Content-Disposition', `inline; filename="${safeFilename}"`);
+      res.set('X-Content-Type-Options', 'nosniff');
+      res.set('Cache-Control', 'private, no-store, max-age=0');
+      res.set('Pragma', 'no-cache');
+      res.set('Accept-Ranges', upstream.headers.get('accept-ranges') || 'bytes');
+      const contentLength = upstream.headers.get('content-length');
+      const contentRange = upstream.headers.get('content-range');
+      if (contentLength) res.set('Content-Length', contentLength);
+      if (contentRange) res.set('Content-Range', contentRange);
+      await database.query('UPDATE customer_access_sessions SET last_used_at = NOW() WHERE token_hash = $1', [tokenHash]);
+      return Readable.fromWeb(upstream.body).pipe(res);
+    } catch (error) {
+      if (res.headersSent) {
+        res.destroy(error);
+        return;
+      }
+      console.error('Protected learning media request failed:', error.message);
+      return res.status(502).json({ success: false, message: 'The learning file is temporarily unavailable.' });
     }
   });
 
