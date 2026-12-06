@@ -1258,7 +1258,6 @@ export const messages = {
     'cookie.dialogLabel': "Mapendeleo ya faragha na vidakuzi",
     'legalPage.home': "← Nyumbani HOW TO?",
     'creatorProfile.explore': "Gundua mafunzo",
-[object Object]
     'creatorDashboard.accessRequired': "Ufikiaji wa mbunifu unahitajika",
     'creatorDashboard.accessDescription': "Ingia kwa akaunti ya mbunifu iliyoidhinishwa au wasilisha kwanza ombi la kuwa mbunifu.",
     'creatorDashboard.apply': "Omba kuwa mbunifu",
