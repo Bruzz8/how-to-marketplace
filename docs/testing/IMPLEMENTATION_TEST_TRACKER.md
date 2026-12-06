@@ -713,3 +713,22 @@ TEST QUEUE
    - Payout status, attempt history, failure reason and ledger reservation are traceable; no reserved balance is silently released on failure.
    Evidence/CI/manual notes: Existing admin payout queue/approval/send APIs and responsive dashboard panel were implemented with finance-admin permission checks, approval reason/audit, explicit send controls and provider attempt status. Full CI run 47637060769 passed backend checks and frontend production build; run 47637060769 and subsequent runs include payout lifecycle tests. Real PostgreSQL concurrency, Paystack sandbox transfer/webhook delivery, production finance-role browser tests and owner confirmation of merchant Transfers eligibility remain pending. No live payout was sent.
 
+65. [NOT TESTED] Customer access-support tools.
+   Required checks:
+   - Customer support staff with support.manage can search a customer's purchases by email and see only entitlement/session metadata; token hashes and raw tokens are never exposed.
+   - Support can inspect active/revoked customer sessions, expiry and last-used timestamps.
+   - Secure access recovery requires an active entitlement for a paid order, revokes outstanding unused links, creates a new one-time token and queues encrypted delivery through the existing email outbox.
+   - Session revocation requires a reason, revokes active sessions and unused access links transactionally, and records an immutable audit event.
+   - All access recovery/revocation actions are permission-gated and use the existing secure access token lifecycle.
+   Evidence/CI/manual notes: Added backend/src/routes/customerAccessAdmin.js admin lookup, session inspection, one-time access reissue and session revocation APIs; mounted under /api/admin/customer-access. Added Customer access assistance panel to AdminSupportPage. Actions require support.manage, secure token configuration and audit reason; raw tokens are never returned. Tests assert permission gates, outbox use, audit records and session metadata boundaries. GitHub Actions run 47645463540 passed backend checks, PostgreSQL migrations/API tests and frontend production build on commit eb986f06573c3aca50f5f647aa028e651a15a720. Real support-role token tests, email outbox delivery and browser/device verification remain pending.
+
+66. [NOT TESTED] Customer support tickets and conversation lifecycle.
+   Required checks:
+   - Customers create and view tickets only through an active verified purchase session; ticket email ownership is derived server-side.
+   - Tickets support general, payment, billing, access, purchase dispute, tutorial, creator-account and technical categories; no refund category or refund workflow exists.
+   - Customer and support messages remain ordered; internal notes are hidden from customers.
+   - Support staff can prioritize, assign, resolve/close, reply and add internal notes with support.manage permission.
+   - Customer reply reopens waiting/resolved tickets; closed tickets require a new ticket.
+   - Status changes, support replies and internal notes are transactionally audited; reply notifications reference the customer-facing ticket reference.
+   Evidence/CI/manual notes: Added migration 036_support_dispute_categories.sql, customer ticket creation/list/detail/reply endpoints, support-admin queue and conversation endpoints, customer SupportPage and AdminSupportPage. The same admin workspace includes customer access assistance. Tests cover verified session ownership, purchase disputes, refund-category rejection, customer replies and admin permission/audit contracts. GitHub Actions run 47645463540 passed PostgreSQL migrations, backend tests and frontend production build on commit eb986f06573c3aca50f5f647aa028e651a15a720. Real support email delivery, live staff role authorization and customer/admin browser/device tests remain pending.
+
