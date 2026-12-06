@@ -197,7 +197,8 @@ function createAdminSupportRouter(pool) {
 
   router.get('/tickets', async (req, res) => {
     try {
-      const status = typeof req.query.status === 'string' && STATUSES.has(req.query.status) ? req.query.status : '';
+      if (req.query.status !== undefined && (typeof req.query.status !== 'string' || !STATUSES.has(req.query.status))) return res.status(400).json({ success: false, message: 'Choose a valid support ticket status.' });
+      const status = typeof req.query.status === 'string' ? req.query.status : '';
       const result = await pool.query(
         `SELECT t.id, t.ticket_reference, t.customer_email, t.customer_name, t.subject,
                 t.category, t.priority, t.status, t.assigned_to, t.created_at, t.updated_at,
