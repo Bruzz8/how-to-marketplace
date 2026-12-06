@@ -1,27 +1,28 @@
 import { useEffect, useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, Library, LockKeyhole, LogOut } from 'lucide-react';
+import { useLanguage, LanguageSwitcher } from '../lib/LanguageContext';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 const configuredSupportEmail = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
 const SUPPORT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuredSupportEmail) ? configuredSupportEmail : '';
 
-function formatPurchaseAmount(purchase) {
+function formatPurchaseAmount(purchase, locale = 'en') {
   const currency = String(purchase.currency_code || '').toUpperCase();
   const minor = Number(purchase.line_total_minor);
   if (!/^[A-Z]{3}$/.test(currency) || !Number.isFinite(minor)) return 'Amount unavailable';
   try {
-    const digits = new Intl.NumberFormat(undefined, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
+    const digits = new Intl.NumberFormat(locale, { style: 'currency', currency }).resolvedOptions().maximumFractionDigits;
     return new Intl.NumberFormat(undefined, { style: 'currency', currency }).format(minor / (10 ** digits));
   } catch {
     return 'Amount unavailable';
   }
 }
 
-function formatPurchaseDate(value) {
+function formatPurchaseDate(value, locale = 'en') {
   const date = new Date(value);
-  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString(undefined, { year: 'numeric', month: 'short', day: 'numeric' });
+  return Number.isNaN(date.getTime()) ? 'Date unavailable' : date.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' });
 }
 
 function accessSupportHref(purchase) {
@@ -50,7 +51,7 @@ async function customerAccessRequest(path, options = {}) {
 function AccessShell({ eyebrow, title, children }) {
   return (
     <div className="account-page">
-      <header className="account-header"><Link className="brand" to="/" aria-label="HOW TO? home"><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link></header>
+      <header className="account-header"><Link className="brand" to="/" aria-label="HOW TO? home"><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link><LanguageSwitcher/></header>
       <main id="main-content" tabIndex="-1" className="account-content">
         <div className="account-card-icon"><LockKeyhole size={23}/></div>
         <div className="eyebrow">{eyebrow}</div>
@@ -62,6 +63,7 @@ function AccessShell({ eyebrow, title, children }) {
 }
 
 export function CustomerAccessPage() {
+  const { t } = useLanguage();
   const navigate = useNavigate();
   const [status, setStatus] = useState('verifying');
   const [error, setError] = useState('');
@@ -101,6 +103,7 @@ export function CustomerAccessPage() {
 
 
 export function CustomerAccessRecoveryPage() {
+  const { t } = useLanguage();
   const [email, setEmail] = useState('');
   const [orderReference, setOrderReference] = useState('');
   const [busy, setBusy] = useState(false);
@@ -143,6 +146,7 @@ export function CustomerAccessRecoveryPage() {
 }
 
 function PurchaseReviewForm({ purchase }) {
+  const { t } = useLanguage();
   const [rating, setRating] = useState('5');
   const [title, setTitle] = useState('');
   const [reviewText, setReviewText] = useState('');
@@ -195,6 +199,7 @@ function PurchaseReviewForm({ purchase }) {
 }
 
 export function CustomerLibraryPage() {
+  const { t, locale } = useLanguage();
   const [purchases, setPurchases] = useState([]);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -260,6 +265,7 @@ export function CustomerLibraryPage() {
 
 
 export function CustomerReaderPage() {
+  const { t } = useLanguage();
   const { purchaseId } = useParams();
   const [product, setProduct] = useState(null);
   const [lessons, setLessons] = useState([]);
