@@ -182,9 +182,9 @@ async function createKenyanMobileMoneyRecipient(input, options = {}) {
 
 function assertPaystackPayoutTransfersEnabled(options = {}) {
   const secretKey = getSecretKey(options.secretKey);
-  const enabled = options.enabled ?? (process.env.PAYSTACK_PAYOUT_TRANSFERS_ENABLED === 'true');
+  const enabled = process.env.PAYSTACK_PAYOUT_TRANSFERS_ENABLED === 'true';
   if (!enabled) throw new Error('Paystack creator transfers are disabled.');
-  const liveAllowed = options.allowLive ?? (process.env.PAYSTACK_PAYOUT_LIVE_ENABLED === 'true');
+  const liveAllowed = process.env.PAYSTACK_PAYOUT_LIVE_ENABLED === 'true';
   if (secretKey.startsWith('sk_live_') && !liveAllowed) {
     throw new Error('Live creator payouts require the separate PAYSTACK_PAYOUT_LIVE_ENABLED approval.');
   }
