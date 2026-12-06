@@ -21,7 +21,7 @@ function createDatabase(options = {}) {
       return {
         async query(sql, values = []) {
           state.queries.push({ sql, values });
-          if (/^\\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+          if (/^\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
           if (sql.includes('INSERT INTO customer_access_recovery_limits')) {
             state.attemptCount += 1;
             return { rowCount: 1, rows: [{ attempt_count: state.attemptCount }] };
