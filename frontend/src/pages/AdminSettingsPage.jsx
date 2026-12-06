@@ -121,7 +121,7 @@ export default function AdminSettingsPage() {
             <label style={{ display: 'grid', gap: 6 }}>{t('settings.reasonLabel')}
               <input value={reasons[item.key] || ''} onChange={event => setReasons(current => ({ ...current, [item.key]: event.target.value }))} maxLength={1000} minLength={5} placeholder={t('settings.reasonPlaceholder')}/>
             </label>
-            <div><button type="button" disabled={!changed || Boolean(saving) || String(reasons[item.key] || '').trim().length < 5} onClick={() => save(item)}>{saving === item.key ? 'Saving…' : t('settings.save') + ' ' + t(item.titleKey).toLowerCase()}</button></div>
+            <div><button type="button" disabled={!changed || Boolean(saving) || String(reasons[item.key] || '').trim().length < 5} onClick={() => save(item)}>{saving === item.key ? t('settings.saving') : t('settings.save') + ' ' + t(item.titleKey).toLowerCase()}</button></div>
           </article>;
         })}
       </section>
