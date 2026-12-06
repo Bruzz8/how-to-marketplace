@@ -354,14 +354,14 @@ test('verified successful payment posts creator and company sale allocations wit
           if (sql.includes('FROM order_items WHERE order_id')) {
             return { rowCount: 2, rows: [
               {
-                id: 'order-item-1', product_id: 'product-1',
+                id: 'order-item-1', product_id: 'product-1', product_title_snapshot: 'Creator course',
                 product_version_id: 'version-1', owner_type_snapshot: 'creator',
                 creator_id_snapshot: '123e4567-e89b-42d3-a456-426614174000',
                 line_total_minor: '1200', creator_share_minor: '960',
                 platform_share_minor: '240', currency_code: 'KES',
               },
               {
-                id: 'order-item-2', product_id: 'product-2',
+                id: 'order-item-2', product_id: 'product-2', product_title_snapshot: 'Company course',
                 product_version_id: 'version-2', owner_type_snapshot: 'company',
                 creator_id_snapshot: null, line_total_minor: '2500',
                 creator_share_minor: '0', platform_share_minor: '2500', currency_code: 'KES',
@@ -379,6 +379,7 @@ test('verified successful payment posts creator and company sale allocations wit
           }
           if (sql.includes('INSERT INTO ledger_transactions')) return { rowCount: 1, rows: [{ id: `ledger-${values[2]}` }] };
           if (sql.includes('INSERT INTO ledger_entries')) return { rowCount: 1, rows: [] };
+          if (sql.includes('INSERT INTO notifications')) return { rowCount: 1, rows: [{ id: 'creator-notification-1' }] };
           if (sql.includes('INSERT INTO access_tokens') ||
               sql.includes('INSERT INTO customer_access_email_outbox') ||
               sql.includes('INSERT INTO purchase_email_outbox') ||
@@ -404,6 +405,9 @@ test('verified successful payment posts creator and company sale allocations wit
   assert.match(statementsText, /INSERT INTO access_tokens/);
   assert.match(statementsText, /INSERT INTO customer_access_email_outbox/);
   assert.match(statementsText, /INSERT INTO purchase_email_outbox/);
+  assert.match(statementsText, /INSERT INTO notifications/);
+  assert.equal(statements.filter(item => item.sql.includes('INSERT INTO notifications')).length, 1);
+  assert.ok(statements.some(item => item.sql.includes('creator_sale:order_item:')));
   assert.match(statementsText, /INSERT INTO ledger_transactions/);
   assert.equal(statements.some(item => item.values.includes('company_product_revenue')), true);
   assert.equal(statements.filter(item => item.sql.includes('INSERT INTO ledger_transactions')).length, 2);
