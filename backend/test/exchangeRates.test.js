@@ -73,3 +73,27 @@ test('exchange-rate sync rejects empty or malformed provider payloads without wr
   }), /no usable USD reference rates/);
   assert.equal(writes, 0);
 });
+
+
+test('exchange-rate worker performs an initial sync, schedules refreshes and stops cleanly', async () => {
+  const { startExchangeRateWorker } = require('../src/lib/exchangeRates');
+  let writes = 0;
+  let errors = 0;
+  const worker = startExchangeRateWorker({
+    database: { async query() { writes += 1; return { rowCount: 1 }; } },
+    fetchImpl: async () => ({
+      ok: true,
+      async json() {
+        return [{ base: 'USD', quote: 'KES', rate: 129.2, date: '2026-12-05', providers: [] }];
+      },
+    }),
+    intervalMs: 60_000,
+    logger: { info() {}, error() { errors += 1; } },
+  });
+
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(writes, 1);
+  assert.equal(errors, 0);
+  worker.stop();
+  assert.equal(await worker.run(), null);
+});
