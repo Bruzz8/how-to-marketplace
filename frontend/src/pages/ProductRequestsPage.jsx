@@ -25,6 +25,7 @@ export default function ProductRequestsPage() {
   const [description, setDescription] = useState('');
   const [category, setCategory] = useState('Software');
   const [language, setLanguage] = useState('en');
+  const [languageOptions, setLanguageOptions] = useState([]);
   const [isPublic, setIsPublic] = useState(true);
   const [status, setStatus] = useState('loading');
   const [busy, setBusy] = useState(false);
@@ -35,6 +36,13 @@ export default function ProductRequestsPage() {
     try {
       const result = await publicRequest('/public');
       setPublicRequests(result.requests || []);
+      try {
+        const languageResponse = await fetch('/api/catalogue/languages');
+        if (languageResponse.ok) {
+          const languageResult = await languageResponse.json();
+          setLanguageOptions(languageResult.languages || []);
+        }
+      } catch { /* Keep the safe English fallback if language metadata is unavailable. */ }
       try {
         const mine = await customerRequest('/mine');
         setMyRequests(mine.requests || []);
@@ -82,7 +90,7 @@ export default function ProductRequestsPage() {
           <label htmlFor="request-title">{t('productRequests.whatCreate')}</label><input id="request-title" value={subject} onChange={e => setSubject(e.target.value)} minLength={5} maxLength={220} required placeholder={t('productRequests.titlePlaceholder')}/>
           <label htmlFor="request-description">{t('productRequests.describeNeed')}</label><textarea id="request-description" value={description} onChange={e => setDescription(e.target.value)} minLength={20} maxLength={5000} rows={5} required/>
           <label htmlFor="request-category">{t('productRequests.category')}</label><input id="request-category" value={category} onChange={e => setCategory(e.target.value)} maxLength={80} required/>
-          <label htmlFor="request-language">{t('productRequests.preferredLanguage')}</label><input id="request-language" value={language} onChange={e => setLanguage(e.target.value)} maxLength={12} required/>
+          <label htmlFor="request-language">{t('productRequests.preferredLanguage')}</label><select id="request-language" value={language} onChange={e => setLanguage(e.target.value)} required>{languageOptions.length ? languageOptions.map(option => <option key={option.locale_code} value={option.locale_code}>{option.native_name} · {option.language_name}</option>) : <option value="en">English</option>}</select>
           <label><input type="checkbox" checked={isPublic} onChange={e => setIsPublic(e.target.checked)}/> {t('productRequests.publicShare')}</label>
           <small>{t('productRequests.availabilityNotice')}</small>
           <button type="submit" disabled={busy || subject.trim().length < 5 || description.trim().length < 20}>{busy ? t('productRequests.submitting') : t('productRequests.submitButton')}</button>
