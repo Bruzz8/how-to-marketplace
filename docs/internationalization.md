@@ -9,7 +9,7 @@ The initial interface languages are:
 
 The language selector is available on the public header, authentication screens, catalogue, checkout, customer access/library, notification centre, and admin/creator workspace navigation. Untranslated copy falls back to English. Do not expose a language in the interface selector until its user-facing translations have been reviewed and added.
 
-The locale registry is intentionally broader than the UI selector. Migration 042 seeds common global content languages (including French, Spanish, Portuguese, German, Arabic, Hindi, Chinese, Japanese, Italian, Dutch, Turkish, Russian, Indonesian, Bengali and Urdu) so product language metadata is not limited to the two initial interface languages. Product/creator content is displayed in the language it was authored in; the platform does not claim to automatically translate user-created tutorials.
+The locale registry is intentionally broader than the UI selector. Migration 042 seeds common global content languages (including French, Spanish, Portuguese, German, Arabic, Hindi, Chinese, Japanese, Italian, Dutch, Turkish, Russian, Indonesian, Bengali and Urdu) so product language metadata is not limited to the two initial interface languages. Creator onboarding/profile and creator/company product authoring now select from the active locale registry using native language names. The catalogue exposes the same registry for language filters. Product language metadata identifies the original content language; product titles/descriptions/lessons are still displayed in their authored language. The platform does not claim to automatically translate user-created tutorials, and an editor for separately reviewed product translations is still outstanding.
 
 ## Account preferences
 
