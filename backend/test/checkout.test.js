@@ -17,6 +17,8 @@ function createFakeDatabase(options = {}) {
     initializationCount: 0,
     savedAuthorizationUrl: null,
     initializing: false,
+    initializedAt: null,
+    lastInitializationError: null,
   };
   const product = options.product === undefined ? {
     product_id: PRODUCT_ID,
@@ -44,7 +46,8 @@ function createFakeDatabase(options = {}) {
             return { rowCount: state.existing ? 1 : 0, rows: state.existing ? [{
               ...state.existing, payment_id: '66666666-6666-4666-8666-666666666666',
               payment_status: 'pending', authorization_url: state.savedAuthorizationUrl,
-              initialized_at: state.savedAuthorizationUrl ? new Date().toISOString() : null,
+              initialized_at: state.savedAuthorizationUrl ? new Date().toISOString() : state.initializedAt,
+              last_initialization_error: state.lastInitializationError,
               initialization_started_at: state.initializing ? new Date().toISOString() : null,
               initialization_attempts: state.initializationCount,
             }] : [] };
@@ -118,6 +121,8 @@ function createFakeDatabase(options = {}) {
       }
       if (sql.includes('SET initialization_started_at = NULL')) {
         state.initializing = false;
+        state.initializedAt = new Date().toISOString();
+        state.lastInitializationError = values[1];
         return { rowCount: 1, rows: [] };
       }
       throw new Error(`Unexpected root SQL in checkout test: ${sql}`);
@@ -396,4 +401,51 @@ test('checkout recovers the committed order after a concurrent idempotency-key i
     assert.equal(body.reused, true);
     assert.equal(body.order.reference, existingOrder.order_reference);
   });
+});
+
+
+test('uncertain Paystack initialization is reconciled before another provider session can be started', async () => {
+  const database = createFakeDatabase();
+  const previous = {
+    enabled: process.env.PAYMENTS_ENABLED, fee: process.env.PAYMENT_FEE_POLICY_CONFIRMED,
+    secret: process.env.PAYSTACK_SECRET_KEY, callback: process.env.PAYSTACK_CALLBACK_URL,
+    currencies: process.env.PAYSTACK_SUPPORTED_CURRENCIES,
+  };
+  process.env.PAYMENTS_ENABLED = 'true';
+  process.env.PAYMENT_FEE_POLICY_CONFIRMED = 'true';
+  process.env.PAYSTACK_SECRET_KEY = 'sk_test_checkout_example';
+  process.env.PAYSTACK_CALLBACK_URL = 'https://example.test/payment/status';
+  process.env.PAYSTACK_SUPPORTED_CURRENCIES = 'KES';
+  let providerCalls = 0;
+  try {
+    await withCheckout(database, async baseUrl => {
+      const created = await checkoutRequest(baseUrl);
+      const order = (await created.json()).order;
+      const initialize = () => fetch(`${baseUrl}/api/checkout/orders/${order.reference}/paystack/initialize`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'learner@example.com' }),
+      });
+      const first = await initialize();
+      assert.equal(first.status, 503);
+      const second = await initialize();
+      assert.equal(second.status, 202);
+      const body = await second.json();
+      assert.equal(body.pending, true);
+      assert.match(body.message, /Do not start another payment/);
+      assert.equal(providerCalls, 1);
+      assert.ok(database.state.initializedAt);
+      assert.ok(database.state.lastInitializationError);
+    }, { initializeTransaction: async () => {
+      providerCalls += 1;
+      throw new Error('Provider response timed out after request submission');
+    } });
+  } finally {
+    for (const [key, value] of Object.entries({
+      PAYMENTS_ENABLED: previous.enabled, PAYMENT_FEE_POLICY_CONFIRMED: previous.fee,
+      PAYSTACK_SECRET_KEY: previous.secret, PAYSTACK_CALLBACK_URL: previous.callback,
+      PAYSTACK_SUPPORTED_CURRENCIES: previous.currencies,
+    })) {
+      if (value === undefined) delete process.env[key]; else process.env[key] = value;
+    }
+  }
 });
