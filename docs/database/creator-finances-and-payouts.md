@@ -296,10 +296,11 @@ Implemented on the feature branch:
 - Weekly payout batch preparation with available-balance reservation.
 - Creator early-withdrawal requests with idempotency, account locking and balanced ledger reservations.
 - Initial Paystack Kenya mobile-money recipient onboarding, behind PAYSTACK_PAYOUTS_ENABLED and server-side credentials.
-- A guarded Paystack KES transfer/verification API adapter with separate PAYSTACK_PAYOUT_TRANSFERS_ENABLED and PAYSTACK_PAYOUT_LIVE_ENABLED environment gates; it is not yet connected to payout-attempt orchestration or invoked by any route/worker.
+- A guarded Paystack KES transfer/verification API adapter with separate PAYSTACK_PAYOUT_TRANSFERS_ENABLED and PAYSTACK_PAYOUT_LIVE_ENABLED environment gates.
+- Internal approved-payout orchestration that requires an admin-approved payout, an existing ledger reservation and an active Paystack destination; it records a payout attempt before calling Paystack, reuses the same reference after ambiguous network errors, and leaves reserved funds intact after failures. It is not yet invoked by an admin queue or worker.
 
 Not yet implemented or verified:
-- Paystack transfer execution and transfer webhooks.
+- Transfer webhook reconciliation and ledger settlement/reversal after Paystack confirms final outcomes.
 - Admin payout approval/operations queue.
 - Failed transfer retry/recovery and creator payout statements.
 - Real PostgreSQL concurrency/reconciliation tests and Paystack sandbox recipient registration.
