@@ -177,7 +177,43 @@ function createCheckoutRouter(database = pool, options = {}) {
         }
       }
       if (error.code === '23505') {
-        return res.status(409).json({ success: false, message: 'This checkout is already being processed. Retry using the same checkout details.' });
+        try {
+          const existing = await database.query(
+            `SELECT o.id, o.order_reference, o.customer_email, o.currency_code,
+                    o.subtotal_minor, o.processing_fee_minor, o.total_minor, o.status,
+                    p.provider_reference, oi.product_id, oi.product_version_id
+             FROM orders o
+             JOIN order_items oi ON oi.order_id = o.id
+             JOIN payments p ON p.order_id = o.id
+             WHERE o.checkout_idempotency_key = $1
+             LIMIT 1`,
+            [idempotencyKey]
+          );
+          if (existing.rowCount) {
+            const order = existing.rows[0];
+            const sameRequest = order.customer_email.toLowerCase() === email &&
+              order.product_id === productId && order.product_version_id === productVersionId;
+            if (sameRequest) {
+              return res.status(200).json({
+                success: true,
+                reused: true,
+                order: {
+                  id: order.id,
+                  reference: order.order_reference,
+                  status: order.status,
+                  currencyCode: order.currency_code,
+                  subtotalMinor: String(order.subtotal_minor),
+                  processingFeeMinor: String(order.processing_fee_minor),
+                  totalMinor: String(order.total_minor),
+                },
+                paymentReference: order.provider_reference,
+              });
+            }
+          }
+        } catch (lookupError) {
+          console.error('Checkout idempotency recovery lookup failed:', lookupError.message);
+        }
+        return res.status(409).json({ success: false, message: 'This checkout key is already being processed. Retry using the same checkout details.' });
       }
       console.error('Checkout order creation failed:', error.message);
       return res.status(503).json({ success: false, message: 'We could not prepare your order. Please try again.' });
