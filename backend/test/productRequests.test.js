@@ -90,6 +90,7 @@ test('admin request moderation is restricted to product moderators and not expos
   const migration = fs.readFileSync(path.join(__dirname, '../../database/migrations/037_product_requests.sql'), 'utf8');
   const customerPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/ProductRequestsPage.jsx'), 'utf8');
   const adminPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/AdminProductRequestsPage.jsx'), 'utf8');
+  const translations = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/i18n.js'), 'utf8');
   assert.match(source, /requirePermission\('products\.moderate'\)/);
   assert.match(source, /status === 'available'/);
   assert.match(source, /moderation_status = 'approved' AND publication_status = 'published'/);
@@ -98,7 +99,10 @@ test('admin request moderation is restricted to product moderators and not expos
   assert.match(migration, /CREATE TABLE product_request_support/);
   assert.match(migration, /LOWER\(customer_email\)/);
   assert.match(customerPage, /Creators cannot view or manage this portal/);
-  assert.match(adminPage, /Customer product requests/);
+  assert.match(adminPage, /t\('productModeration\.title'\)/);
+  assert.match(adminPage, /t\('productModeration\.publishPublic'\)/);
+  assert.match(translations, /'productModeration\.title':\s*"Customer product requests"/);
+  assert.match(translations, /'productModeration\.title':\s*"Maombi ya bidhaa kutoka kwa wateja"/);
   assert.doesNotMatch(source, /router\.(get|post|patch|put|delete)\('.*creator/);
 });
 
