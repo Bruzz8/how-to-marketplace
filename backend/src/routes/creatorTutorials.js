@@ -4,6 +4,7 @@ const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
 const { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia } = require('../lib/cloudinary');
 const { validateUpload, sanitizeFilename, scanBuffer, UPLOAD_POLICIES } = require('../lib/uploadSecurity');
+const { createRateLimiter } = require('../middleware/rateLimit');
 const { isSupportedLocale } = require('../lib/supportedLocales');
 
 const router = express.Router();
@@ -46,6 +47,10 @@ async function ownedDraftVersion(userId, productId) {
 }
 
 router.use(authenticate, requireRole('creator'));
+
+const uploadRateLimiter = pool
+  ? createRateLimiter({ pool, scope: 'creator-file-uploads', windowMs: 60 * 60 * 1000, maxRequests: 40, keyGenerator: req => req.user?.id || req.ip })
+  : (req, res, next) => next();
 
 router.get('/categories', async (req, res) => {
   try {
@@ -419,7 +424,7 @@ router.post('/:productId/unpublish', async (req, res) => {
   }
 });
 
-router.post('/:productId/cover-image', async (req, res) => {
+router.post('/:productId/cover-image', uploadRateLimiter, async (req, res) => {
   const { productId } = req.params;
   const buffer = req.body;
   const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
@@ -647,7 +652,7 @@ router.get('/:productId/lessons/:lessonId/media', async (req, res) => {
   }
 });
 
-router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
+router.post('/:productId/lessons/:lessonId/media', uploadRateLimiter, async (req, res) => {
   const { productId, lessonId } = req.params;
   const contentType = String(req.get('content-type') || '').toLowerCase().split(';')[0].trim();
   const policy = UPLOAD_POLICIES[contentType];
