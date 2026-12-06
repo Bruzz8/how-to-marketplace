@@ -83,10 +83,13 @@ app.use([
   '/api/admin/company-products/:productId/cover-image',
   '/api/creators/tutorials/:productId/cover-image',
 ], express.raw({ type: 'image/*', limit: '5mb', inflate: false }));
-app.use([
+const lessonMediaUploadPaths = [
   '/api/admin/company-products/:productId/lessons/:lessonId/media',
   '/api/creators/tutorials/:productId/lessons/:lessonId/media',
-], express.raw({ type: ['image/*', 'video/mp4', 'video/webm', 'application/pdf'], limit: '100mb', inflate: false }));
+];
+app.use(lessonMediaUploadPaths, express.raw({ type: 'image/*', limit: '10mb', inflate: false }));
+app.use(lessonMediaUploadPaths, express.raw({ type: ['video/mp4', 'video/webm'], limit: '100mb', inflate: false }));
+app.use(lessonMediaUploadPaths, express.raw({ type: 'application/pdf', limit: '20mb', inflate: false }));
 app.use('/api/payments/paystack/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 app.use('/api/email/resend/webhook', express.raw({ type: 'application/json', limit: '1mb' }));
 app.use(express.json({ limit: '1mb' }));
