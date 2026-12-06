@@ -582,3 +582,15 @@ TEST QUEUE
    - Re-approval creates a new attempt with a new provider reference and incremented attempt number; previous attempts remain available for audit.
    - Concurrent/duplicate processing cannot start a second transfer while an attempt is already processing or successful.
    Evidence/CI/manual notes: Added focused mocked orchestration tests for retrying an ambiguous timeout with the exact same provider reference and for creating a new incremented attempt only after a failed payout has been re-approved. Existing tests also cover duplicate processing protection and definitive rejection while keeping reserved earnings intact. GitHub Actions run 47638796746 passed backend checks/API tests and the frontend production build on commit ad8cc420dbe60c0821c8541252068bd297acccd6. Real PostgreSQL concurrency/locking, Paystack sandbox behavior, live signed webhook delivery and operational recovery through the admin browser remain pending. No real money was sent; payout transfers remain disabled by default.
+
+
+52. [NOT TESTED] Creator payout history and currency-separated statements.
+   Required checks:
+   - Only the authenticated creator's own payout records are returned; the creator ID is resolved from the authenticated user and is never accepted from the browser.
+   - Payout history is ordered newest first and paginated without dropping older records.
+   - Each payout shows its reference, request type, currency, amount, status, request/processing dates and linked ledger reservation reference where present.
+   - Every provider attempt is visible with its attempt number, provider reference, status, timestamps and failure reason, without exposing payout destination secrets.
+   - Statement totals are grouped by currency and separately report total requested, paid, in-progress, failed/held-for-review and cancelled amounts.
+   - Withdrawal submission refreshes the creator's balances and payout history.
+   - Empty history and statement states are clear and accessible on mobile and desktop.
+   Evidence/CI/manual notes: Added authenticated GET /api/creators/payouts/statement, creator-scoped payout and attempt queries, currency-separated statement totals, validated pagination, creator dashboard history/statement UI and responsive attempt/pagination styling. Unit tests cover creator scoping in query parameters, attempt detail mapping, separate KES/USD totals, pagination and empty history; API smoke test confirms unauthenticated access is rejected. GitHub Actions run 47639612052 passed backend checks, migration preflight/API tests and frontend production build on commit 4cce36d6923fee5ec5312145976ad6b3715d7c9b. Real PostgreSQL ownership/isolation, actual payout-history reconciliation and browser/device accessibility checks remain pending.
