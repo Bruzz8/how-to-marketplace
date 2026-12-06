@@ -8,7 +8,7 @@ const { hashAccessToken } = require('../src/lib/customerAccessTokens');
 const PURCHASE_ID = '123e4567-e89b-42d3-a456-426614174000';
 
 function createDatabase() {
-  const state = { consumed: false, sessionHash: null, sessionActive: true, customerEmail: null, queries: [] };
+  const state = { consumed: false, sessionHash: null, sessionActive: true, customerEmail: null, failLastUsedUpdate: false, queries: [] };
   return {
     state,
     async connect() {
@@ -61,7 +61,10 @@ function createDatabase() {
       if (sql.includes('FROM lessons WHERE product_version_id')) {
         return { rowCount: 1, rows: [{ id: 'lesson-1', title: 'Getting started', content: 'Welcome to the lesson.', display_order: 1 }] };
       }
-      if (sql.includes('UPDATE customer_access_sessions SET last_used_at')) return { rowCount: 1, rows: [] };
+      if (sql.includes('UPDATE customer_access_sessions SET last_used_at')) {
+        if (state.failLastUsedUpdate) throw new Error('Database unavailable while updating session activity');
+        return { rowCount: 1, rows: [] };
+      }
       if (sql.includes('UPDATE customer_access_sessions SET revoked_at')) return { rowCount: 1, rows: [] };
       throw new Error('Unexpected access query: ' + sql);
     },
@@ -232,6 +235,12 @@ test('private lesson media is streamed only through an active purchase session',
       assert.equal(unsatisfiable.status, 416);
       assert.equal(unsatisfiable.headers.get('content-range'), 'bytes */19');
       await unsatisfiable.arrayBuffer();
+      database.state.failLastUsedUpdate = true;
+      const auditFailure = await fetch(mediaUrl, { headers: { cookie, origin: 'https://storefront.example' } });
+      assert.equal(auditFailure.status, 502);
+      assert.match(auditFailure.headers.get('content-type') || '', /application\\/json/, 'session audit failures must not leave a PDF content type on an error response');
+      await auditFailure.arrayBuffer();
+      database.state.failLastUsedUpdate = false;
       const mediaQuery = database.state.queries.find(query => query.sql.includes('JOIN lesson_media lm'));
       assert.match(mediaQuery.sql, /JOIN purchases pu ON LOWER\(pu\.customer_email\) = LOWER\(s\.customer_email\)/, 'media must be authorized across purchases belonging to the verified email session');
       assert.match(requestedUrl, /\/raw\/authenticated\/s--[A-Za-z0-9_-]{8}--\//);
