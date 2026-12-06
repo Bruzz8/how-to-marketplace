@@ -1371,4 +1371,72 @@ router.delete('/users/:userId/roles/:roleCode', requireRole('super_admin'), requ
 });
 
 
+const PLATFORM_SETTING_RULES = Object.freeze({
+  creator_applications_enabled: value => typeof value === 'boolean',
+  product_requests_enabled: value => typeof value === 'boolean',
+  support_tickets_enabled: value => typeof value === 'boolean',
+  storefront_announcement: value => typeof value === 'string' && value.length <= 300,
+});
+
+router.get('/settings', requirePermission('platform.settings.manage'), async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT setting_key, setting_value, description, updated_at
+       FROM platform_settings ORDER BY setting_key`
+    );
+    return res.json({
+      success: true,
+      settings: result.rows,
+      runtimeCapabilities: {
+        emailDeliveryConfigured: Boolean(process.env.RESEND_API_KEY && process.env.EMAIL_FROM),
+        paystackCheckoutConfigured: Boolean(process.env.PAYSTACK_SECRET_KEY && process.env.PAYSTACK_PUBLIC_KEY),
+        paystackPayoutRecipientsEnabled: process.env.PAYSTACK_PAYOUTS_ENABLED === 'true',
+        paystackPayoutTransfersEnabled: process.env.PAYSTACK_PAYOUT_TRANSFERS_ENABLED === 'true',
+        paystackLivePayoutTransfersEnabled: process.env.PAYSTACK_PAYOUT_LIVE_ENABLED === 'true',
+        weeklyPayoutSchedulerEnabled: process.env.PAYOUT_SCHEDULER_ENABLED === 'true',
+      },
+      note: 'Secret credentials are never returned or editable here. Live payment and payout execution remain controlled by server-side environment approvals.',
+    });
+  } catch (error) {
+    console.error('Platform settings read failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Platform settings are temporarily unavailable.' });
+  }
+});
+
+router.patch('/settings/:settingKey', requirePermission('platform.settings.manage'), async (req, res) => {
+  const { settingKey } = req.params;
+  const value = req.body?.value;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!Object.hasOwn(PLATFORM_SETTING_RULES, settingKey) || !PLATFORM_SETTING_RULES[settingKey](value)) {
+    return res.status(400).json({ success: false, message: 'This setting key or value is not supported.' });
+  }
+  if (reason.length < 5 || reason.length > 1000) return res.status(400).json({ success: false, message: 'Provide a reason between 5 and 1,000 characters.' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const updated = await client.query(
+      `UPDATE platform_settings SET setting_value = $2::jsonb, updated_by = $3, updated_at = NOW()
+       WHERE setting_key = $1 RETURNING setting_key, setting_value, updated_at`,
+      [settingKey, JSON.stringify(value), req.user.id]
+    );
+    if (!updated.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Platform setting not found.' });
+    }
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'platform.setting_updated', 'platform_setting', $2, $3, $4::jsonb)`,
+      [req.user.id, settingKey, reason, JSON.stringify({ value })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, setting: updated.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Platform setting update failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Platform setting could not be updated.' });
+  } finally { if (client) client.release(); }
+});
+
+
 module.exports = router;
