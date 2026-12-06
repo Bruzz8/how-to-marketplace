@@ -944,4 +944,16 @@ Required checks:
 - Verify spoofed X-Forwarded-For is ignored unless TRUST_PROXY_HOPS is explicitly configured to the actual trusted proxy topology.
 - Verify only HMAC digests are persisted and inactive counters older than 24 hours are removed.
 - Confirm normal customer, creator and admin browser journeys stay below limits; confirm webhooks and uploads remain functional under expected traffic.
-Evidence/CI/manual notes: implementation and focused tests committed on feat/advanced-catalogue-discovery. Awaiting GitHub Actions execution and PostgreSQL-backed concurrency/migration verification; do not mark TESTED yet.
+Evidence/CI/manual notes: implementation and focused tests committed on feat/advanced-catalogue-discovery. GitHub Actions run 47682623597 passed on the trusted-proxy fix commit; live multi-instance PostgreSQL concurrency, proxy-topology and operational traffic verification remain pending. Do not mark TESTED yet.
+
+
+[IN PROGRESS] Secure file upload validation, malware scanning and storage policies.
+Required checks:
+- Verify JPEG, PNG, WebP, MP4, WebM and PDF allowlists against actual file signatures; reject spoofed MIME types, malformed signatures, empty files and unsupported formats.
+- Verify cover images remain limited to 5 MB and lesson media retains the established 10 MB image, 100 MB video and 20 MB PDF limits.
+- Verify filenames are decoded and sanitized against path traversal, control characters and excessive length.
+- Verify ClamAV INSTREAM integration accepts clean files, rejects malware detections, and fails closed when the scanner is unavailable or times out in production.
+- Verify every company and creator cover/lesson upload is scanned before Cloudinary storage and no database record or orphaned private asset remains after a failed upload transaction.
+- Verify production scanner configuration is private-network-only and ClamAV StreamMaxLength/MaxFileSize permit the maximum supported upload size.
+- Verify authorization, draft ownership, audit events, private authenticated lesson storage and normal upload journeys for company and creator roles.
+Evidence/CI/manual notes: shared validation and ClamAV integration committed on feat/advanced-catalogue-discovery. Focused scanner tests and latest backend/frontend CI are running; live ClamAV/Cloudinary upload tests and owner production scanner setup remain pending. Do not mark TESTED yet.
