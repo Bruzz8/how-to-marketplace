@@ -5,6 +5,7 @@ const helmet = require('helmet');
 const cors = require('cors');
 
 const { pool, checkDatabase } = require('./config/database');
+const { createRateLimiter } = require('./middleware/rateLimit');
 const authRoutes = require('./routes/auth');
 const creatorRoutes = require('./routes/creators');
 const { createCreatorPayoutDestinationRouter } = require('./routes/creatorPayoutDestinations');
@@ -45,6 +46,13 @@ app.use(cors({
   credentials: true,
   exposedHeaders: ['Content-Range', 'Accept-Ranges', 'Content-Length'],
 }));
+
+// PostgreSQL-backed limits are shared across API instances. Keep the general
+// ceiling high enough for normal browsing and apply tighter limits to abuse-prone flows.
+app.use('/api/auth', createRateLimiter({ pool, scope: 'auth', windowMs: 15 * 60 * 1000, maxRequests: 12 }));
+app.use('/api/checkout', createRateLimiter({ pool, scope: 'checkout', windowMs: 60 * 1000, maxRequests: 20 }));
+app.use('/api/customer-access', createRateLimiter({ pool, scope: 'customer-access', windowMs: 60 * 1000, maxRequests: 30 }));
+app.use('/api', createRateLimiter({ pool, scope: 'api-global', windowMs: 60 * 1000, maxRequests: 300 }));
 
 // Raw upload/webhook bodies must be captured before the JSON parser changes them.
 app.use('/api/admin/company-products', express.raw({ type: ['image/*', 'video/mp4', 'video/webm', 'application/pdf'], limit: '100mb' }));
