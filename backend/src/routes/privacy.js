@@ -186,9 +186,13 @@ function createPrivacyRouter(pool, { customerSession = false } = {}) {
   return router;
 }
 
-function createPrivacyAdminRouter(pool) {
+function createPrivacyAdminRouter(pool, {
+  authenticateMiddleware = authenticate,
+  requireRoleMiddleware = requireRole,
+  requirePermissionMiddleware = requirePermission,
+} = {}) {
   const router = express.Router();
-  router.use(authenticate, requireRole('super_admin', 'platform_admin'), requirePermission('privacy.manage'));
+  router.use(authenticateMiddleware, requireRoleMiddleware('super_admin', 'platform_admin'), requirePermissionMiddleware('privacy.manage'));
 
   router.get('/requests', async (req, res) => {
     if (!pool) return res.status(503).json({ success: false, message: 'Privacy requests are temporarily unavailable.' });
