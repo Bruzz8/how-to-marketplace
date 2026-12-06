@@ -27,6 +27,12 @@ The purchase notification outbox row is therefore committed atomically with veri
 
 The email worker retries transient provider failures with bounded exponential backoff, recovers stale processing rows, and marks exhausted rows dead for investigation. A notification failure does not roll back a valid paid order or customer entitlement.
 
+## Customer purchase-access email
+
+Each fulfilled purchase also queues a separate customer email to the verified purchase email address. The message confirms lifetime access to the exact purchased version and includes a one-time secure link to `/access#token=...`. The customer access page exchanges that token for a secure session and redirects to the library. Tokens are stored hashed for verification and encrypted only while queued for delivery; the outbox clears the encrypted token after successful delivery.
+
+The worker checks that the purchase entitlement is active, the access token remains unconsumed and unrevoked, and the decrypted token matches its stored hash. It requires the configured public HTTPS frontend origin, refreshes the token's 30-minute expiry before sending, and uses the same bounded retry/recovery/dead-letter strategy as the administrative sale alert. Customer links are never sent from an unverified payment event.
+
 ## Verification
 
 Backend tests cover company and creator product items, recipient address, order/payment references, HTML escaping, currency precision and outbox idempotency. Delivery to a real inbox additionally requires a verified sender domain and configured Resend API key.
