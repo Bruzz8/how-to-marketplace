@@ -10,7 +10,7 @@ const TARGET = '123e4567-e89b-42d3-a456-426614174001';
 
 function makePool() {
   const state = { inserted: null, queries: [] };
-  return {
+  const pool = {
     state,
     async query(sql, values = []) {
       state.queries.push({ sql, values });
@@ -33,6 +33,7 @@ function makePool() {
       };
     },
   };
+  return pool;
 }
 
 async function withServer(pool, run) {
