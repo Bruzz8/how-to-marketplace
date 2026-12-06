@@ -56,7 +56,7 @@ export default function AdminJobsPage() {
   return <main id="main-content" tabIndex="-1" style={{ maxWidth: 1280, margin: '0 auto', padding: '34px 20px 80px' }}>
     <Link to="/admin" style={{ color: '#2458ae', fontWeight: 700 }}>← Admin overview</Link>
     <h1 style={{ color: '#10243e' }}>Background jobs and worker health</h1>
-    <p style={{ color: '#65748b', lineHeight: 1.65 }}>Monitor email outboxes, Paystack webhook processing and the optional weekly payout scheduler. Failed email/webhook records use bounded automatic retries and can be manually requeued with an audited reason. Payout transfers are never automatically retried from this screen.</p>
+    <p style={{ color: '#65748b', lineHeight: 1.65 }}>Monitor email outboxes, Paystack webhook processing and the optional weekly payout scheduler. Temporary email failures use bounded retries; Resend delivery events record delayed, delivered, bounced and complaint outcomes. Bounces, complaints and suppressions are terminal and require recipient review before any separate recovery. Failed email/webhook records can be manually requeued with an audited reason. Payout transfers are never automatically retried from this screen.</p>
     {error && <p role="alert" style={{ color: '#9b2525' }}>{error}</p>}
     {notice && <p role="status">{notice}</p>}
     {loading && <p role="status">Loading worker status…</p>}
