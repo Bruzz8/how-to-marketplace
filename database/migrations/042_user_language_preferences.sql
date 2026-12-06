@@ -22,7 +22,8 @@ VALUES
 ON CONFLICT (locale_code) DO UPDATE
 SET language_name = EXCLUDED.language_name,
     native_name = EXCLUDED.native_name,
-    is_rtl = EXCLUDED.is_rtl;
+    is_rtl = EXCLUDED.is_rtl,
+    is_active = TRUE;
 
 ALTER TABLE app_users
   ADD COLUMN IF NOT EXISTS preferred_language VARCHAR(12) NOT NULL DEFAULT 'en'
