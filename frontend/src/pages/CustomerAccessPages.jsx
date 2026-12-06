@@ -5,7 +5,7 @@ import { ArrowRight, BookOpen, Library, LockKeyhole, LogOut } from 'lucide-react
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 const configuredSupportEmail = String(import.meta.env.VITE_SUPPORT_EMAIL || '').trim();
-const SUPPORT_EMAIL = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(configuredSupportEmail) ? configuredSupportEmail : '';
+const SUPPORT_EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(configuredSupportEmail) ? configuredSupportEmail : '';
 
 function formatPurchaseAmount(purchase) {
   const currency = String(purchase.currency_code || '').toUpperCase();
@@ -27,7 +27,7 @@ function formatPurchaseDate(value) {
 function accessSupportHref(purchase) {
   if (!SUPPORT_EMAIL) return '';
   const subject = `Help with HOW TO? purchase ${purchase.order_reference || ''}`;
-  const body = `I need help with access to a purchase.\\nOrder reference: ${purchase.order_reference || 'Unavailable'}\\nProduct: ${purchase.product_title_snapshot || 'Unavailable'}\\nPurchased version: ${purchase.version_label_snapshot || 'Unavailable'}`;
+  const body = `I need help with access to a purchase.\nOrder reference: ${purchase.order_reference || 'Unavailable'}\nProduct: ${purchase.product_title_snapshot || 'Unavailable'}\nPurchased version: ${purchase.version_label_snapshot || 'Unavailable'}`;
   return `mailto:${SUPPORT_EMAIL}?subject=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
 }
 
