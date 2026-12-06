@@ -348,3 +348,14 @@ TEST QUEUE
    - Late verified success for failed/abandoned/cancelled orders is visible to finance administrators and cannot grant access automatically.
    - Only super_admin and finance_admin receive payments.reconcile; review notes are appended to event payload and immutable audit logs, and reviewing never changes payment/order/access state.
    Evidence/CI/manual notes: Added fulfilment exception persistence, bounded retries, admin exception queue and audited review-note endpoint; migration 022 grants the permission only to super_admin and finance_admin. API tests verify unauthenticated access is rejected. Processor tests cover late success after abandonment and database connection failure. Backend checks/migration preflight and frontend production build passed in CI run 47627785446. Live PostgreSQL, Paystack sandbox, role-matrix and operational recovery walkthroughs remain pending.
+
+
+32. [NOT TESTED] Prevent duplicate charges/orders and safely recover partial failures.
+   Required checks:
+   - Checkout retries reuse one client idempotency key; concurrent duplicate order inserts recover and return the already committed matching order.
+   - Reusing an idempotency key for different email/product/version details is rejected.
+   - Concurrent payment initialization is serialized by a locked payment row and an initialization claim.
+   - If the provider initialization response is uncertain, the same order is not initialized again; the attempted provider reference is reconciled first.
+   - Fulfilment is transactional and idempotent; connection/transaction failures are recorded and automatically retried only up to the configured 24-attempt limit.
+   - Repeated webhook/fulfilment attempts cannot create duplicate purchases, access tokens or notifications.
+   Evidence/CI/manual notes: Frontend now retains the checkout idempotency key across in-page retries. Backend recovers an order after a unique-key race and tests cover that path. An uncertain Paystack initialization is recorded as an attempted provider reference, blocks another initialization and enters stale-payment reconciliation. Fulfilment retry limits and failure persistence are tested. Backend checks/migration preflight and frontend production build passed in CI runs 47628020536 and 47628172125. Real concurrent PostgreSQL transactions, Paystack sandbox timeouts and process-crash recovery remain pending.
