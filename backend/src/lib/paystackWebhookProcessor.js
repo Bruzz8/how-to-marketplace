@@ -278,7 +278,7 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
     } catch (error) {
       if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
       try {
-        await (client || database).query(
+        await database.query(
           `UPDATE payment_webhook_events
            SET last_error = $2,
                payload = payload || jsonb_build_object(
