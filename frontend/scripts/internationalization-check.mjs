@@ -17,9 +17,9 @@ const productRequests = read('src/pages/ProductRequestsPage.jsx');
 
 assert.match(language, /preferredLanguage/);
 assert.match(language, /preferredTimezone|timezone/);
+assert.match(language, /PATCH/);
 assert.match(dictionary, /^\s*en:\s*\{/m);
 assert.match(dictionary, /^\s*sw:\s*\{/m);
-assert.match(dictionary, /'sw':\s*\{/);
 
 assert.match(storefront, /locale\s*\}\)/);
 assert.match(storefront, /store\.approximatePrice/);
