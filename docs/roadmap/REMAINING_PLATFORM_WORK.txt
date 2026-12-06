@@ -151,7 +151,7 @@ H. ADMINISTRATION, ANALYTICS AND SUPPORT
 [COMPLETE] Customer support tickets and conversation lifecycle.
 [COMPLETE] Background-job monitoring, retries and alerting.
 [COMPLETE] User/account/access administration and security review.
-[INCOMPLETE] Admin settings and operational configuration screens.
+[COMPLETE] Admin settings and operational configuration screens.
 
 I. EMAIL, NOTIFICATIONS AND MARKETING
 [INCOMPLETE] Verified purchase notification to ybhowto@gmail.com.
