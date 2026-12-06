@@ -1,6 +1,7 @@
 const { pool } = require('../config/database');
 const { sendTransactionalEmail } = require('./purchaseEmail');
 const { runMonitoredCycle, setWorkerEnabled } = require('./workerMonitoring');
+const { reconcileUnmatchedResendEvents } = require('./resendWebhook');
 
 const MAX_ATTEMPTS = 8;
 const POLL_INTERVAL_MS = 15000;
@@ -175,7 +176,7 @@ async function claimNextNotificationEmail(database = pool) {
          AND NOT EXISTS (
            SELECT 1 FROM notification_deliveries d
            WHERE d.notification_id = n.id AND d.channel = 'email'
-             AND d.status IN ('processing', 'sent', 'delivered')
+             AND d.status IN ('processing', 'sent', 'delivered', 'delayed', 'bounced', 'complained', 'suppressed')
          )
          AND NOT EXISTS (
            SELECT 1 FROM notification_deliveries d
@@ -229,6 +230,7 @@ async function processOneNotificationEmail(options = {}) {
        WHERE id = $1 AND status IN ('pending', 'failed')`,
       [job.id]
     );
+    await reconcileUnmatchedResendEvents(database, providerReference);
     return true;
   } catch (error) {
     await database.query(
