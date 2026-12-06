@@ -99,8 +99,8 @@ export default function CreatorTutorials() {
       setProducts(current => [ { ...result.product, version_id: result.version.id, major_version: 1, minor_version: 0, patch_version: 0, version_status: 'draft', lesson_count: 0 }, ...current ]);
       setSelectedId(result.product.id);
       setTitle(''); setShortDescription(''); setDescription('');
-      setNotice('Tutorial draft created. Add your first lesson below.');
-    } catch (err) { setError(err.message || 'Tutorial could not be created.'); }
+      setNotice(t('creatorTutorials.tutorialDraftCreated'));
+    } catch (err) { setError(err.message || t('creatorTutorials.tutorialCreateError')); }
     finally { setBusy(false); }
   }
 
@@ -110,7 +110,7 @@ export default function CreatorTutorials() {
     event.target.value = '';
     if (!file || !selectedId) return;
     if (!['image/jpeg', 'image/png', 'image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError('Choose a JPEG, PNG or WebP image smaller than 5 MB.');
+      setError(t('creatorTutorials.coverInvalid'));
       return;
     }
     setError(''); setNotice(''); setCoverBusy(true);
@@ -123,9 +123,9 @@ export default function CreatorTutorials() {
       setProducts(current => current.map(product => product.id === selectedId
         ? { ...product, cover_image_url: result.coverImage.url }
         : product));
-      setNotice('Tutorial cover image uploaded and optimized.');
+      setNotice(t('creatorTutorials.coverUploaded'));
     } catch (err) {
-      setError(err.message || 'The cover image could not be uploaded.');
+      setError(err.message || t('creatorTutorials.coverUploadError'));
     } finally {
       setCoverBusy(false);
     }
@@ -135,7 +135,7 @@ export default function CreatorTutorials() {
     if (!file || !selectedId) return;
     const limits = { 'image/jpeg': 10, 'image/png': 10, 'image/webp': 10, 'video/mp4': 100, 'video/webm': 100, 'application/pdf': 20 };
     if (!limits[file.type] || file.size > limits[file.type] * 1024 * 1024) {
-      setError('Use JPEG, PNG, WebP (10 MB), MP4/WebM (100 MB) or PDF (20 MB).');
+      setError(t('creatorTutorials.mediaInvalid'));
       return;
     }
     setError(''); setNotice(''); setMediaBusy(lesson.id);
@@ -146,19 +146,19 @@ export default function CreatorTutorials() {
         body: await file.arrayBuffer(),
       });
       setLessonMedia(current => ({ ...current, [lesson.id]: [...(current[lesson.id] || []), result.media] }));
-      setNotice('Learning file uploaded and stored privately.');
-    } catch (err) { setError(err.message || 'The learning file could not be uploaded.'); }
+      setNotice(t('creatorTutorials.mediaUploaded'));
+    } catch (err) { setError(err.message || t('creatorTutorials.mediaUploadError')); }
     finally { setMediaBusy(''); }
   }
 
   async function removeLessonFile(lesson, media) {
-    if (!window.confirm('Remove this learning file from your draft lesson?')) return;
+    if (!window.confirm(t('creatorTutorials.removeFileConfirm'))) return;
     setMediaBusy(media.id); setError('');
     try {
       await apiRequest(`/api/creators/tutorials/${selectedId}/lessons/${lesson.id}/media/${media.id}`, { method: 'DELETE' });
       setLessonMedia(current => ({ ...current, [lesson.id]: (current[lesson.id] || []).filter(item => item.id !== media.id) }));
-      setNotice('Learning file removed.');
-    } catch (err) { setError(err.message || 'The learning file could not be removed.'); }
+      setNotice(t('creatorTutorials.fileRemoved'));
+    } catch (err) { setError(err.message || t('creatorTutorials.fileRemoveError')); }
     finally { setMediaBusy(''); }
   }
 
@@ -172,8 +172,8 @@ export default function CreatorTutorials() {
       });
       const refreshed = await apiRequest('/api/creators/tutorials');
       setProducts(refreshed.products || []);
-      setNotice('Draft version pricing saved.');
-    } catch (err) { setError(err.message || 'Pricing could not be saved.'); }
+      setNotice(t('creatorTutorials.pricingSaved'));
+    } catch (err) { setError(err.message || t('creatorTutorials.pricingSaveError')); }
     finally { setPricingBusy(false); }
   }
 
@@ -185,7 +185,7 @@ export default function CreatorTutorials() {
     event.preventDefault();
     const parts = versionForm.semantic.trim().split('.');
     if (parts.length !== 3 || parts.some(part => !/^\\d+$/.test(part))) {
-      setError('Enter the version as major.minor.patch, for example 2.0.0.');
+      setError(t('creatorTutorials.versionFormatError'));
       return;
     }
     setVersionBusy(true); setError(''); setNotice('');
@@ -197,12 +197,12 @@ export default function CreatorTutorials() {
         const refreshed = await apiRequest(`/api/creators/tutorials/${selectedId}/versions`);
         setVersions(refreshed.versions || []);
         setVersionForm({ id: '', semantic: '', releaseNotes: '' });
-        setNotice('Draft version details saved.');
+        setNotice(t('creatorTutorials.versionSaved'));
       } else {
         await apiRequest(`/api/creators/tutorials/${selectedId}/versions`, { method: 'POST', body: JSON.stringify(payload) });
         window.location.reload();
       }
-    } catch (err) { setError(err.message || 'The product version could not be saved.'); }
+    } catch (err) { setError(err.message || t('creatorTutorials.versionSaveError')); }
     finally { setVersionBusy(false); }
   }
 
@@ -212,7 +212,7 @@ export default function CreatorTutorials() {
     try {
       await apiRequest(`/api/creators/tutorials/${selectedId}/versions/${selectedProduct.version_id}/publish`, { method: 'POST' });
       window.location.reload();
-    } catch (err) { setError(err.message || 'The version could not be published.'); }
+    } catch (err) { setError(err.message || t('creatorTutorials.versionPublishError')); }
     finally { setBusy(false); }
   }
 
@@ -222,13 +222,13 @@ export default function CreatorTutorials() {
     try {
       await apiRequest(`/api/creators/tutorials/${selectedId}/unpublish`, { method: 'POST' });
       window.location.reload();
-    } catch (err) { setError(err.message || 'The tutorial could not be unpublished.'); }
+    } catch (err) { setError(err.message || t('creatorTutorials.tutorialUnpublishError')); }
     finally { setBusy(false); }
   }
 
   async function submitForReview() {
     if (!selectedId || !lessons.length) {
-      setError('Add at least one lesson before submitting this tutorial.');
+      setError(t('creatorTutorials.lessonRequired'));
       return;
     }
     setError(''); setNotice(''); setBusy(true);
@@ -238,9 +238,9 @@ export default function CreatorTutorials() {
         ? { ...product, moderation_status: result.product.moderationStatus, version_status: result.product.versionStatus }
         : product
       ));
-      setNotice('Your tutorial has been accepted under the trusted creator policy. It does not need another manual content review.');
+      setNotice(t('creatorTutorials.tutorialSubmitted'));
     } catch (err) {
-      setError(err.message || 'The tutorial could not be submitted.');
+      setError(err.message || t('creatorTutorials.tutorialSubmitError'));
     } finally {
       setBusy(false);
     }
@@ -260,8 +260,8 @@ export default function CreatorTutorials() {
       });
       await loadLessons(selectedId);
       setLessonTitle(''); setLessonIntroduction(''); setLessonContent(''); setEditingLesson('');
-      setNotice(editingLesson ? 'Lesson changes saved.' : 'Lesson added to your tutorial.');
-    } catch (err) { setError(err.message || 'Lesson could not be saved.'); }
+      setNotice(editingLesson ? t('creatorTutorials.lessonChangesSaved') : t('creatorTutorials.lessonAdded'));
+    } catch (err) { setError(err.message || t('creatorTutorials.lessonSaveError')); }
     finally { setBusy(false); }
   }
 
