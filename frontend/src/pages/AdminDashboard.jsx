@@ -460,6 +460,10 @@ export default function AdminDashboard() {
   const [paymentExceptionsError, setPaymentExceptionsError] = useState('');
   const [paymentReviewNotes, setPaymentReviewNotes] = useState({});
   const [paymentReviewBusy, setPaymentReviewBusy] = useState('');
+  const [payoutQueue, setPayoutQueue] = useState([]);
+  const [payoutQueueError, setPayoutQueueError] = useState('');
+  const [payoutQueueBusy, setPayoutQueueBusy] = useState('');
+  const [payoutApprovalReasons, setPayoutApprovalReasons] = useState({});
 
   useEffect(() => {
     let active = true;
@@ -506,6 +510,15 @@ export default function AdminDashboard() {
             if (active) setPaymentExceptions(queue.exceptions || []);
           } catch (err) {
             if (active) setPaymentExceptionsError(err.message || 'Payment exceptions could not be loaded.');
+          }
+        }
+
+        if (result.permissions?.includes('finance.read')) {
+          try {
+            const queue = await apiRequest('/api/admin/payouts');
+            if (active) setPayoutQueue(queue.payouts || []);
+          } catch (err) {
+            if (active) setPayoutQueueError(err.message || 'Creator payouts could not be loaded.');
           }
         }
       })
@@ -676,6 +689,41 @@ export default function AdminDashboard() {
     }
   }
 
+
+  async function approveCreatorPayout(payoutId) {
+    const reason = (payoutApprovalReasons[payoutId] || '').trim();
+    if (reason.length < 5) {
+      setPayoutQueueError('Add an approval reason of at least 5 characters.');
+      return;
+    }
+    setPayoutQueueError('');
+    setPayoutQueueBusy(payoutId);
+    try {
+      const result = await apiRequest('/api/admin/payouts/' + payoutId + '/approve', {
+        method: 'PATCH',
+        body: JSON.stringify({ reason }),
+      });
+      setPayoutQueue(current => current.map(item => item.id === payoutId ? { ...item, status: result.payout.status } : item));
+      setPayoutApprovalReasons(current => ({ ...current, [payoutId]: '' }));
+    } catch (err) {
+      setPayoutQueueError(err.message || 'Payout approval failed.');
+    } finally { setPayoutQueueBusy(''); }
+  }
+
+  async function sendCreatorPayout(payoutId) {
+    if (!window.confirm('Submit this approved creator payout to Paystack? This can initiate a real transfer if live payout controls are enabled.')) return;
+    setPayoutQueueError('');
+    setPayoutQueueBusy(payoutId);
+    try {
+      const result = await apiRequest('/api/admin/payouts/' + payoutId + '/send', { method: 'POST' });
+      if (result.initiated) {
+        setPayoutQueue(current => current.map(item => item.id === payoutId ? { ...item, status: 'processing' } : item));
+      }
+    } catch (err) {
+      setPayoutQueueError(err.message || 'The Paystack transfer could not be started.');
+    } finally { setPayoutQueueBusy(''); }
+  }
+
   async function signOut() {
     await authClient?.signOut();
     window.location.assign('/');
@@ -697,7 +745,7 @@ export default function AdminDashboard() {
   const canSeeAudit = permissions.includes('audit.read');
 
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> My company products</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> Payment exceptions</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> My company products</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> Payment exceptions</a>}{canSeeFinance && <><a href="#financials"><CreditCard size={17}/> Finance</a><a href="#creator-payouts"><CreditCard size={17}/> Creator payouts</a></>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="main-content" tabIndex="-1">
       <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
@@ -707,6 +755,24 @@ export default function AdminDashboard() {
         {canSeeSupport && <Metric icon={Headset} title="Support tickets" value={count(metrics.supportTickets)} detail="Across all ticket statuses"/>}
       </section>
       {canSeeFinance && <FinancialAnalytics financial={metrics.financial} payouts={metrics.payouts} />}
+      {canSeeFinance && <article className="workspace-panel" id="creator-payouts">
+        <div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR EARNINGS</span><h2>Creator payout approvals</h2></div><strong>{payoutQueue.filter(item => ['requested', 'approved', 'failed'].includes(item.status)).length} requiring action</strong></div>
+        {payoutQueueError && <p className="workspace-feedback error" role="alert">{payoutQueueError}</p>}
+        {payoutQueue.length ? payoutQueue.map(item => <div className="workspace-application" key={item.id}>
+          <div className="workspace-data-row"><span><strong>{item.creator_name || 'Creator'}</strong><small>{item.request_type.replaceAll('_', ' ')} · {item.payout_reference}</small></span><strong>{money(item.amount_minor, item.currency_code)} {item.currency_code}</strong></div>
+          <div className="workspace-data-row"><span>Payout status</span><strong>{label(item.status)}</strong></div>
+          {item.provider_reference && <p className="workspace-muted">Provider reference: {item.provider_reference}</p>}
+          {item.failure_reason && <p className="workspace-feedback error" role="alert">{item.failure_reason}</p>}
+          {['requested', 'failed'].includes(item.status) && <>
+            <label className="workspace-kicker" htmlFor={'payout-reason-' + item.id}>Approval reason</label>
+            <textarea id={'payout-reason-' + item.id} rows="2" maxLength="1000" value={payoutApprovalReasons[item.id] || ''} onChange={event => setPayoutApprovalReasons(current => ({ ...current, [item.id]: event.target.value }))} placeholder="Record checks completed and reason for approval."/>
+            <button type="button" className="button button-secondary" disabled={Boolean(payoutQueueBusy)} onClick={() => approveCreatorPayout(item.id)}>{payoutQueueBusy === item.id ? 'Approving…' : 'Approve payout'}</button>
+          </>}
+          {item.status === 'approved' && <button type="button" className="button button-primary" disabled={Boolean(payoutQueueBusy)} onClick={() => sendCreatorPayout(item.id)}>{payoutQueueBusy === item.id ? 'Submitting…' : 'Submit to Paystack'}</button>}
+        </div>) : <p className="workspace-empty">No creator payout requests are currently awaiting action.</p>}
+        <p className="workspace-muted">Transfers are disabled by default. Failed transfers retain reserved earnings for review; only verified Paystack events update paid balances.</p>
+      </article>}
+
       {permissions.includes('company_products.manage') && <section className="workspace-panel tutorial-create-panel" id="company-products">
         <div className="workspace-panel-heading"><div><span className="workspace-kicker">YB HOW TO? COMPANY CATALOGUE</span><h2>My company products</h2></div><strong>{companyProducts.length} drafts / products</strong></div>
         <p className="workspace-empty">This catalogue belongs to the company, not external creators. Company products do not enter creator moderation. New products remain private drafts until the separate publishing and checkout workflows are completed.</p>
@@ -824,7 +890,7 @@ export default function AdminDashboard() {
         {permissions.includes('orders.read') && <article className="workspace-panel" id="orders"><div className="workspace-panel-heading"><div><span className="workspace-kicker">COMMERCE</span><h2>Recent orders</h2></div></div>{(data.recentOrders || []).length ? data.recentOrders.map(order => <div className="workspace-data-row" key={order.id}><span><strong>{order.order_reference}</strong><small>{order.customer_email} · {label(order.status)}</small></span><strong>{order.currency_code} {money(order.total_minor, order.currency_code)}</strong></div>) : <p className="workspace-empty">No orders have been placed yet.</p>}</article>}
         {canSeeAudit && <article className="workspace-panel" id="audit"><div className="workspace-panel-heading"><div><span className="workspace-kicker">GOVERNANCE</span><h2>Recent audit activity</h2></div></div>{(data.recentAuditEvents || []).length ? data.recentAuditEvents.map(event => <div className="workspace-data-row" key={event.id}><span><strong>{label(event.action)}</strong><small>{event.actor_name || 'System'} · {event.entity_type}</small></span><small>{new Date(event.created_at).toLocaleString()}</small></div>) : <p className="workspace-empty">No audit events recorded yet.</p>}</article>}
       </section>
-      <p className="workspace-footnote">Sensitive actions such as refunds, payout approvals and account suspensions will require dedicated permission checks, audit records and approval controls before execution.</p>
+      <p className="workspace-footnote">Sensitive payout approvals and account suspensions are restricted, audited operations. Customer purchases are final under the platform's no-refund policy.</p>
     </main>
   </div>;
 }
