@@ -4,10 +4,11 @@ const { createServer } = require('node:http');
 const express = require('express');
 const fs = require('node:fs');
 const path = require('node:path');
-const { createPrivacyRouter } = require('../src/routes/privacy');
+const { createPrivacyRouter, createPrivacyAdminRouter } = require('../src/routes/privacy');
+const { requireRole, requirePermission } = require('../src/middleware/authenticate');
 
 function makePool() {
-  const state = { consentValues: [], requests: [], queries: [] };
+  const state = { consentValues: [], requests: [], queries: [], requestRows: [] };
   return {
     state,
     async query(sql, values = []) {
@@ -20,9 +21,37 @@ function makePool() {
       if (sql.includes('SELECT DISTINCT ON (consent_type)')) return { rowCount: state.consentValues.length, rows: state.consentValues.map(v => ({ consent_type: v[1], is_granted: v[3], recorded_at: new Date().toISOString() })) };
       if (sql.includes('INSERT INTO data_subject_requests')) {
         state.requests.push(values);
-        return { rowCount: 1, rows: [{ id: 'request-1', request_reference: values[0], request_type: values[3], status: 'received' }] };
+        const row = { id: '11111111-1111-4111-8111-111111111111', request_reference: values[0], user_id: values[1], requester_email: values[2], request_type: values[3], description: values[4], status: 'received', resolution_notes: null, received_at: new Date().toISOString(), due_at: null, completed_at: null };
+        state.requestRows.push(row);
+        return { rowCount: 1, rows: [row] };
+      }
+      if (sql.includes('FROM data_subject_requests') && !sql.includes('FOR UPDATE')) {
+        const rows = state.requestRows.filter(row => sql.includes('LOWER(requester_email)') && row.requester_email.toLowerCase() === String(values[0] || '').toLowerCase());
+        return { rowCount: rows.length, rows };
       }
       throw new Error('Unexpected privacy query: ' + sql);
+    },
+    async connect() {
+      return {
+        async query(sql, values = []) {
+          state.queries.push({ sql, values });
+          if (sql === 'BEGIN' || sql === 'COMMIT' || sql === 'ROLLBACK') return { rowCount: 0, rows: [] };
+          if (sql.includes('SELECT id, request_reference, status FROM data_subject_requests')) {
+            const row = state.requestRows.find(item => item.id === values[0]);
+            return { rowCount: row ? 1 : 0, rows: row ? [row] : [] };
+          }
+          if (sql.includes('UPDATE data_subject_requests')) {
+            const row = state.requestRows.find(item => item.id === values[0]);
+            if (!row) return { rowCount: 0, rows: [] };
+            row.status = values[1]; row.assigned_to = values[2]; row.resolution_notes = values[3] || row.resolution_notes;
+            row.completed_at = values[1] === 'completed' ? new Date().toISOString() : null;
+            return { rowCount: 1, rows: [row] };
+          }
+          if (sql.includes('INSERT INTO audit_logs')) return { rowCount: 1, rows: [] };
+          throw new Error('Unexpected privacy transaction query: ' + sql);
+        },
+        release() {},
+      };
     },
   };
 }
@@ -31,6 +60,21 @@ async function withServer(pool, run) {
   const app = express();
   app.use(express.json());
   app.use('/api/customer-access/privacy', createPrivacyRouter(pool, { customerSession: true }));
+  const server = createServer(app);
+  await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
+  try { await run('http://127.0.0.1:' + server.address().port); }
+  finally { await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve())); }
+}
+
+
+async function withAdminServer(pool, permissions, run) {
+  const app = express();
+  app.use(express.json());
+  app.use('/api/admin/privacy', createPrivacyAdminRouter(pool, {
+    authenticateMiddleware: (req, res, next) => { req.user = { id: 'admin-1', roles: ['platform_admin'], permissions }; next(); },
+    requireRoleMiddleware: requireRole,
+    requirePermissionMiddleware: requirePermission,
+  }));
   const server = createServer(app);
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try { await run('http://127.0.0.1:' + server.address().port); }
@@ -66,6 +110,56 @@ test('privacy requests require a verified identity and are recorded for human ve
     assert.equal(response.status, 201);
     assert.match(result.request.request_reference, /^HTP-/);
     assert.equal(pool.state.requests[0][2], 'verified@example.com');
+    const history = await fetch(base + '/api/customer-access/privacy/requests', { headers: { cookie: 'howto_access=verified-session' } });
+    assert.equal(history.status, 200);
+    assert.equal((await history.json()).requests[0].request_reference, result.request.request_reference);
+    const detail = await fetch(base + '/api/customer-access/privacy/requests/' + result.request.request_reference, { headers: { cookie: 'howto_access=verified-session' } });
+    assert.equal(detail.status, 200);
+    assert.equal((await detail.json()).request.status, 'received');
+    const denied = await fetch(base + '/api/customer-access/privacy/requests/' + result.request.request_reference);
+    assert.equal(denied.status, 401);
+  });
+});
+
+test('privacy request administration requires permission and records audited status transitions', async () => {
+  const pool = makePool();
+  pool.state.requestRows.push({
+    id: '11111111-1111-4111-8111-111111111111',
+    request_reference: 'HTP-AAAAAAAAAAAAAAAAAAAAAAAA',
+    requester_email: 'verified@example.com',
+    request_type: 'deletion',
+    description: 'Delete personal data after checking retention obligations.',
+    status: 'received',
+    resolution_notes: null,
+    received_at: new Date().toISOString(),
+    due_at: null,
+    completed_at: null,
+  });
+  await withAdminServer(pool, [], async base => {
+    const denied = await fetch(base + '/api/admin/privacy/requests');
+    assert.equal(denied.status, 403);
+  });
+  await withAdminServer(pool, ['privacy.manage'], async base => {
+    const queue = await fetch(base + '/api/admin/privacy/requests');
+    assert.equal(queue.status, 200);
+    assert.equal((await queue.json()).requests.length, 1);
+    const invalid = await fetch(base + '/api/admin/privacy/requests/11111111-1111-4111-8111-111111111111', {
+      method: 'PATCH', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'completed' }),
+    });
+    assert.equal(invalid.status, 400);
+    const updated = await fetch(base + '/api/admin/privacy/requests/11111111-1111-4111-8111-111111111111', {
+      method: 'PATCH', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'completed', resolutionNotes: 'Verified identity and delivered the requested data export securely.' }),
+    });
+    assert.equal(updated.status, 200);
+    assert.equal((await updated.json()).request.status, 'completed');
+    assert.ok(pool.state.queries.some(query => query.sql.includes('INSERT INTO audit_logs')));
+    const replay = await fetch(base + '/api/admin/privacy/requests/11111111-1111-4111-8111-111111111111', {
+      method: 'PATCH', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ status: 'in_progress', resolutionNotes: 'Trying to reopen a closed request.' }),
+    });
+    assert.equal(replay.status, 409);
   });
 });
 
