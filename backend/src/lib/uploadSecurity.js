@@ -83,20 +83,41 @@ function scanBuffer(buffer, options = {}) {
       error.code = 'UPLOAD_SCANNER_UNAVAILABLE';
       finish(error);
     });
-    socket.on('data', chunk => {
-      chunks.push(chunk);
+    const handleResponse = () => {
       const response = Buffer.concat(chunks).toString('utf8').replace(/\0/g, '').trim();
-      if (!response) return;
-      if (/\bOK$/.test(response)) return finish(null, { scanned: true, clean: true });
+      if (!response) return false;
+      if (/\bOK$/.test(response)) {
+        finish(null, { scanned: true, clean: true });
+        return true;
+      }
       if (/\bFOUND$/.test(response)) {
         const error = new Error('The uploaded file was identified as unsafe.');
         error.code = 'MALWARE_DETECTED';
-        return finish(error);
+        finish(error);
+        return true;
       }
       if (/\bERROR$/.test(response)) {
         const error = new Error('The file scanning service could not inspect this file.');
         error.code = 'UPLOAD_SCANNER_UNAVAILABLE';
+        finish(error);
+        return true;
+      }
+      return false;
+    };
+    socket.on('data', chunk => {
+      if (chunks.reduce((total, item) => total + item.length, 0) + chunk.length > 4096) {
+        const error = new Error('The file scanning service returned an invalid response.');
+        error.code = 'UPLOAD_SCANNER_UNAVAILABLE';
         return finish(error);
+      }
+      chunks.push(chunk);
+      handleResponse();
+    });
+    socket.on('end', () => {
+      if (!settled && !handleResponse()) {
+        const error = new Error('The file scanning service closed without a valid scan result.');
+        error.code = 'UPLOAD_SCANNER_UNAVAILABLE';
+        finish(error);
       }
     });
     socket.on('connect', () => {
