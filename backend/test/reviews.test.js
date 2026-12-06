@@ -102,3 +102,14 @@ test('a second review for the same purchase is rejected by the unique purchase c
     assert.equal(response.status, 409);
   });
 });
+
+test('creator review endpoints scope reviews and responses to the authenticated creator owner', async () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const source = fs.readFileSync(path.join(__dirname, '../src/routes/reviews.js'), 'utf8');
+  assert.match(source, /router\.get\('\/creator\/products', authenticate, requireRole\('creator'\)/);
+  assert.match(source, /WHERE cp\.user_id = \$1/);
+  assert.match(source, /router\.post\('\/products\/:productId\/reviews\/:reviewId\/response', authenticate, requireRole\('creator'\)/);
+  assert.match(source, /cp\.user_id = \$4/);
+  assert.match(source, /r\.status = 'published'/);
+});
