@@ -49,6 +49,8 @@ function fakeDatabase(options = {}) {
             return { rowCount: 1, rows: [] };
           }
           if (sql.includes('UPDATE payouts')) return { rowCount: 1, rows: [] };
+          if (sql.includes('FROM payouts p') && sql.includes('JOIN creator_profiles cp')) return { rowCount: 1, rows: [{ id: values[0], creator_id: 'creator-1', payout_reference: 'PAYOUT-WEEKLY-1', amount_minor: '1000', currency_code: 'KES', user_id: 'creator-user-1', email: 'creator@example.com' }] };
+          if (sql.includes('INSERT INTO notifications')) return { rowCount: 1, rows: [{ id: 'notification-1' }] };
           if (sql.includes('DELETE FROM payout_batches')) return { rowCount: 1, rows: [] };
           throw new Error('Unexpected weekly payout query: ' + sql);
         },
