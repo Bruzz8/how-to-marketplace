@@ -14,6 +14,8 @@ const money = formatMinorAmount;
 
 
 function CompanyProductEditor({ productId, categories, onSaved }) {
+  const { t } = useLanguage();
+  const [languageOptions, setLanguageOptions] = useState([]);
   const [product, setProduct] = useState(null);
   const [lessons, setLessons] = useState([]);
   const [versions, setVersions] = useState([]);
@@ -37,6 +39,12 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
   const [lessonTitle, setLessonTitle] = useState('');
   const [lessonIntroduction, setLessonIntroduction] = useState('');
   const [lessonContent, setLessonContent] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/api/catalogue/languages').then(result => { if (active) setLanguageOptions(result.languages || []); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -266,8 +274,11 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
         <option value="">No category</option>
         {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
       </select>
-      <label htmlFor="company-edit-language">Content language code</label>
-      <input id="company-edit-language" value={languageCode} onChange={event => setLanguageCode(event.target.value.toLowerCase())} minLength={2} maxLength={12} required disabled={!canEdit || busy}/>
+      <label htmlFor="company-edit-language">{t('creator.contentLanguage')}</label>
+      <select id="company-edit-language" value={languageCode} onChange={event => setLanguageCode(event.target.value)} required disabled={!canEdit || busy}>
+        {languageOptions.map(language => <option key={language.locale_code} value={language.locale_code}>{language.native_name} · {language.language_name}</option>)}
+      </select>
+      <p className="field-hint">{t('creator.contentLanguageHint')}</p>
       <button className="button button-primary" type="submit" disabled={!canEdit || busy}>{busy ? 'Saving…' : 'Save product information'}</button>
       {!canEdit && <p className="workspace-empty" role="status">Product information is locked after publication. Create a new draft version to update lessons and learning files.</p>}
     </form>
@@ -455,6 +466,7 @@ export default function AdminDashboard() {
   const [companyCategories, setCompanyCategories] = useState([]);
   const [companyCategoryId, setCompanyCategoryId] = useState('');
   const [companyLanguage, setCompanyLanguage] = useState('en');
+  const [companyLanguageOptions, setCompanyLanguageOptions] = useState([]);
   const [companyBusy, setCompanyBusy] = useState(false);
   const [companyError, setCompanyError] = useState('');
   const [companyNotice, setCompanyNotice] = useState('');
@@ -517,13 +529,15 @@ export default function AdminDashboard() {
         }
         if (result.permissions?.includes('company_products.manage')) {
           try {
-            const [catalogue, categoryResult] = await Promise.all([
+            const [catalogue, categoryResult, languageResult] = await Promise.all([
               apiRequest('/api/admin/company-products'),
               apiRequest('/api/admin/company-products/categories'),
+              apiRequest('/api/catalogue/languages'),
             ]);
             if (active) {
               setCompanyProducts(catalogue.products || []);
               setCompanyCategories(categoryResult.categories || []);
+              setCompanyLanguageOptions(languageResult.languages || []);
               if (catalogue.products?.length) setSelectedCompanyProduct(catalogue.products[0].id);
             }
           } catch (err) {
@@ -858,8 +872,11 @@ export default function AdminDashboard() {
           <textarea id="company-product-description" rows="4" maxLength={20000} value={companyDescription} onChange={event => setCompanyDescription(event.target.value)} placeholder="Explain what the learner will get."/>
           <label htmlFor="company-product-category">Product category</label>
           <select id="company-product-category" value={companyCategoryId} onChange={event => setCompanyCategoryId(event.target.value)}><option value="">Choose a category</option>{companyCategories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}</select>
-          <label htmlFor="company-product-language">Content language (ISO language code)</label>
-          <input id="company-product-language" value={companyLanguage} onChange={event => setCompanyLanguage(event.target.value.toLowerCase())} minLength={2} maxLength={12} required/>
+          <label htmlFor="company-product-language">{t('creator.contentLanguage')}</label>
+          <select id="company-product-language" value={companyLanguage} onChange={event => setCompanyLanguage(event.target.value)} required>
+            {companyLanguageOptions.map(language => <option key={language.locale_code} value={language.locale_code}>{language.native_name} · {language.language_name}</option>)}
+          </select>
+          <p className="field-hint">{t('creator.contentLanguageHint')}</p>
           <label htmlFor="company-product-currency">Price currency (ISO 4217)</label>
           <input id="company-product-currency" value={companyCurrency} onChange={event => setCompanyCurrency(event.target.value.toUpperCase())} maxLength={3} minLength={3} required/>
           <label htmlFor="company-product-free"><input id="company-product-free" type="checkbox" checked={companyIsFree} onChange={event => setCompanyIsFree(event.target.checked)}/> This product is free</label>
