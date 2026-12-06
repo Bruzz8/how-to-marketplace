@@ -14,7 +14,7 @@ function makePool() {
       state.queries.push({ sql, values });
       if (sql.includes('SELECT customer_email FROM customer_access_sessions')) return { rowCount: 1, rows: [{ customer_email: 'buyer@example.com' }] };
       if (sql.includes('FROM product_requests r') && sql.includes('WHERE r.is_public = TRUE')) return { rowCount: 1, rows: [{ id: '123e4567-e89b-42d3-a456-426614174000', title: 'Advanced TypeScript', status: 'under_review', supporter_count: 3 }] };
-      if (sql.includes('INSERT INTO product_request_support SELECT')) { state.supports.push(values); return { rowCount: 1, rows: [{ id: 'support-1' }] }; }
+      if (sql.includes('INSERT INTO product_request_support (request_id, customer_email, notify_when_available)')) { state.supports.push(values); return { rowCount: 1, rows: [{ id: 'support-1' }] }; }
       if (sql.includes('SELECT COUNT(*)::int AS supporter_count')) return { rowCount: 1, rows: [{ supporter_count: 4 }] };
       if (sql.includes('SELECT s.id FROM product_request_support')) return { rowCount: 0, rows: [] };
       throw new Error('Unexpected product request query: ' + sql);
