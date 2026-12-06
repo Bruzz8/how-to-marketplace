@@ -674,7 +674,7 @@ router.post('/:productId/lessons/:lessonId/media', async (req, res) => {
       `INSERT INTO lesson_media (lesson_id, media_type, storage_key, original_filename, content_type, size_bytes, display_order)
        VALUES ($1, $2, $3, $4, $5, $6, $7)
        RETURNING id, media_type, original_filename, content_type, size_bytes, display_order, created_at`,
-      [lessonId, policy.type, uploaded.publicId, filename, contentType, buffer.length, order.rows[0].next_order]
+      [lessonId, policy.mediaType, uploaded.publicId, filename, contentType, buffer.length, order.rows[0].next_order]
     );
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
