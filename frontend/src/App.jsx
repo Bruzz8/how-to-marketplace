@@ -13,6 +13,8 @@ import CreatorProfilePage from './pages/CreatorProfilePage';
 import LegalDocumentPage from './pages/LegalDocumentPage';
 import AdminLegalDocumentsPage from './pages/AdminLegalDocumentsPage';
 import PrivacyControlsPage from './pages/PrivacyControlsPage';
+import SupportPage from './pages/SupportPage';
+import AdminSupportPage from './pages/AdminSupportPage';
 import CookieConsentManager from './CookieConsentManager';
 import CheckoutPage from './pages/CheckoutPage';
 import PaymentStatusPage from './pages/PaymentStatusPage';
@@ -132,7 +134,7 @@ function Footer() {
     <footer className="site-footer">
       <div className="footer-main">
         <div><Brand light /><p>Practical knowledge. Clear guidance.<br />Skills that move you forward.</p></div>
-        <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Apply as a creator</Link><Link to="/sign-in">Sign in</Link></div>
+        <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Apply as a creator</Link><Link to="/sign-in">Sign in</Link><Link to="/support">Customer support</Link></div>
         <div className="footer-links"><span>Policies</span><Link to="/legal/terms_of_service">Terms and conditions</Link><Link to="/legal/privacy_policy">Privacy policy</Link><Link to="/legal/creator_agreement">Creator agreement</Link><Link to="/privacy-controls">Privacy controls</Link><Link to="/legal/content_policy">Content policy</Link><Link to="/legal/cookie_policy">Cookie policy</Link><Link to="/legal/refund_policy">No-refund policy</Link></div>
         <div className="footer-links footer-contact"><span>Talk to our team</span>{validSupportEmail && <a href={`mailto:${validSupportEmail}`}>Email support</a>}{socialContacts.map(contact => <a key={contact.label} href={contact.url} target="_blank" rel="noopener noreferrer">{contact.label}</a>)}<a href="/#how-it-works">How it works</a>{!validSupportEmail && socialContacts.length === 0 && <small>Our contact channels will appear here soon.</small>}</div>
       </div>
@@ -581,6 +583,8 @@ export default function App() {
 <Route path="/creators/:creatorId" element={<CreatorProfilePage />} />
     <Route path="/legal/:documentType" element={<LegalDocumentPage />} />
     <Route path="/privacy-controls" element={<PrivacyControlsPage />} />
+    <Route path="/support" element={<SupportPage />} />
+    <Route path="/support/:reference" element={<SupportPage />} />
 <Route path="/checkout" element={<CheckoutPage />} />
     <Route path="/payment/status" element={<PaymentStatusPage />} />
     <Route path="/access" element={<CustomerAccessPage />} />
@@ -598,6 +602,7 @@ export default function App() {
     <Route path="/creator/tutorials" element={<CreatorTutorials />} />
     <Route path="/admin" element={<AdminDashboard />} />
     <Route path="/admin/legal-documents" element={<AdminLegalDocumentsPage />} />
+    <Route path="/admin/support" element={<AdminSupportPage />} />
     <Route path="*" element={<NotFound />} />
   </Routes><CookieConsentManager /></AuthProvider>;
 }
