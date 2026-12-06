@@ -567,7 +567,7 @@ router.get('/overview', async (req, res) => {
 
 const financePayoutRoles = requireRole('super_admin', 'platform_admin', 'finance_admin');
 
-router.get('/payouts', financePayoutRoles, async (req, res) => {
+router.get('/payouts', financePayoutRoles, requirePermission('payouts.manage'), async (req, res) => {
   try {
     const result = await pool.query(
       "SELECT p.id, p.payout_reference, p.creator_id, cp.public_name AS creator_name, " +
@@ -585,7 +585,7 @@ router.get('/payouts', financePayoutRoles, async (req, res) => {
   }
 });
 
-router.patch('/payouts/:payoutId/approve', financePayoutRoles, async (req, res) => {
+router.patch('/payouts/:payoutId/approve', financePayoutRoles, requirePermission('payouts.manage'), async (req, res) => {
   const { payoutId } = req.params;
   const reason = typeof req.body.reason === 'string' ? req.body.reason.trim() : '';
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(payoutId)) {
@@ -626,7 +626,7 @@ router.patch('/payouts/:payoutId/approve', financePayoutRoles, async (req, res) 
   }
 });
 
-router.post('/payouts/:payoutId/send', financePayoutRoles, async (req, res) => {
+router.post('/payouts/:payoutId/send', financePayoutRoles, requirePermission('payouts.manage'), async (req, res) => {
   try {
     const { initiateApprovedPaystackPayout } = require('../lib/creatorPaystackPayouts');
     const result = await initiateApprovedPaystackPayout(pool, req.params.payoutId);

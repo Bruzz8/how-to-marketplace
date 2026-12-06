@@ -513,7 +513,7 @@ export default function AdminDashboard() {
           }
         }
 
-        if (result.permissions?.includes('finance.read')) {
+        if (result.permissions?.includes('payouts.manage')) {
           try {
             const queue = await apiRequest('/api/admin/payouts');
             if (active) setPayoutQueue(queue.payouts || []);
@@ -739,13 +739,14 @@ export default function AdminDashboard() {
   const canSeeProductMetrics = permissions.includes('products.moderate') || permissions.includes('analytics.platform.read');
   const canSeeOrders = permissions.includes('orders.read') || permissions.includes('analytics.platform.read');
   const canSeeFinance = permissions.includes('finance.read');
+  const canManagePayouts = permissions.includes('payouts.manage');
   const canSeePayments = permissions.includes('payments.read') || canSeeFinance;
   const canReviewPaymentExceptions = permissions.includes('payments.reconcile');
   const canSeeSupport = permissions.includes('support.manage');
   const canSeeAudit = permissions.includes('audit.read');
 
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> My company products</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> Payment exceptions</a>}{canSeeFinance && <><a href="#financials"><CreditCard size={17}/> Finance</a><a href="#creator-payouts"><CreditCard size={17}/> Creator payouts</a></>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> My company products</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> Payment exceptions</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canManagePayouts && <a href="#creator-payouts"><CreditCard size={17}/> Creator payouts</a>}{canSeeSupport && <a href="#support"><Headset size={17}/> Support</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="main-content" tabIndex="-1">
       <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
@@ -755,7 +756,7 @@ export default function AdminDashboard() {
         {canSeeSupport && <Metric icon={Headset} title="Support tickets" value={count(metrics.supportTickets)} detail="Across all ticket statuses"/>}
       </section>
       {canSeeFinance && <FinancialAnalytics financial={metrics.financial} payouts={metrics.payouts} />}
-      {canSeeFinance && <article className="workspace-panel" id="creator-payouts">
+      {canManagePayouts && <article className="workspace-panel" id="creator-payouts">
         <div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR EARNINGS</span><h2>Creator payout approvals</h2></div><strong>{payoutQueue.filter(item => ['requested', 'approved', 'failed'].includes(item.status)).length} requiring action</strong></div>
         {payoutQueueError && <p className="workspace-feedback error" role="alert">{payoutQueueError}</p>}
         {payoutQueue.length ? payoutQueue.map(item => <div className="workspace-application" key={item.id}>

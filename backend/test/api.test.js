@@ -62,6 +62,11 @@ test('public creator profile rejects malformed identifiers safely', async () => 
   assert.equal((await response.json()).success, false);
 });
 
+test('admin payout queue requires administrator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/payouts`);
+  assert.equal(response.status, 401);
+});
+
 test('creator payout statement requires creator authentication', async () => {
   const response = await fetch(`${baseUrl}/api/creators/payouts/statement`);
   assert.equal(response.status, 401);
