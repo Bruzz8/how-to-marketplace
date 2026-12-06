@@ -52,8 +52,8 @@ function createDatabase() {
       if (sql.includes('FROM customer_access_sessions s')) {
         return values[0] === state.sessionHash
           ? { rowCount: 2, rows: [
-              { purchase_id: PURCHASE_ID, product_title_snapshot: 'A useful tutorial', version_label_snapshot: '1.0.0' },
-              { purchase_id: '123e4567-e89b-42d3-a456-426614174003', product_title_snapshot: 'A second tutorial', version_label_snapshot: '2.0.0' },
+              { purchase_id: PURCHASE_ID, product_title_snapshot: 'A useful tutorial', version_label_snapshot: '1.0.0', entitlement_status: 'active', order_reference: 'HTO-ORDER-001', purchased_at: '2026-12-01T10:00:00.000Z', line_total_minor: '1500', currency_code: 'USD' },
+              { purchase_id: '123e4567-e89b-42d3-a456-426614174003', product_title_snapshot: 'A second tutorial', version_label_snapshot: '2.0.0', entitlement_status: 'revoked', order_reference: 'HTO-ORDER-002', purchased_at: '2026-12-02T10:00:00.000Z', line_total_minor: '2500', currency_code: 'USD' },
             ] }
           : { rowCount: 0, rows: [] };
       }
@@ -113,9 +113,14 @@ test('customer library requires and honours the hashed session cookie', async ()
     const payload = await response.json();
     assert.equal(response.status, 200);
     assert.equal(payload.purchases[0].product_title_snapshot, 'A useful tutorial');
-    assert.equal(payload.purchases.length, 2, 'one verified email session should list all active purchases for that email');
+    assert.equal(payload.purchases.length, 2, 'purchase history should include active and inactive entitlements for that verified email');
+    assert.equal(payload.purchases[1].entitlement_status, 'revoked');
+    assert.equal(payload.purchases[0].order_reference, 'HTO-ORDER-001');
     const libraryQuery = database.state.queries.find(query => query.sql.includes('FROM customer_access_sessions s') && !query.sql.includes('AND pu.id = $2'));
     assert.match(libraryQuery.sql, /LOWER\(pu\.customer_email\) = LOWER\(s\.customer_email\)/);
+    assert.match(libraryQuery.sql, /o\.order_reference/);
+    assert.match(libraryQuery.sql, /oi\.line_total_minor/);
+    assert.doesNotMatch(libraryQuery.sql, /pu\.entitlement_status = 'active'/);
     assert.equal(database.state.sessionHash, hashAccessToken(decodeURIComponent(cookie.split('=')[1])));
     assert.equal(database.state.customerEmail, 'buyer@example.com');
   });
