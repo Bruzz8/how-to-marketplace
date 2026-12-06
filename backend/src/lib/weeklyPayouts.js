@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const { runMonitoredCycle, setWorkerEnabled } = require('./workerMonitoring');
 
 function dateOnly(date) {
   return date.toISOString().slice(0, 10);
@@ -142,14 +143,16 @@ function startWeeklyPayoutScheduler(database, options = {}) {
   const intervalMs = Number.isInteger(options.intervalMs) ? Math.max(60_000, options.intervalMs) : 60 * 60 * 1000;
   const run = async () => {
     try {
-      const result = await createWeeklyPayoutBatches(database);
-      if (result.batchesCreated) {
-        console.info('Weekly payout batches prepared:', result);
-      }
+      const result = await runMonitoredCycle(database, 'weekly_payout_scheduler', async () => {
+        const summary = await createWeeklyPayoutBatches(database);
+        return { claimed: summary.payoutsCreated, succeeded: summary.payoutsCreated, failed: 0, batchesCreated: summary.batchesCreated };
+      });
+      if (result?.batchesCreated) console.info('Weekly payout batches prepared:', result);
     } catch (error) {
       console.error('Weekly payout batch preparation failed:', error.message);
     }
   };
+  setWorkerEnabled(database, 'weekly_payout_scheduler', true).catch(error => console.error('Could not update weekly payout worker status:', error.message));
   schedulerTimer = setInterval(run, intervalMs);
   schedulerTimer.unref();
   run();
@@ -158,6 +161,7 @@ function startWeeklyPayoutScheduler(database, options = {}) {
 function stopWeeklyPayoutScheduler() {
   if (schedulerTimer) clearInterval(schedulerTimer);
   schedulerTimer = undefined;
+  // The scheduler is optional and remains disabled unless the owner explicitly enables it.
 }
 
 module.exports = { previousCompletedWeek, createWeeklyPayoutBatches, startWeeklyPayoutScheduler, stopWeeklyPayoutScheduler };
