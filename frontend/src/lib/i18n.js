@@ -1282,6 +1282,7 @@ export const messages = {
     'admin.translationRejectReason': "Add clear feedback of at least 5 characters before rejecting a translation.",
     'admin.translationReviewError': "The product translation review could not be completed.",
     'store.rateUpdated': "Rate retrieved {date}",
+    'creatorDashboard.payoutTimezoneNote': "Weekly payout batches use UTC Monday–Sunday periods. Payout timestamps are shown in your saved time zone.",
   },
 
   sw: {
@@ -2564,6 +2565,7 @@ export const messages = {
     'admin.translationRejectReason': "Ongeza maoni wazi yenye angalau herufi 5 kabla ya kukataa tafsiri.",
     'admin.translationReviewError': "Ukaguzi wa tafsiri ya bidhaa haukuweza kukamilishwa.",
     'store.rateUpdated': "Kiwango kilipatikana {date}",
+    'creatorDashboard.payoutTimezoneNote': "Makundi ya malipo ya kila wiki hutumia vipindi vya Jumatatu–Jumapili kwa UTC. Mihuri ya muda ya malipo huonyeshwa kwa saa za eneo ulizohifadhi.",
   },
 };
 
