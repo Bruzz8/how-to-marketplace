@@ -337,3 +337,14 @@ TEST QUEUE
    - Prepared order breakdown matches server-calculated subtotal, processing fee and total.
    - Any future customer-paid fee policy is shown before the customer is redirected to Paystack.
    Evidence/CI/manual notes: Checkout now states that no processing fee is applied while online payments are disabled and displays the complete prepared-order breakdown from server-returned amounts. Owner fee policy remains ACTION REQUIRED in the master backlog; visual/browser verification is pending.
+
+
+31. [NOT TESTED] Payment reconciliation and admin exception handling.
+   Required checks:
+   - Stale pending payments are reconciled against Paystack using the stored reference and exact order/customer/amount/currency metadata.
+   - Pending outcomes remain pending; verified failures and abandoned outcomes update only eligible pending records.
+   - Delayed success is queued for the normal verified webhook/fulfilment pipeline, never directly marked paid by reconciliation.
+   - Fulfilment failures and database connection failures are persisted with a bounded retry counter; retries stop after 24 attempts.
+   - Late verified success for failed/abandoned/cancelled orders is visible to finance administrators and cannot grant access automatically.
+   - Only super_admin and finance_admin receive payments.reconcile; review notes are appended to event payload and immutable audit logs, and reviewing never changes payment/order/access state.
+   Evidence/CI/manual notes: Added fulfilment exception persistence, bounded retries, admin exception queue and audited review-note endpoint; migration 022 grants the permission only to super_admin and finance_admin. API tests verify unauthenticated access is rejected. Processor tests cover late success after abandonment and database connection failure. Backend checks/migration preflight and frontend production build passed in CI run 47627785446. Live PostgreSQL, Paystack sandbox, role-matrix and operational recovery walkthroughs remain pending.
