@@ -17,7 +17,7 @@ export default function CreatorProfilePage() {
   useEffect(() => {
     let active = true;
     setStatus('loading');
-    fetch(`${API_BASE_URL}/api/catalogue/creators/${encodeURIComponent(creatorId)}`)
+    fetch(`${API_BASE_URL}/api/catalogue/creators/${encodeURIComponent(creatorId)}?locale=${encodeURIComponent(locale)}`)
       .then(async response => {
         const payload = await response.json().catch(() => ({}));
         if (!response.ok) throw new Error(payload.message || t('creatorProfile.loadError'));
@@ -26,7 +26,7 @@ export default function CreatorProfilePage() {
       .then(result => { if (active) { setData(result); setStatus('ready'); } })
       .catch(err => { if (active) { setError(err.message || t('creatorProfile.loadError')); setStatus('error'); } });
     return () => { active = false; };
-  }, [creatorId, t]);
+  }, [creatorId, locale, t]);
 
   return <main id="main-content" tabIndex="-1" className="creator-public-page">
     <header className="creator-public-header"><Link to="/" className="workspace-brand">HOW TO<span>?</span></Link><div style={{ display: 'flex', alignItems: 'center', gap: 12 }}><LanguageSwitcher /><Link to="/catalogue" className="button button-secondary">{t('creatorProfile.explore')}</Link></div></header>
