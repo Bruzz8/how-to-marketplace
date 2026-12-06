@@ -34,6 +34,11 @@ export default function CreatorDashboard() {
   const [payoutStatement, setPayoutStatement] = useState(null);
   const [payoutStatementError, setPayoutStatementError] = useState('');
   const [payoutPage, setPayoutPage] = useState(1);
+  const [productReviews, setProductReviews] = useState([]);
+  const [reviewResponses, setReviewResponses] = useState({});
+  const [reviewBusy, setReviewBusy] = useState('');
+  const [reviewNotice, setReviewNotice] = useState('');
+  const [reviewError, setReviewError] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -42,12 +47,16 @@ export default function CreatorDashboard() {
       apiRequest('/api/creators/dashboard'),
       apiRequest(`/api/creators/payouts/statement?page=${payoutPage}&pageSize=20`)
         .catch(err => ({ statementError: err.message || 'Payout statement could not be loaded.' })),
-    ]).then(([result, statement]) => {
+      apiRequest('/api/reviews/creator/products').catch(err => ({ reviewError: err.message || 'Product reviews could not be loaded.' })),
+    ]).then(([result, statement, reviews]) => {
       if (!active) return;
       setData(result);
       setProfileForm({ publicName: result.creator.public_name || '', biography: result.creator.biography || '', countryCode: result.creator.country_code || '', preferredLanguage: result.creator.preferred_language || 'en', timezone: result.creator.timezone || '' });
       const available = (result.metrics?.balances || []).find(row => row.account_purpose === 'creator_available' && isPositiveMinor(row.balance_minor));
       setWithdrawalCurrency(current => current || available?.currency_code || '');
+      setProductReviews(Array.isArray(reviews.reviews) ? reviews.reviews : []);
+      if (reviews.reviewError) setReviewError(reviews.reviewError);
+      else setReviewError('');
       if (statement.statementError) setPayoutStatementError(statement.statementError);
       else { setPayoutStatement(statement); setPayoutStatementError(''); }
       setStatus('ready');
@@ -55,6 +64,26 @@ export default function CreatorDashboard() {
       .finally(() => { if (active) setRefreshing(false); });
     return () => { active = false; };
   }, [refreshKey, payoutPage]);
+
+  async function submitReviewResponse(event, review) {
+    event.preventDefault();
+    const response = String(reviewResponses[review.review_id] || '').trim();
+    setReviewBusy(review.review_id);
+    setReviewError('');
+    setReviewNotice('');
+    try {
+      const result = await apiRequest(`/api/reviews/products/${review.product_id}/reviews/${review.review_id}/response`, {
+        method: 'POST',
+        body: JSON.stringify({ response }),
+      });
+      setProductReviews(current => current.map(item => item.review_id === review.review_id
+        ? { ...item, creator_response: result.review.creator_response, creator_responded_at: result.review.creator_responded_at }
+        : item));
+      setReviewNotice('Your response has been published.');
+    } catch (err) {
+      setReviewError(err.message || 'Your response could not be published.');
+    } finally { setReviewBusy(''); }
+  }
 
   async function saveProfile(event) {
     event.preventDefault();
@@ -254,6 +283,25 @@ export default function CreatorDashboard() {
               <button className="button button-secondary" type="button" onClick={() => setPayoutPage(page => Math.min(payoutStatement.pagination.totalPages, page + 1))} disabled={payoutPage >= payoutStatement.pagination.totalPages || refreshing}>Older payouts</button>
             </div>}
           </div></article>
+      </section>
+      <section className="workspace-panel" id="product-reviews">
+        <div className="workspace-panel-heading"><div><span className="workspace-kicker">LEARNER FEEDBACK</span><h2>Product reviews</h2></div></div>
+        <p className="workspace-footnote">Only verified-purchase reviews on your own products appear here. Responses are public and should be professional and respectful.</p>
+        {reviewError && <p className="workspace-feedback error" role="alert">{reviewError}</p>}
+        {reviewNotice && <p className="workspace-feedback success" role="status">{reviewNotice}</p>}
+        {productReviews.length ? <div className="workspace-data-list">{productReviews.map(review => <article className="workspace-data-row" key={review.review_id}>
+          <div style={{ flex: 1, minWidth: 0 }}>
+            <strong>{review.product_title} · {review.rating}/5</strong>
+            {review.review_title && <p>{review.review_title}</p>}
+            {review.review_text && <p>{review.review_text}</p>}
+            {review.creator_response && <p><strong>Your published response:</strong> {review.creator_response}</p>}
+            {!review.creator_response && <form onSubmit={event => submitReviewResponse(event, review)} style={{ display: 'grid', gap: 8, marginTop: 10 }}>
+              <label htmlFor={`creator-review-response-${review.review_id}`}>Respond to this review</label>
+              <textarea id={`creator-review-response-${review.review_id}`} rows={3} maxLength={2000} value={reviewResponses[review.review_id] || ''} onChange={event => setReviewResponses(current => ({ ...current, [review.review_id]: event.target.value }))} placeholder="Thank the learner or address their feedback…" required />
+              <button className="button button-secondary" type="submit" disabled={reviewBusy === review.review_id || String(reviewResponses[review.review_id] || '').trim().length < 2}>{reviewBusy === review.review_id ? 'Publishing…' : 'Publish response'}</button>
+            </form>}
+          </div>
+        </article>)}</div> : <p className="workspace-empty">No verified-purchase reviews have been submitted for your products yet.</p>}
       </section>
       <p className="workspace-footnote">Only successfully paid orders are included in sales performance. Currency totals are kept separate and are never combined into misleading cross-currency figures.</p>
     </main>
