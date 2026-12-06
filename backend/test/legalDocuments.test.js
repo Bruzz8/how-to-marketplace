@@ -15,6 +15,10 @@ test('public legal documents are served only from published versions with reques
   assert.match(route, /language_code IN \(\$2, 'en'\)/);
   assert.match(route, /This legal document has not been published yet/);
   assert.match(publicPage, /\/api\/legal\//);
+  assert.match(publicPage, /t\('legalPage\.loading'\)/);
+  assert.match(publicPage, /LanguageSwitcher/);
+  assert.match(translations, /'legalPage\.privacy':\s*"Privacy policy"/);
+  assert.match(translations, /'legalPage\.privacy':\s*"Sera ya faragha"/);
 });
 
 test('legal document administration requires platform settings permission and immutable version publishing', () => {
