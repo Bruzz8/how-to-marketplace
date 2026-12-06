@@ -15,6 +15,7 @@ function createOwnerRouter(database, ownerType) {
        FROM products p
        LEFT JOIN creator_profiles cp ON cp.id = p.creator_id
        WHERE p.id = $1 AND p.owner_type = $2
+         AND p.publication_status <> 'archived' AND p.moderation_status <> 'suspended'
        LIMIT 1`,
       [productId, ownerType]
     );
@@ -74,7 +75,11 @@ function createOwnerRouter(database, ownerType) {
       if (localeCode === owned.product.language_code) {
         return res.status(400).json({ success: false, message: 'A translation must use a language different from the original content language.' });
       }
-      const result = await database.query(
+      const client = await database.connect();
+      let result;
+      try {
+        await client.query('BEGIN');
+      const result = await client.query(
         `INSERT INTO product_translations
            (product_id, locale_code, draft_title, draft_short_description, draft_description,
             status, submitted_by, submitted_at, reviewed_by, reviewed_at, moderation_notes, updated_at)
@@ -93,12 +98,21 @@ function createOwnerRouter(database, ownerType) {
          RETURNING id, product_id, locale_code, status, submitted_at`,
         [productId, localeCode, title, shortDescription || null, description, req.user.id]
       );
-      await database.query(
+      await client.query(
         `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
          VALUES ($1, 'user', 'product.translation_submitted', 'product_translation', $2,
                  'Product translation submitted for moderation', $3::jsonb)`,
         [req.user.id, result.rows[0].id, JSON.stringify({ productId, localeCode })]
       );
+        await client.query('COMMIT');
+      } catch (transactionError) {
+        try { await client.query('ROLLBACK'); } catch (rollbackError) {
+          console.error('Product translation submission rollback failed:', rollbackError.message);
+        }
+        throw transactionError;
+      } finally {
+        client.release();
+      }
       return res.status(202).json({ success: true, translation: result.rows[0] });
     } catch (error) {
       console.error('Product translation submission failed:', error.message);
