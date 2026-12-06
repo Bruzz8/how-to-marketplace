@@ -101,3 +101,19 @@ test('creator sale ledger handles minor-unit rounding without zero-value entries
   assert.equal(client.state.entries.length, 2);
   assert.equal(client.state.accounts.filter(account => account.sql.includes("'creator_pending'")).length, 0);
 });
+
+test('company-owned sales do not create creator commission ledger entries', async () => {
+  const client = fakeClient();
+  const result = await postCreatorSaleLedgerTransaction(client, {
+    id: '123e4567-e89b-42d3-a456-426614174001',
+    owner_type_snapshot: 'company',
+    creator_id_snapshot: null,
+    currency_code: 'KES',
+    line_total_minor: '1200',
+    creator_share_minor: '0',
+    platform_share_minor: '1200',
+  });
+  assert.deepEqual(result, { posted: false, reason: 'not_creator_owned' });
+  assert.equal(client.state.transactions.length, 0);
+  assert.equal(client.state.entries.length, 0);
+});
