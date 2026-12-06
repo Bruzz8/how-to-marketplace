@@ -135,16 +135,16 @@ export default function AdminSupportPage() {
         {tickets.length ? tickets.map(item => <button key={item.id} type="button" onClick={() => selectTicket(item.id)} style={{ display: 'block', width: '100%', textAlign: 'left', padding: 12, marginTop: 8, border: selectedId === item.id ? '2px solid #246bfd' : '1px solid #e6ebf2', borderRadius: 10, background: '#fff', color: '#10243e' }}>
           <strong>{item.subject}</strong><small style={{ display: 'block', color: '#65748b' }}>{item.ticket_reference} · {item.customer_email}</small>
           <small style={{ display: 'block', color: '#65748b' }}>{item.category.replaceAll('_', ' ')} · {t(PRIORITY_KEYS[item.priority] || 'supportAdmin.normal')} · {t(STATUS_KEYS[item.status] || 'supportAdmin.open')}</small>
-          {item.order_reference && <small style={{ display: 'block' }}>Order: {item.order_reference}</small>}
+          {item.order_reference && <small style={{ display: 'block' }}>{t('supportAdmin.order')}: {item.order_reference}</small>}
         </button>) : !loading ? <p>{t('supportAdmin.noTickets')}</p> : null}
       </section>
       <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
         {!detail ? <p>{t('supportAdmin.selectTicket')}</p> : <>
           <div style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: 12 }}><div><span style={{ color: '#65748b', fontSize: 12 }}>{t('supportAdmin.ticket')}</span><h2 style={{ color: '#10243e', margin: '4px 0' }}>{detail.subject}</h2><p>{detail.ticket_reference} · {detail.customer_email}</p></div><strong>{detail.category.replaceAll('_', ' ')}</strong></div>
-          {detail.order_reference && <p>Related order: {detail.order_reference}</p>}
+          {detail.order_reference && <p>{t('supportAdmin.relatedOrder')}: {detail.order_reference}</p>}
           <form onSubmit={saveTicket} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'end', borderTop: '1px solid #e6ebf2', paddingTop: 14 }}>
-            <label>Status<select value={ticketStatus} onChange={e => setTicketStatus(e.target.value)}>{STATUSES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'supportAdmin.open')}</option>)}</select></label>
-            <label>Priority<select value={priority} onChange={e => setPriority(e.target.value)}>{PRIORITIES.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
+            <label>{t('supportAdmin.status')}<select value={ticketStatus} onChange={e => setTicketStatus(e.target.value)}>{STATUSES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'supportAdmin.open')}</option>)}</select></label>
+            <label>{t('supportAdmin.priority')}<select value={priority} onChange={e => setPriority(e.target.value)}>{PRIORITIES.map(value => <option key={value} value={value}>{value}</option>)}</select></label>
             <button type="submit" disabled={busy}>{t('supportAdmin.saveStatus')}</button>
           </form>
           <div style={{ display: 'grid', gap: 10, margin: '18px 0', maxHeight: 460, overflowY: 'auto' }}>
@@ -157,7 +157,7 @@ export default function AdminSupportPage() {
           <form onSubmit={sendMessage} style={{ display: 'grid', gap: 10, borderTop: '1px solid #e6ebf2', paddingTop: 14 }}>
             <label htmlFor="support-agent-message">{internalNote ? t('supportAdmin.internalNote') : t('supportAdmin.replyCustomer')}</label>
             <textarea id="support-agent-message" value={message} onChange={e => setMessage(e.target.value)} rows={4} maxLength={10000} minLength={2} required/>
-            <label><input type="checkbox" checked={internalNote} onChange={e => setInternalNote(e.target.checked)}/> Save as internal note (not visible to customer)</label>
+            <label><input type="checkbox" checked={internalNote} onChange={e => setInternalNote(e.target.checked)}/>{t('supportAdmin.internalNoteHint')}</label>
             <button type="submit" disabled={busy || message.trim().length < 2}>{busy ? t('supportAdmin.sending') : internalNote ? t('supportAdmin.saveInternal') : t('supportAdmin.sendReply')}</button>
           </form>
         </>}
@@ -168,14 +168,14 @@ export default function AdminSupportPage() {
       <p style={{ color: '#65748b' }}>{t('supportAdmin.accessDescription')}</p>
       <form onSubmit={lookupCustomerAccess} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
         <label htmlFor="access-customer-email" style={{ position: 'absolute', left: '-9999px' }}>{t('supportAdmin.customerEmail')}</label>
-        <input id="access-customer-email" type="email" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} placeholder="Customer purchase email" required/>
-        <button type="submit" disabled={accessBusy === 'lookup'}>{accessBusy === 'lookup' ? 'Looking up…' : 'Find purchases'}</button>
+        <input id="access-customer-email" type="email" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} placeholder={t('supportAdmin.customerEmailPlaceholder')} required/>
+        <button type="submit" disabled={accessBusy === 'lookup'}>{accessBusy === 'lookup' ? t('supportAdmin.lookingUp') : t('supportAdmin.findPurchases')}</button>
       </form>
       <label htmlFor="access-action-reason" style={{ display: 'block', marginTop: 12 }}>{t('supportAdmin.accessReason')}</label>
-      <textarea id="access-action-reason" rows={2} maxLength={1000} value={accessReason} onChange={e => setAccessReason(e.target.value)} placeholder="Record the customer's support request or security reason."/>
+      <textarea id="access-action-reason" rows={2} maxLength={1000} value={accessReason} onChange={e => setAccessReason(e.target.value)} placeholder={t('supportAdmin.accessReasonPlaceholder')}/>
       {customerPurchases.map(purchase => <article key={purchase.purchase_id} style={{ borderTop: '1px solid #e6ebf2', padding: '14px 0' }}>
         <strong>{purchase.product_title_snapshot} · {purchase.version_label_snapshot}</strong>
-        <p style={{ color: '#65748b', margin: '4px 0' }}>{purchase.order_reference} · {purchase.order_status} · entitlement {purchase.entitlement_status}</p>
+        <p style={{ color: '#65748b', margin: '4px 0' }}>{purchase.order_reference} · {purchase.order_status} · {t('supportAdmin.entitlement')}: {purchase.entitlement_status}</p>
         <p style={{ color: '#65748b', margin: '4px 0' }}>{purchase.customer_email} · {purchase.active_sessions} {t('supportAdmin.activeSessions')}{purchase.latest_session_expiry ? ' · ' + t('supportAdmin.expires') + ' ' + new Date(purchase.latest_session_expiry).toLocaleString(locale) : ''}</p>
         <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
           <button type="button" disabled={Boolean(accessBusy)} onClick={() => loadAccessSessions(purchase.purchase_id)}>{t('supportAdmin.viewSessions')}</button>
@@ -184,7 +184,7 @@ export default function AdminSupportPage() {
         </div>
         {accessSessions[purchase.purchase_id] && <div style={{ marginTop: 10 }}>
           <strong>{t('supportAdmin.sessionHistory')}</strong>
-          {accessSessions[purchase.purchase_id].map(session => <p key={session.id} style={{ color: '#65748b', fontSize: 13 }}>Created {new Date(session.created_at).toLocaleString(locale)} · {session.revoked_at ? t('supportAdmin.revoked') + ' ' + new Date(session.revoked_at).toLocaleString(locale) : t('supportAdmin.activeUntil') + ' ' + new Date(session.expires_at).toLocaleString(locale)}</p>)}
+          {accessSessions[purchase.purchase_id].map(session => <p key={session.id} style={{ color: '#65748b', fontSize: 13 }}>{t('supportAdmin.created')} {new Date(session.created_at).toLocaleString(locale)} · {session.revoked_at ? t('supportAdmin.revoked') + ' ' + new Date(session.revoked_at).toLocaleString(locale) : t('supportAdmin.activeUntil') + ' ' + new Date(session.expires_at).toLocaleString(locale)}</p>)}
         </div>}
       </article>)}
     </section>
