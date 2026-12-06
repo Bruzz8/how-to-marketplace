@@ -129,7 +129,7 @@ export default function PrivacyControlsPage() {
       <h2 id="privacy-request-heading" style={{ color: '#10243e', marginTop: 0 }}>{t('privacy.requestTitle')}</h2>
       <p style={{ color: '#65748b' }}>{t('privacy.requestDescription')}</p>
       <label>{t('privacy.requestType')}<select value={requestType} onChange={e => setRequestType(e.target.value)}>{REQUEST_TYPES.map(([value,key]) => <option key={value} value={value}>{t(key)}</option>)}</select></label>
-      <label>{t('privacy.details')}<textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={4000} rows={4} placeholder="Describe the records or processing concerned." /></label>
+      <label>{t('privacy.details')}<textarea value={description} onChange={e => setDescription(e.target.value)} maxLength={4000} rows={4} placeholder={t('privacy.privacyDescriptionPlaceholder')} /></label>
       <button type="submit" disabled={busy}>{busy ? t('privacy.submitting') : t('privacy.submitRequest')}</button>
     </form>
     <p style={{ marginTop: 20 }}><Link to="/legal/privacy_policy">{t('privacy.readPolicy')}</Link></p>
