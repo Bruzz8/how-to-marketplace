@@ -60,7 +60,7 @@ export default function AdminOrderOperationsPage() {
       </form>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', gap: 16, alignItems: 'start' }}>
         <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 14, overflowX: 'auto' }}>
-          <h2 style={{ color: '#10243e', marginTop: 0 }}>Orders <small>({pagination.total})</small></h2>
+          <h2 style={{ color: '#10243e', marginTop: 0 }}{t('orderOps.orders')} <small>({pagination.total})</small></h2>
           {loading && <p role="status">{t('orderOps.loading')}</p>}
           {orders.length ? <table style={{ width: '100%', borderCollapse: 'collapse', minWidth: 500 }}>
             <caption className="sr-only">{t('orderOps.orders')}</caption><thead><tr><th scope="col" align="left">{t('orderOps.order')}</th><th align="left">{t('orderOps.customer')}</th><th align="left">{t('orderOps.total')}</th><th align="left">{t('orderOps.status')}</th></tr></thead>
