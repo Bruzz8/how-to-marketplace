@@ -105,7 +105,7 @@ E. CUSTOMER PURCHASE ACCESS AND LEARNING READER
 
 F. CREATOR EARNINGS, LEDGER AND PAYOUTS
 [COMPLETE] Post 80% creator / 20% platform split for eligible creator sales.
-[INCOMPLETE] Post company-owned sales correctly without creator share.
+[COMPLETE] Post company-owned sales correctly without creator share.
 [INCOMPLETE] Immutable double-entry ledger posting on verified paid orders.
 [INCOMPLETE] Record earnings by order item, creator, product version and currency.
 [INCOMPLETE] Separate balances per currency.
@@ -189,6 +189,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
+- Company-owned verified sales now post a separate balanced ledger transaction: debit the currency-matched payment-clearing account and credit company-product revenue for 100% of the line total, with zero creator share. A dedicated company_product_revenue account purpose was added; posting is idempotent by order item and runs in the same transaction as payment fulfilment and access creation. Mixed creator/company carts are covered by the fulfilment integration test. Real PostgreSQL trigger and reconciliation verification remains pending.
 - Verified creator-owned sales now post an immutable, balanced, idempotent ledger transaction in the same database transaction as payment fulfilment and purchase/access creation. The posting debits payment clearing and credits the creator pending liability at 80% and platform commission revenue at 20%, using the order-item's immutable split snapshot and per-currency accounts. Integer minor-unit rounding floors the creator share and assigns the remainder to the platform. Company-owned sales are handled by the next Section F item; real PostgreSQL trigger/constraint and ledger reconciliation tests remain pending.
 - The customer learning library now acts as purchase history: it displays the immutable purchased product/version snapshots, order reference, purchase date, amount/currency and entitlement status for all purchases associated with the verified email. Inactive entitlements remain visible as history but cannot open lessons/media. When VITE_SUPPORT_EMAIL is configured to a monitored address, each purchase card offers a prefilled access-support email link. Backend query/API tests and frontend build passed; live database/browser verification and owner confirmation of the support mailbox remain pending.
 - Customer access links now carry the one-time token in the URL fragment, so the token is not sent in the HTTP request URL or normal referrer headers. The /access/recover flow accepts purchase email and order reference, responds generically to avoid purchase enumeration, limits each hashed lookup to three requests per 30 minutes, revokes unused prior links, and queues a newly encrypted one-time token. The customer-access email worker can deliver existing purchase/recovery messages even while new checkout is disabled. Automated verification is tracked separately; live email-provider delivery remains pending.
