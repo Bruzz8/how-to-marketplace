@@ -112,7 +112,7 @@ export default function SupportPage() {
         <form onSubmit={createTicket} style={{ display: 'grid', gap: 10 }}>
           <label htmlFor="support-subject">{t('support.subject')}</label><input id="support-subject" value={subject} onChange={e => setSubject(e.target.value)} minLength={3} maxLength={220} required/>
           <label htmlFor="support-category">{t('support.category')}</label><select id="support-category" value={category} onChange={e => setCategory(e.target.value)}>{CATEGORIES.map(([value,label]) => <option key={value} value={value}>{t(label)}</option>)}</select>
-          <label htmlFor="support-order">{t('support.orderReference')}</label><input id="support-order" value={orderReference} onChange={e => setOrderReference(e.target.value)} maxLength={80} placeholder="HTO-…"/>
+          <label htmlFor="support-order">{t('support.orderReference')}</label><input id="support-order" value={orderReference} onChange={e => setOrderReference(e.target.value)} maxLength={80} placeholder={t('support.supportOrderPlaceholder')}/>
           <label htmlFor="support-message">{t('support.describe')}</label><textarea id="support-message" value={initialMessage} onChange={e => setInitialMessage(e.target.value)} minLength={10} maxLength={10000} rows={5} required/>
           <button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create ticket'}</button>
         </form>
