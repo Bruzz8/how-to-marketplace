@@ -105,10 +105,10 @@ export default function NotificationCenterPage() {
             <div><strong>{t('notifications.recent')}</strong><span>{pagination.total} {t('notifications.total')}</span></div>
             <div className="notification-toolbar-actions">
               <button className="notification-action" type="button" onClick={() => load{t('notifications.title')}(page)} disabled={refreshing}>
-                <{t('notifications.refresh')}Cw size={15}/> {refreshing ? '{t('notifications.refreshing')}' : '{t('notifications.refresh')}'}
+                <RefreshCw size={15}/> {refreshing ? t('notifications.refreshing') : t('notifications.refresh')}
               </button>
               <button className="notification-action notification-action-primary" type="button" onClick={markAllRead} disabled={!{t('notifications.unread')}Count || markingAll}>
-                <CheckCheck size={15}/> {markingAll ? '{t('notifications.updating')}' : '{t('notifications.markAll')}'}
+                <CheckCheck size={15}/> {markingAll ? t('notifications.updating') : t('notifications.markAll')}
               </button>
             </div>
           </div>
