@@ -1040,7 +1040,7 @@ router.get('/analytics/platform', requirePermission('analytics.platform.read'), 
 
 router.get('/jobs', requirePermission('jobs.manage'), async (req, res) => {
   try {
-    const [jobs, runs, alerts, queues] = await Promise.all([
+    const [jobs, runs, alerts, queues, retryable] = await Promise.all([
       pool.query(
         `SELECT job_key, display_name, enabled, status, last_started_at,
                 last_heartbeat_at, last_finished_at, last_succeeded_at,
@@ -1076,8 +1076,21 @@ router.get('/jobs', requirePermission('jobs.manage'), async (req, res) => {
          FROM payment_webhook_events WHERE provider = 'paystack' GROUP BY processing_status
          ORDER BY queue, status`
       ),
+      pool.query(
+        `SELECT 'purchase_email' AS job_key, id, status, attempt_count AS attempts, last_error, updated_at
+         FROM purchase_email_outbox WHERE status IN ('failed', 'dead')
+         UNION ALL
+         SELECT 'customer_access_email', id, status, attempt_count, last_error, updated_at
+         FROM customer_access_email_outbox WHERE status IN ('failed', 'dead')
+         UNION ALL
+         SELECT 'paystack_webhook', id, processing_status, processing_attempts, last_error, received_at
+         FROM payment_webhook_events
+         WHERE provider = 'paystack' AND processing_status = 'failed'
+           AND event_type IN ('charge.success', 'charge.failed')
+         ORDER BY updated_at DESC LIMIT 100`
+      ),
     ]);
-    return res.json({ success: true, jobs: jobs.rows, recentRuns: runs.rows, alerts: alerts.rows, queues: queues.rows });
+    return res.json({ success: true, jobs: jobs.rows, recentRuns: runs.rows, alerts: alerts.rows, queues: queues.rows, retryable: retryable.rows });
   } catch (error) {
     console.error('Worker monitoring dashboard failed:', error.message);
     return res.status(503).json({ success: false, message: 'Background job monitoring is temporarily unavailable.' });
