@@ -105,7 +105,7 @@ async function loadPaidOrder(orderId) {
 }
 
 async function updateFailed(outboxId, attemptCount, error) {
-  const exhausted = attemptCount >= MAX_ATTEMPTS;
+  const exhausted = error.retryable === false || attemptCount >= MAX_ATTEMPTS;
   const delayMinutes = Math.min(60, 2 ** Math.min(attemptCount, 6));
   await pool.query(
     `UPDATE purchase_email_outbox
