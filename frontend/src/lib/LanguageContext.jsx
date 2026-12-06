@@ -1,4 +1,4 @@
-import { createContext, useCallback, useContext, useEffect, useMemo, useState } from 'react';
+import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from 'react';
 import { apiRequest } from './api';
 import { UI_LANGUAGES, translate } from './i18n';
 
@@ -23,6 +23,7 @@ export function LanguageProvider({ session, children }) {
   const [locale, setLocaleState] = useState(readSavedLocale);
   const [timezone, setTimezone] = useState(() => Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC');
   const [saveError, setSaveError] = useState('');
+  const localeChangeSequence = useRef(0);
 
   useEffect(() => {
     try { window.localStorage.setItem('howto.locale', locale); } catch {}
@@ -33,11 +34,12 @@ export function LanguageProvider({ session, children }) {
   useEffect(() => {
     let active = true;
     if (!session?.user?.id) return () => { active = false; };
-    apiRequest('/api/auth/me')
+    const requestSequence = localeChangeSequence.current;
+    apiRequest('/api/preferences')
       .then(result => {
-        const saved = result?.user?.preferredLanguage;
-        if (active && UI_LANGUAGES.some(language => language.code === saved)) setLocaleState(saved);
-        if (active && result?.user?.timezone) setTimezone(result.user.timezone);
+        const saved = result?.preferences?.preferredLanguage;
+        if (active && localeChangeSequence.current === requestSequence && UI_LANGUAGES.some(language => language.code === saved)) setLocaleState(saved);
+        if (active && result?.preferences?.timezone) setTimezone(result.preferences.timezone);
       })
       .catch(() => {});
     return () => { active = false; };
@@ -45,18 +47,17 @@ export function LanguageProvider({ session, children }) {
 
   const setLocale = useCallback(async nextLocale => {
     if (!UI_LANGUAGES.some(language => language.code === nextLocale)) return;
+    localeChangeSequence.current += 1;
     setLocaleState(nextLocale);
     setSaveError('');
     if (!session?.user?.id) return;
     try {
-      const currentTimezone = Intl.DateTimeFormat().resolvedOptions().timeZone || timezone || 'UTC';
-      setTimezone(currentTimezone);
       await apiRequest('/api/preferences', {
         method: 'PATCH',
-        body: JSON.stringify({ preferredLanguage: nextLocale, timezone: currentTimezone }),
+        body: JSON.stringify({ preferredLanguage: nextLocale }),
       });
     } catch {
-      setSaveError('Language changed on this device, but your account preference could not be saved.');
+      setSaveError('language.saveError');
     }
   }, [session?.user?.id, timezone]);
 
@@ -83,7 +84,7 @@ export function LanguageSwitcher({ className = '' }) {
       <select aria-label={t('language.label')} value={locale} onChange={event => setLocale(event.target.value)}>
         {UI_LANGUAGES.map(language => <option key={language.code} value={language.code}>{language.nativeName}</option>)}
       </select>
-      {saveError && <span className="language-save-error" role="status">{saveError}</span>}
+      {saveError && <span className="language-save-error" role="status">{t(saveError)}</span>}
     </label>
   );
 }
