@@ -18,6 +18,11 @@ export default function AdminSupportPage() {
   const [loading, setLoading] = useState(true);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [customerPurchases, setCustomerPurchases] = useState([]);
+  const [accessSessions, setAccessSessions] = useState({});
+  const [accessReason, setAccessReason] = useState('');
+  const [accessBusy, setAccessBusy] = useState('');
   const [notice, setNotice] = useState('');
 
   async function loadQueue() {
@@ -62,6 +67,40 @@ export default function AdminSupportPage() {
       await loadDetail(detail.id); await loadQueue();
     } catch (err) { setError(err.message || 'Ticket could not be updated.'); }
     finally { setBusy(false); }
+  }
+
+  async function lookupCustomerAccess(event) {
+    event.preventDefault(); setAccessBusy('lookup'); setError(''); setNotice('');
+    try {
+      const result = await apiRequest('/api/admin/customer-access/purchases?email=' + encodeURIComponent(customerEmail.trim()));
+      setCustomerPurchases(result.purchases || []);
+      setAccessSessions({});
+      if (!result.purchases?.length) setNotice('No purchase entitlements were found for that email.');
+    } catch (err) { setError(err.message || 'Customer access lookup failed.'); }
+    finally { setAccessBusy(''); }
+  }
+
+  async function loadAccessSessions(purchaseId) {
+    setAccessBusy(purchaseId); setError('');
+    try {
+      const result = await apiRequest('/api/admin/customer-access/purchases/' + purchaseId + '/sessions');
+      setAccessSessions(current => ({ ...current, [purchaseId]: result.sessions || [] }));
+    } catch (err) { setError(err.message || 'Access sessions could not be loaded.'); }
+    finally { setAccessBusy(''); }
+  }
+
+  async function performAccessAction(purchaseId, action) {
+    const reason = accessReason.trim();
+    if (reason.length < 5) { setError('Enter a support/security reason of at least 5 characters.'); return; }
+    setAccessBusy(purchaseId); setError(''); setNotice('');
+    try {
+      const result = await apiRequest('/api/admin/customer-access/purchases/' + purchaseId + '/' + action, {
+        method: 'POST', body: JSON.stringify({ reason }),
+      });
+      setNotice(result.message || (action === 'recover' ? 'Access link queued.' : 'Sessions revoked.'));
+      if (action === 'revoke-sessions') await loadAccessSessions(purchaseId);
+    } catch (err) { setError(err.message || 'Customer access action failed.'); }
+    finally { setAccessBusy(''); }
   }
 
   async function sendMessage(event) {
@@ -120,5 +159,30 @@ export default function AdminSupportPage() {
         </>}
       </section>
     </div>
+    <section style={{ marginTop: 24, border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
+      <h2 style={{ color: '#10243e', marginTop: 0 }}>Customer access assistance</h2>
+      <p style={{ color: '#65748b' }}>Look up paid purchase entitlements, inspect session expiry and securely reissue a one-time access link. Session revocation is a security action and requires a reason. Raw access tokens are never displayed.</p>
+      <form onSubmit={lookupCustomerAccess} style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+        <label htmlFor="access-customer-email" style={{ position: 'absolute', left: '-9999px' }}>Customer purchase email</label>
+        <input id="access-customer-email" type="email" value={customerEmail} onChange={e => setCustomerEmail(e.target.value)} placeholder="Customer purchase email" required/>
+        <button type="submit" disabled={accessBusy === 'lookup'}>{accessBusy === 'lookup' ? 'Looking up…' : 'Find purchases'}</button>
+      </form>
+      <label htmlFor="access-action-reason" style={{ display: 'block', marginTop: 12 }}>Reason for access recovery or revocation</label>
+      <textarea id="access-action-reason" rows={2} maxLength={1000} value={accessReason} onChange={e => setAccessReason(e.target.value)} placeholder="Record the customer's support request or security reason."/>
+      {customerPurchases.map(purchase => <article key={purchase.purchase_id} style={{ borderTop: '1px solid #e6ebf2', padding: '14px 0' }}>
+        <strong>{purchase.product_title_snapshot} · {purchase.version_label_snapshot}</strong>
+        <p style={{ color: '#65748b', margin: '4px 0' }}>{purchase.order_reference} · {purchase.order_status} · entitlement {purchase.entitlement_status}</p>
+        <p style={{ color: '#65748b', margin: '4px 0' }}>{purchase.customer_email} · {purchase.active_sessions} active session(s){purchase.latest_session_expiry ? ' · expires ' + new Date(purchase.latest_session_expiry).toLocaleString() : ''}</p>
+        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+          <button type="button" disabled={Boolean(accessBusy)} onClick={() => loadAccessSessions(purchase.purchase_id)}>View sessions</button>
+          <button type="button" disabled={Boolean(accessBusy) || accessReason.trim().length < 5} onClick={() => performAccessAction(purchase.purchase_id, 'recover')}>Reissue secure access link</button>
+          <button type="button" disabled={Boolean(accessBusy) || accessReason.trim().length < 5} onClick={() => performAccessAction(purchase.purchase_id, 'revoke-sessions')}>Revoke active sessions</button>
+        </div>
+        {accessSessions[purchase.purchase_id] && <div style={{ marginTop: 10 }}>
+          <strong>Session history</strong>
+          {accessSessions[purchase.purchase_id].map(session => <p key={session.id} style={{ color: '#65748b', fontSize: 13 }}>Created {new Date(session.created_at).toLocaleString()} · {session.revoked_at ? 'Revoked ' + new Date(session.revoked_at).toLocaleString() : 'Active until ' + new Date(session.expires_at).toLocaleString()}</p>)}
+        </div>}
+      </article>)}
+    </section>
   </main>;
 }
