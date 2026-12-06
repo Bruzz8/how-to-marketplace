@@ -6,6 +6,13 @@ export const UI_LANGUAGES = [
 export const messages = {
   en: {
     'language.label': 'Interface language',
+    'store.displayCurrency': 'Show approximate prices in',
+    'store.originalCurrency': 'Original product currency',
+    'store.approximatePrice': 'Approximate price',
+    'store.rateUnavailable': 'Reference conversion is unavailable or outdated.',
+    'store.rateAsOf': 'Rate date: {date} · Source: {source}',
+    'store.rateDisclosure': 'Indicative conversion only. Checkout is charged in the product currency.',
+
     'analytics.adminOverview': "Admin overview",
     'audit.adminOverview': "Admin overview",
     'jobs.adminOverview': "Admin overview",
@@ -853,6 +860,13 @@ export const messages = {
 
   },
   sw: {
+    'store.displayCurrency': 'Onyesha bei za makadirio kwa',
+    'store.originalCurrency': 'Sarafu asili ya bidhaa',
+    'store.approximatePrice': 'Bei ya makadirio',
+    'store.rateUnavailable': 'Kiwango cha ubadilishaji hakipatikani au kimepitwa na wakati.',
+    'store.rateAsOf': 'Tarehe ya kiwango: {date} · Chanzo: {source}',
+    'store.rateDisclosure': 'Haya ni makadirio tu. Malipo yatatozwa kwa sarafu ya bei ya bidhaa.',
+
   },
   sw: {
   },
