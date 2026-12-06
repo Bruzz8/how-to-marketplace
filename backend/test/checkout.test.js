@@ -269,6 +269,56 @@ test('checkout does not send free products through paid checkout', async () => {
   assert.equal(database.state.orderInsertCount, 0);
 });
 
+test('Paystack initialization rejects currencies absent from the merchant allow-list', async () => {
+  const database = createFakeDatabase({ product: {
+    product_id: PRODUCT_ID,
+    title: 'International Guide',
+    owner_type: 'company',
+    creator_id: null,
+    product_version_id: VERSION_ID,
+    version_label: '1.0.0',
+    price_minor: '2500',
+    currency_code: 'NGN',
+    is_free: false,
+  } });
+  const previous = {
+    enabled: process.env.PAYMENTS_ENABLED,
+    fee: process.env.PAYMENT_FEE_POLICY_CONFIRMED,
+    secret: process.env.PAYSTACK_SECRET_KEY,
+    callback: process.env.PAYSTACK_CALLBACK_URL,
+    currencies: process.env.PAYSTACK_SUPPORTED_CURRENCIES,
+  };
+  process.env.PAYMENTS_ENABLED = 'true';
+  process.env.PAYMENT_FEE_POLICY_CONFIRMED = 'true';
+  process.env.PAYSTACK_SECRET_KEY = 'sk_test_checkout_example';
+  process.env.PAYSTACK_CALLBACK_URL = 'https://example.test/payment/callback';
+  process.env.PAYSTACK_SUPPORTED_CURRENCIES = 'KES';
+  let providerCalls = 0;
+  try {
+    await withCheckout(database, async baseUrl => {
+      const created = await checkoutRequest(baseUrl);
+      const order = (await created.json()).order;
+      const response = await fetch(`${baseUrl}/api/checkout/orders/${order.reference}/paystack/initialize`, {
+        method: 'POST', headers: { 'content-type': 'application/json' },
+        body: JSON.stringify({ email: 'learner@example.com' }),
+      });
+      const body = await response.json();
+      assert.equal(response.status, 422);
+      assert.match(body.message, /not been confirmed as enabled/i);
+      assert.equal(providerCalls, 0);
+    }, { initializeTransaction: async () => {
+      providerCalls += 1;
+      return { authorizationUrl: 'https://pay.example.test/authorize', reference: 'PAYSTACK-REFERENCE' };
+    } });
+  } finally {
+    if (previous.enabled === undefined) delete process.env.PAYMENTS_ENABLED; else process.env.PAYMENTS_ENABLED = previous.enabled;
+    if (previous.fee === undefined) delete process.env.PAYMENT_FEE_POLICY_CONFIRMED; else process.env.PAYMENT_FEE_POLICY_CONFIRMED = previous.fee;
+    if (previous.secret === undefined) delete process.env.PAYSTACK_SECRET_KEY; else process.env.PAYSTACK_SECRET_KEY = previous.secret;
+    if (previous.callback === undefined) delete process.env.PAYSTACK_CALLBACK_URL; else process.env.PAYSTACK_CALLBACK_URL = previous.callback;
+    if (previous.currencies === undefined) delete process.env.PAYSTACK_SUPPORTED_CURRENCIES; else process.env.PAYSTACK_SUPPORTED_CURRENCIES = previous.currencies;
+  }
+});
+
 test('Paystack initialization persists and reuses one authorization URL for the same order', async () => {
   const database = createFakeDatabase();
   const previous = {
