@@ -808,7 +808,7 @@ export default function AdminDashboard() {
           <div className="workspace-panel-heading"><div><span className="workspace-kicker">FINANCE OPERATIONS</span><h2>Payment reconciliation exceptions</h2></div><strong>{paymentExceptions.length} requiring attention</strong></div>
           {paymentExceptionsError && <p className="workspace-feedback error" role="alert">{paymentExceptionsError}</p>}
           {paymentExceptions.length ? paymentExceptions.map(item => <div className="workspace-application" key={item.id}>
-            <div className="workspace-data-row"><span><strong>{item.order_reference || item.provider_reference || 'Unmatched provider event'}</strong><small>{label(item.event_type)} · {label(item.processing_status)}</small></span><span>{label(item.verification_status || 'Verification failed')}</span></div>
+            <div className="workspace-data-row"><span><strong>{item.order_reference || item.provider_reference || 'Unmatched provider event'}</strong><small>{label(item.event_type)} · {label(item.processing_status)}</small></span><span>{label(item.verification_status || (item.exception_type === 'payment_initialization' ? 'Verification pending' : 'Verification failed'))}</span></div>
             <div className="workspace-data-row"><span>Payment / order state</span><strong>{label(item.payment_status || 'Not matched')} / {label(item.order_status || 'Not matched')}</strong></div>
             {item.total_minor && <div className="workspace-data-row"><span>Order amount</span><strong>{money(item.total_minor, item.currency_code)}</strong></div>}
             {(item.fulfilment_error || item.last_error) && <p role="alert"><strong>Recorded exception:</strong> {item.fulfilment_error || item.last_error}</p>}
