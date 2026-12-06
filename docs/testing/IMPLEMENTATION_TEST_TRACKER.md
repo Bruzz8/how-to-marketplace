@@ -384,7 +384,7 @@ TEST QUEUE
 
 35. [NOT TESTED] One-time customer access-link exchange and session security.
    Required checks:
-   - Access email contains a random high-entropy token; raw token is never stored in plaintext in the database.
+   - Access email contains a random high-entropy token in a URL fragment; the token is not sent in normal HTTP request URLs or referrer headers, and raw token is never stored in plaintext in the database.
    - Token hash is stored for lookup and the raw token is encrypted with authenticated encryption only while awaiting email delivery.
    - Email token expires after 30 minutes, is single-use, and cannot be exchanged after consumption, expiry or entitlement revocation.
    - Successful exchange consumes the email token atomically and creates a separate random session whose hash is stored server-side.
@@ -428,3 +428,15 @@ TEST QUEUE
    - Multi-range requests are not forwarded as if they were a single-range response; valid single byte ranges work for video seeking.
    - Expired/revoked sessions and cross-email/cross-purchase media IDs are denied.
    Evidence/CI/manual notes: Added authenticated Cloudinary upload references, server-side signed delivery URL generation, email-scoped and exact-version media authorization, API streaming and single-range forwarding. GitHub Actions run 47631198200 passed backend checks and API tests, including protected media streaming, unauthorized request denial, signed URL construction and multi-range rejection. The URL signature test mirrors the implementation and does not replace a live Cloudinary delivery test. Live Cloudinary credentials, real image/video/PDF playback, range seeking, production cookie/CORS and mobile browser verification remain pending.
+
+
+39. [NOT TESTED] Customer purchase access recovery and resend workflow.
+   Required checks:
+   - Customer submits purchase email and order reference without creating a password account.
+   - Matching is restricted to paid orders and active purchase entitlements for the same email.
+   - Existing and unknown orders receive the same generic response; no purchase existence is disclosed.
+   - Recovery lookup identifiers are stored as keyed hashes and repeated requests are limited to three per order/email in a 30-minute window.
+   - A valid recovery revokes prior unused links, creates a fresh random 30-minute one-time token and stores only its hash plus authenticated-encrypted outbox copy.
+   - Recovery email is sent through the existing retryable outbox even when new checkout is disabled.
+   - The customer-facing recovery form is accessible from invalid/expired access states and works on mobile and desktop.
+   Evidence/CI/manual notes: Added migration 025, POST /api/customer-access/recover, generic responses, HMAC lookup hashing, three-per-30-minute rate limiting, token rotation/revocation, encrypted outbox update, independent customer-access email worker startup, URL-fragment links and /access/recover UI. GitHub Actions run 47631600865 passed backend checks, migration preflight, API tests and frontend production build. Live email-provider delivery, database-backed rate-limit concurrency, real customer recovery email and mobile browser checks remain pending.
