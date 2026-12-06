@@ -3,7 +3,7 @@ import { Link } from 'react-router-dom';
 import { Activity, BookOpen, CircleDollarSign, Clock3, LogOut, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import { authClient } from '../lib/auth';
-import { formatMinorAmount } from '../lib/money';
+import { formatMinorAmount, parseMajorToMinor } from '../lib/money';
 
 const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
 
@@ -16,12 +16,18 @@ export default function CreatorDashboard() {
   const [profileForm, setProfileForm] = useState({ publicName: '', biography: '', countryCode: '', preferredLanguage: 'en', timezone: '' });
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileNotice, setProfileNotice] = useState('');
+  const [withdrawalAmount, setWithdrawalAmount] = useState('');
+  const [withdrawalCurrency, setWithdrawalCurrency] = useState('');
+  const [withdrawalBusy, setWithdrawalBusy] = useState(false);
+  const [withdrawalNotice, setWithdrawalNotice] = useState('');
+  const [withdrawalError, setWithdrawalError] = useState('');
+  const [withdrawalIdempotencyKey, setWithdrawalIdempotencyKey] = useState(createIdempotencyKey);
 
   useEffect(() => {
     let active = true;
     if (refreshKey > 0) setRefreshing(true);
     apiRequest('/api/creators/dashboard')
-      .then(result => { if (active) { setData(result); setProfileForm({ publicName: result.creator.public_name || '', biography: result.creator.biography || '', countryCode: result.creator.country_code || '', preferredLanguage: result.creator.preferred_language || 'en', timezone: result.creator.timezone || '' }); setStatus('ready'); } })
+      .then(result => { if (active) { setData(result); setProfileForm({ publicName: result.creator.public_name || '', biography: result.creator.biography || '', countryCode: result.creator.country_code || '', preferredLanguage: result.creator.preferred_language || 'en', timezone: result.creator.timezone || '' }); const available = (result.metrics?.balances || []).find(row => row.account_purpose === 'creator_available' && isPositiveMinor(row.balance_minor)); setWithdrawalCurrency(current => current || available?.currency_code || ''); setStatus('ready'); } })
       .catch(err => { if (active) { setError(err.message); setStatus(err.status === 403 ? 'forbidden' : 'error'); } })
       .finally(() => { if (active) setRefreshing(false); });
     return () => { active = false; };
@@ -41,6 +47,35 @@ export default function CreatorDashboard() {
     finally { setProfileBusy(false); }
   }
 
+
+  async function requestEarlyWithdrawal(event) {
+    event.preventDefault();
+    setWithdrawalBusy(true);
+    setWithdrawalError('');
+    setWithdrawalNotice('');
+    const amountMinor = parseMajorToMinor(withdrawalAmount, withdrawalCurrency);
+    if (!amountMinor || BigInt(amountMinor) <= 0n) {
+      setWithdrawalError('Enter a valid positive amount using the selected currency precision.');
+      setWithdrawalBusy(false);
+      return;
+    }
+    try {
+      const result = await apiRequest('/api/creators/payouts/early-withdrawal', {
+        method: 'POST',
+        headers: { 'Idempotency-Key': withdrawalIdempotencyKey },
+        body: JSON.stringify({ amountMinor, currencyCode: withdrawalCurrency }),
+      });
+      setWithdrawalNotice(result.message || 'Your early withdrawal request has been recorded.');
+      setWithdrawalAmount('');
+      setWithdrawalIdempotencyKey(createIdempotencyKey());
+      setRefreshKey(value => value + 1);
+    } catch (err) {
+      setWithdrawalError(err.message || 'Your withdrawal request could not be submitted.');
+    } finally {
+      setWithdrawalBusy(false);
+    }
+  }
+
   async function signOut() {
     await authClient?.signOut();
     window.location.assign('/');
@@ -52,6 +87,7 @@ export default function CreatorDashboard() {
 
   const creator = data.creator;
   const metrics = data.metrics || {};
+  const availableBalances = (metrics.balances || []).filter(row => row.account_purpose === 'creator_available' && isPositiveMinor(row.balance_minor));
   return <div className="workspace-shell">
     <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">CREATOR STUDIO</span><nav aria-label="Workspace navigation"><a className="active" href="#overview"><Activity size={17}/> Overview</a><a href="#products"><BookOpen size={17}/> My tutorials</a><a href="#earnings"><CircleDollarSign size={17}/> Earnings</a><a href="#payouts"><Clock3 size={17}/> Payout history</a></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="main-content" tabIndex="-1">
@@ -75,7 +111,16 @@ export default function CreatorDashboard() {
         <article className="workspace-panel" id="performance"><span className="workspace-kicker">PRODUCT PERFORMANCE</span><h2>Sales by tutorial and currency</h2>{(metrics.productSales || []).length ? metrics.productSales.map(row => <div className="workspace-data-row" key={row.product_id + row.currency_code}><span><strong>{row.product_title_snapshot}</strong><small>{row.items_sold} paid item(s) · {row.currency_code} · gross {formatMinorAmount(row.gross_sales_minor, row.currency_code)}</small></span><strong>{formatMinorAmount(row.creator_share_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">Product-level performance will appear after your first verified paid sale.</p>}</article>
         <article className="workspace-panel"><span className="workspace-kicker">30-DAY TREND</span><h2>Daily paid sales</h2>{(metrics.dailySales || []).length ? metrics.dailySales.slice(-30).map(row => <div className="workspace-data-row" key={String(row.day) + row.currency_code}><span>{new Date(row.day).toLocaleDateString()} · {row.currency_code}<small>{row.items_sold} paid item(s)</small></span><strong>{formatMinorAmount(row.creator_share_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">Daily sales trends will appear after verified paid orders.</p>}</article>
         <article className="workspace-panel"><span className="workspace-kicker">LEDGER BALANCES</span><h2>Earnings by currency</h2>{(metrics.balances || []).length ? metrics.balances.map(row=><div className="workspace-data-row" key={row.currency_code + row.account_purpose}><span>{label(row.account_purpose)} · {row.currency_code}</span><strong>{formatMinorAmount(row.balance_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">Balances will appear when verified sales are posted to your financial ledger.</p>}</article>
-        <article className="workspace-panel" id="payouts"><span className="workspace-kicker">PAYOUT HISTORY</span><h2>Withdrawals and weekly payouts</h2>{(metrics.payouts || []).length ? metrics.payouts.map((row,i)=><div className="workspace-data-row" key={row.currency_code + row.status + row.request_type + i}><span>{label(row.request_type)} · {label(row.status)} · {row.currency_code}</span><strong>{row.count} · {formatMinorAmount(row.amount_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No payout requests yet. Available earnings and minimum payout rules will be checked by the server when withdrawals are enabled.</p>}</article>
+        <article className="workspace-panel" id="payouts"><span className="workspace-kicker">PAYOUT HISTORY</span><h2>Withdrawals and weekly payouts</h2>{withdrawalNotice && <p className="workspace-feedback success" role="status">{withdrawalNotice}</p>}{withdrawalError && <p className="workspace-feedback error" role="alert">{withdrawalError}</p>}{creator.status === 'approved' && availableBalances.length > 0 && <form className="tutorial-form" onSubmit={requestEarlyWithdrawal}>
+          <label htmlFor="withdrawal-currency">Currency</label>
+          <select id="withdrawal-currency" value={withdrawalCurrency || availableBalances[0].currency_code} onChange={event => { setWithdrawalCurrency(event.target.value); setWithdrawalAmount(''); setWithdrawalIdempotencyKey(createIdempotencyKey()); }}>
+            {availableBalances.map(row => <option key={row.currency_code} value={row.currency_code}>{row.currency_code} · Available {formatMinorAmount(row.balance_minor, row.currency_code)}</option>)}
+          </select>
+          <label htmlFor="withdrawal-amount">Amount to withdraw</label>
+          <input id="withdrawal-amount" type="text" inputMode="decimal" autoComplete="off" value={withdrawalAmount} onChange={event => { setWithdrawalAmount(event.target.value); setWithdrawalIdempotencyKey(createIdempotencyKey()); }} placeholder="Enter amount" required />
+          <p className="workspace-footnote">Only available earnings can be withdrawn; pending and reserved funds are excluded. There is no additional minimum threshold. Your request reserves the amount and awaits payout destination verification and provider processing.</p>
+          <button className="button button-primary" type="submit" disabled={withdrawalBusy}>{withdrawalBusy ? 'Submitting…' : 'Request early withdrawal'}</button>
+        </form>}{creator.status === 'approved' && availableBalances.length === 0 && <p className="workspace-empty">No earnings are currently available to withdraw. Pending and reserved earnings cannot be withdrawn.</p>}{(metrics.payouts || []).length ? metrics.payouts.map((row,i)=><div className="workspace-data-row" key={row.currency_code + row.status + row.request_type + i}><span>{label(row.request_type)} · {label(row.status)} · {row.currency_code}</span><strong>{row.count} · {formatMinorAmount(row.amount_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No payout requests yet.</p>}</article>
       </section>
       <p className="workspace-footnote">Only successfully paid orders are included in sales performance. Currency totals are kept separate and are never combined into misleading cross-currency figures.</p>
     </main>
