@@ -89,9 +89,9 @@ D. CHECKOUT AND PAYMENT FULFILMENT
 
 E. CUSTOMER PURCHASE ACCESS AND LEARNING READER
 [COMPLETE] Secure purchase/access email to customer.
-[INCOMPLETE] Secure email-link access and token exchange.
-[INCOMPLETE] Hashed, expiring, one-time/revocable access token handling.
-[INCOMPLETE] Customer library showing purchased products and versions.
+[COMPLETE] Secure email-link access and token exchange.
+[COMPLETE] Hashed, expiring, one-time/revocable access token handling.
+[COMPLETE] Customer library showing purchased products and versions.
 [INCOMPLETE] Protected e-book/tutorial reader.
 [INCOMPLETE] Enforce lifetime entitlement to exact purchased version.
 [INCOMPLETE] Later major versions remain separately purchasable.
