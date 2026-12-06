@@ -298,7 +298,7 @@ Implemented on the feature branch:
 - Initial Paystack Kenya mobile-money recipient onboarding, behind PAYSTACK_PAYOUTS_ENABLED and server-side credentials.
 - A guarded Paystack KES transfer/verification API adapter with separate PAYSTACK_PAYOUT_TRANSFERS_ENABLED and PAYSTACK_PAYOUT_LIVE_ENABLED environment gates.
 - Admin-approved payout orchestration with durable attempt references, same-reference retry after ambiguous network failures, and new attempts only after definitive failure review and re-approval.
-- Finance-admin payout queue, approval and explicit send controls with audit records.
+- Finance-admin and platform-admin payout queue, approval and explicit send controls with a dedicated payouts.manage permission and audit records.
 - Signed transfer webhook persistence, provider API verification, reserved-to-paid settlement, failed-transfer traceability without automatic release of reserved funds, and paid-to-available correction after confirmed reversals.
 - Creator payout history and currency-separated statements, including paginated individual payout records and provider-attempt details.
 
