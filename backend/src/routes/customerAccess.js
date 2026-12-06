@@ -326,6 +326,7 @@ function createCustomerAccessRouter(database) {
       res.on('close', () => controller.abort());
       const upstream = await fetch(deliveryUrl, { headers, signal: controller.signal, redirect: 'error' });
       if (upstream.status === 416) {
+        if (upstream.body) await upstream.body.cancel().catch(() => {});
         res.status(416);
         res.set('Cache-Control', 'private, no-store, max-age=0');
         res.set('Pragma', 'no-cache');
@@ -335,6 +336,7 @@ function createCustomerAccessRouter(database) {
         return res.end();
       }
       if (![200, 206].includes(upstream.status) || !upstream.body) {
+        if (upstream.body) await upstream.body.cancel().catch(() => {});
         console.error('Authenticated learning media delivery failed with status:', upstream.status);
         return res.status(upstream.status === 404 ? 404 : 502).json({ success: false, message: 'The learning file is temporarily unavailable.' });
       }
@@ -360,6 +362,7 @@ function createCustomerAccessRouter(database) {
       await pipeline(Readable.fromWeb(upstream.body), res);
       return;
     } catch (error) {
+      if (res.destroyed || res.writableEnded) return;
       if (res.headersSent) {
         res.destroy(error);
         return;
