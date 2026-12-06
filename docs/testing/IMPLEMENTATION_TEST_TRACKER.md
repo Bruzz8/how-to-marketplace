@@ -571,3 +571,14 @@ TEST QUEUE
    - Duplicate/replayed events cannot post duplicate ledger movements; unknown references, amount/currency mismatches and out-of-order state changes are rejected and retained for retry/investigation.
    - Transfer processing remains disabled by default; test transfers require explicit server-side enablement and live transfers require separate owner approval.
    Evidence/CI/manual notes: Added backend/src/lib/paystackTransferWebhookProcessor.js, safe transfer webhook payload fields, a dedicated transfer-event worker integrated with the Paystack webhook worker, finance-admin payout queue/approval/send API routes, and mocked lifecycle tests. Automated tests cover success settlement, failure without automatic reserve release, reversal correction, verification mismatch, unknown payout reference, duplicate success and disabled-worker behavior. Full CI run 47637060769 passed backend checks, migration preflight, API/unit tests and frontend production build. Real PostgreSQL trigger/locking/idempotency tests, provider sandbox tests, live signed webhook delivery, admin browser/device tests and owner confirmation of merchant Transfers eligibility remain pending. Do not mark production testing complete until those checks pass.
+
+
+51. [NOT TESTED] Failed creator payout retry, recovery and traceable attempts.
+   Required checks:
+   - Every provider submission has a durable payout_attempt with a unique reference and incrementing attempt number.
+   - An ambiguous network timeout leaves the attempt pending and retains the same provider reference so a retry cannot create a duplicate transfer.
+   - A definitive provider rejection marks the attempt and payout failed, preserves the failure reason, and does not release reserved creator earnings automatically.
+   - A failed payout cannot be resubmitted until an administrator reviews and re-approves it.
+   - Re-approval creates a new attempt with a new provider reference and incremented attempt number; previous attempts remain available for audit.
+   - Concurrent/duplicate processing cannot start a second transfer while an attempt is already processing or successful.
+   Evidence/CI/manual notes: Added focused mocked orchestration tests for retrying an ambiguous timeout with the exact same provider reference and for creating a new incremented attempt only after a failed payout has been re-approved. Existing tests also cover duplicate processing protection and definitive rejection while keeping reserved earnings intact. GitHub Actions run 47638796746 passed backend checks/API tests and the frontend production build on commit ad8cc420dbe60c0821c8541252068bd297acccd6. Real PostgreSQL concurrency/locking, Paystack sandbox behavior, live signed webhook delivery and operational recovery through the admin browser remain pending. No real money was sent; payout transfers remain disabled by default.
