@@ -2,6 +2,7 @@ const { pool } = require('../config/database');
 const { createOneTimeAccessToken } = require('./customerAccessTokens');
 const { verifyTransaction } = require('./paystack');
 const { enqueuePurchaseEmail } = require('./purchaseEmailOutbox');
+const { postCreatorSaleLedgerTransaction } = require('./creatorLedger');
 const crypto = require('node:crypto');
 
 function validateVerifiedTransaction(event, transaction, expectedOrder = null) {
@@ -232,7 +233,9 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
         await client.query(`UPDATE orders SET status = 'paid', updated_at = NOW() WHERE id = $1 AND status = 'pending'`, [payment.order_id]);
       }
       const items = await client.query(
-        `SELECT id, product_id, product_version_id, creator_id_snapshot
+        `SELECT id, product_id, product_version_id, owner_type_snapshot,
+                creator_id_snapshot, line_total_minor, creator_share_minor,
+                platform_share_minor, currency_code
          FROM order_items WHERE order_id = $1 ORDER BY created_at, id`,
         [payment.order_id]
       );
@@ -252,6 +255,9 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
           const existing = await client.query('SELECT id FROM purchases WHERE order_item_id = $1 FOR UPDATE', [item.id]);
           if (!existing.rowCount) throw new Error('Purchase entitlement could not be confirmed.');
           purchaseId = existing.rows[0].id;
+        }
+        if (item.owner_type_snapshot === 'creator') {
+          await postCreatorSaleLedgerTransaction(client, item);
         }
         const accessLink = createOneTimeAccessToken(secret);
         await client.query(
