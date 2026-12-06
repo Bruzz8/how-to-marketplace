@@ -65,8 +65,52 @@ export function CustomerAccessPage() {
       {status === 'verifying' ? <p role="status">Checking your one-time purchase link securely. This should only take a moment.</p> : <>
         <p role="alert">{error}</p>
         <p>For your security, purchase links can only be used once and expire after 30 minutes. Open the newest access email for this purchase.</p>
+        <p><Link to="/access/recover">Request a fresh secure access link</Link></p>
         <Link className="button button-primary" to="/catalogue">Explore the catalogue <ArrowRight size={16}/></Link>
       </>}
+    </AccessShell>
+  );
+}
+
+
+export function CustomerAccessRecoveryPage() {
+  const [email, setEmail] = useState('');
+  const [orderReference, setOrderReference] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const [error, setError] = useState('');
+
+  async function handleSubmit(event) {
+    event.preventDefault();
+    setBusy(true);
+    setMessage('');
+    setError('');
+    try {
+      const result = await customerAccessRequest('/recover', {
+        method: 'POST',
+        body: JSON.stringify({ email, orderReference }),
+      });
+      setMessage(result.message || "If those details match an active purchase, we'll email a fresh secure access link shortly.");
+    } catch (requestError) {
+      setError(requestError.message || 'Access recovery is temporarily unavailable. Please try again later.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <AccessShell eyebrow="PURCHASE ACCESS RECOVERY" title="Let's get you back to learning.">
+      <p className="account-lead">Enter the email address and order reference from your purchase receipt. For privacy, we'll show the same confirmation whether or not the details match an active purchase.</p>
+      <form className="auth-form" onSubmit={handleSubmit}>
+        {error && <p role="alert">{error}</p>}
+        {message && <p role="status">{message}</p>}
+        <label htmlFor="recovery-email">Purchase email address</label>
+        <input id="recovery-email" type="email" autoComplete="email" value={email} onChange={event => setEmail(event.target.value)} maxLength={254} placeholder="you@example.com" required />
+        <label htmlFor="recovery-order">Order reference</label>
+        <input id="recovery-order" type="text" autoComplete="off" value={orderReference} onChange={event => setOrderReference(event.target.value.toUpperCase())} maxLength={68} placeholder="HTO-…" required />
+        <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Checking securely…' : 'Send a fresh access link'} <ArrowRight size={16}/></button>
+      </form>
+      <p><Link to="/catalogue">Return to the catalogue</Link></p>
     </AccessShell>
   );
 }
@@ -109,7 +153,7 @@ export function CustomerLibraryPage() {
         <h1>Knowledge you've unlocked.</h1>
         <p className="account-lead">Your purchases and the exact versions you own.</p>
         {status === 'loading' && <p role="status">Loading your purchases…</p>}
-        {status === 'error' && <section className="account-card" role="alert"><div><h2>We couldn't load your library</h2><p>{error}</p><p>Open a recent secure access email to start a new session.</p></div></section>}
+        {status === 'error' && <section className="account-card" role="alert"><div><h2>We couldn't load your library</h2><p>{error}</p><p>Open a recent secure access email or request a fresh link.</p><Link to="/access/recover">Recover purchase access</Link></div></section>}
         {status === 'ready' && purchases.length === 0 && <section className="empty-library"><div className="empty-library-icon"><Library size={25}/></div><h2>Your library is empty.</h2><p>When a purchase is completed, its exact version will appear here.</p><Link className="button button-primary" to="/catalogue">Discover tutorials <ArrowRight size={16}/></Link></section>}
         {status === 'ready' && purchases.length > 0 && <div className="account-grid">{purchases.map(purchase => <article className="account-card" key={purchase.purchase_id}><div className="account-card-icon"><BookOpen size={23}/></div><div><h2>{purchase.product_title_snapshot}</h2><p>Purchased version: {purchase.version_label_snapshot || 'Version details unavailable'}</p><div className="account-meta"><span>Lifetime access to this version</span></div><Link className="button button-primary" to={`/library/${purchase.purchase_id}`}>Open tutorial <ArrowRight size={16}/></Link></div></article>)}</div>}
       </main>
