@@ -3,6 +3,7 @@ const { pool } = require('../config/database');
 const { authenticate, requireRole } = require('../middleware/authenticate');
 const { requestEarlyWithdrawal } = require('../lib/creatorPayouts');
 const { getCreatorPayoutStatement } = require('../lib/creatorPayoutStatements');
+const { enqueueAdminAlert } = require('../lib/notifications');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -79,7 +80,7 @@ router.post('/onboarding', authenticate, async (req, res) => {
              biography = $6, status = 'pending', reviewed_by = NULL, reviewed_at = NULL,
              rejection_reason = NULL, updated_at = NOW()
          WHERE id = $1
-         RETURNING id, public_name, status, country_code, preferred_language, timezone, created_at`,
+         RETURNING id, public_name, status, country_code, preferred_language, timezone, created_at, updated_at`,
         [existing.rows[0].id, publicName, countryCode, preferredLanguage, timezone, biography]
       );
       await client.query(
@@ -93,6 +94,13 @@ router.post('/onboarding', authenticate, async (req, res) => {
          VALUES ($1, 'user', 'creator.application_resubmitted', 'creator_profile', $2, 'Creator application updated and resubmitted after rejection', $3::jsonb)`,
         [req.user.id, existing.rows[0].id, JSON.stringify({ agreementId, countryCode, preferredLanguage })]
       );
+      await enqueueAdminAlert(client, {
+        audience: 'moderation',
+        sourceEventKey: 'creator_application:' + profile.rows[0].id + ':resubmitted:' + String(new Date(profile.rows[0].updated_at).getTime()),
+        title: 'Creator application resubmitted',
+        message: 'A previously rejected creator application has been updated and resubmitted for review.',
+        actionUrl: '/admin/creators',
+      });
       await client.query('COMMIT');
       return res.status(200).json({ success: true, profile: profile.rows[0], resubmitted: true });
     }
@@ -122,6 +130,13 @@ router.post('/onboarding', authenticate, async (req, res) => {
        VALUES ($1, 'user', 'creator.application_submitted', 'creator_profile', $2, 'Creator application submitted for review')`,
       [req.user.id, profile.rows[0].id]
     );
+    await enqueueAdminAlert(client, {
+      audience: 'moderation',
+      sourceEventKey: 'creator_application:' + profile.rows[0].id + ':submitted',
+      title: 'New creator application',
+      message: 'A new creator application is awaiting moderation review.',
+      actionUrl: '/admin/creators',
+    });
     await client.query('COMMIT');
     return res.status(201).json({ success: true, profile: profile.rows[0] });
   } catch (error) {
