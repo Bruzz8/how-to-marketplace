@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowRight, BookOpen, Library, LockKeyhole, LogOut } from 'lucide-react';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
@@ -112,7 +112,63 @@ export function CustomerLibraryPage() {
         {status === 'loading' && <p role="status">Loading your purchases…</p>}
         {status === 'error' && <section className="account-card" role="alert"><div><h2>We couldn't load your library</h2><p>{error}</p><p>Open a recent secure access email to start a new session.</p></div></section>}
         {status === 'ready' && purchases.length === 0 && <section className="empty-library"><div className="empty-library-icon"><Library size={25}/></div><h2>Your library is empty.</h2><p>When a purchase is completed, its exact version will appear here.</p><Link className="button button-primary" to="/catalogue">Discover tutorials <ArrowRight size={16}/></Link></section>}
-        {status === 'ready' && purchases.length > 0 && <div className="account-grid">{purchases.map(purchase => <article className="account-card" key={purchase.purchase_id}><div className="account-card-icon"><BookOpen size={23}/></div><div><h2>{purchase.product_title_snapshot}</h2><p>Purchased version: {purchase.version_label_snapshot || 'Version details unavailable'}</p><div className="account-meta"><span>Lifetime access to this version</span></div></div></article>)}</div>}
+        {status === 'ready' && purchases.length > 0 && <div className="account-grid">{purchases.map(purchase => <article className="account-card" key={purchase.purchase_id}><div className="account-card-icon"><BookOpen size={23}/></div><div><h2>{purchase.product_title_snapshot}</h2><p>Purchased version: {purchase.version_label_snapshot || 'Version details unavailable'}</p><div className="account-meta"><span>Lifetime access to this version</span></div><Link className="button button-primary" to={`/library/${purchase.purchase_id}`}>Open tutorial <ArrowRight size={16}/></Link></div></article>)}</div>}
+      </main>
+    </div>
+  );
+}
+
+
+export function CustomerReaderPage() {
+  const { purchaseId } = useParams();
+  const [product, setProduct] = useState(null);
+  const [lessons, setLessons] = useState([]);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    customerAccessRequest(`/library/${encodeURIComponent(purchaseId || '')}/lessons`)
+      .then(result => {
+        if (!active) return;
+        setProduct(result.product || null);
+        setLessons(Array.isArray(result.lessons) ? result.lessons : []);
+        setStatus('ready');
+      })
+      .catch(err => {
+        if (!active) return;
+        setError(err.message || 'We could not open this tutorial.');
+        setStatus('error');
+      });
+    return () => { active = false; };
+  }, [purchaseId]);
+
+  return (
+    <div className="account-page">
+      <header className="account-header">
+        <Link className="brand" to="/library" aria-label="Return to learning library"><span className="brand-mark">H</span><span className="brand-word">HOW TO<span>?</span></span></Link>
+        <Link className="button button-secondary" to="/library"><Library size={16}/> My library</Link>
+      </header>
+      <main id="main-content" tabIndex="-1" className="account-content">
+        <div className="eyebrow">YOUR PURCHASED TUTORIAL</div>
+        {status === 'loading' && <p role="status">Loading your tutorial…</p>}
+        {status === 'error' && <section className="account-card" role="alert"><div><h1>We couldn't open this tutorial</h1><p>{error}</p><Link to="/library">Return to your library</Link></div></section>}
+        {status === 'ready' && <>
+          <h1>{product?.title || 'Your tutorial'}</h1>
+          <p className="account-lead">Purchased version: {product?.version || 'Version details unavailable'}. Your access is limited to this exact version.</p>
+          {lessons.length === 0 ? <section className="empty-library"><div className="empty-library-icon"><BookOpen size={25}/></div><h2>Lessons are being prepared.</h2><p>This purchased version does not have published lessons available yet.</p></section> : <div className="account-grid">
+            {lessons.map((lesson, index) => <article className="account-card" key={lesson.id}>
+              <div className="account-card-icon"><BookOpen size={22}/></div>
+              <div>
+                <div className="eyebrow">LESSON {lesson.display_order || index + 1}</div>
+                <h2>{lesson.title}</h2>
+                {lesson.estimated_minutes > 0 && <p>{lesson.estimated_minutes} min read</p>}
+                {lesson.introduction && <p>{lesson.introduction}</p>}
+                {lesson.content && <div className="reader-content" style={{ whiteSpace: 'pre-wrap', overflowWrap: 'anywhere', lineHeight: 1.75 }}>{lesson.content}</div>}
+              </div>
+            </article>)}
+          </div>}
+        </>}
       </main>
     </div>
   );
