@@ -130,7 +130,7 @@ export default function CheckoutPage() {
         <div className="workspace-data-row"><span>Order total</span><strong>{formatMinorAmount(order.totalMinor, order.currencyCode)}</strong></div>
         <p>Payment remains disabled until merchant currency, fee policy, payment verification and secure access delivery are fully tested. Preparing this order did not charge you and did not grant purchase access.</p>
         {paymentError && <p className="workspace-feedback error" role="alert">{paymentError}</p>}
-        <div className="tutorial-form-actions"><button type="button" className="button button-primary" onClick={startPayment} disabled={paymentBusy}>{paymentBusy ? 'Connecting securely…' : 'Proceed to secure payment'}</button><Link to="/catalogue" className="button button-secondary">Continue exploring</Link></div>
+        <div className="tutorial-form-actions"><button type="button" className="button button-primary" onClick={startPayment} disabled={paymentBusy}>{paymentBusy ? 'Connecting securely…' : 'Proceed to secure payment'}</button><Link to={`/payment/status?reference=${encodeURIComponent(order.reference)}`} className="button button-secondary">Check order status</Link><Link to="/catalogue" className="button button-secondary">Continue exploring</Link></div>
       </section>}
     </div>
   </main>;
