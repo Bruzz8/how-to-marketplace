@@ -138,7 +138,7 @@ G. REVIEWS, TRUST AND LEGAL
 H. ADMINISTRATION, ANALYTICS AND SUPPORT
 [COMPLETE] Complete order and payment operations dashboard.
 [COMPLETE] Creator payout operations dashboard.
-[INCOMPLETE] Customer access-support tools.
+[COMPLETE] Customer access-support tools.
 [INCOMPLETE] Complete immutable admin audit trail for sensitive actions.
 [INCOMPLETE] Customer product/e-book request portal: customers can submit requests,
              discover and support existing requests, and optionally receive an
@@ -148,7 +148,7 @@ H. ADMINISTRATION, ANALYTICS AND SUPPORT
              to this portal, its requests, or its administration endpoints.
 [INCOMPLETE] Real platform-wide operational analytics.
 [INCOMPLETE] Real creator-scoped sales/performance analytics.
-[INCOMPLETE] Customer support tickets and conversation lifecycle.
+[COMPLETE] Customer support tickets and conversation lifecycle.
 [INCOMPLETE] Background-job monitoring, retries and alerting.
 [INCOMPLETE] User/account/access administration and security review.
 [INCOMPLETE] Admin settings and operational configuration screens.
