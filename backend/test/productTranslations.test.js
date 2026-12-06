@@ -50,7 +50,7 @@ test('public catalogue uses only approved translation snapshots and falls back t
   assert.match(catalogue, /COALESCE\(localized\.approved_title, p\.title\)/);
   assert.match(catalogue, /COALESCE\(pt\.approved_title, p\.title\)/);
   assert.match(catalogue, /approved_title IS NOT NULL/);
-  assert.match(catalogue, /locale = \$2/);
+  assert.match(catalogue, /locale_code = \$2/);
   assert.match(server, /createCreatorProductTranslationsRouter\(pool\)/);
   assert.match(server, /createCompanyProductTranslationsRouter\(pool\)/);
   assert.match(server, /createAdminProductTranslationReviewRouter\(pool\)/);
