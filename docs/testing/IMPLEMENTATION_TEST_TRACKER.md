@@ -970,7 +970,7 @@ Required checks:
 - Verify redirects from the private media origin are rejected, stream errors/aborted clients are handled safely, and private responses use no-store, inline disposition and nosniff headers.
 - Verify malformed cookies fail closed and expired/revoked sessions, other customers, other purchases and unpublished/unowned media cannot retrieve assets.
 - Verify real Cloudinary authenticated delivery, video playback/range seeking, PDF/image display, browser cache behavior and cross-origin production deployment.
-Evidence/CI/manual notes: protected Cloudinary storage and server-side media streaming already existed; current hardening adds trusted-origin checks, redirect rejection, stream-pipeline error handling and explicit 416 range responses. Focused tests and GitHub Actions are pending; live Cloudinary/browser/device checks remain pending.
+Evidence/CI/manual notes: protected Cloudinary storage and server-side media streaming already existed; current hardening adds trusted-origin/referer checks, redirect rejection, stream-pipeline error handling, explicit 416 range responses, safe RFC 5987 filenames, and session activity auditing before response headers. Tests now cover valid/hostile origins, malformed cookies, redirect policy, single/multi/unsatisfiable ranges and audit-write failures. GitHub Actions run 47687563378 is queued; live Cloudinary/browser/device checks remain pending. Do not mark TESTED until CI and live verification pass.
 
 
 [IN PROGRESS] Privacy/data export and deletion request workflows.
