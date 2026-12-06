@@ -15,6 +15,7 @@ import AdminLegalDocumentsPage from './pages/AdminLegalDocumentsPage';
 import PrivacyControlsPage from './pages/PrivacyControlsPage';
 import SupportPage from './pages/SupportPage';
 import AdminSupportPage from './pages/AdminSupportPage';
+import AdminOrderOperationsPage from './pages/AdminOrderOperationsPage';
 import CookieConsentManager from './CookieConsentManager';
 import CheckoutPage from './pages/CheckoutPage';
 import PaymentStatusPage from './pages/PaymentStatusPage';
@@ -603,6 +604,7 @@ export default function App() {
     <Route path="/admin" element={<AdminDashboard />} />
     <Route path="/admin/legal-documents" element={<AdminLegalDocumentsPage />} />
     <Route path="/admin/support" element={<AdminSupportPage />} />
+    <Route path="/admin/orders" element={<AdminOrderOperationsPage />} />
     <Route path="*" element={<NotFound />} />
   </Routes><CookieConsentManager /></AuthProvider>;
 }
