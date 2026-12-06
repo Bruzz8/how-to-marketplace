@@ -88,7 +88,7 @@ D. CHECKOUT AND PAYMENT FULFILMENT
 [COMPLETE] Automated tests for success, failure, replay, mismatch and outage paths.
 
 E. CUSTOMER PURCHASE ACCESS AND LEARNING READER
-[IN PROGRESS] Secure purchase/access email to customer.
+[COMPLETE] Secure purchase/access email to customer.
 [INCOMPLETE] Secure email-link access and token exchange.
 [INCOMPLETE] Hashed, expiring, one-time/revocable access token handling.
 [INCOMPLETE] Customer library showing purchased products and versions.
