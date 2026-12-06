@@ -111,3 +111,17 @@ test('internationalization migration seeds supported content locales and persist
   assert.match(migration, /ADD COLUMN IF NOT EXISTS preferred_language/);
   assert.match(migration, /ADD COLUMN IF NOT EXISTS timezone/);
 });
+
+
+test('time-zone preference control persists locally and localizes creator payout timestamps', () => {
+  const fs = require('node:fs');
+  const path = require('node:path');
+  const context = fs.readFileSync(path.join(__dirname, '../../frontend/src/lib/LanguageContext.jsx'), 'utf8');
+  const privacyPage = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/PrivacyControlsPage.jsx'), 'utf8');
+  const creatorDashboard = fs.readFileSync(path.join(__dirname, '../../frontend/src/pages/CreatorDashboard.jsx'), 'utf8');
+  assert.match(context, /TimezoneSwitcher/);
+  assert.match(context, /localStorage\.setItem\('howto\.timezone'/);
+  assert.match(context, /JSON\.stringify\(\{ timezone: nextTimezone \}\)/);
+  assert.match(privacyPage, /<TimezoneSwitcher \/>/);
+  assert.match(creatorDashboard, /toLocaleString\(locale, \{ timeZone: timezone \}\)/);
+});
