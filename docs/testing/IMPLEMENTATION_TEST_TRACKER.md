@@ -484,3 +484,12 @@ TEST QUEUE
    - Verified payment fulfilment posts all relevant creator/company sale ledger entries within the same database transaction as payment, order, purchase and access email outboxes.
    - A ledger insert failure rolls back all payment fulfilment changes; idempotent retries do not duplicate postings.
    Evidence/CI/manual notes: Migration 027 adds ledger_transactions_immutable; migration 004 already enforces immutable entries, deferred balance constraints and currency matching. Static schema tests verify trigger/constraint definitions, while payment fulfilment integration tests verify ledger posting in the fulfilment transaction. GitHub Actions run 47632258289 passed backend checks, migration preflight and API tests. A real PostgreSQL test must still verify trigger execution, failed-commit rollback and concurrent idempotency before production sign-off.
+
+
+44. [NOT TESTED] Creator earnings attribution by order item, creator, product version and currency.
+   Required checks:
+   - Each creator-pending credit is linked to exactly one creator-owned order item.
+   - The earnings record identifies creator, product, exact product version, line total, creator allocation, platform allocation and currency.
+   - Earnings are derived from immutable ledger entries and order-item snapshots, not mutable frontend-supplied values.
+   - Reports preserve currency separation and do not combine different currencies.
+   Evidence/CI/manual notes: Added migration 028 and the creator_sale_earnings_ledger view, joining creator-pending ledger credits to source order items, creator financial accounts, product/version snapshots and transaction currency. GitHub Actions run 47632325651 passed backend checks, migration preflight and schema/API tests. Actual PostgreSQL view results and reconciliation against source orders remain pending.
