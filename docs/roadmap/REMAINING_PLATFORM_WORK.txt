@@ -147,7 +147,7 @@ H. ADMINISTRATION, ANALYTICS AND SUPPORT
              and request-management controls private. Creators must have no access
              to this portal, its requests, or its administration endpoints.
 [COMPLETE] Real platform-wide operational analytics.
-[INCOMPLETE] Real creator-scoped sales/performance analytics.
+[COMPLETE] Real creator-scoped sales/performance analytics.
 [COMPLETE] Customer support tickets and conversation lifecycle.
 [INCOMPLETE] Background-job monitoring, retries and alerting.
 [INCOMPLETE] User/account/access administration and security review.
