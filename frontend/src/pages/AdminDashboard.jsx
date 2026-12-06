@@ -252,26 +252,26 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
   }
 
   if (loading) return <p role="status">Loading company product editor…</p>;
-  return <section className="workspace-panel" aria-label="Company product editor">
+  return <section className="workspace-panel" aria-label={t('admin.companyEditor')}>
     {error && <p className="workspace-feedback error" role="alert">{error}</p>}
     {notice && <p className="workspace-feedback success" role="status">{notice}</p>}
-    <div className="tutorial-form-actions" aria-label="Product publication controls">
+    <div className="tutorial-form-actions" aria-label={t('admin.publicationControls')}>
       <span className="workspace-finance-period">Status: {product?.publication_status || 'draft'}</span>
-      {product?.version_status === 'draft' && <button type="button" className="button button-primary" disabled={publicationBusy} onClick={() => changePublication('publish')}>Publish latest draft version</button>}
-      {product?.publication_status === 'published' && <button type="button" className="button button-secondary" disabled={publicationBusy} onClick={() => changePublication('unpublish')}>Unpublish</button>}
-      {['draft', 'unpublished'].includes(product?.publication_status) && <button type="button" className="button button-secondary" disabled={publicationBusy} onClick={() => changePublication('archive')}>Archive product</button>}
+      {product?.version_status === 'draft' && <button type="button" className="button button-primary" disabled={publicationBusy} onClick={() => changePublication('publish')}>{t('admin.publishDraft')}</button>}
+      {product?.publication_status === 'published' && <button type="button" className="button button-secondary" disabled={publicationBusy} onClick={() => changePublication('unpublish')}>{t('admin.unpublish')}</button>}
+      {['draft', 'unpublished'].includes(product?.publication_status) && <button type="button" className="button button-secondary" disabled={publicationBusy} onClick={() => changePublication('archive')}>{t('admin.archiveProduct')}</button>}
     </div>
     <form className="tutorial-form" onSubmit={saveProduct} aria-labelledby="company-edit-heading">
-      <h3 id="company-edit-heading">Edit selected company product</h3>
-      <label htmlFor="company-edit-title">Product title</label>
+      <h3 id="company-edit-heading">{t('admin.editCompanyProduct')}</h3>
+      <label htmlFor="company-edit-title">{t('admin.productTitle')}</label>
       <input id="company-edit-title" value={title} onChange={event => setTitle(event.target.value)} minLength={4} maxLength={220} required disabled={!canEdit || busy}/>
-      <label htmlFor="company-edit-short">Short description</label>
+      <label htmlFor="company-edit-short">{t('admin.shortDescription')}</label>
       <input id="company-edit-short" value={shortDescription} onChange={event => setShortDescription(event.target.value)} maxLength={500} disabled={!canEdit || busy}/>
-      <label htmlFor="company-edit-description">Full description</label>
+      <label htmlFor="company-edit-description">{t('admin.fullDescription')}</label>
       <textarea id="company-edit-description" rows="4" maxLength={20000} value={description} onChange={event => setDescription(event.target.value)} disabled={!canEdit || busy}/>
-      <label htmlFor="company-edit-category">Category</label>
+      <label htmlFor="company-edit-category">{t('admin.category')}</label>
       <select id="company-edit-category" value={categoryId} onChange={event => setCategoryId(event.target.value)} disabled={!canEdit || busy}>
-        <option value="">No category</option>
+        <option value="">{t('admin.noCategory')}</option>
         {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
       </select>
       <label htmlFor="company-edit-language">{t('creator.contentLanguage')}</label>
@@ -280,66 +280,66 @@ function CompanyProductEditor({ productId, categories, onSaved }) {
       </select>
       <p className="field-hint">{t('creator.contentLanguageHint')}</p>
       <button className="button button-primary" type="submit" disabled={!canEdit || busy}>{busy ? 'Saving…' : 'Save product information'}</button>
-      {!canEdit && <p className="workspace-empty" role="status">Product information is locked after publication. Create a new draft version to update lessons and learning files.</p>}
+      {!canEdit && <p className="workspace-empty" role="status">{t('admin.lockedAfterPublication')}</p>}
     </form>
     <section className="workspace-panel company-product-preview" aria-labelledby="company-preview-heading">
-      <div className="workspace-panel-heading"><div><span className="workspace-kicker">STOREFRONT PREVIEW</span><h3 id="company-preview-heading">Customer product preview</h3></div><span className="workspace-finance-period">Draft · not publicly visible</span></div>
+      <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.storefrontPreview')}</span><h3 id="company-preview-heading">{t('admin.customerProductPreview')}</h3></div><span className="workspace-finance-period">{t('admin.draftNotPublic')}</span></div>
       {product?.cover_image_url && <img src={product.cover_image_url} alt={product.title ? `Cover for ${product.title}` : 'Product cover'} loading="lazy"/>}
       <h2>{title || 'Untitled product'}</h2>
       {shortDescription && <p>{shortDescription}</p>}
       {description && <p>{description}</p>}
-      <div className="workspace-data-row"><span>Version and language<small>{product?.version_label || 'Version not created'} · {(languageCode || 'en').toUpperCase()}</small></span><strong>{product?.is_free ? 'Free' : product?.price_minor != null ? money(product.price_minor, product.currency_code || 'USD') : 'Price not set'}</strong></div>
-      <h4>What customers will learn</h4>
-      {lessons.length ? <ol>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <p>{lesson.introduction}</p>}</li>)}</ol> : <p className="workspace-empty">Add lessons to complete the customer preview.</p>}
+      <div className="workspace-data-row"><span>{t('admin.versionLanguage')}<small>{product?.version_label || t('admin.versionNotCreated')} · {(languageCode || 'en').toUpperCase()}</small></span><strong>{product?.is_free ? t('admin.free') : product?.price_minor != null ? money(product.price_minor, product.currency_code || 'USD') : t('admin.priceNotSet')}</strong></div>
+      <h4>{t('admin.whatCustomersLearn')}</h4>
+      {lessons.length ? <ol>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <p>{lesson.introduction}</p>}</li>)}</ol> : <p className="workspace-empty">{t('admin.addLessons')}</p>}
     </section>
     <section className="workspace-panel" aria-labelledby="company-version-heading">
-      <div className="workspace-panel-heading"><div><span className="workspace-kicker">RELEASE MANAGEMENT</span><h3 id="company-version-heading">Product versions</h3></div></div>
+      <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.releaseManagement')}</span><h3 id="company-version-heading">{t('admin.productVersions')}</h3></div></div>
       {versions.map(version => <div className="workspace-data-row" key={version.id}>
         <span><strong>{version.version_label}</strong><small>{version.status} · {version.is_free ? 'Free' : money(version.price_minor, version.currency_code)} · {version.lesson_count} lesson(s)</small></span>
-        {version.status === 'draft' && <div className="tutorial-form-actions"><button type="button" className="button button-secondary" disabled={versionBusy} onClick={() => editVersion(version)}>Edit</button><button type="button" className="button button-secondary" disabled={versionBusy} onClick={() => archiveVersion(version)}>Archive</button></div>}
+        {version.status === 'draft' && <div className="tutorial-form-actions"><button type="button" className="button button-secondary" disabled={versionBusy} onClick={() => editVersion(version)}>{t('admin.edit')}</button><button type="button" className="button button-secondary" disabled={versionBusy} onClick={() => archiveVersion(version)}>{t('admin.archive')}</button></div>}
       </div>)}
       <form className="tutorial-form" onSubmit={saveVersion}>
         <h4>{versionForm.id ? 'Edit draft version' : 'Create a new version'}</h4>
         <label htmlFor="company-version-semantic">Semantic version (major.minor.patch)</label>
         <input id="company-version-semantic" value={versionForm.semantic} onChange={event => setVersionForm(current => ({ ...current, semantic: event.target.value }))} placeholder="1.1.0" required disabled={versionBusy}/>
-        <label htmlFor="company-version-notes">Release notes</label>
+        <label htmlFor="company-version-notes">{t('admin.releaseNotes')}</label>
         <textarea id="company-version-notes" rows="3" maxLength="10000" value={versionForm.releaseNotes} onChange={event => setVersionForm(current => ({ ...current, releaseNotes: event.target.value }))} disabled={versionBusy}/>
-        <label htmlFor="company-version-currency">Currency code</label>
+        <label htmlFor="company-version-currency">{t('admin.currencyCode')}</label>
         <input id="company-version-currency" value={versionForm.currencyCode} onChange={event => setVersionForm(current => ({ ...current, currencyCode: event.target.value.toUpperCase() }))} minLength={3} maxLength={3} required disabled={versionBusy}/>
-        <label htmlFor="company-version-price">Price in minor units</label>
+        <label htmlFor="company-version-price">{t('admin.priceMinor')}</label>
         <input id="company-version-price" type="number" min="0" step="1" value={versionForm.priceMinor} onChange={event => setVersionForm(current => ({ ...current, priceMinor: event.target.value }))} required disabled={versionBusy || versionForm.isFree}/>
-        <label><input type="checkbox" checked={versionForm.isFree} onChange={event => setVersionForm(current => ({ ...current, isFree: event.target.checked, priceMinor: event.target.checked ? '0' : current.priceMinor === '0' ? '1' : current.priceMinor }))} disabled={versionBusy}/> This version is free</label>
-        <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={versionBusy}>{versionBusy ? 'Saving…' : versionForm.id ? 'Save version' : 'Create version'}</button>{versionForm.id && <button className="button button-secondary" type="button" onClick={resetVersionForm} disabled={versionBusy}>Cancel</button>}</div>
+        <label><input type="checkbox" checked={versionForm.isFree} onChange={event => setVersionForm(current => ({ ...current, isFree: event.target.checked, priceMinor: event.target.checked ? '0' : current.priceMinor === '0' ? '1' : current.priceMinor }))} disabled={versionBusy}/> {t('admin.versionFree')}</label>
+        <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={versionBusy}>{versionBusy ? t('admin.saving') : versionForm.id ? t('admin.saveVersion') : t('admin.createVersion')}</button>{versionForm.id && <button className="button button-secondary" type="button" onClick={resetVersionForm} disabled={versionBusy}>{t('admin.cancel')}</button>}</div>
         <p className="workspace-empty">New versions must be greater than existing versions. Published versions cannot be edited or archived here; customer purchases remain tied to their exact version.</p>
       </form>
     </section>
     <section className="tutorial-list-panel" aria-labelledby="company-edit-lessons-heading">
-      <h3 id="company-edit-lessons-heading">Lessons in this product</h3>
+      <h3 id="company-edit-lessons-heading">{t('admin.lessonsInProduct')}</h3>
       {lessons.length ? <div className="tutorial-list">{lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}>
         <span className="lesson-number">{index + 1}</span>
         <div><strong>{lesson.title}</strong><p>{lesson.introduction || (lesson.content || '').slice(0, 180) || 'No introduction added.'}</p></div>
-        {canEditLessons && <button type="button" className="button button-secondary" onClick={() => beginLessonEdit(lesson)}>Edit lesson</button>}
+        {canEditLessons && <button type="button" className="button button-secondary" onClick={() => beginLessonEdit(lesson)}>{t('admin.editLesson')}</button>}
         <div className="lesson-media-manager">
-          <strong>Learning files</strong>
+          <strong>{t('admin.learningFiles')}</strong>
           {(lessonMedia[lesson.id] || []).map(media => <div className="workspace-data-row" key={media.id}>
             <span>{media.original_filename || media.media_type}<small>{media.media_type} · {Math.ceil(Number(media.size_bytes || 0) / 1024)} KB</small></span>
-            {canEditLessons && <button type="button" className="button button-secondary" disabled={Boolean(mediaBusy)} onClick={() => removeLessonFile(lesson, media)}>Remove</button>}
+            {canEditLessons && <button type="button" className="button button-secondary" disabled={Boolean(mediaBusy)} onClick={() => removeLessonFile(lesson, media)}>{t('admin.remove')}</button>}
           </div>)}
           {canEditLessons && <label className="lesson-media-upload">Add image, video or PDF
             <input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" disabled={Boolean(mediaBusy)} onChange={event => { const file = event.target.files?.[0]; if (file) uploadLessonFile(lesson, file); event.target.value = ''; }}/>
           </label>}
           {mediaBusy === lesson.id && <small role="status">Uploading learning file…</small>}
         </div>
-      </article>)}</div> : <p className="workspace-empty">No lessons have been added to this product yet.</p>}
+      </article>)}</div> : <p className="workspace-empty">{t('admin.noLessons')}</p>}
     </section>
     <form className="tutorial-form" onSubmit={saveLesson} aria-labelledby="company-lesson-editor-heading">
       <h3 id="company-lesson-editor-heading">{editingLessonId ? 'Edit selected lesson' : 'Add a lesson'}</h3>
-      <label htmlFor="company-lesson-title">Lesson title</label>
+      <label htmlFor="company-lesson-title">{t('admin.lessonTitle')}</label>
       <input id="company-lesson-title" value={lessonTitle} onChange={event => setLessonTitle(event.target.value)} minLength={2} maxLength={220} required disabled={!canEditLessons || busy}/>
-      <label htmlFor="company-lesson-introduction">Lesson introduction</label>
+      <label htmlFor="company-lesson-introduction">{t('admin.lessonIntroduction')}</label>
       <textarea id="company-lesson-introduction" value={lessonIntroduction} onChange={event => setLessonIntroduction(event.target.value)} rows="2" maxLength={5000} disabled={!canEditLessons || busy}/>
-      <label htmlFor="company-lesson-content">Lesson content</label>
-      <textarea id="company-lesson-content" value={lessonContent} onChange={event => setLessonContent(event.target.value)} rows="8" maxLength={50000} disabled={!canEditLessons || busy} placeholder="Write the lesson content here."/>
+      <label htmlFor="company-lesson-content">{t('admin.lessonContent')}</label>
+      <textarea id="company-lesson-content" value={lessonContent} onChange={event => setLessonContent(event.target.value)} rows="8" maxLength={50000} disabled={!canEditLessons || busy} placeholder={t('admin.lessonContentPlaceholder')}/>
       <div className="tutorial-form-actions">
         <button className="button button-primary" type="submit" disabled={!canEdit || busy}>{busy ? 'Saving…' : editingLessonId ? 'Save lesson changes' : 'Add lesson'}</button>
         {editingLessonId && <button className="button button-secondary" type="button" onClick={resetLessonEditor}>Cancel edit</button>}
