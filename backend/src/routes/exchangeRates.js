@@ -6,6 +6,21 @@ const STALE_AFTER_MS = 48 * 60 * 60 * 1000;
 function createExchangeRatesRouter(database) {
   const router = express.Router();
 
+  router.get('/currencies', async (req, res) => {
+    try {
+      const result = await database.query(
+        `SELECT currency_code, currency_name, decimal_places
+         FROM currencies
+         WHERE is_active = TRUE
+         ORDER BY currency_name, currency_code`
+      );
+      return res.json({ success: true, currencies: result.rows });
+    } catch (error) {
+      console.error('Public currency list lookup failed:', error.message);
+      return res.status(503).json({ success: false, message: 'Supported currencies are temporarily unavailable.' });
+    }
+  });
+
   router.get('/', async (req, res) => {
     const base = typeof req.query.base === 'string' ? req.query.base.trim().toUpperCase() : 'USD';
     const quote = typeof req.query.quote === 'string' ? req.query.quote.trim().toUpperCase() : '';
