@@ -1,0 +1,145 @@
+const express = require('express');
+const { hashAccessToken } = require('../lib/customerAccessTokens');
+const { authenticate, requireRole } = require('../middleware/authenticate');
+
+const router = express.Router();
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const COOKIE_NAME = 'howto_access';
+
+function readCookie(req) {
+  const header = String(req.headers.cookie || '');
+  for (const part of header.split(';')) {
+    const index = part.indexOf('=');
+    if (index >= 0 && part.slice(0, index).trim() === COOKIE_NAME) {
+      try { return decodeURIComponent(part.slice(index + 1).trim()); } catch { return ''; }
+    }
+  }
+  return '';
+}
+
+// Public ratings include only published reviews for publicly published products.
+router.get('/products/:slug', async (req, res) => {
+  const slug = typeof req.params.slug === 'string' ? req.params.slug.trim() : '';
+  if (!slug || slug.length > 240) return res.status(400).json({ success: false, message: 'A valid product is required.' });
+  try {
+    const product = await require('../config/database').pool.query(
+      `SELECT id FROM products
+       WHERE slug = $1 AND moderation_status = 'approved' AND publication_status = 'published'
+       LIMIT 1`, [slug]
+    );
+    if (!product.rowCount) return res.status(404).json({ success: false, message: 'Product not found.' });
+    const [summary, reviews] = await Promise.all([
+      require('../config/database').pool.query(
+        `SELECT COUNT(*)::int AS review_count, COALESCE(ROUND(AVG(rating)::numeric, 2), 0)::numeric AS average_rating
+         FROM product_reviews WHERE product_id = $1 AND status = 'published'`, [product.rows[0].id]
+      ),
+      require('../config/database').pool.query(
+        `SELECT r.id, r.rating, r.title, r.review_text, r.reviewed_at,
+                r.creator_response, r.creator_responded_at,
+                COALESCE(cp.public_name, 'Verified customer') AS reviewer_name
+         FROM product_reviews r
+         JOIN purchases pu ON pu.id = r.purchase_id
+         LEFT JOIN app_users au ON LOWER(au.email) = LOWER(pu.customer_email)
+         LEFT JOIN creator_profiles cp ON cp.user_id = au.id
+         WHERE r.product_id = $1 AND r.status = 'published'
+         ORDER BY r.reviewed_at DESC, r.id DESC
+         LIMIT 50`, [product.rows[0].id]
+      ),
+    ]);
+    res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=120');
+    return res.json({ success: true, productId: product.rows[0].id, summary: summary.rows[0], reviews: reviews.rows });
+  } catch (error) {
+    console.error('Public product reviews failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Product reviews are temporarily unavailable.' });
+  }
+});
+
+// The HttpOnly howto_access cookie is scoped to /api/customer-access.
+router.post('/purchases/:purchaseId', async (req, res) => {
+  const { purchaseId } = req.params;
+  const sessionToken = readCookie(req);
+  const rating = Number(req.body?.rating);
+  const title = typeof req.body?.title === 'string' ? req.body.title.trim() : '';
+  const reviewText = typeof req.body?.reviewText === 'string' ? req.body.reviewText.trim() : '';
+  if (!UUID_PATTERN.test(purchaseId)) return res.status(400).json({ success: false, message: 'A valid purchase is required.' });
+  if (!sessionToken) return res.status(401).json({ success: false, message: 'Open your secure purchase access link to review a product.' });
+  if (!Number.isInteger(rating) || rating < 1 || rating > 5) return res.status(400).json({ success: false, message: 'Choose a rating from 1 to 5.' });
+  if (title.length > 180 || reviewText.length > 5000 || (!title && !reviewText)) {
+    return res.status(400).json({ success: false, message: 'Add a title or review between 1 and 5,000 characters; titles may be up to 180 characters.' });
+  }
+  const pool = require('../config/database').pool;
+  if (!pool) return res.status(503).json({ success: false, message: 'Reviews are temporarily unavailable.' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const eligible = await client.query(
+      `SELECT pu.id, pu.product_id, pu.product_version_id
+       FROM customer_access_sessions s
+       JOIN purchases pu ON LOWER(pu.customer_email) = LOWER(s.customer_email)
+       JOIN order_items oi ON oi.id = pu.order_item_id
+       JOIN orders o ON o.id = oi.order_id
+       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
+         AND pu.id = $2 AND pu.entitlement_status = 'active' AND o.status = 'paid'
+       FOR UPDATE OF pu`,
+      [hashAccessToken(sessionToken), purchaseId]
+    );
+    if (!eligible.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'An active, paid purchase in your verified library is required to review this product.' });
+    }
+    const purchase = eligible.rows[0];
+    const inserted = await client.query(
+      `INSERT INTO product_reviews (purchase_id, product_id, product_version_id, rating, title, review_text)
+       VALUES ($1, $2, $3, $4, $5, $6)
+       ON CONFLICT (purchase_id) DO NOTHING
+       RETURNING id, rating, title, review_text, reviewed_at, status`,
+      [purchase.id, purchase.product_id, purchase.product_version_id, rating, title || null, reviewText || null]
+    );
+    if (!inserted.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'A review has already been submitted for this purchase.' });
+    }
+    await client.query('UPDATE customer_access_sessions SET last_used_at = NOW() WHERE token_hash = $1', [hashAccessToken(sessionToken)]);
+    await client.query('COMMIT');
+    return res.status(201).json({ success: true, review: inserted.rows[0] });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Verified purchase review submission failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Your review could not be saved. Please try again.' });
+  } finally { if (client) client.release(); }
+});
+
+// Only the creator who owns the reviewed product can publish a response.
+router.post('/products/:productId/reviews/:reviewId/response', authenticate, requireRole('creator'), async (req, res) => {
+  const { productId, reviewId } = req.params;
+  const responseText = typeof req.body?.response === 'string' ? req.body.response.trim() : '';
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(reviewId)) return res.status(400).json({ success: false, message: 'A valid product review is required.' });
+  if (responseText.length < 2 || responseText.length > 2000) return res.status(400).json({ success: false, message: 'Creator responses must be between 2 and 2,000 characters.' });
+  const pool = require('../config/database').pool;
+  try {
+    const updated = await pool.query(
+      `UPDATE product_reviews r
+       SET creator_response = $3, creator_responded_at = NOW(), updated_at = NOW()
+       FROM products p
+       JOIN creator_profiles cp ON cp.id = p.creator_id
+       WHERE r.id = $1 AND r.product_id = p.id AND p.id = $2
+         AND p.owner_type = 'creator' AND cp.user_id = $4
+         AND r.status = 'published'
+       RETURNING r.id, r.creator_response, r.creator_responded_at`,
+      [reviewId, productId, responseText, req.user.id]
+    );
+    if (!updated.rowCount) return res.status(404).json({ success: false, message: 'This published review is not available for a response on your product.' });
+    await pool.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'review.creator_response_added', 'product_review', $2, 'Creator responded to a verified-purchase review', $3::jsonb)`,
+      [req.user.id, reviewId, JSON.stringify({ productId })]
+    );
+    return res.json({ success: true, review: updated.rows[0] });
+  } catch (error) {
+    console.error('Creator review response failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The creator response could not be saved.' });
+  }
+});
+
+module.exports = { router };
