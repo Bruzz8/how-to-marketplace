@@ -107,7 +107,7 @@ export default function SupportPage() {
       <p><Link to="/support">{t('support.allTickets')}</Link></p>
     </section>}
     {!reference && status === 'ready' && <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,320px),1fr))', gap: 20, marginTop: 18 }}>
-      <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
+      <section aria-label={t('support.createTicket')} style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
         <h2 style={{ color: '#10243e', marginTop: 0 }}>{t('support.createTicket')}</h2>
         <form onSubmit={createTicket} style={{ display: 'grid', gap: 10 }}>
           <label htmlFor="support-subject">{t('support.subject')}</label><input id="support-subject" value={subject} onChange={e => setSubject(e.target.value)} minLength={3} maxLength={220} required/>
@@ -117,7 +117,7 @@ export default function SupportPage() {
           <button type="submit" disabled={busy}>{busy ? 'Creating…' : 'Create ticket'}</button>
         </form>
       </section>
-      <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
+      <section aria-label={t('support.yourTickets')} style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
         <h2 style={{ color: '#10243e', marginTop: 0 }}>{t('support.yourTickets')}</h2>
         {tickets.length ? tickets.map(item => <article key={item.id} style={{ borderTop: '1px solid #e6ebf2', padding: '12px 0' }}>
           <Link to={'/support/' + item.ticket_reference} style={{ color: '#2458ae', fontWeight: 700 }}>{item.subject}</Link>
