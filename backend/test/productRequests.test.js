@@ -7,12 +7,12 @@ const path = require('node:path');
 const { createCustomerProductRequestRouter } = require('../src/routes/productRequests');
 
 function makePool() {
-  const state = { requests: [], supports: [], queries: [] };
+  const state = { requests: [], supports: [], queries: [], productRequestsEnabled: true };
   return {
     state,
     async query(sql, values = []) {
       state.queries.push({ sql, values });
-      if (sql.includes('SELECT setting_value FROM platform_settings')) return { rowCount: 1, rows: [{ setting_value: true }] };
+      if (sql.includes('SELECT setting_value FROM platform_settings')) return { rowCount: 1, rows: [{ setting_value: state.productRequestsEnabled }] };
       if (sql.includes('SELECT customer_email FROM customer_access_sessions')) return { rowCount: 1, rows: [{ customer_email: 'buyer@example.com' }] };
       if (sql.includes('FROM product_requests r') && sql.includes('WHERE r.is_public = TRUE')) return { rowCount: 1, rows: [{ id: '123e4567-e89b-42d3-a456-426614174000', title: 'Advanced TypeScript', status: 'under_review', supporter_count: 3 }] };
       if (sql.includes('INSERT INTO product_request_support (request_id, customer_email, notify_when_available)')) { state.supports.push(values); return { rowCount: 1, rows: [{ id: 'support-1' }] }; }
@@ -100,4 +100,17 @@ test('admin request moderation is restricted to product moderators and not expos
   assert.match(customerPage, /Creators cannot view or manage this portal/);
   assert.match(adminPage, /Customer product requests/);
   assert.doesNotMatch(source, /router\.(get|post|patch|put|delete)\('.*creator/);
+});
+
+test('disabled product request setting blocks new verified customer submissions', async () => {
+  const pool = makePool();
+  pool.state.productRequestsEnabled = false;
+  await withServer(pool, async base => {
+    const response = await fetch(base + '/api/customer-access/product-requests/', {
+      method: 'POST', headers: { cookie: 'howto_access=verified-session', 'content-type': 'application/json' },
+      body: JSON.stringify({ title: 'Advanced TypeScript', description: 'A detailed course on advanced TypeScript patterns and practical architecture.', category: 'Software', language: 'en', isPublic: true }),
+    });
+    assert.equal(response.status, 403);
+    assert.equal(pool.state.requests.length, 0);
+  });
 });
