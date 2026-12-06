@@ -48,5 +48,7 @@ assert.match(storefront, /store\.cataloguePages/);
 assert.match(customerAccess, /toLocaleString\(locale, \{ dateStyle: 'medium', timeStyle: 'short', timeZone: timezone \}\)/);
 assert.match(creatorDashboard, /toLocaleString\(locale, \{ timeZone: timezone \}\)/);
 assert.match(adminDashboard, /toLocaleString\(locale, \{ timeZone: timezone \}\)/);
+assert.match(adminDashboard, /admin\.accessRequired/);
+assert.match(adminDashboard, /admin\.overviewTitle/);
 
 console.log('Internationalization integration contract checks passed.');
