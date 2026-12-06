@@ -121,6 +121,106 @@ router.patch('/creators/applications/:creatorId/review', requirePermission('crea
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
+router.get('/payments/exceptions', requirePermission('payments.reconcile'), async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT e.id, e.event_type, e.processing_status, e.processing_attempts,
+              e.last_error, e.received_at,
+              e.payload->'data'->>'reference' AS provider_reference,
+              e.payload->'verification'->>'status' AS verification_status,
+              e.payload->'fulfilment'->>'attempts' AS fulfilment_attempts,
+              e.payload->'fulfilment'->>'last_error' AS fulfilment_error,
+              e.payload->'admin_review'->>'note' AS review_note,
+              e.payload->'admin_review'->>'reviewed_at' AS reviewed_at,
+              p.status AS payment_status, o.status AS order_status,
+              o.order_reference, o.currency_code, o.total_minor
+       FROM payment_webhook_events e
+       LEFT JOIN payments p
+         ON p.provider = 'paystack'
+        AND p.provider_reference = e.payload->'data'->>'reference'
+       LEFT JOIN orders o ON o.id = p.order_id
+       WHERE e.provider = 'paystack'
+         AND (
+           (e.processing_status = 'failed' AND e.processing_attempts >= 5)
+           OR (
+             e.processing_status = 'processed'
+             AND e.payload->'verification'->>'status' = 'success'
+             AND COALESCE(e.payload->'fulfilment'->>'completed', 'false') <> 'true'
+           )
+         )
+       ORDER BY e.received_at ASC
+       LIMIT 100`
+    );
+    return res.json({ success: true, exceptions: result.rows });
+  } catch (error) {
+    console.error('Payment exception queue failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Payment reconciliation exceptions are temporarily unavailable.' });
+  }
+});
+
+router.patch('/payments/exceptions/:eventId/review', requirePermission('payments.reconcile'), async (req, res) => {
+  const { eventId } = req.params;
+  const note = typeof req.body?.note === 'string' ? req.body.note.trim() : '';
+  if (!UUID_PATTERN.test(eventId)) {
+    return res.status(400).json({ success: false, message: 'A valid payment event ID is required.' });
+  }
+  if (note.length < 5 || note.length > 2000) {
+    return res.status(400).json({ success: false, message: 'Enter a review note between 5 and 2,000 characters.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const current = await client.query(
+      `SELECT id, event_type, processing_status, processing_attempts, payload
+       FROM payment_webhook_events
+       WHERE id = $1 AND provider = 'paystack'
+         AND (
+           (processing_status = 'failed' AND processing_attempts >= 5)
+           OR (
+             processing_status = 'processed'
+             AND payload->'verification'->>'status' = 'success'
+             AND COALESCE(payload->'fulfilment'->>'completed', 'false') <> 'true'
+           )
+         )
+       FOR UPDATE`,
+      [eventId]
+    );
+    if (!current.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'This payment exception is no longer awaiting review.' });
+    }
+
+    await client.query(
+      `UPDATE payment_webhook_events
+       SET payload = payload || jsonb_build_object(
+         'admin_review', jsonb_build_object(
+           'reviewed_by', $2::text,
+           'reviewed_at', NOW(),
+           'note', $3::text
+         )
+       )
+       WHERE id = $1`,
+      [eventId, req.user.id, note]
+    );
+    await client.query(
+      `INSERT INTO audit_logs
+         (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'payment.exception_reviewed', 'payment_webhook_event', $2, $3, $4::jsonb)`,
+      [req.user.id, eventId, 'Payment exception reviewed; payment/order state was not changed.', JSON.stringify({ note })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, message: 'Review note recorded. Payment and purchase-access states were not changed.' });
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
+    console.error('Payment exception review failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The payment exception review could not be saved.' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 router.patch('/creators/:creatorId/suspension', requirePermission('creators.suspend'), async (req, res) => {
   const { creatorId } = req.params;
   const decision = typeof req.body.decision === 'string' ? req.body.decision.trim() : '';
