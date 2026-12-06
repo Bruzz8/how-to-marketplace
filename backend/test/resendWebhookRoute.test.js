@@ -53,7 +53,7 @@ test('Resend route accepts signed raw webhook payloads and persists event idempo
     await withServer(database, async base => {
       const body = Buffer.from(JSON.stringify({ type: 'email.delivered', data: { email_id: 'resend-email-1' } }));
       const timestamp = String(Math.floor(Date.now() / 1000));
-      const response = await fetch(base, {
+      const response = await fetch(base + '/api/email/resend/webhook', {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...sign(body, 'resend-event-1', timestamp) },
         body,
