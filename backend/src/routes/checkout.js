@@ -13,10 +13,14 @@ function createCheckoutRouter(database = pool, options = {}) {
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const productId = typeof req.body?.productId === 'string' ? req.body.productId : '';
     const productVersionId = typeof req.body?.productVersionId === 'string' ? req.body.productVersionId : '';
+    const policyAccepted = req.body?.policyAccepted === true;
     const idempotencyKey = req.get('idempotency-key') || '';
 
     if (!EMAIL_PATTERN.test(email) || email.length > 254) {
       return res.status(400).json({ success: false, message: 'Enter a valid email address for purchase access.' });
+    }
+    if (!policyAccepted) {
+      return res.status(400).json({ success: false, message: 'Confirm that all purchases are final and no refunds are offered before preparing your order.' });
     }
     if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(productVersionId)) {
       return res.status(400).json({ success: false, message: 'Choose a valid published product version.' });
@@ -120,16 +124,33 @@ function createCheckoutRouter(database = pool, options = {}) {
       const platformShareMinor = totalMinor - creatorShareMinor;
       const reference = `HTO-${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
 
+      const publishedPolicy = await client.query(
+        `SELECT id, version FROM legal_documents
+         WHERE document_type = 'refund_policy' AND status = 'published'
+         ORDER BY published_at DESC LIMIT 1`
+      );
+      const policyVersion = publishedPolicy.rowCount ? publishedPolicy.rows[0].version : 'no-refund-policy-1.0';
       const orderResult = await client.query(
         `INSERT INTO orders
            (order_reference, checkout_idempotency_key, customer_email,
-            currency_code, subtotal_minor, processing_fee_minor, total_minor, status)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending')
+            currency_code, subtotal_minor, processing_fee_minor, total_minor, status,
+            purchase_policy_version, purchase_policy_acknowledged_at)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, 'pending', $8, NOW())
          RETURNING id, order_reference, status, currency_code,
-                   subtotal_minor, processing_fee_minor, total_minor`,
-        [reference, idempotencyKey, email, product.currency_code, subtotalMinor, processingFeeMinor, totalMinor]
+                   subtotal_minor, processing_fee_minor, total_minor,
+                   purchase_policy_version, purchase_policy_acknowledged_at`,
+        [reference, idempotencyKey, email, product.currency_code, subtotalMinor, processingFeeMinor, totalMinor, policyVersion]
       );
       const order = orderResult.rows[0];
+
+      if (publishedPolicy.rowCount) {
+        await client.query(
+          `INSERT INTO legal_document_acceptances
+             (legal_document_id, customer_email, acceptance_context, ip_address, user_agent)
+           VALUES ($1, $2, 'customer_purchase', $3, $4)`,
+          [publishedPolicy.rows[0].id, email, req.ip || null, String(req.get('user-agent') || '').slice(0, 1000) || null]
+        );
+      }
 
       await client.query(
         `INSERT INTO order_items
