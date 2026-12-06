@@ -21,33 +21,33 @@ function safeActionPath(value) {
 
 export default function NotificationCenterPage() {
   const { t, locale, timezone } = useLanguage();
-  const [notifications, set{t('notifications.title')}] = useState([]);
-  const [{t('notifications.unread')}Count, setUnreadCount] = useState(0);
-  const [pagination, setPagination] = useState({ page: 1, pageSize: 20, {t('notifications.total')}: 0, hasMore: false });
+  const [notifications, setNotifications] = useState([]);
+  const [unreadCount, setUnreadCount] = useState(0);
+  const [pagination, setPagination] = useState({ page: 1, pageSize: 20, total: 0, hasMore: false });
   const [page, setPage] = useState(1);
   const [loading, setLoading] = useState(true);
-  const [refreshing, set{t('notifications.refreshing')}] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [busyId, setBusyId] = useState('');
   const [markingAll, setMarkingAll] = useState(false);
   const [error, setError] = useState('');
 
-  const load{t('notifications.title')} = useCallback(async (requestedPage = 1) => {
+  const loadNotifications = useCallback(async (requestedPage = 1) => {
     setError('');
-    set{t('notifications.refreshing')}(true);
+    setRefreshing(true);
     try {
       const result = await apiRequest('/api/notifications?page=' + requestedPage + '&pageSize=20');
-      set{t('notifications.title')}(Array.isArray(result.notifications) ? result.notifications : []);
-      setUnreadCount(Number(result.{t('notifications.unread')}Count || 0));
-      setPagination(result.pagination || { page: requestedPage, pageSize: 20, {t('notifications.total')}: 0, hasMore: false });
+      setNotifications(Array.isArray(result.notifications) ? result.notifications : []);
+      setUnreadCount(Number(result.unreadCount || 0));
+      setPagination(result.pagination || { page: requestedPage, pageSize: 20, total: 0, hasMore: false });
     } catch (err) {
       setError(err.message || 'Your notifications could not be loaded.');
     } finally {
       setLoading(false);
-      set{t('notifications.refreshing')}(false);
+      setRefreshing(false);
     }
   }, []);
 
-  useEffect(() => { load{t('notifications.title')}(page); }, [load{t('notifications.title')}, page]);
+  useEffect(() => { loadNotifications(page); }, [loadNotifications, page]);
 
   async function markRead(notification) {
     if (notification.read_at || busyId) return;
@@ -55,7 +55,7 @@ export default function NotificationCenterPage() {
     setError('');
     try {
       await apiRequest('/api/notifications/' + notification.id + '/read', { method: 'PATCH' });
-      set{t('notifications.title')}(current => current.map(item => item.id === notification.id
+      setNotifications(current => current.map(item => item.id === notification.id
         ? { ...item, read_at: new Date().toISOString() }
         : item));
       setUnreadCount(current => Math.max(0, current - 1));
@@ -67,13 +67,13 @@ export default function NotificationCenterPage() {
   }
 
   async function markAllRead() {
-    if (!{t('notifications.unread')}Count || markingAll) return;
+    if (!unreadCount || markingAll) return;
     setMarkingAll(true);
     setError('');
     try {
       await apiRequest('/api/notifications/read-all', { method: 'PATCH' });
       const readAt = new Date().toISOString();
-      set{t('notifications.title')}(current => current.map(item => item.read_at ? item : { ...item, read_at: readAt }));
+      setNotifications(current => current.map(item => item.read_at ? item : { ...item, read_at: readAt }));
       setUnreadCount(0);
     } catch (err) {
       setError(err.message || 'Your notifications could not be marked as read.');
@@ -97,7 +97,7 @@ export default function NotificationCenterPage() {
             <p>{t('notifications.subtitle')}</p>
           </div>
           <div className="notification-count" aria-live="polite">
-            <strong>{{t('notifications.unread')}Count}</strong>
+            <strong>{unreadCount}</strong>
             <span>{t('notifications.unread')}</span>
           </div>
         </div>
@@ -105,10 +105,10 @@ export default function NotificationCenterPage() {
           <div className="notification-toolbar">
             <div><strong>{t('notifications.recent')}</strong><span>{pagination.total} {t('notifications.total')}</span></div>
             <div className="notification-toolbar-actions">
-              <button className="notification-action" type="button" onClick={() => load{t('notifications.title')}(page)} disabled={refreshing}>
+              <button className="notification-action" type="button" onClick={() => loadNotifications(page)} disabled={refreshing}>
                 <RefreshCw size={15}/> {refreshing ? t('notifications.refreshing') : t('notifications.refresh')}
               </button>
-              <button className="notification-action notification-action-primary" type="button" onClick={markAllRead} disabled={!{t('notifications.unread')}Count || markingAll}>
+              <button className="notification-action notification-action-primary" type="button" onClick={markAllRead} disabled={!unreadCount || markingAll}>
                 <CheckCheck size={15}/> {markingAll ? t('notifications.updating') : t('notifications.markAll')}
               </button>
             </div>
@@ -123,12 +123,12 @@ export default function NotificationCenterPage() {
               {notifications.map(notification => {
                 const actionPath = safeActionPath(notification.action_url);
                 return (
-                  <li key={notification.id} className={'notification-item' + (notification.read_at ? ' is-read' : ' is-{t('notifications.unread')}')}>
+                  <li key={notification.id} className={'notification-item' + (notification.read_at ? ' is-read' : ' is-unread')}>
                     <span className="notification-item-icon"><Bell size={17}/></span>
                     <div className="notification-item-content">
                       <div className="notification-item-topline">
                         <strong>{notification.title}</strong>
-                        {!notification.read_at && <span className="notification-{t('notifications.unread')}-label">{t('notifications.new')}</span>}
+                        {!notification.read_at && <span className="notification-unread-label">{t('notifications.new')}</span>}
                       </div>
                       <p>{notification.message}</p>
                       <time dateTime={notification.created_at}>{formatDate(notification.created_at, locale, timezone)}</time>
