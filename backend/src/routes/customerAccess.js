@@ -22,13 +22,19 @@ function readCookie(req, name) {
 }
 
 function isTrustedMediaRequest(req) {
+  let configuredOrigin;
+  try {
+    configuredOrigin = new URL(process.env.FRONTEND_URL || 'http://localhost:5173').origin;
+  } catch {
+    return false;
+  }
   const origin = req.get('origin');
-  if (origin) {
-    try {
-      return origin === new URL(process.env.FRONTEND_URL || 'http://localhost:5173').origin;
-    } catch {
-      return false;
-    }
+  if (origin) return origin === configuredOrigin;
+
+  // Cross-origin document links may omit Origin but retain the storefront Referer.
+  const referer = req.get('referer');
+  if (referer) {
+    try { return new URL(referer).origin === configuredOrigin; } catch { return false; }
   }
   return req.get('sec-fetch-site') !== 'cross-site';
 }
