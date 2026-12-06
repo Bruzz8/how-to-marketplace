@@ -291,7 +291,7 @@ function createCheckoutRouter(database = pool, options = {}) {
         `SELECT o.id, o.order_reference, o.customer_email, o.currency_code, o.total_minor, o.status,
                 p.id AS payment_id, p.provider_reference, p.status AS payment_status,
                 p.authorization_url, p.initialized_at, p.initialization_started_at,
-                p.initialization_attempts
+                p.initialization_attempts, p.last_initialization_error
          FROM orders o JOIN payments p ON p.order_id = o.id
          WHERE o.order_reference = $1 AND LOWER(o.customer_email) = $2
            AND p.provider = 'paystack'
@@ -308,6 +308,15 @@ function createCheckoutRouter(database = pool, options = {}) {
         await client.query('COMMIT');
         transactionOpen = false;
         return res.status(409).json({ success: false, message: 'This order is not awaiting payment.' });
+      }
+      if (order.last_initialization_error && !order.authorization_url) {
+        await client.query('COMMIT');
+        transactionOpen = false;
+        return res.status(202).json({
+          success: true,
+          pending: true,
+          message: 'A previous payment setup outcome is being reconciled. Do not start another payment; check your order status shortly.',
+        });
       }
       if (!enabledCurrencies.has(order.currency_code)) {
         await client.query('COMMIT');
@@ -376,14 +385,17 @@ function createCheckoutRouter(database = pool, options = {}) {
         try {
           await database.query(
             `UPDATE payments
-             SET initialization_started_at = NULL, last_initialization_error = $2, updated_at = NOW()
+             SET initialization_started_at = NULL,
+                initialized_at = COALESCE(initialized_at, NOW()),
+                last_initialization_error = $2,
+                updated_at = NOW()
              WHERE id = $1 AND status = 'pending'`,
             [order.payment_id, String(error.message || 'Initialization failed').slice(0, 500)]
           );
         } catch (_) {}
       }
       console.error('Paystack checkout initialization failed:', error.message);
-      return res.status(503).json({ success: false, message: 'Payment could not be initialized. No charge has been confirmed.' });
+      return res.status(503).json({ success: false, message: 'We could not confirm whether payment setup completed. Do not start another payment; we will check the provider before allowing another attempt.' });
     } finally {
       if (client) client.release();
     }
