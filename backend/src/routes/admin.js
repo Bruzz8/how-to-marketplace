@@ -1011,7 +1011,7 @@ router.get('/analytics/platform', requirePermission('analytics.platform.read'), 
         `SELECT first_order.day::date AS day, COUNT(*)::int AS new_customers
          FROM (
            SELECT LOWER(customer_email) AS customer_email, MIN(created_at)::date AS day
-           FROM orders GROUP BY LOWER(customer_email)
+           FROM orders WHERE status = 'paid' GROUP BY LOWER(customer_email)
          ) first_order
          WHERE first_order.day >= CURRENT_DATE - ($1 - 1) * INTERVAL '1 day'
          GROUP BY first_order.day ORDER BY first_order.day`,
