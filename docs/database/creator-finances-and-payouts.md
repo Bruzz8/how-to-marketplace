@@ -111,6 +111,8 @@ Rules:
 
 ## 5. CREATOR EARNINGS LIFECYCLE
 
+The `creator_financial_balances` view exposes pending, available, reserved and paid balances by creator and currency, derived from `financial_account_balances` and immutable ledger entries.
+
 Earnings should be divided into meaningful balance states.
 
 ### Pending
