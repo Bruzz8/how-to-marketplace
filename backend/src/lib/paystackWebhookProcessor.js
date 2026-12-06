@@ -182,8 +182,9 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
   );
   const summary = { fulfilled: 0, failed: 0 };
   for (const candidate of candidates.rows) {
-    const client = await database.connect();
+    let client;
     try {
+      client = await database.connect();
       await client.query('BEGIN');
       const eventResult = await client.query(
         `SELECT id, payload FROM payment_webhook_events
@@ -275,9 +276,9 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
       await client.query('COMMIT');
       summary.fulfilled += 1;
     } catch (error) {
-      try { await client.query('ROLLBACK'); } catch (_) {}
+      if (client) { try { await client.query('ROLLBACK'); } catch (_) {} }
       try {
-        await client.query(
+        await (client || database).query(
           `UPDATE payment_webhook_events
            SET last_error = $2,
                payload = payload || jsonb_build_object(
@@ -300,7 +301,7 @@ async function fulfilVerifiedPaystackEvents(database = pool, options = {}) {
       summary.failed += 1;
       console.error('Verified payment fulfilment failed:', error.message);
     } finally {
-      client.release();
+      if (client) client.release();
     }
   }
   return summary;
