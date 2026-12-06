@@ -325,6 +325,8 @@ router.get('/share/:slug', async (req, res) => {
 
 router.get('/creators/:creatorId', async (req, res) => {
   const { creatorId } = req.params;
+  const locale = typeof req.query.locale === 'string' && req.query.locale.trim() ? req.query.locale.trim() : 'en';
+  if (!await isSupportedLocale(pool, locale)) return res.status(400).json({ success: false, message: 'Choose a supported display language.' });
   if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(creatorId)) {
     return res.status(400).json({ success: false, message: 'A valid creator profile is required.' });
   }
@@ -332,13 +334,15 @@ router.get('/creators/:creatorId', async (req, res) => {
     const profile = await pool.query(
       `SELECT id, public_name, biography, country_code, preferred_language
        FROM creator_profiles WHERE id = $1 AND approved_title IS NOT NULL LIMIT 1`,
-      [creatorId]
+      [creatorId, locale]
     );
     if (!profile.rowCount) return res.status(404).json({ success: false, message: 'This creator profile is not available.' });
     const products = await pool.query(
-      `SELECT p.id, p.title, p.slug, p.short_description, p.cover_image_key,
+      `SELECT p.id, COALESCE(pt.approved_title, p.title) AS title, p.slug,
+              COALESCE(pt.approved_short_description, p.short_description) AS short_description, p.cover_image_key,
               pv.version_label, pv.price_minor, pv.currency_code, pv.is_free
        FROM products p
+       LEFT JOIN product_translations pt ON pt.product_id = p.id AND pt.locale_code = $2 AND pt.approved_title IS NOT NULL
        JOIN LATERAL (
          SELECT version_label, price_minor, currency_code, is_free
          FROM product_versions WHERE product_id = p.id AND status = 'published'
