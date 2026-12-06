@@ -1,4 +1,5 @@
 const crypto = require('node:crypto');
+const { enqueuePayoutStatusNotification } = require('./notifications');
 
 function payoutError(status, message) {
   const error = new Error(message);
@@ -126,6 +127,7 @@ async function requestEarlyWithdrawal(database, userId, amountMinorInput, curren
       'UPDATE payouts SET ledger_transaction_id = $2, updated_at = NOW() WHERE id = $1',
       [payoutId, transactionId]
     );
+    await enqueuePayoutStatusNotification(client, payoutId, 'requested', 'initial-request');
     await client.query(
       `INSERT INTO audit_logs
          (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
