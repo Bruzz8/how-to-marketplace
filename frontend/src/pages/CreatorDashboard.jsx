@@ -273,6 +273,7 @@ export default function CreatorDashboard() {
           </div>
           <div className="payout-history-list" aria-label={t('creatorDash.individualPayoutHistory')}>
             <h3>{t('creatorDashboard.individualPayoutHistory')}</h3>
+            <p className="workspace-footnote">{t('creatorDashboard.payoutTimezoneNote')}</p>
             {payoutStatementError && <p className="workspace-feedback error" role="alert">{payoutStatementError}</p>}
             {(payoutStatement?.history || []).length ? payoutStatement.history.map(payout => <div className="workspace-data-row payout-history-row" key={payout.id}>
               <span>
