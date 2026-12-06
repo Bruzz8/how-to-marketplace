@@ -57,7 +57,7 @@ async function claimNextEmail() {
          LIMIT 1
        )
        UPDATE purchase_email_outbox o
-       SET status = 'processing',
+       SET status = 'processing', provider_reference = NULL,
            attempt_count = attempt_count + 1,
            updated_at = NOW()
        FROM candidate
