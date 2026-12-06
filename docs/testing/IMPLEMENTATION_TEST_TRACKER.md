@@ -947,7 +947,7 @@ Required checks:
 Evidence/CI/manual notes: implementation and focused tests committed on feat/advanced-catalogue-discovery. GitHub Actions run 47682623597 passed on the trusted-proxy fix commit; live multi-instance PostgreSQL concurrency, proxy-topology and operational traffic verification remain pending. Do not mark TESTED yet.
 
 
-[IN PROGRESS] Secure file upload validation, malware scanning and storage policies.
+[NOT TESTED] Secure file upload validation, malware scanning and storage policies.
 Required checks:
 - Verify JPEG, PNG, WebP, MP4, WebM and PDF allowlists against actual file signatures; reject spoofed MIME types, malformed signatures, empty files and unsupported formats.
 - Verify cover images remain limited to 5 MB and lesson media retains the established 10 MB image, 100 MB video and 20 MB PDF limits.
@@ -960,7 +960,7 @@ Required checks:
 Evidence/CI/manual notes: shared validation and ClamAV integration committed on feat/advanced-catalogue-discovery. Focused scanner tests and latest backend/frontend CI are running; live ClamAV/Cloudinary upload tests and owner production scanner setup remain pending. Do not mark TESTED yet.
 
 
-[IN PROGRESS] Protected media storage and signed/authorized delivery.
+[NOT TESTED] Protected media storage and signed/authorized delivery.
 Required checks:
 - Verify lesson assets are uploaded to Cloudinary as authenticated/private resources and public catalogue covers remain separate.
 - Verify the browser never receives a Cloudinary private-media URL or storage key; media is streamed only through the customer-access API.
@@ -973,7 +973,7 @@ Required checks:
 Evidence/CI/manual notes: protected Cloudinary storage and server-side media streaming already existed; current hardening adds trusted-origin/referer checks, redirect rejection, stream-pipeline error handling, explicit 416 range responses, safe RFC 5987 filenames, and session activity auditing before response headers. Tests now cover valid/hostile origins, malformed cookies, redirect policy, single/multi/unsatisfiable ranges and audit-write failures. GitHub Actions run 47687563378 is queued; live Cloudinary/browser/device checks remain pending. Do not mark TESTED until CI and live verification pass.
 
 
-[IN PROGRESS] Privacy/data export and deletion request workflows.
+[NOT TESTED] Privacy/data export and deletion request workflows.
 Required checks:
 - Verify privacy requests are created only for a verified signed-in account or an active verified-email purchase session; never accept an email address supplied by the requester as proof of identity.
 - Verify request history and detail are scoped to the authenticated account/email and cannot reveal another customer's references or notes.
