@@ -56,7 +56,7 @@ test('preference update accepts active language locales and valid IANA time zone
 
 test('unsupported language and invalid time zone are rejected before database writes', async () => {
   let writes = 0;
-  const database = { async query(sql, params) { writes += 1; return { rowCount: params[1] === 'sw' ? 1 : 0, rows: params[1] === 'sw' ? [{ preferred_language: 'sw', timezone: params[2] }] : [] }; } };
+  const database = { async query(sql, params) { const rowCount = params[1] === 'sw' ? 1 : 0; writes += rowCount; return { rowCount, rows: rowCount ? [{ preferred_language: 'sw', timezone: params[2] }] : [] }; } };
   await withServer(database, async base => {
     const unsupported = await fetch(base + '/api/preferences', {
       method: 'PATCH', headers: { 'content-type': 'application/json' },
