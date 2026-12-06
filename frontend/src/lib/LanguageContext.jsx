@@ -41,7 +41,7 @@ export function LanguageProvider({ session, children }) {
       })
       .catch(() => {});
     return () => { active = false; };
-  }, [session?.user?.id, timezone]);
+  }, [session?.user?.id]);
 
   const setLocale = useCallback(async nextLocale => {
     if (!UI_LANGUAGES.some(language => language.code === nextLocale)) return;
@@ -58,7 +58,7 @@ export function LanguageProvider({ session, children }) {
     } catch {
       setSaveError('Language changed on this device, but your account preference could not be saved.');
     }
-  }, [session?.user?.id]);
+  }, [session?.user?.id, timezone]);
 
   const value = useMemo(() => ({
     locale,
