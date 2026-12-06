@@ -131,8 +131,60 @@ function verifyWebhookSignature(rawBody, headers, options = {}) {
   return safeSignatureMatch(expected, legacy);
 }
 
+async function listKenyanMobileMoneyProviders(options = {}) {
+  const providers = await requestPaystack('/bank?currency=KES&type=mobile_money', options);
+  if (!Array.isArray(providers)) throw new Error('Paystack returned an invalid mobile-money provider list.');
+  return providers
+    .filter(provider => provider && provider.active === true && typeof provider.code === 'string' && typeof provider.name === 'string')
+    .map(provider => ({ code: provider.code, name: provider.name }));
+}
+
+function normalizeKenyanMobileNumber(value) {
+  const digits = String(value || '').replace(/[\\s()-]/g, '').replace(/^\\+/, '');
+  const local = digits.startsWith('254') ? `0${digits.slice(3)}` : digits;
+  if (!/^0[17]\\d{8}$/.test(local)) {
+    throw new TypeError('Enter a valid Kenyan mobile number, including its leading 07 or 01.');
+  }
+  return local;
+}
+
+async function createKenyanMobileMoneyRecipient(input, options = {}) {
+  if (!input || typeof input !== 'object') throw new TypeError('Payout recipient details are required.');
+  const name = typeof input.name === 'string' ? input.name.trim().replace(/\\s+/g, ' ') : '';
+  const bankCode = typeof input.bankCode === 'string' ? input.bankCode.trim() : '';
+  if (name.length < 2 || name.length > 160 || /[<>]/.test(name)) {
+    throw new TypeError('Enter the recipient name as registered with the mobile-money provider.');
+  }
+  if (!/^[A-Z0-9_]{2,40}$/.test(bankCode)) throw new TypeError('Choose a supported mobile-money provider.');
+  const accountNumber = normalizeKenyanMobileNumber(input.phoneNumber);
+  const providers = await listKenyanMobileMoneyProviders(options);
+  if (!providers.some(provider => provider.code === bankCode)) {
+    throw new TypeError('The selected mobile-money provider is not currently supported by Paystack.');
+  }
+  const data = await requestPaystack('/transferrecipient', {
+    ...options,
+    method: 'POST',
+    body: { type: 'mobile_money', name, account_number: accountNumber, bank_code: bankCode, currency: 'KES' },
+  });
+  if (typeof data.recipient_code !== 'string' || !/^RCP_[A-Za-z0-9]+$/.test(data.recipient_code)) {
+    throw new Error('Paystack returned an invalid payout recipient reference.');
+  }
+  return {
+    recipientCode: data.recipient_code,
+    active: data.active === true,
+    currency: data.currency,
+    providerName: providers.find(provider => provider.code === bankCode).name,
+    bankCode,
+    accountLast4: accountNumber.slice(-4),
+    maskedAccount: `${accountNumber.slice(0, 3)}••••${accountNumber.slice(-4)}`,
+  };
+}
+
 module.exports = {
   SUPPORTED_CURRENCIES,
+  listKenyanMobileMoneyProviders,
+  createKenyanMobileMoneyRecipient,
+  normalizeKenyanMobileNumber,
   initializeTransaction,
   verifyTransaction,
   verifyWebhookSignature,
