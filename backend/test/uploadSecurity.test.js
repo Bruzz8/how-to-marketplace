@@ -30,6 +30,8 @@ test('upload validation checks allowed formats, signatures and per-type size lim
 test('upload filenames cannot contain paths, control characters or unbounded data', () => {
   assert.equal(sanitizeFilename('..%2F..%2Freport.pdf'), 'report.pdf');
   assert.equal(sanitizeFilename('bad%0Aname.pdf'), 'badname.pdf');
+  assert.equal(sanitizeFilename('bad%09name.pdf'), 'badname.pdf');
+  assert.equal(sanitizeFilename('..%2F..'), 'learning-material');
   assert.equal(sanitizeFilename(''), 'learning-material');
   assert.equal(sanitizeFilename('a'.repeat(300)).length, 255);
 });
