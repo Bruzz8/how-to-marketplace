@@ -151,7 +151,7 @@ test('private lesson media is streamed only through an active purchase session',
     requestedUrl = String(url);
     return new Response(Buffer.from('private-pdf-content'), {
       status: 200,
-      headers: { 'content-type': 'application/pdf', 'content-length': '18', 'accept-ranges': 'bytes' },
+      headers: { 'content-type': 'application/pdf', 'content-length': '19', 'accept-ranges': 'bytes' },
     });
   };
   try {
