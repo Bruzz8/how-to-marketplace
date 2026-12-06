@@ -1206,7 +1206,8 @@ router.post('/jobs/alerts/:alertId/acknowledge', requirePermission('jobs.manage'
 
 
 router.get('/users', requirePermission('users.read'), async (req, res) => {
-  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 180) : '';
+  if (req.query.search !== undefined && (typeof req.query.search !== 'string' || req.query.search.length > 180)) return res.status(400).json({ success: false, message: 'User search filter is invalid.' });
+  const search = typeof req.query.search === 'string' ? req.query.search.trim() : '';
   if (req.query.status !== undefined && (typeof req.query.status !== 'string' || !['active', 'suspended', 'closed'].includes(req.query.status))) return res.status(400).json({ success: false, message: 'Choose a valid account status.' });
   if (!validIntegerQuery(req.query.page, 1, 100000) || !validIntegerQuery(req.query.pageSize, 10, 100)) return res.status(400).json({ success: false, message: 'User pagination values are invalid.' });
   const status = typeof req.query.status === 'string' ? req.query.status : '';
