@@ -105,14 +105,11 @@ test('repeated early withdrawal request with the same idempotency key returns th
   assert.equal(database.state.committed, true);
 });
 
-test('unapproved or suspended creators cannot request early withdrawals', async () => {
+test('a creator can withdraw already-available earnings even if publishing access is suspended', async () => {
   const database = fakeDatabase({ profileStatus: 'suspended' });
-  await assert.rejects(
-    requestEarlyWithdrawal(database, USER_ID, '100', 'KES', IDEMPOTENCY_KEY),
-    error => error.status === 403
-  );
-  assert.equal(database.state.payoutValues, null);
-  assert.equal(database.state.rolledBack, true);
+  const result = await requestEarlyWithdrawal(database, USER_ID, '100', 'KES', IDEMPOTENCY_KEY);
+  assert.equal(result.payout.amount_minor, '100');
+  assert.equal(database.state.committed, true);
 });
 
 test('early withdrawal validates positive minor-unit amount, currency and idempotency key', async () => {
