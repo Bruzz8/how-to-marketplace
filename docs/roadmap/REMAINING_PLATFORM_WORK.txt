@@ -161,8 +161,7 @@ I. EMAIL, NOTIFICATIONS AND MARKETING
 [COMPLETE] Admin security and moderation alerts.
 [COMPLETE] In-app notification centre.
 [COMPLETE] Production email delivery verification and bounce/retry handling.
-[INCOMPLETE] Automated social publishing (only if retained as an agreed platform
-             requirement; do not block core commerce on optional marketing).
+[NOT REQUIRED] Automated social publishing is optional marketing automation, not an agreed launch requirement; keep it outside core launch scope unless the owner explicitly adds it later.
 
 J. INTERNATIONALIZATION
 [INCOMPLETE] Language selector and translated interface.
