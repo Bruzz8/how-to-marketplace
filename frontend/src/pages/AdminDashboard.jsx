@@ -14,7 +14,7 @@ const money = formatMinorAmount;
 
 
 function CompanyProductEditor({ productId, categories, onSaved }) {
-  const { t } = useLanguage();
+  const { t, locale, timezone } = useLanguage();
   const [languageOptions, setLanguageOptions] = useState([]);
   const [product, setProduct] = useState(null);
   const [lessons, setLessons] = useState([]);
@@ -452,6 +452,10 @@ export default function AdminDashboard() {
   const [productReviewNotes, setProductReviewNotes] = useState({});
   const [productReviewBusy, setProductReviewBusy] = useState('');
   const [productReviewError, setProductReviewError] = useState('');
+  const [translationApplications, setTranslationApplications] = useState([]);
+  const [translationReviewNotes, setTranslationReviewNotes] = useState({});
+  const [translationReviewBusy, setTranslationReviewBusy] = useState('');
+  const [translationReviewError, setTranslationReviewError] = useState('');
   const [moderationReports, setModerationReports] = useState([]);
   const [moderationReportError, setModerationReportError] = useState('');
   const [moderationReportNotes, setModerationReportNotes] = useState({});
@@ -509,6 +513,14 @@ export default function AdminDashboard() {
             if (active) setProductApplications(queue.products || []);
           } catch (err) {
             if (active) setProductReviewError(err.message || 'Submitted tutorials could not be loaded.');
+          }
+        }
+        if (result.permissions?.includes('products.moderate')) {
+          try {
+            const queue = await apiRequest('/api/admin/product-translations/queue');
+            if (active) setTranslationApplications(queue.translations || []);
+          } catch (err) {
+            if (active) setTranslationReviewError(err.message || t('admin.translationReviewError'));
           }
         }
         if (result.permissions?.includes('products.moderate')) {
@@ -705,6 +717,28 @@ export default function AdminDashboard() {
     }
   }
 
+  async function reviewProductTranslation(translationId, decision) {
+    const notes = String(translationReviewNotes[translationId] || '').trim();
+    if (decision === 'rejected' && notes.length < 5) {
+      setTranslationReviewError(t('admin.translationRejectReason'));
+      return;
+    }
+    setTranslationReviewError('');
+    setTranslationReviewBusy(translationId);
+    try {
+      await apiRequest('/api/admin/product-translations/' + translationId + '/review', {
+        method: 'PATCH',
+        body: JSON.stringify({ decision, notes }),
+      });
+      setTranslationApplications(current => current.filter(item => item.id !== translationId));
+      setTranslationReviewNotes(current => ({ ...current, [translationId]: '' }));
+    } catch (err) {
+      setTranslationReviewError(err.message || t('admin.translationReviewError'));
+    } finally {
+      setTranslationReviewBusy('');
+    }
+  }
+
   async function moderateReport(report, decision) {
     const reason = String(moderationReportNotes[report.report_type + ':' + report.id] || '').trim();
     if (reason.length < 5) {
@@ -829,7 +863,7 @@ export default function AdminDashboard() {
   const canSeeAudit = permissions.includes('audit.read');
 
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><LanguageSwitcher/><Link to="/notifications"><Bell size={17}/> {t('nav.notifications')}</Link><a className="active" href="#overview"><LayoutDashboard size={17}/> {t('workspace.overview')}</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> {t('workspace.creators')}</a>}{permissions.includes('platform.settings.manage') && <><a href="/admin/settings"><Settings size={17}/> {t('workspace.platformSettings')}</a><a href="/admin/legal-documents"><ShieldCheck size={17}/> {t('workspace.legalDocuments')}</a></>}{permissions.includes('products.moderate') && <><a href="#product-review"><BookOpen size={17}/> {t('workspace.contentReview')}</a><a href="#moderation-reports"><ShieldCheck size={17}/> {t('workspace.trustSafety')}</a><a href="#copyright-notices"><ShieldCheck size={17}/> {t('workspace.copyright')}</a></>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> {t('workspace.companyProducts')}</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> {t('workspace.orders')}</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> {t('workspace.paymentExceptions')}</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> {t('workspace.finance')}</a>}{canManagePayouts && <a href="#creator-payouts"><CreditCard size={17}/> {t('workspace.creatorPayouts')}</a>}{permissions.includes('orders.read') && <a href="/admin/orders">Order operations</a>}{permissions.includes('audit.read') && <a href="/admin/audit-logs">Audit history</a>}{permissions.includes('products.moderate') && <a href="/admin/product-requests">Product requests</a>}{permissions.includes('analytics.platform.read') && <a href="/admin/analytics">Platform analytics</a>}{permissions.includes('jobs.manage') && <a href="/admin/jobs">Background jobs</a>}{permissions.includes('users.read') && <a href="/admin/users">User administration</a>}{canSeeSupport && <a href="/admin/support"><Headset size={17}/> Support tickets</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> {t('workspace.signOut')}</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">ADMINISTRATION</span><nav aria-label="Workspace navigation"><LanguageSwitcher/><Link to="/notifications"><Bell size={17}/> {t('nav.notifications')}</Link><a className="active" href="#overview"><LayoutDashboard size={17}/> {t('workspace.overview')}</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> {t('workspace.creators')}</a>}{permissions.includes('platform.settings.manage') && <><a href="/admin/settings"><Settings size={17}/> {t('workspace.platformSettings')}</a><a href="/admin/legal-documents"><ShieldCheck size={17}/> {t('workspace.legalDocuments')}</a></>}{permissions.includes('products.moderate') && <><a href="#product-translations">{t('admin.translationQueue')}</a><a href="#product-review"><BookOpen size={17}/> {t('workspace.contentReview')}</a><a href="#moderation-reports"><ShieldCheck size={17}/> {t('workspace.trustSafety')}</a><a href="#copyright-notices"><ShieldCheck size={17}/> {t('workspace.copyright')}</a></>}{permissions.includes('company_products.manage') && <a href="#company-products"><BookOpen size={17}/> {t('workspace.companyProducts')}</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> {t('workspace.orders')}</a>}{canReviewPaymentExceptions && <a href="#payment-exceptions"><CreditCard size={17}/> {t('workspace.paymentExceptions')}</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> {t('workspace.finance')}</a>}{canManagePayouts && <a href="#creator-payouts"><CreditCard size={17}/> {t('workspace.creatorPayouts')}</a>}{permissions.includes('orders.read') && <a href="/admin/orders">Order operations</a>}{permissions.includes('audit.read') && <a href="/admin/audit-logs">Audit history</a>}{permissions.includes('products.moderate') && <a href="/admin/product-requests">Product requests</a>}{permissions.includes('analytics.platform.read') && <a href="/admin/analytics">Platform analytics</a>}{permissions.includes('jobs.manage') && <a href="/admin/jobs">Background jobs</a>}{permissions.includes('users.read') && <a href="/admin/users">User administration</a>}{canSeeSupport && <a href="/admin/support"><Headset size={17}/> Support tickets</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}</nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> {t('workspace.signOut')}</button></aside>
     <main className="workspace-main" id="main-content" tabIndex="-1">
       <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
@@ -954,6 +988,23 @@ export default function AdminDashboard() {
               <button className="button button-secondary" disabled={Boolean(productReviewBusy)} onClick={() => reviewProduct(product.id, 'rejected')}>Return for changes</button>
             </div>
           </div>) : <p className="workspace-empty">No tutorials are currently awaiting moderation.</p>}
+        </article>}
+        {permissions.includes('products.moderate') && <article className="workspace-panel" id="product-translations">
+          <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('admin.translationQueue')}</span><h2>{t('admin.translationQueue')}</h2></div><strong>{translationApplications.length} {t('admin.translationAwaiting')}</strong></div>
+          <p className="workspace-footnote">{t('admin.translationQueueIntro')}</p>
+          {translationReviewError && <p className="workspace-feedback error" role="alert">{translationReviewError}</p>}
+          {translationApplications.length ? translationApplications.map(item => <div className="workspace-application" key={item.id}>
+            <div className="workspace-data-row"><span><strong>{item.draft_title}</strong><small>{item.owner_type === 'creator' ? item.creator_name : 'YB TECH COMPANY'} · {item.native_name} · {item.language_name}</small></span><small>{t('admin.translationSubmittedAt')} {item.submitted_at ? new Date(item.submitted_at).toLocaleString(locale, { timeZone: timezone }) : '—'}</small></div>
+            <p><strong>{t('admin.translationOriginal')} ({String(item.original_language || '').toUpperCase()}):</strong> {item.original_title}</p>
+            {item.draft_short_description && <p>{item.draft_short_description}</p>}
+            <details><summary>{t('admin.translationLocale')}</summary><p>{item.draft_description}</p></details>
+            <label className="workspace-kicker" htmlFor={'translation-review-note-' + item.id}>{t('admin.translationReviewNotes')}</label>
+            <textarea id={'translation-review-note-' + item.id} rows="2" maxLength="2000" value={translationReviewNotes[item.id] || ''} onChange={event => setTranslationReviewNotes(current => ({ ...current, [item.id]: event.target.value }))} placeholder={t('admin.translationRejectPlaceholder')}/>
+            <div className="workspace-review-actions">
+              <button className="button button-primary" type="button" disabled={Boolean(translationReviewBusy)} onClick={() => reviewProductTranslation(item.id, 'approved')}>{translationReviewBusy === item.id ? t('admin.translationSaving') : t('admin.translationApprove')}</button>
+              <button className="button button-secondary" type="button" disabled={Boolean(translationReviewBusy)} onClick={() => reviewProductTranslation(item.id, 'rejected')}>{t('admin.translationReject')}</button>
+            </div>
+          </div>) : <p className="workspace-empty">{t('admin.translationQueueEmpty')}</p>}
         </article>}
         {permissions.includes('products.moderate') && <article className="workspace-panel" id="moderation-reports">
           <div className="workspace-panel-heading"><div><span className="workspace-kicker">TRUST & SAFETY</span><h2>Product, creator and review reports</h2></div><strong>{moderationReports.length} open report(s)</strong></div>
