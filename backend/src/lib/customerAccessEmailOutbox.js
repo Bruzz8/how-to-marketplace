@@ -80,7 +80,7 @@ async function processOneCustomerAccessEmail(options = {}) {
        JOIN order_items oi ON oi.id = pu.order_item_id
        JOIN orders o ON o.id = oi.order_id
        JOIN access_tokens at ON at.purchase_id = pu.id AND at.revoked_at IS NULL
-         AND at.consumed_at IS NULL AND at.expires_at > NOW()
+         AND at.consumed_at IS NULL
        JOIN customer_access_email_outbox outbox ON outbox.purchase_id = pu.id
        WHERE pu.id = $1 AND pu.entitlement_status = 'active'
        ORDER BY at.created_at DESC LIMIT 1`,
@@ -91,6 +91,14 @@ async function processOneCustomerAccessEmail(options = {}) {
     const token = decryptAccessToken(purchase.encrypted_access_token, options.accessTokenSecret || process.env.ACCESS_TOKEN_SECRET);
     const tokenHash = hashAccessToken(token);
     if (tokenHash !== purchase.token_hash) throw new Error('Purchase access token integrity check failed.');
+    const refreshed = await database.query(
+      `UPDATE access_tokens SET expires_at = NOW() + INTERVAL '30 minutes'
+       WHERE purchase_id = $1 AND token_hash = $2
+         AND revoked_at IS NULL AND consumed_at IS NULL
+       RETURNING id`,
+      [purchase.purchase_id, tokenHash]
+    );
+    if (!refreshed.rowCount) throw new Error('Purchase access token is no longer available for delivery.');
     const siteUrl = String(options.frontendUrl || process.env.FRONTEND_URL || '').trim();
     let accessUrl;
     try {
@@ -105,7 +113,7 @@ async function processOneCustomerAccessEmail(options = {}) {
     const providerReference = await sendEmail(message);
     await database.query(
       `UPDATE customer_access_email_outbox
-       SET status = 'sent', provider_reference = $2, last_error = NULL,
+       SET status = 'sent', provider_reference = $2, encrypted_access_token = NULL, last_error = NULL,
            sent_at = NOW(), updated_at = NOW()
        WHERE id = $1 AND status = 'processing'`,
       [job.id, providerReference]
