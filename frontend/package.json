@@ -5,9 +5,9 @@
   "type": "module",
   "scripts": {
     "dev": "vite --host 0.0.0.0",
-    "build": "node scripts/accessibility-check.mjs && node scripts/responsive-check.mjs && vite build",
+    "build": "node scripts/accessibility-check.mjs && node scripts/responsive-check.mjs && node scripts/money-check.mjs && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "check": "node scripts/accessibility-check.mjs && node scripts/responsive-check.mjs && vite build"
+    "check": "node scripts/accessibility-check.mjs && node scripts/responsive-check.mjs && node scripts/money-check.mjs && vite build"
   },
   "dependencies": {
     "@neon/neon-js": "0.10.2",
