@@ -140,6 +140,40 @@ function CataloguePage() {
   </main></>;
 }
 
+function ProductReviews({ slug }) {
+  const [data, setData] = useState(null);
+  const [status, setStatus] = useState('loading');
+  useEffect(() => {
+    let active = true;
+    fetch(`${API_BASE_URL}/api/reviews/products/${encodeURIComponent(slug)}`)
+      .then(async response => {
+        const payload = await response.json().catch(() => ({}));
+        if (!response.ok) throw new Error(payload.message || 'Reviews are unavailable.');
+        return payload;
+      })
+      .then(payload => { if (active) { setData(payload); setStatus('ready'); } })
+      .catch(() => { if (active) setStatus('error'); });
+    return () => { active = false; };
+  }, [slug]);
+
+  return <section style={{ ...panelStyle, marginTop: 20 }} aria-labelledby="product-reviews-heading">
+    <h2 id="product-reviews-heading" style={{ color: '#10243e' }}>Learner reviews</h2>
+    {status === 'loading' && <p role="status" style={mutedStyle}>Loading verified-purchase reviews…</p>}
+    {status === 'error' && <p style={mutedStyle}>Reviews are temporarily unavailable.</p>}
+    {status === 'ready' && <>
+      <p style={{ ...mutedStyle, marginTop: 0 }}><strong style={{ color: '#10243e', fontSize: 24 }}>{Number(data?.summary?.average_rating || 0).toFixed(2)} / 5</strong> · {Number(data?.summary?.review_count || 0)} verified-purchase review(s)</p>
+      {data.reviews.length ? <div style={{ display: 'grid', gap: 14 }}>
+        {data.reviews.map(review => <article key={review.id} style={{ borderTop: '1px solid #e6ebf2', paddingTop: 14 }}>
+          <div aria-label={review.rating + ' out of 5 stars'} style={{ color: '#a66a00', fontWeight: 800 }}>{'★'.repeat(review.rating)}{'☆'.repeat(5 - review.rating)} <span style={{ color: '#65748b', fontWeight: 500 }}>{review.rating}/5 · Verified purchaser</span></div>
+          {review.title && <h3 style={{ color: '#10243e', margin: '8px 0' }}>{review.title}</h3>}
+          {review.review_text && <p style={mutedStyle}>{review.review_text}</p>}
+          {review.creator_response && <div style={{ background: '#f4f7fb', borderRadius: 10, padding: 12 }}><strong>Creator response</strong><p style={{ ...mutedStyle, marginBottom: 0 }}>{review.creator_response}</p></div>}
+        </article>)}
+      </div> : <p style={mutedStyle}>No reviews yet. Verified purchasers can share their experience from their learning library.</p>}
+    </>}
+  </section>;
+}
+
 function ProductPresentation({ data }) {
   const [shareStatus, setShareStatus] = useState('');
   useEffect(() => { const product = data.product; setSeoMetadata({ title: product.title + ' | HOW TO?', description: String(product.short_description || product.description || 'Explore this practical learning resource on HOW TO?').slice(0, 300), canonical: siteCanonical('/products/' + encodeURIComponent(product.slug)), image: product.cover_image_url || '', type: 'product' }); }, [data]);
@@ -189,6 +223,7 @@ function ProductPresentation({ data }) {
       {lessons.length ? <ol style={{ paddingLeft: 22, lineHeight: 2 }}>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}{lesson.estimated_minutes != null && <small style={mutedStyle}> · {lesson.estimated_minutes} min</small>}</li>)}</ol> : <p style={mutedStyle}>The lesson outline for this version has not been added yet.</p>}
       <p style={mutedStyle}>Full lesson content is available after purchase and entitlement verification.</p>
     </section>
+    <ProductReviews slug={data.product.slug} />
   </>;
 }
 
