@@ -1,7 +1,6 @@
-const crypto = require('node:crypto');
 const { pool } = require('../config/database');
 const { sendTransactionalEmail } = require('./purchaseEmail');
-const { deriveAccessToken } = require('./paystackWebhookProcessor');
+const { hashAccessToken, decryptAccessToken } = require('./customerAccessTokens');
 
 const MAX_ATTEMPTS = 8;
 const POLL_INTERVAL_MS = 15000;
@@ -76,19 +75,20 @@ async function processOneCustomerAccessEmail(options = {}) {
     const result = await database.query(
       `SELECT pu.id AS purchase_id, pu.customer_email, pu.product_id, pu.product_version_id,
               pu.entitlement_status, oi.product_title_snapshot, oi.version_label_snapshot,
-              o.order_reference, at.token_hash
+              o.order_reference, at.token_hash, outbox.encrypted_access_token
        FROM purchases pu
        JOIN order_items oi ON oi.id = pu.order_item_id
        JOIN orders o ON o.id = oi.order_id
        JOIN access_tokens at ON at.purchase_id = pu.id AND at.revoked_at IS NULL
+       JOIN customer_access_email_outbox outbox ON outbox.purchase_id = pu.id
        WHERE pu.id = $1 AND pu.entitlement_status = 'active'
        ORDER BY at.created_at DESC LIMIT 1`,
       [job.purchase_id]
     );
     if (!result.rowCount) throw new Error('Active purchase access token was not found.');
     const purchase = result.rows[0];
-    const token = deriveAccessToken(purchase.purchase_id, options.accessTokenSecret || process.env.ACCESS_TOKEN_SECRET);
-    const tokenHash = crypto.createHash('sha256').update(token).digest('hex');
+    const token = decryptAccessToken(purchase.encrypted_access_token, options.accessTokenSecret || process.env.ACCESS_TOKEN_SECRET);
+    const tokenHash = hashAccessToken(token);
     if (tokenHash !== purchase.token_hash) throw new Error('Purchase access token integrity check failed.');
     const siteUrl = String(options.frontendUrl || process.env.FRONTEND_URL || '').trim();
     let accessUrl;
