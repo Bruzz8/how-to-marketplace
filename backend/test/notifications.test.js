@@ -100,6 +100,41 @@ test('payout status notifications cover request approval processing paid failure
   }
 });
 
+test('admin alerts target only active role-authorized administrators and are idempotent per recipient', async () => {
+  let query;
+  let values;
+  const result = await enqueueAdminAlert({
+    async query(sql, params) {
+      query = sql;
+      values = params;
+      return { rowCount: 2, rows: [{ id: 'admin-notification-1' }, { id: 'admin-notification-2' }] };
+    },
+  }, {
+    audience: 'moderation',
+    sourceEventKey: 'content_report:123e4567-e89b-42d3-a456-426614174000',
+    title: 'New content report',
+    message: 'A verified customer submitted a report.',
+    actionUrl: '/admin/reports',
+  });
+  assert.deepEqual(result, { queued: 2, audience: 'moderation' });
+  assert.match(query, /u\.account_status = 'active'/);
+  assert.match(query, /JOIN user_role_assignments/);
+  assert.match(query, /r\.code = ANY\(\$1::text\[\]\)/);
+  assert.match(query, /ON CONFLICT \(source_event_key\)/);
+  assert.match(query, /\$6 \|\| ':' \|\| u\.id::text/);
+  assert.deepEqual(values[0], ['super_admin', 'platform_admin', 'content_moderator']);
+  assert.equal(values[1], 'admin_moderation_alert');
+  assert.equal(values[4], '/admin/reports');
+  assert.equal(values[5], 'content_report:123e4567-e89b-42d3-a456-426614174000');
+  await assert.rejects(() => enqueueAdminAlert({ query: async () => ({ rowCount: 0, rows: [] }) }, {
+    audience: 'all_users',
+    sourceEventKey: 'bad-event-key',
+    title: 'Unsafe alert',
+    message: 'Do not fan this out.',
+    actionUrl: 'https://attacker.example',
+  }), /Admin alert details are invalid/);
+});
+
 test('creator sale email safely escapes notification content and restricts action links to the platform origin', () => {
   const message = buildNotificationEmail({
     recipient_email: 'creator@example.com',
