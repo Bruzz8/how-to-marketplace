@@ -11,7 +11,7 @@ function createOwnerRouter(database, ownerType) {
 
   async function getOwnedProduct(productId, userId) {
     const result = await database.query(
-      `SELECT p.id, p.title, p.language_code, p.owner_type, cp.user_id AS creator_user_id
+      `SELECT p.id, p.title, p.language_code, p.owner_type, cp.user_id AS creator_user_id, cp.status AS creator_status
        FROM products p
        LEFT JOIN creator_profiles cp ON cp.id = p.creator_id
        WHERE p.id = $1 AND p.owner_type = $2
@@ -24,6 +24,9 @@ function createOwnerRouter(database, ownerType) {
     }
     if (ownerType === 'creator' && !result.rows[0].creator_user_id) {
       return { error: 'The creator ownership record is unavailable.', status: 409 };
+    }
+    if (ownerType === 'creator' && result.rows[0].creator_status !== 'approved') {
+      return { error: 'Your creator profile must be approved to manage product translations.', status: 403 };
     }
     return { product: result.rows[0] };
   }
