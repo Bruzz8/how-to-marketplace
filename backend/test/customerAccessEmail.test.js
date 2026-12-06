@@ -118,6 +118,19 @@ test('customer access email worker refuses to send when stored token hash does n
   assert.match(database.state.failureUpdates[0].values[3], /integrity check failed/i);
 });
 
+test('customer access email stops automatic retries after a permanent provider rejection', async () => {
+  const database = createAccessEmailDatabase();
+  const result = await processOneCustomerAccessEmail({
+    database,
+    accessTokenSecret: SECRET,
+    frontendUrl: 'https://learn.example',
+    sendEmail: async () => { throw Object.assign(new Error('Invalid sender domain'), { retryable: false }); },
+  });
+  assert.equal(result, false);
+  assert.equal(database.state.failureUpdates.length, 1);
+  assert.equal(database.state.failureUpdates[0].values[1], 'dead');
+});
+
 test('customer access email worker refuses non-HTTPS public origins', async () => {
   const database = createAccessEmailDatabase();
   let sendCount = 0;
