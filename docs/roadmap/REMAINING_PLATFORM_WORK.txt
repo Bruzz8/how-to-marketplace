@@ -172,7 +172,7 @@ J. INTERNATIONALIZATION
 [IN PROGRESS] End-to-end international customer experience and locale tests.
 
 K. SECURITY, RELIABILITY AND LAUNCH READINESS
-[INCOMPLETE] API rate limiting and abuse protection across sensitive endpoints.
+[COMPLETE] API rate limiting and abuse protection across sensitive endpoints.
 [INCOMPLETE] Secure file upload validation, scanning and storage policies.
 [INCOMPLETE] Protected media storage and signed/authorized delivery.
 [INCOMPLETE] Privacy/data export and deletion request workflows.
@@ -245,3 +245,5 @@ A failed test does not undo implementation completion; record the failure in the
 test tracker and fix it. If an owner action is required, mark ACTION REQUIRED,
 tell the owner exactly what to do, and resume once completed. Never report
 "zero incomplete" until every applicable implementation item is COMPLETE.
+
+- Section K, API rate limiting: added migration 045 and PostgreSQL-backed atomic fixed-window counters shared across API instances. Authentication (12/15 min), checkout (20/min), customer access (30/min), and the general API (300/min) have separate scopes. Responses include standard RateLimit headers and Retry-After on 429; identifier values are HMAC-SHA256 digests rather than raw IP addresses, stale counters are cleaned after 24 hours, and database failures fail closed with 503. Trusted proxy hops are opt-in through TRUST_PROXY_HOPS. Focused tests were added; CI and live PostgreSQL migration/runtime verification remain pending in the test tracker.
