@@ -17,6 +17,7 @@ export default function CreatorDashboard() {
   const [error, setError] = useState('');
   const [refreshKey, setRefreshKey] = useState(0);
   const [refreshing, setRefreshing] = useState(false);
+  const [languageOptions, setLanguageOptions] = useState([]);
   const [profileForm, setProfileForm] = useState({ publicName: '', biography: '', countryCode: '', preferredLanguage: 'en', timezone: '' });
   const [profileBusy, setProfileBusy] = useState(false);
   const [profileNotice, setProfileNotice] = useState('');
@@ -41,6 +42,12 @@ export default function CreatorDashboard() {
   const [reviewBusy, setReviewBusy] = useState('');
   const [reviewNotice, setReviewNotice] = useState('');
   const [reviewError, setReviewError] = useState('');
+
+  useEffect(() => {
+    let active = true;
+    apiRequest('/api/catalogue/languages').then(result => { if (active) setLanguageOptions(result.languages || []); }).catch(() => {});
+    return () => { active = false; };
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -211,7 +218,7 @@ export default function CreatorDashboard() {
           <label htmlFor="creator-profile-name">Public creator name</label><input id="creator-profile-name" value={profileForm.publicName} onChange={event => setProfileForm(current => ({ ...current, publicName: event.target.value }))} minLength={2} maxLength={160} required/>
           <label htmlFor="creator-profile-bio">Biography</label><textarea id="creator-profile-bio" value={profileForm.biography} onChange={event => setProfileForm(current => ({ ...current, biography: event.target.value }))} maxLength={5000} rows={4}/>
           <label htmlFor="creator-profile-country">Country code</label><input id="creator-profile-country" value={profileForm.countryCode} onChange={event => setProfileForm(current => ({ ...current, countryCode: event.target.value.toUpperCase() }))} maxLength={2} placeholder="e.g. KE"/>
-          <label htmlFor="creator-profile-language">Preferred language</label><input id="creator-profile-language" value={profileForm.preferredLanguage} onChange={event => setProfileForm(current => ({ ...current, preferredLanguage: event.target.value.toLowerCase() }))} maxLength={12} required/>
+          <label htmlFor="creator-profile-language">{t('creator.preferredLanguage')}</label><select id="creator-profile-language" value={profileForm.preferredLanguage} onChange={event => setProfileForm(current => ({ ...current, preferredLanguage: event.target.value }))} required>{languageOptions.map(language => <option key={language.locale_code} value={language.locale_code}>{language.native_name} · {language.language_name}</option>)}</select><p className="field-hint">{t('creator.preferredLanguageHint')}</p>
           <label htmlFor="creator-profile-timezone">Time zone</label><input id="creator-profile-timezone" value={profileForm.timezone} onChange={event => setProfileForm(current => ({ ...current, timezone: event.target.value }))} maxLength={80} placeholder="e.g. Africa/Nairobi"/>
           <button className="button button-primary" type="submit" disabled={profileBusy}>{profileBusy ? 'Saving…' : 'Save public profile'}</button>
         </form>
