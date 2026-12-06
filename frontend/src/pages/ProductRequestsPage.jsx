@@ -99,7 +99,7 @@ export default function ProductRequestsPage() {
       <section style={{ border: '1px solid #e6ebf2', borderRadius: 16, padding: 20 }}>
         <h2 style={{ color: '#10243e', marginTop: 0 }}>{t('productRequests.myRequests')}</h2>
         {myRequests.length ? myRequests.map(item => <article key={item.id} style={{ borderTop: '1px solid #e6ebf2', padding: '12px 0' }}>
-          <strong>{item.title}</strong><p style={{ color: '#65748b', margin: '4px 0' }}>{item.request_reference} · {t(({ open: 'productRequests.statusOpen', in_review: 'productRequests.statusInReview', available: 'productRequests.statusAvailable', closed: 'productRequests.statusClosed' })[item.status] || 'productRequests.statusOpen')} · {item.supporter_count} {t('productRequests.supporters')}</p>
+          <strong>{item.title}</strong><p style={{ color: '#65748b', margin: '4px 0' }}>{item.request_reference} · {t(({ submitted: 'productRequests.statusSubmitted', under_review: 'productRequests.statusUnderReview', planned: 'productRequests.statusPlanned', in_progress: 'productRequests.statusInProgress', available: 'productRequests.statusAvailable', declined: 'productRequests.statusDeclined', archived: 'productRequests.statusArchived' })[item.status] || 'productRequests.statusSubmitted')} · {item.supporter_count} {t('productRequests.supporters')}</p>
           <p>{item.moderation_reason || t('productRequests.beingReviewed')}</p>
         </article>) : <p style={{ color: '#65748b' }}>{t('productRequests.libraryHint')}</p>}
       </section>
@@ -112,7 +112,7 @@ export default function ProductRequestsPage() {
           <span style={{ color: '#65748b', fontSize: 12 }}>{item.category} · {item.requested_language.toUpperCase()}</span>
           <h3 style={{ color: '#10243e' }}>{item.title}</h3>
           <p style={{ color: '#53647a', whiteSpace: 'pre-wrap' }}>{item.description}</p>
-          <p style={{ color: '#65748b' }}>{t(({ open: 'productRequests.statusOpen', in_review: 'productRequests.statusInReview', available: 'productRequests.statusAvailable', closed: 'productRequests.statusClosed' })[item.status] || 'productRequests.statusOpen')} · {item.supporter_count} {t('productRequests.supporters')}</p>
+          <p style={{ color: '#65748b' }}>{t(({ submitted: 'productRequests.statusSubmitted', under_review: 'productRequests.statusUnderReview', planned: 'productRequests.statusPlanned', in_progress: 'productRequests.statusInProgress', available: 'productRequests.statusAvailable', declined: 'productRequests.statusDeclined', archived: 'productRequests.statusArchived' })[item.status] || 'productRequests.statusSubmitted')} · {item.supporter_count} {t('productRequests.supporters')}</p>
           {item.status === 'available' && item.linked_product_id
             ? <Link to={item.linked_product_slug ? '/products/' + item.linked_product_slug : '/catalogue'} >{t('productRequests.viewAvailable')}</Link>
             : <button type="button" disabled={busy} onClick={() => support(item.id)} >{t('productRequests.supportRequest')}</button>}
