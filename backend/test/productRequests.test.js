@@ -98,7 +98,8 @@ test('admin request moderation is restricted to product moderators and not expos
   assert.match(source, /product_request\.available/);
   assert.match(migration, /CREATE TABLE product_request_support/);
   assert.match(migration, /LOWER\(customer_email\)/);
-  assert.match(customerPage, /Creators cannot view or manage this portal/);
+  assert.match(customerPage, /t\('productRequests\.intro'\)/);
+  assert.match(translations, /Creators cannot view or manage this portal/);
   assert.match(adminPage, /t\('productModeration\.title'\)/);
   assert.match(adminPage, /t\('productModeration\.publishPublic'\)/);
   assert.match(translations, /'productModeration\.title':\s*"Customer product requests"/);
