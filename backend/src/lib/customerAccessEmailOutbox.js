@@ -55,7 +55,7 @@ async function claimNextAccessEmail(database = pool) {
          ORDER BY created_at FOR UPDATE SKIP LOCKED LIMIT 1
        )
        UPDATE customer_access_email_outbox o
-       SET status = 'processing', attempt_count = attempt_count + 1, updated_at = NOW()
+       SET status = 'processing', provider_reference = NULL, attempt_count = attempt_count + 1, updated_at = NOW()
        FROM candidate WHERE o.id = candidate.id
        RETURNING o.id, o.purchase_id, o.recipient_email, o.attempt_count`,
       [MAX_ATTEMPTS]
