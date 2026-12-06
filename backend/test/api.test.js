@@ -533,3 +533,31 @@ test('customer learning library requires an access session cookie', async () => 
   assert.equal(response.status, 401);
   assert.equal((await response.json()).success, false);
 });
+
+
+test('creator Paystack payout provider options require creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/payout-destinations/options`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator payout destination records cannot be read without creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/payout-destinations`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator payout destination changes cannot be submitted without creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/payout-destinations/mobile-money`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      accountHolderName: 'Example Creator',
+      phoneNumber: '0712345678',
+      providerCode: 'MPESA',
+      confirmOwnership: true,
+    }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
