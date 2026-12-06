@@ -7,7 +7,6 @@ const STATUSES = ['received', 'identity_verification', 'in_progress', 'completed
 const NEXT_STATUSES = ['identity_verification', 'in_progress', 'completed', 'rejected', 'cancelled'];
 const STATUS_KEYS = { received: 'privacy.statusReceived', identity_verification: 'privacy.statusVerification', in_progress: 'privacy.statusInProgress', completed: 'privacy.statusCompleted', rejected: 'privacy.statusRejected', cancelled: 'privacy.statusCancelled' };
 const TYPE_KEYS = { access: 'privacy.requestAccess', correction: 'privacy.requestCorrection', deletion: 'privacy.requestDeletion', portability: 'privacy.requestPortability', restriction: 'privacy.requestRestriction', objection: 'privacy.requestObjection', other: 'privacy.requestOther' };
-const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, character => character.toUpperCase());
 
 export default function AdminPrivacyRequestsPage() {
   const { t, locale } = useLanguage();
@@ -85,7 +84,7 @@ export default function AdminPrivacyRequestsPage() {
         {loading && <p role="status">{t('privacyAdmin.loading')}</p>}
         {requests.length ? requests.map(item => <button key={item.id} type="button" onClick={() => selectRequest(item)} aria-pressed={selectedId === item.id}
           style={{ display: 'block', width: '100%', textAlign: 'left', padding: 12, marginTop: 8, border: selectedId === item.id ? '2px solid #246bfd' : '1px solid #e6ebf2', borderRadius: 10, background: '#fff', color: '#10243e' }}>
-          <strong>{item.request_type.replaceAll('_', ' ')}</strong>
+          <strong>{t(TYPE_KEYS[item.request_type] || 'privacy.requestOther')}</strong>
           <small style={{ display: 'block', color: '#65748b' }}>{item.request_reference} · {item.requester_email}</small>
           <small style={{ display: 'block', color: '#65748b' }}>{t(STATUS_KEYS[item.status] || 'privacy.statusReceived')} · {new Date(item.received_at).toLocaleString(locale)}</small>
         </button>) : !loading ? <p>{t('privacyAdmin.empty')}</p> : null}
@@ -102,7 +101,7 @@ export default function AdminPrivacyRequestsPage() {
             : <form onSubmit={updateRequest} style={{ display: 'grid', gap: 10, borderTop: '1px solid #e6ebf2', paddingTop: 14 }}>
               <label htmlFor="privacy-next-status">{t('privacyAdmin.nextStatus')}</label>
               <select id="privacy-next-status" value={nextStatus} onChange={event => setNextStatus(event.target.value)}>
-                {NEXT_STATUSES.map(value => <option key={value} value={value}>{label(value)}</option>)}
+                {NEXT_STATUSES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'privacy.statusReceived')}</option>)}
               </select>
               <label htmlFor="privacy-resolution-notes">{t('privacyAdmin.resolutionNotes')}</label>
               <textarea id="privacy-resolution-notes" rows={4} maxLength={2000} value={resolutionNotes} onChange={event => setResolutionNotes(event.target.value)} />
