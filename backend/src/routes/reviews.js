@@ -37,11 +37,9 @@ router.get('/products/:slug', async (req, res) => {
       pool.query(
         `SELECT r.id, r.rating, r.title, r.review_text, r.reviewed_at,
                 r.creator_response, r.creator_responded_at,
-                COALESCE(cp.public_name, 'Verified customer') AS reviewer_name
+                'Verified purchaser' AS reviewer_name
          FROM product_reviews r
          JOIN purchases pu ON pu.id = r.purchase_id
-         LEFT JOIN app_users au ON LOWER(au.email) = LOWER(pu.customer_email)
-         LEFT JOIN creator_profiles cp ON cp.user_id = au.id
          WHERE r.product_id = $1 AND r.status = 'published'
          ORDER BY r.reviewed_at DESC, r.id DESC
          LIMIT 50`, [product.rows[0].id]
@@ -52,6 +50,32 @@ router.get('/products/:slug', async (req, res) => {
   } catch (error) {
     console.error('Public product reviews failed:', error.message);
     return res.status(503).json({ success: false, message: 'Product reviews are temporarily unavailable.' });
+  }
+});
+
+// A verified customer can check whether a purchase has already been reviewed.
+router.get('/purchases/:purchaseId', async (req, res) => {
+  const { purchaseId } = req.params;
+  const sessionToken = readCookie(req);
+  if (!UUID_PATTERN.test(purchaseId)) return res.status(400).json({ success: false, message: 'A valid purchase is required.' });
+  if (!sessionToken) return res.status(401).json({ success: false, message: 'Open your secure purchase access link to continue.' });
+  if (!pool) return res.status(503).json({ success: false, message: 'Reviews are temporarily unavailable.' });
+  try {
+    const result = await pool.query(
+      `SELECT r.id, r.rating, r.title, r.review_text, r.status, r.reviewed_at
+       FROM customer_access_sessions s
+       JOIN purchases pu ON LOWER(pu.customer_email) = LOWER(s.customer_email)
+       LEFT JOIN product_reviews r ON r.purchase_id = pu.id
+       WHERE s.token_hash = $1 AND s.revoked_at IS NULL AND s.expires_at > NOW()
+         AND pu.id = $2 AND pu.entitlement_status = 'active'
+       LIMIT 1`,
+      [hashAccessToken(sessionToken), purchaseId]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: 'This purchase is not available in your verified library.' });
+    return res.json({ success: true, review: result.rows[0].id ? result.rows[0] : null });
+  } catch (error) {
+    console.error('Purchase review lookup failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Review status is temporarily unavailable.' });
   }
 });
 
