@@ -31,8 +31,8 @@ export default function CookieConsentManager() {
 
   if (savedChoices && !customizing) return null;
 
-  return <aside role="dialog" aria-label={t('cookie.dialogLabel')} aria-live="polite" style={{ position: 'fixed', zIndex: 1000, left: 16, right: 16, bottom: 16, maxWidth: 760, margin: '0 auto', padding: 20, borderRadius: 16, border: '1px solid #dce3ed', background: '#fff', boxShadow: '0 12px 44px rgba(16,36,62,.22)', color: '#10243e' }}>
-    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h2 style={{ margin: '0 0 8px', fontSize: 19 }}>{t('cookie.title')}</h2><LanguageSwitcher /></div>
+  return <aside role="dialog" aria-labelledby="cookie-consent-heading" aria-live="polite" style={{ position: 'fixed', zIndex: 1000, left: 16, right: 16, bottom: 16, maxWidth: 760, margin: '0 auto', padding: 20, borderRadius: 16, border: '1px solid #dce3ed', background: '#fff', boxShadow: '0 12px 44px rgba(16,36,62,.22)', color: '#10243e' }}>
+    <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}><h2 id="cookie-consent-heading" style={{ margin: '0 0 8px', fontSize: 19 }}>{t('cookie.title')}</h2><LanguageSwitcher /></div>
     <p style={{ margin: '0 0 14px', color: '#53647a', lineHeight: 1.6 }}>{t('cookie.description')}</p>
     {customizing && <div style={{ display: 'grid', gap: 10, marginBottom: 14 }}>
       <label><input type="checkbox" checked disabled/> Essential storage (always active)</label>
