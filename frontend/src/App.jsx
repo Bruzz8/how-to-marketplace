@@ -14,7 +14,7 @@ import CheckoutPage from './pages/CheckoutPage';
 import PaymentStatusPage from './pages/PaymentStatusPage';
 import CreatorTutorials from './pages/CreatorTutorials';
 import StorefrontPage from './pages/StorefrontPage';
-import { CustomerAccessPage, CustomerLibraryPage, CustomerReaderPage } from './pages/CustomerAccessPages';
+import { CustomerAccessPage, CustomerAccessRecoveryPage, CustomerLibraryPage, CustomerReaderPage } from './pages/CustomerAccessPages';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
@@ -577,6 +577,7 @@ export default function App() {
 <Route path="/checkout" element={<CheckoutPage />} />
     <Route path="/payment/status" element={<PaymentStatusPage />} />
     <Route path="/access" element={<CustomerAccessPage />} />
+    <Route path="/access/recover" element={<CustomerAccessRecoveryPage />} />
     <Route path="/library" element={<CustomerLibraryPage />} />
     <Route path="/library/:purchaseId" element={<CustomerReaderPage />} />
     <Route path="/sign-in" element={<SignInPage />} />
