@@ -16,7 +16,7 @@ function response() {
 test('rate limiter allows requests within the configured window', async () => {
   const pool = { query: async () => ({ rows: [{ request_count: 2, retry_after_seconds: 42 }] }) };
   const limiter = createRateLimiter({
-    pool, scope: 'auth', windowMs: 60000, maxRequests: 5, hashSecret: 'test-secret-that-is-long-enough', hashSecret: 'test-secret-that-is-long-enough',
+    pool, scope: 'auth', windowMs: 60000, maxRequests: 5, hashSecret: 'test-secret-that-is-long-enough',
     keyGenerator: () => '203.0.113.8',
   });
   const res = response();
@@ -44,6 +44,7 @@ test('rate limiter fails closed when PostgreSQL is unavailable', async () => {
   const limiter = createRateLimiter({
     pool: { query: async () => { throw new Error('database offline'); } },
     scope: 'auth', windowMs: 60000, maxRequests: 5,
+    hashSecret: 'test-secret-that-is-long-enough',
   });
   const res = response();
   let continued = false;
