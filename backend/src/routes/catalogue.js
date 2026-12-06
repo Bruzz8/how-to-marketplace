@@ -385,7 +385,7 @@ router.get('/:slug', async (req, res) => {
               ) AS categories
        FROM products p
        LEFT JOIN creator_profiles cp ON cp.id = p.creator_id AND cp.status = 'approved'
-       LEFT JOIN product_translations pt ON pt.product_id = p.id AND pt.locale_code = $2 AND pt.status = 'approved'
+       LEFT JOIN product_translations pt ON pt.product_id = p.id AND pt.locale_code = $2 AND pt.approved_title IS NOT NULL
        LEFT JOIN product_categories pc ON pc.product_id = p.id
        LEFT JOIN categories c ON c.id = pc.category_id AND c.is_active = TRUE
        WHERE p.slug = $1
