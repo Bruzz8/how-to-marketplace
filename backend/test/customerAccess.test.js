@@ -148,7 +148,8 @@ test('private lesson media is streamed only through an active purchase session',
   process.env.CLOUDINARY_API_KEY = 'test-key';
   process.env.CLOUDINARY_API_SECRET = 'test-cloudinary-secret';
   let requestedUrl = '';
-  global.fetch = async url => {
+  global.fetch = async (url, options) => {
+    if (!String(url).includes('res.cloudinary.com')) return originalFetch(url, options);
     requestedUrl = String(url);
     return new Response(Buffer.from('private-pdf-content'), {
       status: 200,
