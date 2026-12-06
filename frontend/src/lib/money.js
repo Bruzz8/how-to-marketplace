@@ -51,7 +51,7 @@ export function formatMinorAmount(minor, currency, locale) {
 
 export function parseMajorToMinor(value, currency) {
   const input = String(value ?? '').trim();
-  if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(input) || !/^[A-Z]{3}$/.test(String(currency || ''))) {
+  if (!/^(?:0|[1-9][0-9]*)(?:\.[0-9]+)?$/.test(input) || !/^[A-Z]{3}$/.test(String(currency || '')) || String(currency).toUpperCase() === 'XXX') {
     return null;
   }
   try {
