@@ -91,7 +91,7 @@ test('transfer.reversed moves paid earnings back to available with a new immutab
   const db = fakeDatabase({ payoutStatus: 'paid', attemptStatus: 'successful' });
   const result = await reconcilePaystackTransferEvent(db, event('transfer.reversed'), { verifyTransfer: verifyReversed });
   assert.equal(result.status, 'reversed');
-  assert.ok(db.state.queries.some(q => q.sql.includes("'creator_paid'")));
+  assert.ok(db.state.queries.some(q => q.values.includes('creator_paid')));
   assert.ok(db.state.queries.some(q => q.values.includes('creator_available')));
   assert.ok(db.state.queries.some(q => q.values.some(value => String(value).startsWith('creator-payout-reversed:'))));
 });
