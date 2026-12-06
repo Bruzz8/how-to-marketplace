@@ -15,6 +15,9 @@ function makePool() {
     async query(sql, values = []) {
       state.queries.push({ sql, values });
       if (sql.includes('SELECT id FROM products')) return { rowCount: 1, rows: [{ id: PRODUCT }] };
+      if (sql.includes('SELECT customer_email FROM customer_access_sessions')) return { rowCount: 1, rows: [{ customer_email: 'buyer@example.com' }] };
+      if (sql.includes('INSERT INTO content_reports')) return { rowCount: 1, rows: [{ id: 'content-report-1', status: 'pending' }] };
+      if (sql.includes('INSERT INTO review_reports')) return { rowCount: 1, rows: [{ id: 'review-report-1', status: 'pending' }] };
       if (sql.includes('COUNT(*)::int AS review_count')) return { rowCount: 1, rows: [{ review_count: 1, average_rating: '5.00' }] };
       if (sql.includes('FROM product_reviews r')) return { rowCount: 1, rows: [{ id: 'review-1', rating: 5, title: 'Excellent', review_text: 'Clear and useful', creator_response: null }] };
       throw new Error('Unexpected pool query: ' + sql);
@@ -136,4 +139,25 @@ test('admin moderation queue and decisions are permission-gated, reasoned, and a
   assert.match(source, /suspend_creator/);
   assert.match(source, /await client\.query\('BEGIN'\)/);
   assert.match(source, /await client\.query\('COMMIT'\)/);
+});
+
+test('customer can submit product and review reports only through their secure session', async () => {
+  const pool = makePool();
+  await withServer(pool, async base => {
+    const denied = await fetch(base + '/api/customer-access/reviews/content-reports', {
+      method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ targetType: 'product', targetId: PRODUCT, reason: 'misleading', description: 'The published details do not match the tutorial.' }),
+    });
+    assert.equal(denied.status, 401);
+    const productReport = await fetch(base + '/api/customer-access/reviews/content-reports', {
+      method: 'POST', headers: { cookie: 'howto_access=session-secret', 'content-type': 'application/json' },
+      body: JSON.stringify({ targetType: 'product', targetId: PRODUCT, reason: 'misleading', description: 'The published details do not match the tutorial.' }),
+    });
+    assert.equal(productReport.status, 201);
+    const reviewReport = await fetch(base + '/api/customer-access/reviews/reviews/review-1/reports', {
+      method: 'POST', headers: { cookie: 'howto_access=session-secret', 'content-type': 'application/json' },
+      body: JSON.stringify({ reason: 'spam', details: 'This appears to be promotional spam.' }),
+    });
+    assert.equal(reviewReport.status, 201);
+  });
 });
