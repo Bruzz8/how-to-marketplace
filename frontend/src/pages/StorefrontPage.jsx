@@ -19,20 +19,31 @@ function setSeoMetadata({ title, description, canonical, image, type = 'website'
   if (typeof document === 'undefined') return;
   document.title = title;
   const setMeta = (key, value, attribute = 'name') => {
-    if (!value) return;
     let element = document.head.querySelector('meta[' + attribute + '="' + key + '"]');
+    if (!value) { element?.remove(); return; }
     if (!element) { element = document.createElement('meta'); element.setAttribute(attribute, key); document.head.appendChild(element); }
     element.setAttribute('content', value);
   };
   setMeta('description', description); setMeta('og:type', type, 'property'); setMeta('og:site_name', 'HOW TO?', 'property');
   setMeta('og:title', title, 'property'); setMeta('og:description', description, 'property'); setMeta('og:url', canonical, 'property'); setMeta('og:image', image, 'property');
   setMeta('twitter:card', image ? 'summary_large_image' : 'summary'); setMeta('twitter:title', title); setMeta('twitter:description', description); setMeta('twitter:image', image);
-  if (canonical) { let link = document.head.querySelector('link[rel="canonical"]'); if (!link) { link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link); } link.href = canonical; }
+  let link = document.head.querySelector('link[rel="canonical"]');
+  if (canonical) {
+    if (!link) { link = document.createElement('link'); link.rel = 'canonical'; document.head.appendChild(link); }
+    link.href = canonical;
+  } else {
+    link?.remove();
+  }
 }
 function siteCanonical(path) {
   const configured = String(import.meta.env.VITE_SITE_URL || '').trim();
-  const base = configured || (typeof window !== 'undefined' ? window.location.origin : '');
-  try { const url = new URL(base); if (url.hostname === 'localhost' || url.hostname === '127.0.0.1') return ''; return new URL(path, url.origin).href; } catch { return ''; }
+  if (!configured) return '';
+  try {
+    const url = new URL(configured);
+    const isLocalDevelopment = ['localhost', '127.0.0.1'].includes(url.hostname);
+    if (url.protocol !== 'https:' && !(isLocalDevelopment && url.protocol === 'http:')) return '';
+    return new URL(path, url.origin).href;
+  } catch { return ''; }
 }
 
 
