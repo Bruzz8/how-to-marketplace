@@ -28,7 +28,7 @@ function useReferencePricing(sourceCurrencies) {
 
   useEffect(() => {
     let active = true;
-    fetch(\`\${API_BASE_URL}/api/exchange-rates/currencies\`, { headers: { Accept: 'application/json' } })
+    fetch(`${API_BASE_URL}/api/exchange-rates/currencies`, { headers: { Accept: 'application/json' } })
       .then(async response => {
         const payload = await response.json().catch(() => ({}));
         if (!response.ok || payload.success !== true) throw new Error('Currency metadata unavailable');
@@ -60,7 +60,7 @@ function useReferencePricing(sourceCurrencies) {
     setRates({});
     Promise.all(codes.map(async code => {
       try {
-        const response = await fetch(\`\${API_BASE_URL}/api/exchange-rates?base=\${encodeURIComponent(code)}&quote=\${encodeURIComponent(displayCurrency)}\`, { headers: { Accept: 'application/json' } });
+        const response = await fetch(`${API_BASE_URL}/api/exchange-rates?base=${encodeURIComponent(code)}&quote=${encodeURIComponent(displayCurrency)}`, { headers: { Accept: 'application/json' } });
         const payload = await response.json().catch(() => ({}));
         return response.ok && payload.success === true ? [code, payload] : null;
       } catch { return null; }
@@ -86,7 +86,7 @@ function ReferenceCurrencyPicker({ pricing, t }) {
 function ApproximatePrice({ item, pricing, locale, t }) {
   const source = String(item.currency_code || '').toUpperCase();
   const target = pricing.displayCurrency;
-  if (!target || target === source) return null;
+  if (item.is_free || !target || target === source) return null;
   const reference = pricing.rates[source];
   if (!reference || reference.stale) return <small style={{ ...mutedStyle, fontSize: 11 }}>{t('store.rateUnavailable')}</small>;
   const sourceMeta = pricing.currencies.find(currency => currency.currency_code === source);
