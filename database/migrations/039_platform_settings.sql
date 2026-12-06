@@ -1,12 +1,8 @@
 BEGIN;
 
-CREATE TABLE platform_settings (
-    setting_key VARCHAR(100) PRIMARY KEY,
-    setting_value JSONB NOT NULL,
-    description VARCHAR(500) NOT NULL,
-    updated_by UUID REFERENCES app_users(id) ON DELETE RESTRICT,
-    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-);
+-- platform_settings is created by migration 007_admin_operations_and_governance.sql.
+-- This migration adds the four operational defaults to that canonical schema.
+-- Keep the insert idempotent so existing administrator-edited values are preserved.
 
 INSERT INTO platform_settings (setting_key, setting_value, description) VALUES
     ('creator_applications_enabled', 'true'::jsonb, 'Allow new creator applications and onboarding.'),
