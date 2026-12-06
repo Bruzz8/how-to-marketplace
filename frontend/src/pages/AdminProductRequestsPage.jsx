@@ -77,12 +77,12 @@ export default function AdminProductRequestsPage() {
           <p>{selected.description}</p>
           <p style={{ color: '#65748b' }}>{selected.customer_email} · {selected.category} · {selected.requested_language} · {selected.supporter_count} {t('productModeration.supporters')}</p>
           <form onSubmit={save} style={{ display: 'grid', gap: 10 }}>
-            <label>{t('productModeration.status')}<select value={form.status} onChange={e => setForm(current => ({ ...current, status: e.target.value }))}>{STATUSES.map(value => <option key={value} value={value}>{value.replaceAll('_', ' ')}</option>)}</select></label>
-            <label>{t('productModeration.priority')}<select value={t(PRIORITY_KEYS[form.priority] || 'productModeration.normal')} onChange={e => setForm(current => ({ ...current, priority: e.target.value }))}>{PRIORITIES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'productModeration.unknownStatus')}</option>)}</select></label>
-            <label><input type="checkbox" checked={form.isPublic} onChange={e => setForm(current => ({ ...current, isPublic: e.target.checked }))}/> Publish request in the customer community portal</label>
+            <label>{t('productModeration.status')}<select value={form.status} onChange={e => setForm(current => ({ ...current, status: e.target.value }))}>{STATUSES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'productModeration.unknownStatus')}</option>)}</select></label>
+            <label>{t('productModeration.priority')}<select value={form.priority} onChange={e => setForm(current => ({ ...current, priority: e.target.value }))}>{PRIORITIES.map(value => <option key={value} value={value}>{t(STATUS_KEYS[value] || 'productModeration.unknownStatus')}</option>)}</select></label>
+            <label><input type="checkbox" checked={form.isPublic} onChange={e => setForm(current => ({ ...current, isPublic: e.target.checked }))}/>{t('productModeration.publishPublic')}</label>
             <label>{t('productModeration.linkedProduct')}<input value={form.linkedProductId} onChange={e => setForm(current => ({ ...current, linkedProductId: e.target.value }))} placeholder={t('productModeration.productPlaceholder')}/></label>
             <label>{t('productModeration.reason')}<textarea value={form.reason} onChange={e => setForm(current => ({ ...current, reason: e.target.value }))} rows={3} maxLength={2000} minLength={5} required/></label>
-            <button type="submit" disabled={busy || form.reason.trim().length < 5 || (form.status === 'available' && !form.linkedProductId.trim())}>{busy ? 'Saving…' : 'Save moderation decision'}</button>
+            <button type="submit" disabled={busy || form.reason.trim().length < 5 || (form.status === 'available' && !form.linkedProductId.trim())}>{busy ? t('productModeration.saving') : t('productModeration.save')}</button>
           </form>
         </>}
       </section>
