@@ -6,6 +6,8 @@ import { authClient } from '../lib/auth';
 import { formatMinorAmount, parseMajorToMinor } from '../lib/money';
 
 const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
+const createIdempotencyKey = () => globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+const isPositiveMinor = value => { try { return BigInt(value || 0) > 0n; } catch { return false; } };
 
 export default function CreatorDashboard() {
   const [data, setData] = useState(null);
