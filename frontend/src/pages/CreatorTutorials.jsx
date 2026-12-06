@@ -68,7 +68,7 @@ export default function CreatorTutorials() {
       if (tutorialResult.products?.length) setSelectedId(tutorialResult.products[0].id);
       setLoading(false);
     }).catch(err => {
-      if (active) { setError(err.message || 'We could not load your tutorial workspace.'); setLoading(false); }
+      if (active) { setError(err.message || t('creatorTutorials.loadError')); setLoading(false); }
     });
     return () => { active = false; };
   }, []);
@@ -85,7 +85,7 @@ export default function CreatorTutorials() {
       setVersions(versionResult.versions || []);
       const selected = (versionResult.versions || []).find(version => version.status === 'draft') || versionResult.versions?.[0];
       if (selected) setPricing({ currencyCode: selected.currency_code || 'USD', priceMinor: String(selected.price_minor ?? 0), isFree: Boolean(selected.is_free) });
-    }).catch(err => { if (active) setError(err.message || 'Lessons and versions could not be loaded.'); });
+    }).catch(err => { if (active) setError(err.message || t('creatorTutorials.lessonsError')); });
     return () => { active = false; };
   }, [selectedId]);
 
@@ -207,7 +207,7 @@ export default function CreatorTutorials() {
   }
 
   async function publishVersion() {
-    if (!window.confirm('Publish this version to the public catalogue?')) return;
+    if (!window.confirm(t('creatorTutorials.publishConfirm'))) return;
     setBusy(true); setError('');
     try {
       await apiRequest(`/api/creators/tutorials/${selectedId}/versions/${selectedProduct.version_id}/publish`, { method: 'POST' });
@@ -217,7 +217,7 @@ export default function CreatorTutorials() {
   }
 
   async function unpublishTutorial() {
-    if (!window.confirm('Unpublish this tutorial from the public catalogue? Existing customer access will be preserved.')) return;
+    if (!window.confirm(t('creatorTutorials.unpublishConfirm'))) return;
     setBusy(true); setError('');
     try {
       await apiRequest(`/api/creators/tutorials/${selectedId}/unpublish`, { method: 'POST' });
@@ -276,7 +276,7 @@ export default function CreatorTutorials() {
   const selectedProduct = products.find(product => product.id === selectedId);
   const canEditSelected = selectedProduct?.version_status === 'draft';
 
-  if (loading) return <main id="main-content" tabIndex="-1" className="workspace-loading">Loading your tutorial studio…</main>;
+  if (loading) return <main id="main-content" tabIndex="-1" className="workspace-loading">{t('creatorTutorials.loading')}</main>;
 
   return <div className="workspace-shell">
     <aside className="workspace-sidebar">
@@ -286,20 +286,20 @@ export default function CreatorTutorials() {
     </aside>
     <main id="main-content" tabIndex="-1" className="workspace-main creator-tutorials-main">
       <header className="workspace-topbar">
-        <div><span className="workspace-kicker">CONTENT WORKSPACE</span><h1>Your tutorials</h1><p>Create structured learning resources and build them lesson by lesson.</p></div><LanguageSwitcher/>
-        <Link className="button button-secondary" to="/creator/dashboard">Back to overview</Link>
+        <div><span className="workspace-kicker">{t('creatorTutorials.contentWorkspace')}</span><h1>{t('creatorTutorials.yourTutorials')}</h1><p>{t('creatorTutorials.tutorialIntro')}</p></div><LanguageSwitcher/>
+        <Link className="button button-secondary" to="/creator/dashboard">{t('creatorTutorials.backOverview')}</Link>
       </header>
-      <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Trusted creator publishing.</strong><p>Your creator account has already been approved. New tutorial submissions are automatically approved under the trusted creator policy; drafts remain private until the publishing workflow is completed.</p></div></div>
+      <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>{t('creatorTutorials.trustedPublishing')}</strong><p>Your creator account has already been approved. New tutorial submissions are automatically approved under the trusted creator policy; drafts remain private until the publishing workflow is completed.</p></div></div>
       {error && <div className="workspace-feedback error" role="alert">{error}</div>}
       {notice && <div className="workspace-feedback success" role="status">{notice}</div>}
       <section className="workspace-panel tutorial-create-panel">
-        <span className="workspace-kicker">START A NEW RESOURCE</span><h2>Create a tutorial</h2>
+        <span className="workspace-kicker">{t('creatorTutorials.startResource')}</span><h2>{t('creatorTutorials.createTutorial')}</h2>
         <form className="tutorial-form" onSubmit={createTutorial}>
-          <label htmlFor="tutorial-title">Tutorial title</label>
+          <label htmlFor="tutorial-title">{t('creatorTutorials.tutorialTitle')}</label>
           <input id="tutorial-title" value={title} onChange={e => setTitle(e.target.value)} minLength={4} maxLength={220} required placeholder="e.g. Build your first website"/>
-          <label htmlFor="tutorial-short">Short description</label>
+          <label htmlFor="tutorial-short">{t('creatorTutorials.shortDescription')}</label>
           <input id="tutorial-short" value={shortDescription} onChange={e => setShortDescription(e.target.value)} maxLength={500} placeholder="A clear one-sentence summary"/>
-          <label htmlFor="tutorial-description">Full description</label>
+          <label htmlFor="tutorial-description">{t('creatorTutorials.fullDescription')}</label>
           <textarea id="tutorial-description" value={description} onChange={e => setDescription(e.target.value)} maxLength={20000} rows={4} placeholder="What will learners understand or be able to do?"/>
           <label htmlFor="tutorial-language">{t('creator.contentLanguage')}</label>
           <select id="tutorial-language" value={languageCode} onChange={event => setLanguageCode(event.target.value)} required>
@@ -307,72 +307,72 @@ export default function CreatorTutorials() {
             {!languageOptions.length && <option value="en">{t('creator.noLanguageOptions')}</option>}
           </select>
           <p className="field-hint">{t('creator.contentLanguageHint')}</p>
-          <label htmlFor="tutorial-category">Category (optional)</label>
+          <label htmlFor="tutorial-category">{t('creatorTutorials.categoryOptional')}</label>
           <select id="tutorial-category" value={categoryId} onChange={e => setCategoryId(e.target.value)}>
-            <option value="">Choose a category later</option>
+            <option value="">{t('creatorTutorials.chooseCategoryLater')}</option>
             {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
-          <button className="button button-primary" type="submit" disabled={busy}><Plus size={17}/>{busy ? 'Creating…' : 'Create draft tutorial'}</button>
+          <button className="button button-primary" type="submit" disabled={busy}><Plus size={17}/>{busy ? t('creatorTutorials.creating') : t('creatorTutorials.createDraft')}</button>
         </form>
       </section>
       <section className="workspace-panel tutorial-list-panel">
-        <span className="workspace-kicker">YOUR CONTENT</span><h2>Saved tutorials</h2>
+        <span className="workspace-kicker">{t('creatorTutorials.yourContent')}</span><h2>{t('creatorTutorials.savedTutorials')}</h2>
         {products.length ? <div className="tutorial-list">
           {products.map(product => <button type="button" key={product.id} className={selectedId === product.id ? 'tutorial-list-item selected' : 'tutorial-list-item'} onClick={() => setSelectedId(product.id)}>
             <span><strong>{product.title}</strong><small>{product.language_code?.toUpperCase() || 'EN'} · {product.lesson_count || 0} lessons · v{product.major_version || 1}.{product.minor_version || 0}.{product.patch_version || 0}</small></span>
             <span className="tutorial-state">{String(product.version_status || 'draft').replaceAll('_', ' ')} · {String(product.moderation_status || 'pending').replaceAll('_', ' ')}</span>
           </button>)}
-        </div> : <p className="workspace-empty">You have not created a tutorial yet. Start with a draft above.</p>}
+        </div> : <p className="workspace-empty">{t('creatorTutorials.noTutorials')}</p>}
       </section>
       {selectedId && <section className="workspace-panel">
-        <span className="workspace-kicker">PRODUCT PRESENTATION</span><h2>Tutorial cover image</h2>
+        <span className="workspace-kicker">{t('creatorTutorials.productPresentation')}</span><h2>{t('creatorTutorials.coverImage')}</h2>
         {selectedProduct?.cover_image_url && <img src={selectedProduct.cover_image_url} alt={`Cover for ${selectedProduct.title}`} style={{ display: 'block', width: '100%', maxWidth: 520, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12, marginBottom: 14 }}/>}
-        <label htmlFor="creator-tutorial-cover">Upload JPEG, PNG or WebP (maximum 5 MB)</label>
+        <label htmlFor="creator-tutorial-cover">{t('creatorTutorials.coverUploadHint')}</label>
         <input id="creator-tutorial-cover" type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy || !canEditSelected}/>
-        <small>Minimum dimensions 320 × 180 pixels. Images are automatically optimized for storefront delivery.</small>
-        {coverBusy && <p role="status">Uploading and optimizing cover image…</p>}
+        <small>{t('creatorTutorials.coverDimensionsHint')}</small>
+        {coverBusy && <p role="status">{t('creatorTutorials.coverUploading')}</p>}
       </section>}
       {selectedId && <section className="workspace-panel">
-        <span className="workspace-kicker">PRICING & RELEASES</span><h2>Version pricing and publication</h2>
-        <div className="workspace-data-row"><span>Current version<small>{selectedProduct?.version_label || `v${selectedProduct?.major_version || 1}.${selectedProduct?.minor_version || 0}.${selectedProduct?.patch_version || 0}`} · {selectedProduct?.version_status || 'draft'}</small></span><strong>{selectedProduct?.is_free ? 'Free' : selectedProduct?.price_minor != null ? formatMinorAmount(selectedProduct.price_minor, selectedProduct.currency_code || 'USD') : 'Price not set'}</strong></div>
+        <span className="workspace-kicker">{t('creatorTutorials.pricingReleases')}</span><h2>{t('creatorTutorials.versionPricing')}</h2>
+        <div className="workspace-data-row"><span>{t('creatorTutorials.currentVersion')}<small>{selectedProduct?.version_label || `v${selectedProduct?.major_version || 1}.${selectedProduct?.minor_version || 0}.${selectedProduct?.patch_version || 0}`} · {selectedProduct?.version_status || 'draft'}</small></span><strong>{selectedProduct?.is_free ? 'Free' : selectedProduct?.price_minor != null ? formatMinorAmount(selectedProduct.price_minor, selectedProduct.currency_code || 'USD') : 'Price not set'}</strong></div>
         {canEditSelected && <form className="tutorial-form" onSubmit={savePricing}>
-          <h3>Set current draft price</h3>
-          <label htmlFor="creator-price-currency">Currency code</label><input id="creator-price-currency" value={pricing.currencyCode} onChange={event => setPricing(current => ({ ...current, currencyCode: event.target.value.toUpperCase() }))} minLength={3} maxLength={3} required disabled={pricingBusy}/>
-          <label htmlFor="creator-price-minor">Price in minor units</label><input id="creator-price-minor" type="number" min="0" step="1" value={pricing.priceMinor} onChange={event => setPricing(current => ({ ...current, priceMinor: event.target.value }))} required disabled={pricingBusy || pricing.isFree}/>
+          <h3>{t('creatorTutorials.draftPrice')}</h3>
+          <label htmlFor="creator-price-currency">{t('creatorTutorials.currencyCode')}</label><input id="creator-price-currency" value={pricing.currencyCode} onChange={event => setPricing(current => ({ ...current, currencyCode: event.target.value.toUpperCase() }))} minLength={3} maxLength={3} required disabled={pricingBusy}/>
+          <label htmlFor="creator-price-minor">{t('creatorTutorials.priceMinor')}</label><input id="creator-price-minor" type="number" min="0" step="1" value={pricing.priceMinor} onChange={event => setPricing(current => ({ ...current, priceMinor: event.target.value }))} required disabled={pricingBusy || pricing.isFree}/>
           <label><input type="checkbox" checked={pricing.isFree} onChange={event => setPricing(current => ({ ...current, isFree: event.target.checked, priceMinor: event.target.checked ? '0' : current.priceMinor === '0' ? '1' : current.priceMinor }))} disabled={pricingBusy}/> This version is free</label>
-          <button className="button button-primary" type="submit" disabled={pricingBusy}>{pricingBusy ? 'Saving…' : 'Save pricing'}</button>
+          <button className="button button-primary" type="submit" disabled={pricingBusy}>{pricingBusy ? t('creatorTutorials.saving') : t('creatorTutorials.savePricing')}</button>
           <small>Currency must be enabled for your merchant account before this version can be sold. Enter amounts in the currency's minor unit.</small>
         </form>}
-        <div className="lesson-list"><h3>Version history</h3>
-          {versions.map(version => <div className="workspace-data-row" key={version.id}><span><strong>{version.version_label}</strong><small>{version.status} · {version.is_free ? 'Free' : formatMinorAmount(version.price_minor, version.currency_code)} · {version.lesson_count} lesson(s)</small></span>{version.status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editVersion(version)}>Edit details</button>}</div>)}
+        <div className="lesson-list"><h3>{t('creatorTutorials.versionHistory')}</h3>
+          {versions.map(version => <div className="workspace-data-row" key={version.id}><span><strong>{version.version_label}</strong><small>{version.status} · {version.is_free ? 'Free' : formatMinorAmount(version.price_minor, version.currency_code)} · {version.lesson_count} lesson(s)</small></span>{version.status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editVersion(version)}>{t('creatorTutorials.editDetails')}</button>}</div>)}
         </div>
         {(canEditSelected || selectedProduct?.version_status === 'published') && <form className="tutorial-form" onSubmit={saveVersion}>
           <h3>{versionForm.id ? 'Edit draft version' : 'Prepare a later version'}</h3>
-          <label htmlFor="creator-version-semantic">Version (major.minor.patch)</label><input id="creator-version-semantic" value={versionForm.semantic} onChange={event => setVersionForm(current => ({ ...current, semantic: event.target.value }))} placeholder="2.0.0" required disabled={versionBusy}/>
-          <label htmlFor="creator-version-notes">Release notes</label><textarea id="creator-version-notes" rows="3" maxLength={10000} value={versionForm.releaseNotes} onChange={event => setVersionForm(current => ({ ...current, releaseNotes: event.target.value }))} disabled={versionBusy}/>
-          <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={versionBusy}>{versionBusy ? 'Saving…' : versionForm.id ? 'Save version details' : 'Create later version'}</button>{versionForm.id && <button className="button button-secondary" type="button" onClick={() => setVersionForm({ id: '', semantic: '', releaseNotes: '' })}>Cancel</button>}</div>
+          <label htmlFor="creator-version-semantic">{t('creatorTutorials.semanticVersion')}</label><input id="creator-version-semantic" value={versionForm.semantic} onChange={event => setVersionForm(current => ({ ...current, semantic: event.target.value }))} placeholder="2.0.0" required disabled={versionBusy}/>
+          <label htmlFor="creator-version-notes">{t('creatorTutorials.releaseNotes')}</label><textarea id="creator-version-notes" rows="3" maxLength={10000} value={versionForm.releaseNotes} onChange={event => setVersionForm(current => ({ ...current, releaseNotes: event.target.value }))} disabled={versionBusy}/>
+          <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={versionBusy}>{versionBusy ? t('creatorTutorials.saving') : versionForm.id ? t('creatorTutorials.saveVersionDetails') : t('creatorTutorials.createLaterVersion')}</button>{versionForm.id && <button className="button button-secondary" type="button" onClick={() => setVersionForm({ id: '', semantic: '', releaseNotes: '' })}>{t('creatorTutorials.cancel')}</button>}</div>
         </form>}
-        {selectedProduct?.moderation_status === 'approved' && selectedProduct?.version_status === 'draft' && <button className="button button-primary" type="button" onClick={publishVersion} disabled={busy}>Publish this version</button>}
-        {selectedProduct?.publication_status === 'published' && <button className="button button-secondary" type="button" onClick={unpublishTutorial} disabled={busy}>Unpublish tutorial</button>}
+        {selectedProduct?.moderation_status === 'approved' && selectedProduct?.version_status === 'draft' && <button className="button button-primary" type="button" onClick={publishVersion} disabled={busy}>{t('creatorTutorials.publishVersion')}</button>}
+        {selectedProduct?.publication_status === 'published' && <button className="button button-secondary" type="button" onClick={unpublishTutorial} disabled={busy}>{t('creatorTutorials.unpublishTutorial')}</button>}
         {selectedProduct?.moderation_status !== 'approved' && canEditSelected && <p className="workspace-empty">Confirm the trusted creator submission after your content is ready; pricing and publication unlock after that confirmation.</p>}
       </section>}
       {selectedId && <section className="workspace-panel tutorial-editor-panel" id="lesson-editor">
-        <span className="workspace-kicker">LESSON BUILDER</span><h2>{editingLesson ? 'Edit lesson' : 'Add a lesson'}</h2>
-        {selectedProduct?.moderation_status === 'rejected' && selectedProduct.moderation_notes && <div className="workspace-feedback error" role="note"><strong>Reviewer feedback:</strong> {selectedProduct.moderation_notes}</div>}
+        <span className="workspace-kicker">{t('creatorTutorials.lessonBuilder')}</span><h2>{editingLesson ? 'Edit lesson' : 'Add a lesson'}</h2>
+        {selectedProduct?.moderation_status === 'rejected' && selectedProduct.moderation_notes && <div className="workspace-feedback error" role="note"><strong>{t('creatorTutorials.reviewerFeedback')}</strong> {selectedProduct.moderation_notes}</div>}
         {canEditSelected ? <form className="tutorial-form" onSubmit={saveLesson}>
-          <label htmlFor="lesson-title">Lesson title</label><input id="lesson-title" value={lessonTitle} onChange={e => setLessonTitle(e.target.value)} minLength={2} maxLength={220} required placeholder="e.g. Understanding the basics"/>
-          <label htmlFor="lesson-intro">Introduction (optional)</label><textarea id="lesson-intro" value={lessonIntroduction} onChange={e => setLessonIntroduction(e.target.value)} rows={2} maxLength={5000} placeholder="Briefly introduce this lesson."/>
-          <label htmlFor="lesson-content">Lesson content</label><textarea id="lesson-content" value={lessonContent} onChange={e => setLessonContent(e.target.value)} rows={9} maxLength={50000} placeholder="Write the lesson content here. Save the lesson, then attach images, videos or PDF learning files below."/>
-          <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={busy}><Save size={16}/>{busy ? 'Saving…' : editingLesson ? 'Save changes' : 'Add lesson'}</button>{editingLesson && <button className="button button-secondary" type="button" onClick={() => { setEditingLesson(''); setLessonTitle(''); setLessonIntroduction(''); setLessonContent(''); }}>Cancel edit</button>}</div>
+          <label htmlFor="lesson-title">{t('creatorTutorials.lessonTitle')}</label><input id="lesson-title" value={lessonTitle} onChange={e => setLessonTitle(e.target.value)} minLength={2} maxLength={220} required placeholder="e.g. Understanding the basics"/>
+          <label htmlFor="lesson-intro">{t('creatorTutorials.lessonIntroduction')}</label><textarea id="lesson-intro" value={lessonIntroduction} onChange={e => setLessonIntroduction(e.target.value)} rows={2} maxLength={5000} placeholder="Briefly introduce this lesson."/>
+          <label htmlFor="lesson-content">{t('creatorTutorials.lessonContent')}</label><textarea id="lesson-content" value={lessonContent} onChange={e => setLessonContent(e.target.value)} rows={9} maxLength={50000} placeholder="Write the lesson content here. Save the lesson, then attach images, videos or PDF learning files below."/>
+          <div className="tutorial-form-actions"><button className="button button-primary" type="submit" disabled={busy}><Save size={16}/>{busy ? 'Saving…' : editingLesson ? 'Save changes' : 'Add lesson'}</button>{editingLesson && <button className="button button-secondary" type="button" onClick={() => { setEditingLesson(''); setLessonTitle(''); setLessonIntroduction(''); setLessonContent(''); }}>{t('creatorTutorials.cancelEdit')}</button>}</div>
         </form> : <div className="workspace-notice" role="status"><ShieldCheck size={18}/><div><strong>{selectedProduct?.version_status === 'submitted' ? 'Under review' : 'This version is approved.'}</strong><p>{selectedProduct?.version_status === 'submitted' ? 'Your tutorial is approved and is awaiting the separate pricing and publishing controls.' : 'This version is approved for the next publishing step. Publishing and pricing controls are not available yet, so it remains private and cannot be purchased.'}</p></div></div>}
-        <div className="lesson-list"><h3>Lessons in this tutorial</h3>
+        <div className="lesson-list"><h3>{t('creatorTutorials.lessonsInTutorial')}</h3>
           {lessons.length ? lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}><span className="lesson-number">{index + 1}</span><div><strong>{lesson.title}</strong><p>{lesson.introduction || 'No introduction added.'}</p>
-            <div className="lesson-media-manager"><strong>Learning files</strong>
-              {(lessonMedia[lesson.id] || []).map(media => <div className="workspace-data-row" key={media.id}><span>{media.original_filename || media.media_type}<small>{media.media_type} · {Math.ceil(Number(media.size_bytes || 0) / 1024)} KB</small></span>{canEditSelected && <button className="button button-secondary" type="button" disabled={Boolean(mediaBusy)} onClick={() => removeLessonFile(lesson, media)}>Remove</button>}</div>)}
-              {canEditSelected && <label className="lesson-media-upload">Add image, video or PDF<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" disabled={Boolean(mediaBusy)} onChange={event => { const file = event.target.files?.[0]; if (file) uploadLessonFile(lesson, file); event.target.value = ''; }}/></label>}
-              {mediaBusy === lesson.id && <small role="status">Uploading learning file…</small>}
+            <div className="lesson-media-manager"><strong>{t('creatorTutorials.learningFiles')}</strong>
+              {(lessonMedia[lesson.id] || []).map(media => <div className="workspace-data-row" key={media.id}><span>{media.original_filename || media.media_type}<small>{media.media_type} · {Math.ceil(Number(media.size_bytes || 0) / 1024)} KB</small></span>{canEditSelected && <button className="button button-secondary" type="button" disabled={Boolean(mediaBusy)} onClick={() => removeLessonFile(lesson, media)}>{t('creatorTutorials.remove')}</button>}</div>)}
+              {canEditSelected && <label className="lesson-media-upload">{t('creatorTutorials.addLearningFile')}<input type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf" disabled={Boolean(mediaBusy)} onChange={event => { const file = event.target.files?.[0]; if (file) uploadLessonFile(lesson, file); event.target.value = ''; }}/></label>}
+              {mediaBusy === lesson.id && <small role="status">{t('creatorTutorials.uploadingLearningFile')}</small>}
             </div>
-          </div>{canEditSelected && lesson.version_status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editLesson(lesson)}>Edit</button>}</article>) : <p className="workspace-empty">No lessons yet. Add the first lesson using the editor above.</p>}
+          </div>{canEditSelected && lesson.version_status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editLesson(lesson)}>{t('creatorTutorials.edit')}</button>}</article>) : <p className="workspace-empty">{t('creatorTutorials.noLessons')}</p>}
           {canEditSelected && selectedProduct?.moderation_status !== 'approved' && <button className="button button-primary" type="button" onClick={submitForReview} disabled={busy || lessons.length === 0}>{busy ? 'Submitting…' : 'Confirm trusted submission'}</button>}
         </div>
       </section>}
