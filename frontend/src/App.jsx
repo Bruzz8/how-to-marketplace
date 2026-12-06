@@ -6,6 +6,7 @@ import {
   Sparkles, X
 } from 'lucide-react';
 import { apiRequest, preflightEmail } from './lib/api';
+import { LanguageProvider, LanguageSwitcher, useLanguage } from './lib/LanguageContext';
 import { authClient, authConfigured } from './lib/auth';
 import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
@@ -109,6 +110,7 @@ function Brand({ light = false }) {
 }
 
 function Header() {
+  const { t } = useLanguage();
   const [menuOpen, setMenuOpen] = useState(false);
   const [unreadCount, setUnreadCount] = useState(0);
   const menuToggleRef = useRef(null);
@@ -135,20 +137,21 @@ function Header() {
           {menuOpen ? <X size={21} /> : <Menu size={21} />}
         </button>
         <nav id="main-navigation" className={`main-nav ${menuOpen ? 'nav-open' : ''}`} aria-label="Main navigation" onKeyDown={event => { if (event.key === 'Escape') { setMenuOpen(false); menuToggleRef.current?.focus(); } }}>
-          <Link to="/catalogue" onClick={() => setMenuOpen(false)}>Discover</Link>
-          <a href="/#how-it-works" onClick={() => setMenuOpen(false)}>How it works</a>
-          <a href="/#creators" onClick={() => setMenuOpen(false)}>For creators</a>
+          <LanguageSwitcher className="nav-language-switcher" />
+          <Link to="/catalogue" onClick={() => setMenuOpen(false)}>{t('nav.discover')}</Link>
+          <a href="/#how-it-works" onClick={() => setMenuOpen(false)}>{t('nav.howItWorks')}</a>
+          <a href="/#creators" onClick={() => setMenuOpen(false)}>{t('nav.forCreators')}</a>
           {signedIn ? (
             <>
               <Link className="nav-notifications" to="/notifications" onClick={() => setMenuOpen(false)} aria-label={'Notifications' + (unreadCount ? ', ' + unreadCount + ' unread' : '')}>
                 <Bell size={16}/> Notifications {unreadCount > 0 && <span className="nav-notification-count">{unreadCount > 99 ? '99+' : unreadCount}</span>}
               </Link>
-              <Link className="nav-primary" to="/account" onClick={() => setMenuOpen(false)}>My account <ArrowRight size={16} /></Link>
+              <Link className="nav-primary" to="/account" onClick={() => setMenuOpen(false)}>{t('nav.myAccount')} <ArrowRight size={16} /></Link>
             </>
           ) : (
             <>
-              <Link className="nav-login" to="/sign-in" onClick={() => setMenuOpen(false)}>Sign in</Link>
-              <Link className="nav-primary" to="/sign-up" onClick={() => setMenuOpen(false)}>Creator sign up <ArrowRight size={16} /></Link>
+              <Link className="nav-login" to="/sign-in" onClick={() => setMenuOpen(false)}>{t('nav.signIn')}</Link>
+              <Link className="nav-primary" to="/sign-up" onClick={() => setMenuOpen(false)}>{t('nav.creatorSignUp')} <ArrowRight size={16} /></Link>
             </>
           )}
         </nav>
@@ -158,20 +161,22 @@ function Header() {
 }
 
 function Footer() {
+  const { t } = useLanguage();
   return (
     <footer className="site-footer">
       <div className="footer-main">
-        <div><Brand light /><p>Practical knowledge. Clear guidance.<br />Skills that move you forward.</p></div>
-        <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Apply as a creator</Link><Link to="/sign-in">Sign in</Link><Link to="/support">Customer support</Link><Link to="/requests">Request a tutorial</Link></div>
-        <div className="footer-links"><span>Policies</span><Link to="/legal/terms_of_service">Terms and conditions</Link><Link to="/legal/privacy_policy">Privacy policy</Link><Link to="/legal/creator_agreement">Creator agreement</Link><Link to="/privacy-controls">Privacy controls</Link><Link to="/legal/content_policy">Content policy</Link><Link to="/legal/cookie_policy">Cookie policy</Link><Link to="/legal/refund_policy">No-refund policy</Link></div>
-        <div className="footer-links footer-contact"><span>Talk to our team</span>{validSupportEmail && <a href={`mailto:${validSupportEmail}`}>Email support</a>}{socialContacts.map(contact => <a key={contact.label} href={contact.url} target="_blank" rel="noopener noreferrer">{contact.label}</a>)}<a href="/#how-it-works">How it works</a>{!validSupportEmail && socialContacts.length === 0 && <small>Our contact channels will appear here soon.</small>}</div>
+        <div><Brand light /><p>{t('footer.tagline')}<br />{t('footer.tagline2')}</p></div>
+        <div className="footer-links"><span>{t('footer.explore')}</span><a href="/#discover">{t('footer.discover')}</a><Link to="/sign-up">{t('footer.apply')}</Link><Link to="/sign-in">{t('footer.signIn')}</Link><Link to="/support">{t('footer.support')}</Link><Link to="/requests">{t('footer.request')}</Link></div>
+        <div className="footer-links"><span>{t('footer.policies')}</span><Link to="/legal/terms_of_service">{t('footer.terms')}</Link><Link to="/legal/privacy_policy">{t('footer.privacy')}</Link><Link to="/legal/creator_agreement">{t('footer.creatorAgreement')}</Link><Link to="/privacy-controls">{t('footer.privacyControls')}</Link><Link to="/legal/content_policy">{t('footer.contentPolicy')}</Link><Link to="/legal/cookie_policy">{t('footer.cookiePolicy')}</Link><Link to="/legal/refund_policy">{t('footer.noRefund')}</Link></div>
+        <div className="footer-links footer-contact"><span>{t('footer.contact')}</span>{validSupportEmail && <a href={`mailto:${validSupportEmail}`}>Email support</a>}{socialContacts.map(contact => <a key={contact.label} href={contact.url} target="_blank" rel="noopener noreferrer">{contact.label}</a>)}<a href="/#how-it-works">How it works</a>{!validSupportEmail && socialContacts.length === 0 && <small>{t('footer.contactSoon')}</small>}</div>
       </div>
-      <div className="footer-bottom"><span>© {new Date().getFullYear()} YB TECH COMPANY. All rights reserved.</span><span>Built for curious minds, everywhere.</span></div>
+      <div className="footer-bottom"><span>© {new Date().getFullYear()} YB TECH COMPANY. {t('footer.rights')}</span><span>{t('footer.everywhere')}</span></div>
     </footer>
   );
 }
 
 function HomePage() {
+  const { t } = useLanguage();
   return (
     <>
       <Header />
@@ -179,37 +184,37 @@ function HomePage() {
       <main id="main-content" tabIndex="-1">
         <section className="hero-section">
           <div className="hero-copy">
-            <div className="eyebrow"><Sparkles size={14} /> KNOWLEDGE THAT MOVES YOU</div>
-            <h1>Learn something<br /><span>that changes</span> everything.</h1>
-            <p className="hero-description">Practical tutorials and expert-led guides that help you build real skills, solve problems and take your next step with confidence.</p>
-            <div className="hero-actions"><Link className="button button-primary" to="/sign-up">Become a creator <ArrowRight size={17} /></Link><a className="button button-secondary" href="#how-it-works">See how it works</a></div>
-            <div className="hero-proof"><span><CheckCircle2 size={16} /> Learn at your own pace</span><span><ShieldCheck size={16} /> Secure access to your purchases</span></div>
+            <div className="eyebrow"><Sparkles size={14} /> {t('home.eyebrow')}</div>
+            <h1>{t('home.titleFirst')}<br /><span>{t('home.titleSecond')}</span> {t('home.titleThird')}</h1>
+            <p className="hero-description">{t('home.description')}</p>
+            <div className="hero-actions"><Link className="button button-primary" to="/sign-up">{t('home.becomeCreator')} <ArrowRight size={17} /></Link><a className="button button-secondary" href="#how-it-works">{t('home.seeHow')}</a></div>
+            <div className="hero-proof"><span><CheckCircle2 size={16} /> {t('home.learnAtPace')}</span><span><ShieldCheck size={16} /> {t('home.secureAccess')}</span></div>
           </div>
           <div className="hero-visual" aria-hidden="true">
             <div className="visual-orbit orbit-one"></div><div className="visual-orbit orbit-two"></div>
-            <div className="visual-core"><div className="core-icon"><BookOpen size={43} strokeWidth={1.5} /></div><span>KNOWLEDGE, UNLOCKED</span><strong>Your next skill<br />starts here.</strong></div>
-            <div className="floating-card card-top"><span className="float-icon"><GraduationCap size={19} /></span><div><strong>Learn with purpose</strong><small>Step-by-step guidance</small></div></div>
-            <div className="floating-card card-bottom"><span className="float-icon float-icon-blue"><Library size={19} /></span><div><strong>Your learning library</strong><small>Access what you own</small></div></div>
+            <div className="visual-core"><div className="core-icon"><BookOpen size={43} strokeWidth={1.5} /></div><span>{t('home.knowledgeUnlocked')}</span><strong>{t('home.nextSkill')}<br />{t('home.startsHere')}</strong></div>
+            <div className="floating-card card-top"><span className="float-icon"><GraduationCap size={19} /></span><div><strong>{t('home.learnPurpose')}</strong><small>{t('home.stepGuidance')}</small></div></div>
+            <div className="floating-card card-bottom"><span className="float-icon float-icon-blue"><Library size={19} /></span><div><strong>{t('home.learningLibrary')}</strong><small>{t('home.accessWhatOwn')}</small></div></div>
             <div className="visual-dot dot-one"></div><div className="visual-dot dot-two"></div>
           </div>
         </section>
 
         <section className="value-strip" id="discover">
-          <div><span className="value-number">01</span><div><strong>Practical by design</strong><small>Learn skills you can put to work.</small></div></div>
-          <div><span className="value-number">02</span><div><strong>Clear and structured</strong><small>Follow focused, step-by-step lessons.</small></div></div>
-          <div><span className="value-number">03</span><div><strong>Yours to revisit</strong><small>Lifetime access to versions you purchase.</small></div></div>
+          <div><span className="value-number">01</span><div><strong>{t('home.practicalTitle')}</strong><small>{t('home.practicalDesc')}</small></div></div>
+          <div><span className="value-number">02</span><div><strong>{t('home.clearTitle')}</strong><small>{t('home.clearDesc')}</small></div></div>
+          <div><span className="value-number">03</span><div><strong>{t('home.lifetimeTitle')}</strong><small>{t('home.lifetimeDesc')}</small></div></div>
         </section>
 
         <section className="section-how" id="how-it-works">
-          <div className="section-heading"><div className="eyebrow">A BETTER WAY TO LEARN</div><h2>Knowledge should take you<br /><span>somewhere.</span></h2><p>From the first question to a new capability, every step should feel clear.</p></div>
+          <div className="section-heading"><div className="eyebrow">{t('home.betterWay')}</div><h2>{t('home.sectionTitle')}<br /><span>{t('home.sectionTitleAccent')}</span></h2><p>{t('home.sectionDesc')}</p></div>
           <div className="steps-grid">
-            <article className="step-card"><span className="step-index">01</span><div className="step-icon"><CircleHelp size={23} /></div><h3>Find your next answer</h3><p>Explore practical learning resources built around real questions, useful skills and meaningful outcomes.</p></article>
-            <article className="step-card"><span className="step-index">02</span><div className="step-icon"><LockKeyhole size={23} /></div><h3>Get secure access</h3><p>Choose the resource and version that fits your needs. Your purchase is securely recorded.</p></article>
-            <article className="step-card"><span className="step-index">03</span><div className="step-icon"><GraduationCap size={23} /></div><h3>Learn at your pace</h3><p>Return to the version you purchased and continue learning whenever you are ready.</p></article>
+            <article className="step-card"><span className="step-index">01</span><div className="step-icon"><CircleHelp size={23} /></div><h3>{t('home.findAnswer')}</h3><p>{t('home.findAnswerDesc')}</p></article>
+            <article className="step-card"><span className="step-index">02</span><div className="step-icon"><LockKeyhole size={23} /></div><h3>{t('home.secureAccessTitle')}</h3><p>{t('home.secureAccessDesc')}</p></article>
+            <article className="step-card"><span className="step-index">03</span><div className="step-icon"><GraduationCap size={23} /></div><h3>{t('home.learnPaceTitle')}</h3><p>{t('home.learnPaceDesc')}</p></article>
           </div>
         </section>
 
-        <section className="creator-band" id="creators"><div><div className="eyebrow eyebrow-light">SHARE WHAT YOU KNOW</div><h2>Good knowledge<br />deserves a wider reach.</h2><p>Have practical expertise worth sharing? Apply to become a HOW TO? creator. Approved creators can publish practical learning resources and earn from their work.</p></div><div className="creator-side"><span className="creator-symbol"><GraduationCap size={35} /></span><strong>For educators, specialists<br />and independent creators.</strong><span className="coming-soon">CREATOR APPLICATIONS · REVIEW REQUIRED</span></div></section>
+        <section className="creator-band" id="creators"><div><div className="eyebrow eyebrow-light">{t('home.shareKnowledge')}</div><h2>{t('home.widerReach')}<br />{t('home.deservesReach')}</h2><p>{t('home.creatorDesc')}</p></div><div className="creator-side"><span className="creator-symbol"><GraduationCap size={35} /></span><strong>{t('home.creatorAudience')}<br />{t('home.creatorAudience2')}</strong><span className="coming-soon">{t('home.reviewRequired')}</span></div></section>
       </main>
       <Footer />
     </>
@@ -548,6 +553,7 @@ function CreatorOnboardingPage() {
 }
 
 function AccountPage() {
+  const { t } = useLanguage();
   const { session, isPending, refreshSession } = useContext(AuthContext);
   const [profile, setProfile] = useState(null);
   const [status, setStatus] = useState('loading');
@@ -597,15 +603,16 @@ function AccountPage() {
     window.location.assign('/');
   }
 
-  return <div className="account-page"><header className="account-header"><Brand /><Link className="notification-account-link" to="/notifications">Notifications</Link><button className="button button-secondary signout-button" onClick={signOut}><LogOut size={16} /> Sign out</button></header><main id="main-content" tabIndex="-1" className="account-content"><div className="eyebrow">YOUR HOW TO? ACCOUNT</div><h1>Welcome{profile?.displayName || authUser.name ? `, ${profile?.displayName || authUser.name}` : ''}.</h1><p className="account-lead">Your learning journey starts here.</p>{status === 'error' ? <><AuthNotice>{error} The backend account connection needs attention before we can load your account profile.</AuthNotice>{errorDetails && <section className="account-card" aria-label="Connection diagnostics"><div><h2>Connection diagnostics</h2><div className="account-meta"><span>HTTP status: {errorDetails.status}</span>{errorDetails.requestUrl && <span>Requested: {errorDetails.requestUrl}</span>}{errorDetails.responseUrl && <span>Response URL: {errorDetails.responseUrl}</span>}{errorDetails.contentType && <span>Response type: {errorDetails.contentType}</span>}{errorDetails.responsePreview && <span>Response preview: {errorDetails.responsePreview}</span>}</div></div></section>}</> : status === 'ready' ? <section className="account-card"><div className="account-card-icon"><CheckCircle2 size={23} /></div><div><h2>Account connected</h2><p>{profile?.email || authUser.email}</p><div className="account-meta"><span>Account status: {profile?.accountStatus || 'Active'}</span><span>Access roles: {(profile?.roles || []).join(', ') || 'Not assigned'}</span></div></div></section> : null}<section className="empty-library"><div className="empty-library-icon"><Library size={25} /></div><h2>Your learning library is being prepared.</h2><p>Once the catalogue and purchase services are connected, your purchased tutorials and exact purchased versions will appear here.</p><span className="coming-soon">LEARNING LIBRARY · IN DEVELOPMENT</span></section></main></div>;
+  return <div className="account-page"><header className="account-header"><Brand /><Link className="notification-account-link" to="/notifications">Notifications</Link><button className="button button-secondary signout-button" onClick={signOut}><LogOut size={16} /> Sign out</button></header><main id="main-content" tabIndex="-1" className="account-content"><div className="eyebrow">{t('account.yourAccount')}</div><h1>{t('account.welcome')}{profile?.displayName || authUser.name ? `, ${profile?.displayName || authUser.name}` : ''}.</h1><p className="account-lead">{t('account.lead')}</p>{status === 'error' ? <><AuthNotice>{error} The backend account connection needs attention before we can load your account profile.</AuthNotice>{errorDetails && <section className="account-card" aria-label="Connection diagnostics"><div><h2>Connection diagnostics</h2><div className="account-meta"><span>HTTP status: {errorDetails.status}</span>{errorDetails.requestUrl && <span>Requested: {errorDetails.requestUrl}</span>}{errorDetails.responseUrl && <span>Response URL: {errorDetails.responseUrl}</span>}{errorDetails.contentType && <span>Response type: {errorDetails.contentType}</span>}{errorDetails.responsePreview && <span>Response preview: {errorDetails.responsePreview}</span>}</div></div></section>}</> : status === 'ready' ? <section className="account-card"><div className="account-card-icon"><CheckCircle2 size={23} /></div><div><h2>{t('account.connected')}</h2><p>{profile?.email || authUser.email}</p><div className="account-meta"><span>Account status: {profile?.accountStatus || t('account.active')}</span><span>Access roles: {(profile?.roles || []).join(', ') || 'Not assigned'}</span></div></div></section> : null}<section className="empty-library"><div className="empty-library-icon"><Library size={25} /></div><h2>{t('account.learningLibrary')}</h2><p>{t('account.libraryDesc')}</p><span className="coming-soon">{t('account.libraryStatus')}</span></section></main></div>;
 }
 
 function NotFound() {
   return <main id="main-content" tabIndex="-1" className="not-found"><Brand /><span className="eyebrow">404 · PAGE NOT FOUND</span><h1>This page isn't here.</h1><p>The page may have moved, or the address may be incorrect.</p><Link className="button button-primary" to="/">Return home <ArrowRight size={16} /></Link></main>;
 }
 
-export default function App() {
-  return <AuthProvider><a className="skip-link" href="#main-content">Skip to main content</a><Routes>
+function AppRoutes() {
+  const { session } = useContext(AuthContext);
+  return <LanguageProvider session={session}><a className="skip-link" href="#main-content">Skip to main content</a><Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/catalogue" element={<StorefrontPage />} />
     <Route path="/products/:slug" element={<StorefrontPage />} />
@@ -642,5 +649,9 @@ export default function App() {
     <Route path="/admin/jobs" element={<AdminJobsPage />} />
     <Route path="/admin/users" element={<AdminUsersPage />} />
     <Route path="*" element={<NotFound />} />
-  </Routes><CookieConsentManager /></AuthProvider>;
+  </Routes><CookieConsentManager /></LanguageProvider>;
+}
+
+export default function App() {
+  return <AuthProvider><AppRoutes /></AuthProvider>;
 }
