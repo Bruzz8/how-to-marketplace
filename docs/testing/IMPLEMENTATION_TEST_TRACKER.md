@@ -953,6 +953,7 @@ Required checks:
 - Verify cover images remain limited to 5 MB and lesson media retains the established 10 MB image, 100 MB video and 20 MB PDF limits.
 - Verify filenames are decoded and sanitized against path traversal, control characters and excessive length.
 - Verify ClamAV INSTREAM integration accepts clean files, rejects malware detections, and fails closed when the scanner is unavailable or times out in production.
+- Verify upload ingress throttling runs before body buffering, compressed request bodies are rejected, and parser limits are 5 MB for covers, 10 MB for lesson images, 100 MB for video and 20 MB for PDF.
 - Verify every company and creator cover/lesson upload is scanned before Cloudinary storage and no database record or orphaned private asset remains after a failed upload transaction.
 - Verify production scanner configuration is private-network-only and ClamAV StreamMaxLength/MaxFileSize permit the maximum supported upload size.
 - Verify authorization, draft ownership, audit events, private authenticated lesson storage, normal company/creator journeys, and the separate 40-per-hour authenticated-account upload limits.
