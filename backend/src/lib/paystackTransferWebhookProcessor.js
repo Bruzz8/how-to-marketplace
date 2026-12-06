@@ -1,6 +1,7 @@
 const crypto = require('node:crypto');
 const { pool } = require('../config/database');
 const { verifyPaystackTransfer } = require('./paystack');
+const { enqueuePayoutStatusNotification } = require('./notifications');
 
 async function ensureAccount(client, creatorId, purpose, currency) {
   const suffix = purpose === 'creator_paid' ? 'PAID' : 'AVAILABLE';
@@ -78,6 +79,7 @@ async function reconcilePaystackTransferEvent(database, event, options = {}) {
         'creator-payout-paid:' + payout.id, 'Confirmed Paystack creator payout ' + payout.id);
       await client.query("UPDATE payout_attempts SET status = 'successful', failure_reason = NULL, completed_at = NOW() WHERE id = $1", [payout.attempt_id]);
       await client.query("UPDATE payouts SET status = 'paid', processed_at = NOW(), updated_at = NOW() WHERE id = $1", [payout.id]);
+      await enqueuePayoutStatusNotification(client, payout.id, 'paid', payout.attempt_id);
       await client.query(
         "INSERT INTO audit_logs (actor_type, action, entity_type, entity_id, description, after_data) " +
         "VALUES ('system', 'payout.paystack_transfer_succeeded', 'payout', $1, 'Paystack confirmed creator payout and ledger settlement', $2::jsonb)",
@@ -89,6 +91,7 @@ async function reconcilePaystackTransferEvent(database, event, options = {}) {
       }
       await client.query("UPDATE payout_attempts SET status = 'failed', failure_reason = 'Paystack confirmed the transfer failed.', completed_at = NOW() WHERE id = $1 AND status <> 'successful'", [payout.attempt_id]);
       await client.query("UPDATE payouts SET status = 'failed', updated_at = NOW() WHERE id = $1 AND status <> 'paid'", [payout.id]);
+      await enqueuePayoutStatusNotification(client, payout.id, 'failed', payout.attempt_id);
       await client.query(
         "INSERT INTO audit_logs (actor_type, action, entity_type, entity_id, description, after_data) " +
         "VALUES ('system', 'payout.paystack_transfer_failed', 'payout', $1, 'Paystack confirmed transfer failure; reserved earnings remain reserved for review', $2::jsonb)",
@@ -102,6 +105,7 @@ async function reconcilePaystackTransferEvent(database, event, options = {}) {
         'creator-payout-reversed:' + payout.id, 'Paystack reversal returned creator payout ' + payout.id);
       await client.query("UPDATE payout_attempts SET status = 'failed', failure_reason = 'Paystack reversed the transfer.', completed_at = NOW() WHERE id = $1", [payout.attempt_id]);
       await client.query("UPDATE payouts SET status = 'failed', updated_at = NOW() WHERE id = $1", [payout.id]);
+      await enqueuePayoutStatusNotification(client, payout.id, 'reversed', payout.attempt_id);
       await client.query(
         "INSERT INTO audit_logs (actor_type, action, entity_type, entity_id, description, after_data) " +
         "VALUES ('system', 'payout.paystack_transfer_reversed', 'payout', $1, 'Paystack reversal returned creator earnings to available balance', $2::jsonb)",
