@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { postCreatorSaleLedgerTransaction } = require('../src/lib/creatorLedger');
+const { postCreatorSaleLedgerTransaction, postCompanySaleLedgerTransaction } = require('../src/lib/creatorLedger');
 
 const CREATOR_ID = '123e4567-e89b-42d3-a456-426614174000';
 
@@ -14,6 +14,7 @@ function fakeClient(options = {}) {
         if (sql.includes("'creator_pending'")) return { rowCount: 1, rows: [{ id: 'creator-pending-account' }] };
         if (values[2] === 'payment_clearing') return { rowCount: 1, rows: [{ id: 'payment-clearing-account' }] };
         if (values[2] === 'platform_commission') return { rowCount: 1, rows: [{ id: 'platform-commission-account' }] };
+        if (values[2] === 'company_product_revenue') return { rowCount: 1, rows: [{ id: 'company-product-revenue-account' }] };
       }
       if (sql.includes('INSERT INTO ledger_transactions')) {
         state.transactions.push({ sql, values });
@@ -116,4 +117,42 @@ test('company-owned sales do not create creator commission ledger entries', asyn
   assert.deepEqual(result, { posted: false, reason: 'not_creator_owned' });
   assert.equal(client.state.transactions.length, 0);
   assert.equal(client.state.entries.length, 0);
+});
+
+test('company-owned sale credits 100% to company revenue without a creator account', async () => {
+  const client = fakeClient();
+  const result = await postCompanySaleLedgerTransaction(client, {
+    id: '123e4567-e89b-42d3-a456-426614174004',
+    owner_type_snapshot: 'company',
+    creator_id_snapshot: null,
+    currency_code: 'KES',
+    line_total_minor: '2500',
+    creator_share_minor: '0',
+    platform_share_minor: '2500',
+  });
+  assert.equal(result.posted, true);
+  assert.equal(result.entryCount, 2);
+  assert.equal(client.state.entries.length, 2);
+  assert.deepEqual(client.state.entries.map(entry => [entry.values[2], entry.values[3]]), [
+    ['debit', '2500'], ['credit', '2500'],
+  ]);
+  assert.equal(client.state.accounts.filter(account => account.sql.includes("'creator_pending'")).length, 0);
+  assert.equal(client.state.accounts.some(account => account.values[2] === 'company_product_revenue'), true);
+});
+
+test('company-owned sale rejects any creator allocation', async () => {
+  const client = fakeClient();
+  await assert.rejects(
+    postCompanySaleLedgerTransaction(client, {
+      id: '123e4567-e89b-42d3-a456-426614174004',
+      owner_type_snapshot: 'company',
+      creator_id_snapshot: null,
+      currency_code: 'KES',
+      line_total_minor: '2500',
+      creator_share_minor: '500',
+      platform_share_minor: '2000',
+    }),
+    /zero to creator share/i
+  );
+  assert.equal(client.state.transactions.length, 0);
 });
