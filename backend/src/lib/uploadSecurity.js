@@ -129,33 +129,19 @@ function scanBuffer(buffer, options = {}) {
         finish(error);
       }
     });
-    const writeWithBackpressure = async chunk => {
-      if (socket.destroyed) throw new Error('Scanner connection closed during upload.');
-      if (socket.write(chunk)) return;
-      await new Promise((resolve, reject) => {
-        const cleanup = () => {
-          socket.removeListener('drain', onDrain);
-          socket.removeListener('error', onError);
-          socket.removeListener('close', onClose);
-        };
-        const onDrain = () => { cleanup(); resolve(); };
-        const onError = error => { cleanup(); reject(error); };
-        const onClose = () => { cleanup(); reject(new Error('Scanner connection closed while waiting to write.')); };
-        socket.once('drain', onDrain);
-        socket.once('error', onError);
-        socket.once('close', onClose);
-      });
-    };
-    socket.on('connect', async () => {
+    socket.once('connect', () => {
       try {
-        await writeWithBackpressure(Buffer.from('zINSTREAM\0'));
+        // The upload buffer is already size-limited by validateUpload. Queue the
+        // framed INSTREAM payload synchronously so an early scanner response or
+        // socket close cannot strand an awaited drain promise.
+        socket.write(Buffer.from('zINSTREAM\\0'));
         const chunkSize = 64 * 1024;
         for (let offset = 0; offset < buffer.length; offset += chunkSize) {
           const chunk = buffer.subarray(offset, Math.min(offset + chunkSize, buffer.length));
           const length = Buffer.allocUnsafe(4);
           length.writeUInt32BE(chunk.length, 0);
-          await writeWithBackpressure(length);
-          await writeWithBackpressure(chunk);
+          socket.write(length);
+          socket.write(chunk);
         }
         socket.end(Buffer.alloc(4));
       } catch (error) {
@@ -163,7 +149,7 @@ function scanBuffer(buffer, options = {}) {
         unavailable.code = 'UPLOAD_SCANNER_UNAVAILABLE';
         finish(unavailable);
       }
-    });
+    });;
   });
 }
 
