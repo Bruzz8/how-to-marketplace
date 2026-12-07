@@ -31,4 +31,21 @@ function requireCreatorWorkspaceAccess(database) {
   };
 }
 
-module.exports = { requireCreatorWorkspaceAccess };
+
+function requireApprovedCreator(database) {
+  return async function approvedOnly(req, res, next) {
+    try {
+      const result = await database.query('SELECT id, status FROM creator_profiles WHERE user_id = $1 LIMIT 1', [req.user.id]);
+      if (!result.rowCount || result.rows[0].status !== 'approved') {
+        return res.status(403).json({ success: false, code: 'CREATOR_APPROVAL_REQUIRED', creatorStatus: result.rows[0]?.status || null, message: 'Admin approval is required before publishing or withdrawing earnings.' });
+      }
+      req.creatorProfileId = result.rows[0].id;
+      return next();
+    } catch (error) {
+      console.error('Approved creator verification failed:', error.message);
+      return res.status(503).json({ success: false, message: 'Creator approval could not be verified.' });
+    }
+  };
+}
+
+module.exports = { requireCreatorWorkspaceAccess, requireApprovedCreator };
