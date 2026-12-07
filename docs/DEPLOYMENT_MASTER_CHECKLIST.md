@@ -47,9 +47,9 @@
 
 **Commercial split for third-party creator products:** Creator receives **80%**; YB TECH COMPANY/platform receives **20%**. Never reverse this split. Company-owned products are not subject to a third-party creator commission. Actual earnings credits must be based on verified successful payment events, not browser redirects or unverified client requests. The live ledger/payout flow remains dependent on payment-provider integration.
 
-- [INCOMPLETE] Enforce verified-email creator registration followed by an admin approval decision before workspace/dashboard access.
-- [INCOMPLETE] Ensure pending applicants cannot access creator dashboard, product management, uploads, creator APIs or creator financial information.
-- [INCOMPLETE] Ensure admin approval activates creator workspace access; rejection and suspension continue to block access with clear status messaging.
+- [INCOMPLETE] Enforce verified-email creator registration followed by an admin approval decision before publishing privileges. Pending creators can access the dashboard/workspace in restricted draft mode.
+- [INCOMPLETE] Ensure pending applicants can access the creator dashboard, private product drafts, uploads and permitted setup APIs, but cannot publish products or withdraw earnings.
+- [INCOMPLETE] Ensure admin approval unlocks publishing and withdrawals; pending creators retain draft workspace access, while rejection and suspension remain restricted.
 - [INCOMPLETE] Keep creator role assignment server-controlled; prevent users from assigning themselves creator/admin/finance roles or escalating privileges.
 - [COMPLETE — AWAITING TESTING] Allow pending and approved creators to create, save, edit and manage their own private drafts.
 - [INCOMPLETE] Enforce ownership so creators cannot access or modify another creator's products, lessons, uploads or financial records.
@@ -59,7 +59,7 @@
 - [INCOMPLETE] Implement and test the **80% creator / 20% platform** split for third-party creator sales; apply no third-party creator commission to company-owned products.
 - [INCOMPLETE] Ensure creator dashboards show verified purchases and transparent earnings ledger entries; prevent duplicate credits and distinguish pending, available and withdrawn balances.
 - [NOT STARTED] Implement creator notifications for application received, approval/rejection, successful purchases, earnings updates, suspension/reinstatement and payout status.
-- [NOT STARTED] Test the full lifecycle: register → verify email → remain blocked while pending → admin approves → access workspace → create/edit product → publish → public catalogue visibility.
+- [NOT STARTED] Test the full lifecycle: register → verify email → access restricted workspace while pending → create/edit draft → publishing blocked → admin approves → publish → public catalogue visibility.
 - [NOT STARTED] Test rejection, suspension, reinstatement, ownership isolation and attempts to bypass admin approval.
 
 ## 4. Product creation, media and publication
