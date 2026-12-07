@@ -970,7 +970,7 @@ router.get('/audit-logs', requirePermission('audit.read'), async (req, res) => {
 
 router.get('/analytics/platform', requirePermission('analytics.platform.read'), async (req, res) => {
   const allowedPeriods = [7, 30, 90, 365];
-  if (req.query.days !== undefined && (typeof req.query.days !== 'string' || !/^\\d+$/.test(req.query.days) || !allowedPeriods.includes(Number(req.query.days)))) {
+  if (req.query.days !== undefined && (typeof req.query.days !== 'string' || !/^\d+$/.test(req.query.days) || !allowedPeriods.includes(Number(req.query.days)))) {
     return res.status(400).json({ success: false, message: 'Choose a valid analytics period.' });
   }
   const days = req.query.days === undefined ? 30 : Number(req.query.days);
