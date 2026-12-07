@@ -41,18 +41,26 @@
 - [NOT STARTED] Merge the approved release into `main` only after checks and review pass.
 - [NOT STARTED] Confirm the Codespace is on the intended release commit and clean/synchronized.
 
-## 3. Creator registration policy — owner decision to implement
+## 3. Creator registration, approval and operating policy — owner decision to implement
 
-**Owner's decision:** Anyone may register as a creator and start preparing e-books/digital products. Mandatory automated KYC and manual creator pre-approval are deferred. This policy does not waive applicable privacy, child-safety, content, copyright or payment-provider obligations.
+**Owner's confirmed decision:** A person may register as a creator using a valid email address and must verify that email. The creator account/application then waits for admin approval. Until approved, the applicant cannot access the creator dashboard/workspace. KYC/identity-card verification is deferred for a later phase. Once approved, the creator can create and manage products, configure product pricing and payout details, and publish directly to the public catalogue without per-product manual approval. Admins retain the ability to unpublish products and suspend creators for policy or safety reasons.
 
-- [INCOMPLETE] Remove mandatory creator application approval as a prerequisite to creating a creator workspace. Current code creates a `pending` profile and tutorial routes require `approved` status, which conflicts with the owner's open-registration/no-KYC decision.
-- [COMPLETE — AWAITING TESTING] Creator role assignment is performed server-side during onboarding; verify a user cannot assign creator/admin/finance roles through client-controlled input.
-- [INCOMPLETE] Allow a newly registered creator to create and save a private draft without waiting for admin approval; current `getApprovedCreator` checks block this.
-- [INCOMPLETE] Confirm creator can edit their own drafts and cannot access another creator's products or lessons after the open-registration policy change.
-- [INCOMPLETE] Keep public publication controls and content moderation safeguards; open registration must not mean automatic publication of unreviewed public content.
-- [NOT STARTED] Update creator onboarding screens, dashboard copy, API authorization, tests and documentation to match the decision.
-- [NOT STARTED] Decide and implement appropriate age/privacy/guardian safeguards for any children's personal data before inviting minors to use the service.
-- [NOT STARTED] Test a fresh creator account end-to-end: register, verify account, enter creator workspace, create draft, save, edit, and sign out/in.
+**Commercial split for third-party creator products:** Creator receives **80%**; YB TECH COMPANY/platform receives **20%**. Never reverse this split. Company-owned products are not subject to a third-party creator commission. Actual earnings credits must be based on verified successful payment events, not browser redirects or unverified client requests. The live ledger/payout flow remains dependent on payment-provider integration.
+
+- [INCOMPLETE] Enforce verified-email creator registration followed by an admin approval decision before workspace/dashboard access.
+- [INCOMPLETE] Ensure pending applicants cannot access creator dashboard, product management, uploads, creator APIs or creator financial information.
+- [INCOMPLETE] Ensure admin approval activates creator workspace access; rejection and suspension continue to block access with clear status messaging.
+- [INCOMPLETE] Keep creator role assignment server-controlled; prevent users from assigning themselves creator/admin/finance roles or escalating privileges.
+- [INCOMPLETE] After approval, allow creators to create, save, edit and manage their own private drafts.
+- [INCOMPLETE] Enforce ownership so creators cannot access or modify another creator's products, lessons, uploads or financial records.
+- [INCOMPLETE] Allow approved creators to publish products directly to the public catalogue once required product validations pass; do not require manual admin approval for each product.
+- [INCOMPLETE] Retain admin powers to unpublish/remove non-compliant products, suspend/reinstate creators and audit those actions.
+- [INCOMPLETE] Defer mandatory identity-card/KYC verification while keeping the account and data model ready for a future KYC phase; do not represent creators as identity-verified.
+- [INCOMPLETE] Implement and test the **80% creator / 20% platform** split for third-party creator sales; apply no third-party creator commission to company-owned products.
+- [INCOMPLETE] Ensure creator dashboards show verified purchases and transparent earnings ledger entries; prevent duplicate credits and distinguish pending, available and withdrawn balances.
+- [NOT STARTED] Implement creator notifications for application received, approval/rejection, successful purchases, earnings updates, suspension/reinstatement and payout status.
+- [NOT STARTED] Test the full lifecycle: register → verify email → remain blocked while pending → admin approves → access workspace → create/edit product → publish → public catalogue visibility.
+- [NOT STARTED] Test rejection, suspension, reinstatement, ownership isolation and attempts to bypass admin approval.
 
 ## 4. Product creation, media and publication
 
@@ -63,7 +71,7 @@
 - [COMPLETE — AWAITING TESTING] Implement production fail-closed behavior when the scanner is not configured or unavailable; verify in the deployed environment before launch.
 - [COMPLETE — AWAITING TESTING] Implement MIME type allowlisting, file-signature validation, size limits and filename sanitization in the upload-security module; CI currently passes the focused validation cases. Authorization and rate-limit verification remain tracked in Section 9.
 - [NOT STARTED] Verify private/protected media delivery and ensure draft or paid lesson content is not exposed by public storage URLs.
-- [NOT STARTED] Test draft → submitted/reviewed → approved → published lifecycle, rejection feedback and resubmission.
+- [INCOMPLETE] Test approved creator draft → creator publishes directly → public catalogue visibility; separately verify admin can unpublish/remove a product when required.
 - [NOT STARTED] Verify product versioning, price/currency validation and exact-version display/access rules.
 - [NOT STARTED] Test company-owned product creation, editing, preview, publish/unpublish and archive lifecycle if included in the beta.
 - [NOT STARTED] Verify public catalogue search, category browsing, pagination, product detail and empty/error states.
@@ -130,8 +138,8 @@
 
 ## 10. End-to-end beta acceptance tests
 
-- [NOT STARTED] Fresh user registration → email verification → sign-in → creator workspace.
-- [NOT STARTED] Creator creates product → adds lessons/media → saves draft → edits draft → submits for moderation (where moderation applies).
+- [NOT STARTED] Fresh creator registration → email verification → pending state blocks workspace → admin approval → creator workspace access.
+- [NOT STARTED] Approved creator creates product → adds lessons/media → saves/edits draft → publishes directly → product appears in public catalogue; admin takedown control is verified.
 - [NOT STARTED] Admin sign-in → review queue → approve/reject with reason → audit log.
 - [NOT STARTED] Public visitor browses catalogue → opens product detail → sees accurate publication/version/price information.
 - [NOT STARTED] Customer access and protected reader behavior tested for any beta content that is made available.
@@ -173,3 +181,4 @@
 - 2026-12-07: Recorded Cloudinary as complete based on the successful credential, API authentication, upload and cleanup verification.
 - 2026-12-07: Recorded Paystack checkout/transfers and automated KYC as deferred by owner decision; recorded Resend as blocked pending an owner-controlled sending domain.
 - 2026-12-07: Corrected Section 2 against CI run #47770434079 and its job logs: backend `npm ci` and ephemeral database migrations passed; frontend production build passed; backend suite had 300 passes and 2 cancelled ClamAV tests. Removed the stale claim that the current lockfile lacks `jose`.
+- 2026-12-07: Corrected Section 3 to the owner's clarified creator workflow: verified-email registration → admin approval required before creator workspace access → approved creators publish products directly without per-product approval; KYC is deferred. Corrected third-party creator revenue share to **80% creator / 20% YB TECH COMPANY**. Updated product-publication and end-to-end test expectations. These are policy decisions recorded for implementation, not claims that the code is already complete.
