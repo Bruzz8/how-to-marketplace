@@ -214,7 +214,7 @@ test('private lesson media is streamed only through an active purchase session',
       assert.equal(crossOrigin.status, 403, 'cross-origin sites must not be able to embed cookie-authenticated media');
       const crossSite = await fetch(mediaUrl, { headers: { cookie, 'sec-fetch-site': 'cross-site' } });
       assert.equal(crossSite.status, 403, 'cross-site requests without an allowed Origin must be rejected');
-      const response = await fetch(mediaUrl, { headers: { cookie, range: 'bytes=0-3,5-8' } });
+      const response = await fetch(mediaUrl, { headers: { cookie, origin: 'https://storefront.example', range: 'bytes=0-3,5-8' } });
       assert.equal(response.status, 200);
       assert.equal(response.headers.get('content-type'), 'application/pdf');
       assert.match(response.headers.get('content-disposition'), /^inline/);
@@ -226,12 +226,12 @@ test('private lesson media is streamed only through an active purchase session',
       assert.equal(await response.text(), 'private-pdf-content');
       assert.equal(forwardedRange, null, 'multi-range requests must not be forwarded as a single media response');
       assert.equal(redirectMode, 'error', 'protected media fetches must not follow untrusted redirects');
-      const partial = await fetch(mediaUrl, { headers: { cookie, range: 'bytes=0-3' } });
+      const partial = await fetch(mediaUrl, { headers: { cookie, origin: 'https://storefront.example', range: 'bytes=0-3' } });
       assert.equal(partial.status, 206);
       assert.equal(partial.headers.get('content-range'), 'bytes 0-3/19');
       assert.equal(forwardedRange, 'bytes=0-3');
       assert.equal(await partial.text(), 'priv');
-      const unsatisfiable = await fetch(mediaUrl, { headers: { cookie, range: 'bytes=999-' } });
+      const unsatisfiable = await fetch(mediaUrl, { headers: { cookie, origin: 'https://storefront.example', range: 'bytes=999-' } });
       assert.equal(unsatisfiable.status, 416);
       assert.equal(unsatisfiable.headers.get('content-range'), 'bytes */19');
       await unsatisfiable.arrayBuffer();
