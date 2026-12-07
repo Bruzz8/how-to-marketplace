@@ -969,7 +969,10 @@ router.get('/audit-logs', requirePermission('audit.read'), async (req, res) => {
 
 
 router.get('/analytics/platform', requirePermission('analytics.platform.read'), async (req, res) => {
-  if (req.query.days !== undefined && (typeof req.query.days !== 'string' || !['7', '30', '90', '365'].includes(req.query.days))) return res.status(400).json({ success: false, message: 'Choose a valid analytics period.' });
+  const allowedPeriods = [7, 30, 90, 365];
+  if (req.query.days !== undefined && (typeof req.query.days !== 'string' || !/^\\d+$/.test(req.query.days) || !allowedPeriods.includes(Number(req.query.days)))) {
+    return res.status(400).json({ success: false, message: 'Choose a valid analytics period.' });
+  }
   const days = req.query.days === undefined ? 30 : Number(req.query.days);
   try {
     const [totals, revenue, dailyOrders, dailyRevenue, topProducts, paymentHealth, customerGrowth] = await Promise.all([

@@ -134,7 +134,7 @@ function createPrivacyRouter(pool, { customerSession = false } = {}) {
         const email = await getCustomerEmail(req);
         if (!email) return res.status(401).json({ success: false, message: 'A verified customer access session is required.' });
         result = await pool.query(
-          `SELECT request_reference, request_type, status, description, resolution_notes,
+          `SELECT request_reference, request_type, status, description,
                   received_at, due_at, completed_at
            FROM data_subject_requests
            WHERE request_reference = $1 AND LOWER(requester_email) = LOWER($2) LIMIT 1`,
@@ -142,7 +142,7 @@ function createPrivacyRouter(pool, { customerSession = false } = {}) {
         );
       } else {
         result = await pool.query(
-          `SELECT request_reference, request_type, status, description, resolution_notes,
+          `SELECT request_reference, request_type, status, description,
                   received_at, due_at, completed_at
            FROM data_subject_requests
            WHERE request_reference = $1 AND (user_id = $2 OR LOWER(requester_email) = LOWER($3)) LIMIT 1`,

@@ -67,17 +67,19 @@ function scanBuffer(buffer, options = {}) {
     const socket = net.createConnection({ host, port });
     const chunks = [];
     let settled = false;
+    let timeout;
     const finish = (error, result) => {
       if (settled) return;
       settled = true;
+      if (timeout) clearTimeout(timeout);
       socket.destroy();
       if (error) reject(error); else resolve(result);
     };
-    socket.setTimeout(timeoutMs, () => {
+    timeout = setTimeout(() => {
       const error = new Error('The file scanning service timed out.');
       error.code = 'UPLOAD_SCANNER_UNAVAILABLE';
       finish(error);
-    });
+    }, timeoutMs);
     socket.on('error', () => {
       const error = new Error('The file scanning service is unavailable.');
       error.code = 'UPLOAD_SCANNER_UNAVAILABLE';

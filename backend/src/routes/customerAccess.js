@@ -304,11 +304,11 @@ function createCustomerAccessRouter(database) {
     if (!uuidPattern.test(purchaseId) || !uuidPattern.test(mediaId)) {
       return res.status(400).json({ success: false, message: 'A valid purchase and media file are required.' });
     }
-    if (!isTrustedMediaRequest(req)) {
-      return res.status(403).json({ success: false, message: 'This learning file can only be opened from the official learning platform.' });
-    }
     if (!sessionToken || !database) {
       return res.status(sessionToken ? 503 : 401).json({ success: false, message: 'Open your secure purchase access link to continue.' });
+    }
+    if (!isTrustedMediaRequest(req)) {
+      return res.status(403).json({ success: false, message: 'This learning file can only be opened from the official learning platform.' });
     }
 
     try {
