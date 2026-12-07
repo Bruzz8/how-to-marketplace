@@ -122,18 +122,28 @@ function scanBuffer(buffer, options = {}) {
         finish(error);
       }
     });
+    socket.on('close', () => {
+      if (!settled) {
+        const error = new Error('The file scanning service disconnected before returning a result.');
+        error.code = 'UPLOAD_SCANNER_UNAVAILABLE';
+        finish(error);
+      }
+    });
     const writeWithBackpressure = async chunk => {
       if (socket.destroyed) throw new Error('Scanner connection closed during upload.');
       if (socket.write(chunk)) return;
       await new Promise((resolve, reject) => {
-        const onDrain = () => { cleanup(); resolve(); };
-        const onError = error => { cleanup(); reject(error); };
         const cleanup = () => {
           socket.removeListener('drain', onDrain);
           socket.removeListener('error', onError);
+          socket.removeListener('close', onClose);
         };
+        const onDrain = () => { cleanup(); resolve(); };
+        const onError = error => { cleanup(); reject(error); };
+        const onClose = () => { cleanup(); reject(new Error('Scanner connection closed while waiting to write.')); };
         socket.once('drain', onDrain);
         socket.once('error', onError);
+        socket.once('close', onClose);
       });
     };
     socket.on('connect', async () => {
