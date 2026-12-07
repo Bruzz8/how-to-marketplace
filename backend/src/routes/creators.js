@@ -5,7 +5,7 @@ const { isSupportedLocale } = require('../lib/supportedLocales');
 const { requestEarlyWithdrawal } = require('../lib/creatorPayouts');
 const { getCreatorPayoutStatement } = require('../lib/creatorPayoutStatements');
 const { enqueueAdminAlert } = require('../lib/notifications');
-const { requireCreatorWorkspaceAccess } = require('../middleware/requireApprovedCreator');
+const { requireCreatorWorkspaceAccess, requireApprovedCreator } = require('../middleware/requireApprovedCreator');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -221,7 +221,7 @@ router.post('/payouts/early-withdrawal', authenticate, requireRole('creator'), r
   }
 });
 
-router.get('/payouts/statement', authenticate, requireRole('creator'), requireApprovedCreator(pool), async (req, res) => {
+router.get('/payouts/statement', authenticate, requireRole('creator'), requireCreatorWorkspaceAccess(pool), async (req, res) => {
   try {
     const profile = await pool.query('SELECT id FROM creator_profiles WHERE user_id = $1 LIMIT 1', [req.user.id]);
     if (!profile.rowCount) return res.status(404).json({ success: false, message: 'Creator profile not found.' });
