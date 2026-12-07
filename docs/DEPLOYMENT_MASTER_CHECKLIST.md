@@ -47,9 +47,9 @@
 
 **Commercial split for third-party creator products:** Creator receives **80%**; YB TECH COMPANY/platform receives **20%**. Never reverse this split. Company-owned products are not subject to a third-party creator commission. Actual earnings credits must be based on verified successful payment events, not browser redirects or unverified client requests. The live ledger/payout flow remains dependent on payment-provider integration.
 
-- [INCOMPLETE] Enforce verified-email creator registration followed by an admin approval decision before publishing privileges. Pending creators can access the dashboard/workspace in restricted draft mode.
-- [INCOMPLETE] Ensure pending applicants can access the creator dashboard, private product drafts, uploads and permitted setup APIs, but cannot publish products or withdraw earnings.
-- [INCOMPLETE] Ensure admin approval unlocks publishing and withdrawals; pending creators retain draft workspace access, while rejection and suspension remain restricted.
+- [COMPLETE — AWAITING TESTING] Enforce verified-email creator registration followed by an admin approval decision before publishing privileges. Pending creators can access the dashboard/workspace in restricted draft mode.
+- [COMPLETE — AWAITING TESTING] Ensure pending applicants can access the creator dashboard, private product drafts, uploads and permitted setup APIs, but cannot publish products or withdraw earnings.
+- [COMPLETE — AWAITING TESTING] Ensure admin approval unlocks publishing and withdrawals; pending creators retain draft workspace access, while rejection and suspension remain restricted.
 - [INCOMPLETE] Keep creator role assignment server-controlled; prevent users from assigning themselves creator/admin/finance roles or escalating privileges.
 - [COMPLETE — AWAITING TESTING] Allow pending and approved creators to create, save, edit and manage their own private drafts.
 - [INCOMPLETE] Enforce ownership so creators cannot access or modify another creator's products, lessons, uploads or financial records.
