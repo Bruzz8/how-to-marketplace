@@ -43,7 +43,7 @@
 
 ## 3. Creator registration, approval and operating policy — owner decision to implement
 
-**Owner's confirmed decision:** A person may register as a creator using a valid email address and must verify that email. The creator account/application then waits for admin approval. Until approved, the applicant cannot access the creator dashboard/workspace. KYC/identity-card verification is deferred for a later phase. Once approved, the creator can create and manage products, configure product pricing and payout details, and publish directly to the public catalogue without per-product manual approval. Admins retain the ability to unpublish products and suspend creators for policy or safety reasons.
+**Owner's confirmed decision:** A person may register as a creator using a valid email address and must verify that email. The creator account/application then waits for admin approval. Pending creators may access the workspace, prepare and edit private products, and configure their profile and payout details, but cannot publish to the public catalogue until approved. KYC/identity-card verification is deferred for a later phase. Once approved, the creator can publish directly to the public catalogue without per-product manual approval. Admins retain the ability to unpublish products and suspend creators for policy or safety reasons.
 
 **Commercial split for third-party creator products:** Creator receives **80%**; YB TECH COMPANY/platform receives **20%**. Never reverse this split. Company-owned products are not subject to a third-party creator commission. Actual earnings credits must be based on verified successful payment events, not browser redirects or unverified client requests. The live ledger/payout flow remains dependent on payment-provider integration.
 
@@ -51,9 +51,9 @@
 - [INCOMPLETE] Ensure pending applicants cannot access creator dashboard, product management, uploads, creator APIs or creator financial information.
 - [INCOMPLETE] Ensure admin approval activates creator workspace access; rejection and suspension continue to block access with clear status messaging.
 - [INCOMPLETE] Keep creator role assignment server-controlled; prevent users from assigning themselves creator/admin/finance roles or escalating privileges.
-- [INCOMPLETE] After approval, allow creators to create, save, edit and manage their own private drafts.
+- [COMPLETE — AWAITING TESTING] Allow pending and approved creators to create, save, edit and manage their own private drafts.
 - [INCOMPLETE] Enforce ownership so creators cannot access or modify another creator's products, lessons, uploads or financial records.
-- [INCOMPLETE] Allow approved creators to publish products directly to the public catalogue once required product validations pass; do not require manual admin approval for each product.
+- [COMPLETE — AWAITING TESTING] Allow only approved creators to publish products directly to the public catalogue once required product validations pass; do not require manual admin approval for each product.
 - [INCOMPLETE] Retain admin powers to unpublish/remove non-compliant products, suspend/reinstate creators and audit those actions.
 - [INCOMPLETE] Defer mandatory identity-card/KYC verification while keeping the account and data model ready for a future KYC phase; do not represent creators as identity-verified.
 - [INCOMPLETE] Implement and test the **80% creator / 20% platform** split for third-party creator sales; apply no third-party creator commission to company-owned products.
