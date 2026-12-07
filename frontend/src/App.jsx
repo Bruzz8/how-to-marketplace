@@ -548,7 +548,8 @@ function CreatorOnboardingPage() {
     } catch (err) { setError(err.message || 'We could not submit your creator application.'); }
     finally { setBusy(false); }
   }
-  return <AuthLayout eyebrow="CREATOR APPLICATION" title="Share what you know." description="Tell us about your creator profile. Your application will be reviewed before publishing and monetization are enabled." alternate={<>Already applied? <Link to="/creator/dashboard">Open Creator Studio <ArrowRight size={14}/></Link></>}>
+  return <>
+  <AuthLayout eyebrow="CREATOR APPLICATION" title="Share what you know." description="Tell us about your creator profile. Your application will be reviewed before publishing and monetization are enabled." alternate={<>Already applied? <Link to="/creator/dashboard">Open Creator Studio <ArrowRight size={14}/></Link></>}>
     <form className="auth-form" onSubmit={submit}><AuthNotice>{error}</AuthNotice>
       <label htmlFor="creator-public-name">Public creator name</label><input id="creator-public-name" value={publicName} onChange={e => setPublicName(e.target.value)} minLength={2} maxLength={160} required placeholder="Name shown to learners"/>
       <label htmlFor="creator-country">Country code (optional)</label><input id="creator-country" value={countryCode} onChange={e => setCountryCode(e.target.value.toUpperCase())} maxLength={2} placeholder="e.g. KE, GB, US"/>
@@ -578,7 +579,8 @@ function CreatorOnboardingPage() {
         </button>
       </section>
     </div>
-  )};
+  )}
+  </>;
 }
 
 function AccountPage() {
