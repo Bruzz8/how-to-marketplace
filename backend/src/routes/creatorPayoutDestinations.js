@@ -1,5 +1,6 @@
 const express = require('express');
 const { authenticate, requireRole } = require('../middleware/authenticate');
+const { requireApprovedCreator } = require('../middleware/requireApprovedCreator');
 const {
   listKenyanMobileMoneyProviders,
   createKenyanMobileMoneyRecipient,
@@ -7,6 +8,7 @@ const {
 
 function createCreatorPayoutDestinationRouter(database) {
   const router = express.Router();
+  router.use(authenticate, requireRole('creator'), requireApprovedCreator(database));
 
   function ensurePayoutSetup(res) {
     if (process.env.PAYSTACK_PAYOUTS_ENABLED !== 'true') {
