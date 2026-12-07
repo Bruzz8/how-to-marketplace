@@ -42,7 +42,7 @@ jobs:
           cache: npm
           cache-dependency-path: backend/package-lock.json
       - name: Install backend dependencies
-        run: npm install --no-audit --no-fund
+        run: npm ci --no-audit --no-fund
       - name: Apply migrations to ephemeral PostgreSQL
         run: npm run db:migrate
       - name: Run backend checks, migration preflight and API tests
