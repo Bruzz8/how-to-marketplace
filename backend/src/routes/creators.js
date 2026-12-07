@@ -5,7 +5,7 @@ const { isSupportedLocale } = require('../lib/supportedLocales');
 const { requestEarlyWithdrawal } = require('../lib/creatorPayouts');
 const { getCreatorPayoutStatement } = require('../lib/creatorPayoutStatements');
 const { enqueueAdminAlert } = require('../lib/notifications');
-const { requireApprovedCreator } = require('../middleware/requireApprovedCreator');
+const { requireCreatorWorkspaceAccess } = require('../middleware/requireApprovedCreator');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -153,7 +153,7 @@ router.post('/onboarding', authenticate, async (req, res) => {
   }
 });
 
-router.patch('/profile', authenticate, requireRole('creator'), requireApprovedCreator(pool), async (req, res) => {
+router.patch('/profile', authenticate, requireRole('creator'), requireCreatorWorkspaceAccess(pool), async (req, res) => {
   const publicName = typeof req.body.publicName === 'string' ? req.body.publicName.trim() : '';
   const biography = typeof req.body.biography === 'string' ? req.body.biography.trim() : '';
   const countryCode = typeof req.body.countryCode === 'string' && req.body.countryCode.trim() ? req.body.countryCode.trim().toUpperCase() : null;
@@ -175,13 +175,13 @@ router.patch('/profile', authenticate, requireRole('creator'), requireApprovedCr
     const updated = await client.query(
       `UPDATE creator_profiles SET public_name = $2, biography = $3, country_code = $4,
          preferred_language = $5, timezone = $6, updated_at = NOW()
-       WHERE user_id = $1 AND status = 'approved'
+       WHERE user_id = $1 AND status IN ('pending', 'approved')
        RETURNING id, public_name, biography, country_code, preferred_language, timezone, status`,
       [req.user.id, publicName, biography || null, countryCode, preferredLanguage, timezone]
     );
     if (!updated.rowCount) {
       await client.query('ROLLBACK');
-      return res.status(403).json({ success: false, message: 'Only an approved creator can update their public profile.' });
+      return res.status(403).json({ success: false, message: 'Your creator profile cannot be updated in its current status.' });
     }
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
