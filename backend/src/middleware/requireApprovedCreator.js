@@ -1,4 +1,4 @@
-function requireApprovedCreator(database) {
+function requireCreatorWorkspaceAccess(database) {
   return async function approvedCreatorAccess(req, res, next) {
     try {
       const result = await database.query(
@@ -9,15 +9,15 @@ function requireApprovedCreator(database) {
         return res.status(403).json({ success: false, code: 'CREATOR_APPLICATION_REQUIRED', message: 'Submit a creator application and wait for administrator approval before accessing the creator workspace.' });
       }
       const creator = result.rows[0];
-      if (creator.status !== 'approved') {
+      if (!['pending', 'approved'].includes(creator.status)) {
         const messages = {
-          pending: 'Your creator application is awaiting administrator approval. Workspace access will be available once it is approved.',
+          pending: 'Your creator application is awaiting administrator approval. You can prepare your products in the workspace, but publishing is locked until approval.',
           rejected: 'Your creator application was not approved. Review the decision and submit an updated application if resubmission is available.',
           suspended: 'Your creator account is suspended. Contact platform support for assistance.',
         };
         return res.status(403).json({
           success: false,
-          code: 'CREATOR_APPROVAL_REQUIRED',
+          code: 'CREATOR_ACCESS_RESTRICTED',
           creatorStatus: creator.status,
           message: messages[creator.status] || 'An approved creator account is required to access this resource.',
         });
@@ -31,4 +31,4 @@ function requireApprovedCreator(database) {
   };
 }
 
-module.exports = { requireApprovedCreator };
+module.exports = { requireCreatorWorkspaceAccess };
