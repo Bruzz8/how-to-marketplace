@@ -47,6 +47,12 @@ test('admin settings UI shows audited operational controls and read-only provide
   assert.match(translations, /'settings\.runtimeTitle':\s*"Hali ya mfumo na utayari wa watoa huduma"/);
   assert.match(translations, /'settings\.paystackCheckout':\s*"Paystack checkout credentials"/);
   assert.match(translations, /'settings\.livePayoutTransfers':\s*"Live payout transfers"/);
+  assert.match(page, /Reason for this change/);
+  assert.match(page, /Save ' \+ item\.title\.toLowerCase\(\)/);
+  assert.match(page, /Runtime and provider readiness/);
+  assert.match(page, /Secret keys are never displayed or editable/);
+  assert.match(page, /Paystack checkout credentials/);
+  assert.match(page, /Live payout transfers/);
   assert.match(dashboard, /\/admin\/settings/);
   assert.match(app, /\/admin\/settings/);
 });

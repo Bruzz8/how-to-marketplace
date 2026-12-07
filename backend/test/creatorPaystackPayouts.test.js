@@ -132,6 +132,13 @@ test('only an approved KES payout with a ledger reservation and active destinati
     assert.equal(database.state.committed, true);
     assert.equal(database.state.released, true);
     assert.equal(database.state.payoutStatus, 'processing');
+    assert.ok(
+      database.state.queries.some(
+        query =>
+          query.sql.includes('INSERT INTO notifications') &&
+          query.values.includes(`payout_status:${PAYOUT_ID}:processing:attempt-1`)
+      )
+    );
     assert.equal(database.state.attemptStatus, 'processing');
   });
 });
@@ -213,6 +220,13 @@ test('definitive provider rejection marks the attempt and payout failed without 
     );
     assert.equal(database.state.attemptStatus, 'failed');
     assert.equal(database.state.payoutStatus, 'failed');
+    assert.ok(
+      database.state.queries.some(
+        query =>
+          query.sql.includes('INSERT INTO notifications') &&
+          query.values.includes(`payout_status:${PAYOUT_ID}:failed:attempt-1`)
+      )
+    );
     assert.equal(database.state.attemptUpdates[0][1], true);
   });
 });

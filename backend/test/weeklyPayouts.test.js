@@ -87,6 +87,12 @@ test('weekly payout batches reserve every positive available balance separately 
   assert.equal(database.state.batches.length, 2);
   assert.equal(database.state.payouts.length, 3);
   assert.equal(database.state.ledgerEntries.length, 3);
+  assert.equal(
+    database.state.queries.filter(
+      query => query.sql.includes('INSERT INTO notifications')
+    ).length,
+    3
+  );
   assert.equal(database.state.committed, true);
   assert.equal(database.state.rolledBack, false);
   assert.deepEqual(database.state.payouts.map(payout => payout.values[3]).sort(), ['KES', 'KES', 'USD']);

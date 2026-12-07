@@ -22,7 +22,19 @@ test('creator analytics are scoped to the authenticated creator and keep money c
   assert.match(dashboard, /t\('creatorDashboard\.salesByTutorial'\)/);
   assert.match(dashboard, /t\('creatorDashboard\.dailyPaidSales'\)/);
   assert.match(dashboard, /t\('creatorDashboard\.earningsByCurrency'\)/);
+  assert.match(dashboard, /t\('creatorDash\.currencyTotalsNote'\)/);
+
   assert.match(translations, /'creatorDashboard\.salesPerformance':\s*"SALES PERFORMANCE"/);
   assert.match(translations, /'creatorDashboard\.salesPerformance':\s*"UTENDAJI WA MAUZO"/);
   assert.match(translations, /never combined into misleading cross-currency figures/);
+
+  for (const key of [
+    'creatorDashboard.salesPerformance',
+    'creatorDashboard.salesByTutorial',
+    'creatorDashboard.dailyPaidSales',
+    'creatorDashboard.earningsByCurrency',
+    'creatorDash.currencyTotalsNote'
+  ]) {
+    assert.match(translations, new RegExp(key.replace(/\./g, '\\.')));
+  }
 });
