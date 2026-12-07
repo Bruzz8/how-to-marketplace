@@ -502,6 +502,7 @@ function CreatorOnboardingPage() {
   const [agreementError, setAgreementError] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [showMonetizationNotice, setShowMonetizationNotice] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -543,7 +544,7 @@ function CreatorOnboardingPage() {
     try {
       if (!agreement || !agreementAccepted) throw new Error('Read and accept the current creator agreement before applying.');
       await apiRequest('/api/creators/onboarding', { method: 'POST', body: JSON.stringify({ publicName, countryCode: countryCode || null, preferredLanguage: language, timezone: timezone || null, biography, agreementId: agreement.id }) });
-      navigate('/creator/dashboard', { replace: true });
+      setShowMonetizationNotice(true);
     } catch (err) { setError(err.message || 'We could not submit your creator application.'); }
     finally { setBusy(false); }
   }
@@ -564,7 +565,20 @@ function CreatorOnboardingPage() {
       </section>
       <button className="button button-primary button-full" type="submit" disabled={busy || agreementLoading || !agreement || !agreementAccepted}>{busy ? 'Submitting application…' : 'Submit creator application'} <ArrowRight size={17}/></button>
     </form>
-  </AuthLayout>;
+  </AuthLayout>
+  {showMonetizationNotice && (
+    <div className="creator-monetization-overlay">
+      <section className="creator-monetization-dialog" role="dialog" aria-modal="true" aria-labelledby="creator-monetization-title" aria-describedby="creator-monetization-description">
+        <div className="creator-monetization-icon"><CheckCircle2 size={28} aria-hidden="true" /></div>
+        <span className="workspace-kicker">CREATOR UPDATE</span>
+        <h2 id="creator-monetization-title">{t('creator.monetizationNoticeTitle')}</h2>
+        <p id="creator-monetization-description">{t('creator.monetizationNoticeBody')}</p>
+        <button className="button button-primary button-full" type="button" autoFocus onClick={() => navigate('/creator/dashboard', { replace: true })}>
+          {t('creator.monetizationNoticeCta')} <ArrowRight size={17} />
+        </button>
+      </section>
+    </div>
+  )};
 }
 
 function AccountPage() {

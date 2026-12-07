@@ -24,8 +24,8 @@ function createFakeDatabase(options = {}) {
   const product = options.product === undefined ? {
     product_id: PRODUCT_ID,
     title: 'Practical JavaScript',
-    owner_type: 'creator',
-    creator_id: '44444444-4444-4444-8444-444444444444',
+    owner_type: 'company',
+    creator_id: null,
     product_version_id: VERSION_ID,
     version_label: '1.2.0',
     price_minor: '12501',
@@ -190,9 +190,22 @@ test('checkout requires explicit no-refund acknowledgement before creating an or
   assert.equal(database.state.orderInsertCount, 0);
 });
 
-test('checkout creates an order using the published database price and snapshots the 80/20 creator split', async () => {
-  const database = createFakeDatabase();
-  await withCheckout(database, async baseUrl => {
+test('checkout creates an order using the published database price and snapshots the 80/20 creator split when creator monetization is enabled', async () => {
+  const database = createFakeDatabase({ product: {
+    product_id: PRODUCT_ID,
+    title: 'Practical JavaScript',
+    owner_type: 'creator',
+    creator_id: '44444444-4444-4444-8444-444444444444',
+    product_version_id: VERSION_ID,
+    version_label: '1.2.0',
+    price_minor: '12501',
+    currency_code: 'KES',
+    is_free: false,
+  } });
+  const previous = process.env.CREATOR_MONETIZATION_ENABLED;
+  process.env.CREATOR_MONETIZATION_ENABLED = 'true';
+  try {
+    await withCheckout(database, async baseUrl => {
     const response = await checkoutRequest(baseUrl);
     const body = await response.json();
 
@@ -209,7 +222,41 @@ test('checkout creates an order using the published database price and snapshots
     assert.equal(database.state.orderItemValues[9], 2501);
     assert.equal(database.state.paymentValues[2], 12501);
     assert.equal(database.state.purchasePolicyVersion, 'no-refund-policy-1.0');
-  });
+    });
+  } finally {
+    if (previous === undefined) delete process.env.CREATOR_MONETIZATION_ENABLED;
+    else process.env.CREATOR_MONETIZATION_ENABLED = previous;
+  }
+});
+
+test('creator-owned paid checkout is blocked until creator monetization is explicitly enabled', async () => {
+  const database = createFakeDatabase({ product: {
+    product_id: PRODUCT_ID,
+    title: 'Creator Guide',
+    owner_type: 'creator',
+    creator_id: '44444444-4444-4444-8444-444444444444',
+    product_version_id: VERSION_ID,
+    version_label: '1.0.0',
+    price_minor: '5000',
+    currency_code: 'KES',
+    is_free: false,
+  } });
+  const previous = process.env.CREATOR_MONETIZATION_ENABLED;
+  delete process.env.CREATOR_MONETIZATION_ENABLED;
+  try {
+    await withCheckout(database, async baseUrl => {
+      const response = await checkoutRequest(baseUrl);
+      const body = await response.json();
+      assert.equal(response.status, 503);
+      assert.equal(body.success, false);
+      assert.match(body.message, /creator payments and payouts are being configured/i);
+    });
+    assert.equal(database.state.orderInsertCount, 0);
+    assert.equal(database.state.paymentInsertCount, 0);
+  } finally {
+    if (previous === undefined) delete process.env.CREATOR_MONETIZATION_ENABLED;
+    else process.env.CREATOR_MONETIZATION_ENABLED = previous;
+  }
 });
 
 test('checkout records acceptance of the published no-refund legal document version', async () => {

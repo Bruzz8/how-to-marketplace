@@ -560,3 +560,18 @@ img,video,canvas,svg{max-width:100%}
 .auth-top-actions{display:flex;align-items:center;justify-content:space-between;gap:14px;margin-bottom:22px}
 .auth-top-actions .back-link{margin:0}
 @media(max-width:640px){.auth-top-actions{margin-bottom:18px}}
+
+
+/* Creator monetization availability notice */
+.creator-monetization-overlay{position:fixed;inset:0;z-index:1000;display:grid;place-items:center;padding:20px;background:rgba(12,25,44,.62);backdrop-filter:blur(5px)}
+.creator-monetization-dialog{width:min(100%,480px);padding:clamp(24px,5vw,36px);border:1px solid #e3eaf4;border-radius:20px;background:#fff;box-shadow:0 28px 90px rgba(8,24,48,.28);color:#17263c}
+.creator-monetization-icon{width:54px;height:54px;display:grid;place-items:center;margin-bottom:18px;border-radius:16px;background:#edf4ff;color:#285eb4}
+.creator-monetization-dialog .workspace-kicker{display:block;margin-bottom:8px}
+.creator-monetization-dialog h2{margin:0 0 12px;font:800 clamp(22px,4vw,28px)/1.2 Manrope,sans-serif;letter-spacing:-.7px;color:#10243e}
+.creator-monetization-dialog p{margin:0 0 24px;color:#5d6c80;font-size:14px;line-height:1.75}
+.creator-monetization-dialog .button{width:100%;justify-content:center}
+.monetization-reminder{align-items:flex-start;margin:0 0 20px;border-color:#d7e4f7;background:#f5f8ff;color:#24466f}
+.monetization-reminder>svg{flex:0 0 auto;margin-top:1px}
+.monetization-reminder p{margin:5px 0 0;line-height:1.65}
+@media(max-width:520px){.creator-monetization-overlay{padding:14px;align-items:center}.creator-monetization-dialog{border-radius:16px;padding:23px 20px}.creator-monetization-dialog p{font-size:13px}}
+@media(prefers-reduced-motion:no-preference){.creator-monetization-dialog{animation:creator-notice-enter .18s ease-out}@keyframes creator-notice-enter{from{opacity:0;transform:translateY(8px) scale(.99)}to{opacity:1;transform:translateY(0) scale(1)}}}

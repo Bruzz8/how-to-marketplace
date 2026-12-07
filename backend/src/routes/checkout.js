@@ -101,6 +101,14 @@ function createCheckoutRouter(database = pool, options = {}) {
       }
 
       const product = productResult.rows[0];
+      if (product.owner_type === 'creator' && process.env.CREATOR_MONETIZATION_ENABLED !== 'true') {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(503).json({
+          success: false,
+          message: 'Paid purchases of creator products are temporarily unavailable while creator payments and payouts are being configured. Please check back later.',
+        });
+      }
       const priceMinor = BigInt(product.price_minor);
       if (product.is_free || priceMinor <= 0n) {
         await client.query('ROLLBACK');
