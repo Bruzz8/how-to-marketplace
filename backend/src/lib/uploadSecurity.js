@@ -134,7 +134,7 @@ function scanBuffer(buffer, options = {}) {
         // The upload buffer is already size-limited by validateUpload. Queue the
         // framed INSTREAM payload synchronously so an early scanner response or
         // socket close cannot strand an awaited drain promise.
-        socket.write(Buffer.from('zINSTREAM\\0'));
+        socket.write(Buffer.from('zINSTREAM\0'));
         const chunkSize = 64 * 1024;
         for (let offset = 0; offset < buffer.length; offset += chunkSize) {
           const chunk = buffer.subarray(offset, Math.min(offset + chunkSize, buffer.length));
@@ -149,7 +149,7 @@ function scanBuffer(buffer, options = {}) {
         unavailable.code = 'UPLOAD_SCANNER_UNAVAILABLE';
         finish(unavailable);
       }
-    });;
+    });
   });
 }
 
