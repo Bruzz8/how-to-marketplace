@@ -11,10 +11,11 @@
 - `[NOT STARTED]` — work has not begun or no reliable evidence is available.
 - `[IN PROGRESS]` — work has started but is not verified complete.
 - `[COMPLETE]` — implementation/configuration and the required test have passed.
+- `[COMPLETE — AWAITING TESTING]` — implementation is in place; required live or acceptance testing remains outstanding.
 - `[DEFERRED — OWNER DECISION]` — intentionally excluded from this launch; do not treat as a blocker for the agreed beta scope.
 - `[BLOCKED]` — cannot proceed until a stated dependency is resolved.
 
-**Working rule:** After every successful code/configuration change, run the focused test immediately and update this checklist before moving on. Keep implementation completion separate from live testing.
+**Working rule:** After every successful code/configuration change, run the focused test immediately and update this checklist before moving on. Keep implementation completion separate from live testing. Do not mark live scanner deployment or end-to-end malware rejection complete based only on mock tests.
 
 ---
 
@@ -59,8 +60,8 @@
 - [NOT STARTED] Complete and test product cover and lesson media upload workflows (images, PDF and video as supported).
 - [NOT STARTED] Deploy a private ClamAV scanning service and configure `CLAMAV_HOST`, `CLAMAV_PORT`, and timeout in the production backend.
 - [NOT STARTED] Verify scanner connectivity and clean-file result; verify an EICAR test file is rejected in a controlled test (never upload real malware).
-- [NOT STARTED] Keep uploads fail-closed in production if scanning is unavailable; disable unsupported upload types rather than bypass scanning.
-- [NOT STARTED] Verify MIME type, file signature, size limits, filename sanitization, authorization and rate limits.
+- [COMPLETE — AWAITING TESTING] Implement production fail-closed behavior when the scanner is not configured or unavailable; verify in the deployed environment before launch.
+- [COMPLETE — AWAITING TESTING] Implement MIME type allowlisting, file-signature validation, size limits and filename sanitization in the upload-security module; CI currently passes the focused validation cases. Authorization and rate-limit verification remain tracked in Section 9.
 - [NOT STARTED] Verify private/protected media delivery and ensure draft or paid lesson content is not exposed by public storage URLs.
 - [NOT STARTED] Test draft → submitted/reviewed → approved → published lifecycle, rejection feedback and resubmission.
 - [NOT STARTED] Verify product versioning, price/currency validation and exact-version display/access rules.
