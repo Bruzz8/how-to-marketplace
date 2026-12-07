@@ -5,6 +5,36 @@ const assert = require('node:assert/strict');
 const net = require('node:net');
 const { validateUpload, sanitizeFilename, scanBuffer } = require('../src/lib/uploadSecurity');
 
+// Test double for ClamAV's INSTREAM protocol. It waits until it has parsed
+// every length-prefixed chunk and the final zero-length terminator before
+// returning a scan result, matching the real daemon's request framing.
+function createClamAvMockServer(response) {
+  return net.createServer(socket => {
+    let pending = Buffer.alloc(0);
+    let commandReceived = false;
+    socket.on('data', data => {
+      pending = Buffer.concat([pending, data]);
+      if (!commandReceived) {
+        const commandEnd = pending.indexOf(0);
+        if (commandEnd === -1) return;
+        const command = pending.subarray(0, commandEnd).toString('ascii');
+        if (command !== 'zINSTREAM') return socket.destroy();
+        pending = pending.subarray(commandEnd + 1);
+        commandReceived = true;
+      }
+      while (pending.length >= 4) {
+        const chunkLength = pending.readUInt32BE(0);
+        if (chunkLength === 0) {
+          socket.end(Buffer.from(response));
+          return;
+        }
+        if (pending.length < 4 + chunkLength) return;
+        pending = pending.subarray(4 + chunkLength);
+      }
+    });
+  });
+}
+
 test('upload validation checks allowed formats, signatures and per-type size limits', () => {
   const jpeg = Buffer.from([0xff, 0xd8, 0xff, 0x00]);
   assert.equal(validateUpload(jpeg, 'image/jpeg').valid, true);
@@ -76,11 +106,7 @@ test('scanner connection failure is reported as unavailable', async () => {
 });
 
 test('ClamAV scanner errors and timeouts fail closed', async () => {
-  const errorServer = net.createServer(socket => {
-    // Consume the complete INSTREAM request so the server socket emits "end".
-    socket.on('data', () => {});
-    socket.on('end', () => socket.end(Buffer.from('stream: ERROR\0')));
-  });
+  const errorServer = createClamAvMockServer('stream: ERROR\0');
   await new Promise(resolve => errorServer.listen(0, '127.0.0.1', resolve));
   try {
     await assert.rejects(
@@ -104,11 +130,7 @@ test('ClamAV scanner errors and timeouts fail closed', async () => {
 });
 
 test('ClamAV malware response rejects the upload', async () => {
-  const server = net.createServer(socket => {
-    // Consume the complete INSTREAM request before returning the scan result.
-    socket.on('data', () => {});
-    socket.on('end', () => socket.end(Buffer.from('stream: Eicar-Test-Signature FOUND\0')));
-  });
+  const server = createClamAvMockServer('stream: Eicar-Test-Signature FOUND\0');
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
   try {
     await assert.rejects(
