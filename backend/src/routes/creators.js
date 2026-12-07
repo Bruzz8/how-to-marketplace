@@ -5,6 +5,7 @@ const { isSupportedLocale } = require('../lib/supportedLocales');
 const { requestEarlyWithdrawal } = require('../lib/creatorPayouts');
 const { getCreatorPayoutStatement } = require('../lib/creatorPayoutStatements');
 const { enqueueAdminAlert } = require('../lib/notifications');
+const { requireApprovedCreator } = require('../middleware/requireApprovedCreator');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -152,7 +153,7 @@ router.post('/onboarding', authenticate, async (req, res) => {
   }
 });
 
-router.patch('/profile', authenticate, requireRole('creator'), async (req, res) => {
+router.patch('/profile', authenticate, requireRole('creator'), requireApprovedCreator(pool), async (req, res) => {
   const publicName = typeof req.body.publicName === 'string' ? req.body.publicName.trim() : '';
   const biography = typeof req.body.biography === 'string' ? req.body.biography.trim() : '';
   const countryCode = typeof req.body.countryCode === 'string' && req.body.countryCode.trim() ? req.body.countryCode.trim().toUpperCase() : null;
@@ -197,7 +198,7 @@ router.patch('/profile', authenticate, requireRole('creator'), async (req, res) 
 });
 
 
-router.post('/payouts/early-withdrawal', authenticate, requireRole('creator'), async (req, res) => {
+router.post('/payouts/early-withdrawal', authenticate, requireRole('creator'), requireApprovedCreator(pool), async (req, res) => {
   const amountMinor = typeof req.body?.amountMinor === 'string' || typeof req.body?.amountMinor === 'number'
     ? String(req.body.amountMinor).trim()
     : '';
@@ -220,7 +221,7 @@ router.post('/payouts/early-withdrawal', authenticate, requireRole('creator'), a
   }
 });
 
-router.get('/payouts/statement', authenticate, requireRole('creator'), async (req, res) => {
+router.get('/payouts/statement', authenticate, requireRole('creator'), requireApprovedCreator(pool), async (req, res) => {
   try {
     const profile = await pool.query('SELECT id FROM creator_profiles WHERE user_id = $1 LIMIT 1', [req.user.id]);
     if (!profile.rowCount) return res.status(404).json({ success: false, message: 'Creator profile not found.' });
