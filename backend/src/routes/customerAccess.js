@@ -30,13 +30,13 @@ function isTrustedMediaRequest(req) {
     .filter(Boolean);
   if (!configuredOrigins.length) return false;
 
-  const requestOrigin = req.get('origin');
+  const requestOrigin = req.headers?.origin || req.get('origin');
   if (requestOrigin) {
     try { return configuredOrigins.includes(new URL(requestOrigin.trim()).origin); } catch { return false; }
   }
 
   // Cross-origin document links may omit Origin but retain the storefront Referer.
-  const referer = req.get('referer');
+  const referer = req.headers?.referer || req.get('referer');
   if (referer) {
     try { return configuredOrigins.includes(new URL(referer.trim()).origin); } catch { return false; }
   }
