@@ -77,8 +77,8 @@ test('scanner connection failure is reported as unavailable', async () => {
 
 test('ClamAV scanner errors and timeouts fail closed', async () => {
   const errorServer = net.createServer(socket => {
-    // ClamAV responds only after the client has sent the complete INSTREAM
-    // payload and its zero-length terminator.
+    // Consume the complete INSTREAM request so the server socket emits "end".
+    socket.on('data', () => {});
     socket.on('end', () => socket.end(Buffer.from('stream: ERROR\0')));
   });
   await new Promise(resolve => errorServer.listen(0, '127.0.0.1', resolve));
@@ -105,6 +105,8 @@ test('ClamAV scanner errors and timeouts fail closed', async () => {
 
 test('ClamAV malware response rejects the upload', async () => {
   const server = net.createServer(socket => {
+    // Consume the complete INSTREAM request before returning the scan result.
+    socket.on('data', () => {});
     socket.on('end', () => socket.end(Buffer.from('stream: Eicar-Test-Signature FOUND\0')));
   });
   await new Promise(resolve => server.listen(0, '127.0.0.1', resolve));
