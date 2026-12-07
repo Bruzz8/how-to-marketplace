@@ -681,7 +681,7 @@ router.post('/:productId/lessons/:lessonId/media', uploadRateLimiter, async (req
        JOIN creator_profiles cp ON cp.id = p.creator_id
        JOIN product_versions pv ON pv.product_id = p.id
        JOIN lessons l ON l.product_version_id = pv.id
-       WHERE p.id = $1 AND l.id = $2 AND cp.user_id = $3 AND cp.status = 'approved'
+       WHERE p.id = $1 AND l.id = $2 AND cp.user_id = $3 AND cp.status IN ('pending', 'approved')
          AND p.owner_type = 'creator' AND p.publication_status <> 'archived'
          AND pv.id = $4 AND pv.status = 'draft'
        FOR UPDATE OF p, pv`,
