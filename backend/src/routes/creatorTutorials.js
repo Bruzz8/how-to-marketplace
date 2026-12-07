@@ -6,6 +6,7 @@ const { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia } 
 const { validateUpload, sanitizeFilename, scanBuffer, UPLOAD_POLICIES } = require('../lib/uploadSecurity');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { isSupportedLocale } = require('../lib/supportedLocales');
+const { requireApprovedCreator } = require('../middleware/requireApprovedCreator');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -46,7 +47,7 @@ async function ownedDraftVersion(userId, productId) {
   return result.rows[0] || null;
 }
 
-router.use(authenticate, requireRole('creator'));
+router.use(authenticate, requireRole('creator'), requireApprovedCreator(pool));
 
 const uploadRateLimiter = pool
   ? createRateLimiter({ pool, scope: 'creator-file-uploads', windowMs: 60 * 60 * 1000, maxRequests: 40, keyGenerator: req => req.user?.id || req.ip })
