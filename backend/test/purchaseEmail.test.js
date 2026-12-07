@@ -1,6 +1,6 @@
 const { test } = require('node:test');
 const assert = require('node:assert/strict');
-const { ADMIN_PURCHASE_EMAIL, buildPurchaseEmail } = require('../src/lib/purchaseEmail');
+const { ADMIN_PURCHASE_EMAIL, buildPurchaseEmail, sendTransactionalEmail } = require('../src/lib/purchaseEmail');
 const { enqueuePurchaseEmail } = require('../src/lib/purchaseEmailOutbox');
 
 function sampleOrder(overrides = {}) {
@@ -97,4 +97,27 @@ test('purchase email outbox enqueue is idempotent and only selects paid orders w
 
 test('purchase email outbox requires the payment transaction client', async () => {
   await assert.rejects(() => enqueuePurchaseEmail(null, 'order-id'), /transaction-scoped database client/);
+});
+
+test('Resend API rate limits and server errors are retryable while configuration/client errors are permanent', async () => {
+  const message = { to: 'buyer@example.com', subject: 'Test', html: '<p>Test</p>', text: 'Test' };
+  const response = status => ({ ok: false, status, json: async () => ({}) });
+  await assert.rejects(
+    () => sendTransactionalEmail(message, { apiKey: 're_test', from: 'HOW TO? <mail@example.com>', fetcher: async () => response(400) }),
+    error => error.providerStatus === 400 && error.retryable === false
+  );
+  await assert.rejects(
+    () => sendTransactionalEmail(message, { apiKey: 're_test', from: 'HOW TO? <mail@example.com>', fetcher: async () => response(429) }),
+    error => error.providerStatus === 429 && error.retryable === true
+  );
+  await assert.rejects(
+    () => sendTransactionalEmail(message, { apiKey: 're_test', from: 'HOW TO? <mail@example.com>', fetcher: async () => response(503) }),
+    error => error.providerStatus === 503 && error.retryable === true
+  );
+  const id = await sendTransactionalEmail(message, {
+    apiKey: 're_test',
+    from: 'HOW TO? <mail@example.com>',
+    fetcher: async () => ({ ok: true, status: 200, json: async () => ({ id: 'resend-email-id' }) }),
+  });
+  assert.equal(id, 'resend-email-id');
 });

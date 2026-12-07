@@ -2,9 +2,10 @@
 
 ## 1. CONFIRMED COMMERCIAL RULES
 
-- Commission policy: globally fair, configurable value tiers and caps using USD-equivalent thresholds.
-- Creator earnings are calculated from the applicable approved policy; no universal fixed percentage is assumed.
-- Creator payouts: weekly.
+- Eligible creator-owned product sales use the confirmed 80% creator / 20% platform split.
+- The split is applied to the immutable order-item line total in integer minor units; the creator share is floored to a whole minor unit and the platform receives the remainder.
+- Company-owned product sales do not generate creator commissions.
+- Creator payouts: weekly scheduled processing plus creator-initiated early withdrawals from eligible available balances.
 - Payment processing fees are intended to be paid separately by customers.
 - The internal financial ledger is the source of truth.
 - All monetary calculations use integer minor units.
@@ -36,10 +37,12 @@ Account types:
 
 Examples:
 - Payment processor clearing account.
+- Company-owned product revenue account.
 - Creator pending payable account.
 - Creator available payable account.
 - Creator payout clearing account.
 - Platform commission revenue account.
+- Company-owned product revenue account (separate from creator commission).
 - Customer processing-fee clearing account.
 
 Rules:
@@ -68,7 +71,6 @@ Transaction types:
 - commission
 - settlement
 - payout
-- refund
 - chargeback
 - adjustment
 - reversal
@@ -108,6 +110,8 @@ Rules:
 
 ## 5. CREATOR EARNINGS LIFECYCLE
 
+The `creator_financial_balances` view exposes pending, available, reserved and paid balances by creator and currency, derived from `financial_account_balances` and immutable ledger entries. Verified creator sales initially credit pending earnings. Only explicit balanced ledger transfers may release funds to available or reserve them; no settlement delay or hold policy is assumed until the owner approves it.
+
 Earnings should be divided into meaningful balance states.
 
 ### Pending
@@ -115,7 +119,7 @@ Money allocated to a creator but not yet eligible for payout.
 
 Examples:
 - Newly verified sales.
-- Funds within a settlement or risk-review period.
+- Funds within an approved settlement or risk-review period.
 
 ### Available
 Settled earnings that have passed the applicable eligibility checks.
@@ -124,8 +128,7 @@ Settled earnings that have passed the applicable eligibility checks.
 Available funds temporarily held for a legitimate reason.
 
 Examples:
-- Refund investigation.
-- Chargeback exposure.
+- Verified provider dispute exposure where an approved operational process requires a hold.
 - Compliance review.
 
 ### Paid
@@ -136,6 +139,7 @@ Rules:
 - Dashboard balances must never be manually fabricated.
 - Failed payouts must not be counted as successfully paid.
 - Holds and releases must be traceable.
+- No customer refund workflow or refund-processing ledger feature is permitted.
 
 ## 6. PAYOUT_BATCHES
 
@@ -226,29 +230,26 @@ Rules:
 
 ## 9. WEEKLY PAYOUT WORKFLOW
 
-1. Identify creators with eligible available balances.
-2. Check account and payout eligibility.
-3. Apply legitimate holds and adjustments.
-4. Calculate payout amounts by currency.
-5. Generate a draft payout batch.
-6. Reconcile the batch against ledger balances.
-7. Authorize the batch.
-8. Execute provider transfers.
-9. Verify each transfer outcome.
-10. Post completed payouts to the ledger.
-11. Update creator payout history.
+1. Identify creators with positive available balances, separately by currency.
+2. Lock each creator/currency available account and re-read its ledger balance.
+3. Reserve the exact available amount through a balanced ledger transfer to creator_reserved.
+4. Generate an idempotent draft weekly payout batch and linked payout records.
+5. Reconcile the batch against ledger balances.
+6. Authorize the batch through the admin operations workflow.
+7. Verify payout destination eligibility.
+8. Execute provider transfers after provider integration is enabled.
+9. Verify each transfer outcome and preserve every attempt.
+10. Post confirmed payout completion to the ledger.
+11. Update creator payout history and statements.
 12. Notify creators of results.
 
-## 10. REFUNDS AND CHARGEBACKS
+The weekly batch-preparation worker uses UTC Monday-Sunday periods and remains disabled unless PAYOUT_SCHEDULER_ENABLED=true. It prepares drafts and reserves available funds; it does not transfer money.
 
-- Original sale entries must remain intact.
-- Refunds require corresponding reversal or adjustment entries.
-- Partial refunds must be supported.
-- Creator and platform allocations must be reconciled.
-- Negative creator balances must be handled through an explicit,
-  documented recovery policy.
-- Chargebacks must be represented independently from ordinary refunds.
-- Never erase financial history to correct an error.
+## 10. FINAL-SALE POLICY AND DISPUTES
+
+- Customer purchases are final; no refund request, refund approval, refund processing or refund-ledger reversal workflow is to be built.
+- Genuine customer complaints or provider-initiated payment disputes must be handled through the separately approved complaint/dispute process, not a refund feature.
+- Original financial entries remain immutable; any legitimate accounting correction must use a separately authorized adjustment or reversal process that does not implement customer refunds.
 
 ## 11. FINANCIAL ANALYTICS
 
@@ -259,7 +260,7 @@ Creator dashboards should calculate:
 - Available earnings.
 - Reserved earnings.
 - Total successfully paid.
-- Refund adjustments.
+- Chargeback/dispute adjustments, if later approved by policy.
 - Payout history.
 - Sales trends.
 
@@ -270,7 +271,7 @@ Admin dashboards should calculate:
 - Pending and available creator balances.
 - Total payouts.
 - Failed payouts.
-- Refunds and chargebacks.
+- Provider-initiated disputes and chargebacks.
 - Payment reconciliation differences.
 
 Every metric must originate from real records.
@@ -288,14 +289,27 @@ Every metric must originate from real records.
 
 ## 13. IMPLEMENTATION STATUS
 
-Logical financial architecture documented.
+Implemented on the feature branch:
+- Immutable double-entry ledger posting for verified paid orders.
+- Creator/platform revenue attribution and per-currency balances.
+- Ledger-derived pending, available, reserved and paid balances.
+- Weekly payout batch preparation with available-balance reservation.
+- Creator early-withdrawal requests with idempotency, account locking and balanced ledger reservations.
+- Initial Paystack Kenya mobile-money recipient onboarding, behind PAYSTACK_PAYOUTS_ENABLED and server-side credentials.
+- A guarded Paystack KES transfer/verification API adapter with separate PAYSTACK_PAYOUT_TRANSFERS_ENABLED and PAYSTACK_PAYOUT_LIVE_ENABLED environment gates.
+- Admin-approved payout orchestration with durable attempt references, same-reference retry after ambiguous network failures, and new attempts only after definitive failure review and re-approval.
+- Finance-admin and platform-admin payout queue, approval and explicit send controls with a dedicated payouts.manage permission and audit records.
+- Signed transfer webhook persistence, provider API verification, reserved-to-paid settlement, failed-transfer traceability without automatic release of reserved funds, and paid-to-available correction after confirmed reversals.
+- Creator payout history and currency-separated statements, including paginated individual payout records and provider-attempt details.
 
-No production financial ledger or payout integration
-has been implemented.
+Implemented but not yet production-verified:
+- Real PostgreSQL concurrency, locking, immutable-ledger trigger and reconciliation tests.
+- Paystack sandbox recipient onboarding, transfer execution, signed webhook delivery, ambiguous timeout behavior and failure/reversal end-to-end tests.
+- Creator statement ownership/isolation against real database records and browser/device accessibility testing.
+- Merchant Transfers eligibility, identity/KYC provider selection and jurisdiction-specific approval remain owner decisions.
+- Settlement/release policy for moving pending earnings to available remains unapproved and must not be guessed.
 
-Detailed accounting mappings, transaction constraints,
-settlement rules, payout provider eligibility and migration
-tests must be finalized before implementation.
+No live payout transfers are enabled by default; no real money has been sent.
 
 ## 14. CONFIRMED CREATOR WITHDRAWAL POLICY
 
@@ -306,7 +320,6 @@ Decision: Weekly scheduled payouts AND creator-initiated withdrawals.
 - Early withdrawals require sufficient available earnings.
 - Pending earnings cannot be withdrawn.
 - Reserved earnings cannot be withdrawn.
-- A configurable minimum withdrawal threshold applies.
 - Every withdrawal must be recorded in the financial ledger.
 - Withdrawal requests must use concurrency-safe balance reservation.
 - Failed transfers remain traceable and recoverable.
@@ -314,3 +327,16 @@ Decision: Weekly scheduled payouts AND creator-initiated withdrawals.
 - Creators must see withdrawal status and transaction history.
 
 This is a confirmed business requirement.
+
+
+## Paystack payout destination onboarding
+
+Paystack is the selected creator payout provider. The initial implementation supports only Kenyan mobile-money destinations in KES:
+- The backend fetches currently active mobile-money providers from Paystack.
+- Creators explicitly confirm the destination number belongs to them.
+- Kenyan numbers are normalized before the Paystack recipient request.
+- The application stores the Paystack recipient code, masked account number, last four digits and provider metadata; it does not persist the full phone number.
+- Recipient registration does not initiate a transfer.
+- Paystack's recipient active flag is not identity verification or KYC approval.
+
+The setup endpoints remain disabled unless PAYSTACK_PAYOUTS_ENABLED=true and a server-side PAYSTACK_SECRET_KEY is configured. The owner must first confirm YB TECH COMPANY is eligible for Paystack Transfers and complete required merchant onboarding. Do not enable live payout transfers until recipient verification, identity/KYC requirements, admin approval, webhook reconciliation and recovery controls are implemented and tested.

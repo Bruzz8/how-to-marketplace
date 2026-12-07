@@ -69,7 +69,12 @@ test('creator can reserve a requested amount from available earnings in its own 
   assert.equal(database.state.entries[0].values[1], 'available-account');
   assert.equal(database.state.entries[0].values[2], '4000');
   assert.equal(database.state.entries[0].values[3], 'reserved-account');
-  assert.equal(database.state.queries.filter(query => query.sql.includes('INSERT INTO notifications')).length, 1);
+  assert.equal(
+    database.state.queries.filter(
+      query => query.sql.includes('INSERT INTO notifications')
+    ).length,
+    1
+  );
   assert.equal(database.state.committed, true);
   assert.equal(database.state.rolledBack, false);
   assert.equal(database.state.released, true);

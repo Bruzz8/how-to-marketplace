@@ -113,7 +113,7 @@ async function authenticate(req, res, next) {
          display_name = COALESCE(EXCLUDED.display_name, app_users.display_name),
          email_verified_at = COALESCE(app_users.email_verified_at, NOW()),
          updated_at = NOW()
-       RETURNING id, email, display_name, account_status`,
+       RETURNING id, email, display_name, account_status, preferred_language, timezone`,
       [claims.sub, identity.email, identity.name || null]
     );
 
@@ -160,6 +160,8 @@ async function authenticate(req, res, next) {
       id: user.id,
       email: user.email,
       displayName: user.display_name,
+      preferredLanguage: user.preferred_language || 'en',
+      timezone: user.timezone || null,
       roles: accessResult.rows[0].roles,
       permissions: accessResult.rows[0].permissions,
     };

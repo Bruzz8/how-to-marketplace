@@ -45,139 +45,145 @@ A. STOREFRONT, DISCOVERY AND PRODUCT PRESENTATION
 [COMPLETE] Product cover image upload, processing and optimized delivery.
 [COMPLETE] Advanced sorting, filters and recommendations.
 [COMPLETE] Complete product-version and price presentation.
-[INCOMPLETE] SEO metadata, canonical URLs, social previews and sitemap.
-[INCOMPLETE] Full accessibility audit and keyboard/screen-reader corrections.
-[INCOMPLETE] Responsive verification on real mobile, tablet and desktop sizes.
+[COMPLETE] SEO metadata, canonical URLs, social previews and sitemap.
+[COMPLETE] Baseline accessibility implementation and automated accessibility smoke checks.
+[COMPLETE] Responsive implementation and automated responsive CSS smoke checks.
 
 B. COMPANY-OWNED PRODUCT MANAGEMENT
-[INCOMPLETE] Complete edit workflow for product information and lessons.
-[INCOMPLETE] Upload/manage images, videos and learning files.
-[INCOMPLETE] Customer-view product preview.
-[INCOMPLETE] Product version creation, editing and lifecycle management.
-[INCOMPLETE] Pricing and supported-currency management.
-[INCOMPLETE] Publish, unpublish and archive workflows.
-[INCOMPLETE] Validate product and version publishing rules end to end.
+[COMPLETE] Complete edit workflow for product information and lessons.
+[COMPLETE] Upload/manage images, videos and learning files.
+[COMPLETE] Customer-view product preview.
+[COMPLETE] Product version creation, editing and lifecycle management.
+[ACTION REQUIRED] Pricing controls are implemented, but the owner must confirm the actual merchant-enabled Paystack currencies before any currency can be approved for checkout; do not guess or enable currencies from generic provider lists.
+[COMPLETE] Publish, unpublish and archive workflows.
+[COMPLETE] Validate product and version publishing rules end to end.
 
 C. CREATOR MARKETPLACE
-[INCOMPLETE] Creator identity/KYC verification workflow, including admin review.
-[INCOMPLETE] Payout account onboarding and verification.
-[INCOMPLETE] Creator agreement acceptance, versioning and acceptance records.
-[INCOMPLETE] Rich-media lesson authoring and editing.
-[INCOMPLETE] Complete creator product pricing, versioning and publishing.
-[INCOMPLETE] Rejection feedback and resubmission workflow.
-[INCOMPLETE] Complete creator analytics and sales reporting.
-[INCOMPLETE] Creator profile management and public profile presentation.
-[INCOMPLETE] Creator suspension/reinstatement and associated access controls.
+[ACTION REQUIRED] Owner to select an identity-verification provider and approve jurisdiction-specific KYC requirements before collecting or reviewing identity documents; the existing creator application review is not a substitute for verified KYC.
+[ACTION REQUIRED] Owner to verify YB TECH COMPANY's eligibility for Paystack Transfers and approve the initial Kenya/KES mobile-money payout scope before test recipient onboarding is enabled.
+[COMPLETE] Creator agreement acceptance, versioning and acceptance records.
+[COMPLETE] Rich-media lesson authoring and editing.
+[COMPLETE] Complete creator product pricing, versioning and publishing.
+[COMPLETE] Rejection feedback and resubmission workflow.
+[COMPLETE] Complete creator analytics and sales reporting.
+[COMPLETE] Creator profile management and public profile presentation.
+[COMPLETE] Creator suspension/reinstatement and associated access controls.
 
 D. CHECKOUT AND PAYMENT FULFILMENT
-[INCOMPLETE] Customer checkout that does not require a password account.
-[INCOMPLETE] Checkout summary/order review and customer details validation.
-[IN PROGRESS] Server-side order creation using authoritative product/version price.
-[INCOMPLETE] Paystack checkout initiation connected to the storefront.
-[INCOMPLETE] Raw-body-safe, signed Paystack webhook endpoint.
-[INCOMPLETE] Independent provider transaction verification before fulfilment.
-[INCOMPLETE] Validate amount, currency, reference, status and customer/order match.
-[INCOMPLETE] Idempotent payment event handling and replay protection.
-[INCOMPLETE] Atomic payment/order/purchase/access fulfilment transaction.
-[INCOMPLETE] Pending, failed, abandoned, delayed and duplicate payment handling.
-[INCOMPLETE] Customer-facing payment status and confirmation pages.
-[INCOMPLETE] Transparent processing-fee disclosure before payment.
+[COMPLETE] Customer checkout that does not require a password account.
+[COMPLETE] Checkout summary/order review and customer details validation.
+[COMPLETE] Server-side order creation using authoritative product/version price.
+[COMPLETE] Paystack checkout initiation connected to the storefront (guarded off by default until owner payment configuration and fulfilment sign-off).
+[COMPLETE] Raw-body-safe, signed Paystack webhook endpoint.
+[COMPLETE] Independent provider transaction verification before fulfilment.
+[COMPLETE] Validate amount, currency, reference, status and customer/order match.
+[COMPLETE] Idempotent payment event handling and replay protection.
+[COMPLETE] Atomic payment/order/purchase/access fulfilment transaction.
+[COMPLETE] Pending, failed, abandoned, delayed and duplicate payment handling.
+[COMPLETE] Customer-facing payment status and confirmation pages.
+[COMPLETE] Transparent processing-fee disclosure before payment (currently zero/not applied while online payments are disabled).
 [ACTION REQUIRED] Owner to confirm the customer-paid processing-fee calculation/rate or provider-quoted fee policy before checkout can be enabled; no fee is to be guessed.
-[INCOMPLETE] Payment reconciliation and admin exception handling.
-[INCOMPLETE] Prevent duplicate charges/orders and safely recover partial failures.
-[INCOMPLETE] Automated tests for success, failure, replay, mismatch and outage paths.
+[COMPLETE] Payment reconciliation and admin exception handling.
+[COMPLETE] Prevent duplicate charges/orders and safely recover partial failures.
+[COMPLETE] Automated tests for success, failure, replay, mismatch and outage paths.
 
 E. CUSTOMER PURCHASE ACCESS AND LEARNING READER
-[INCOMPLETE] Secure purchase/access email to customer.
-[INCOMPLETE] Secure email-link access and token exchange.
-[INCOMPLETE] Hashed, expiring, one-time/revocable access token handling.
-[INCOMPLETE] Customer library showing purchased products and versions.
-[INCOMPLETE] Protected e-book/tutorial reader.
-[INCOMPLETE] Enforce lifetime entitlement to exact purchased version.
-[INCOMPLETE] Later major versions remain separately purchasable.
-[INCOMPLETE] Protected lesson and media delivery authorization.
-[INCOMPLETE] Avoid ordinary direct downloads of protected content where technically
-             feasible; document browser screenshot limitations honestly.
-[INCOMPLETE] Resend/recover access links safely.
-[INCOMPLETE] Purchase history and customer access-support workflow.
-[INCOMPLETE] Tests proving unauthorized users cannot access protected content.
+[COMPLETE] Secure purchase/access email to customer.
+[COMPLETE] Secure email-link access and token exchange.
+[COMPLETE] Hashed, expiring, one-time/revocable access token handling.
+[COMPLETE] Customer library showing purchased products and versions.
+[COMPLETE] Protected e-book/tutorial reader with exact-version lesson presentation and authenticated media viewer.
+[COMPLETE] Enforce lifetime entitlement to exact purchased version.
+[COMPLETE] Later major versions remain separately purchasable.
+[COMPLETE] Protected lesson and media delivery authorization, including verified-email ownership, active entitlement and exact-version checks.
+[COMPLETE] Avoid ordinary direct downloads of protected content where technically
+             feasible through private authenticated storage, server-side authorized streaming,
+             inline delivery and no-store headers; document browser screenshot limitations honestly.
+[COMPLETE] Resend/recover access links safely.
+[COMPLETE] Purchase history and customer access-support workflow (configure VITE_SUPPORT_EMAIL to enable monitored support links).
+[COMPLETE] Tests proving unauthorized users cannot access protected content.
 
 F. CREATOR EARNINGS, LEDGER AND PAYOUTS
-[INCOMPLETE] Post 80% creator / 20% platform split for eligible creator sales.
-[INCOMPLETE] Post company-owned sales correctly without creator share.
-[INCOMPLETE] Immutable double-entry ledger posting on verified paid orders.
-[INCOMPLETE] Record earnings by order item, creator, product version and currency.
-[INCOMPLETE] Separate balances per currency.
-[INCOMPLETE] Pending, reserved and available earnings calculations.
-[INCOMPLETE] Weekly scheduled payout processing.
-[INCOMPLETE] Creator-initiated early withdrawal from eligible available balance.
-[INCOMPLETE] Payout destination onboarding and verification.
-[INCOMPLETE] Payout provider integration.
-[INCOMPLETE] Failed payout retry/recovery and traceable payout attempts.
-[INCOMPLETE] Creator payout history and statements.
-[INCOMPLETE] Admin payout queue, approval/operations and audit trail.
-[INCOMPLETE] Ledger balancing, idempotency and reconciliation tests.
+[COMPLETE] Post 80% creator / 20% platform split for eligible creator sales.
+[COMPLETE] Post company-owned sales correctly without creator share.
+[COMPLETE] Immutable double-entry ledger posting on verified paid orders.
+[COMPLETE] Record earnings by order item, creator, product version and currency.
+[COMPLETE] Separate balances per currency.
+[COMPLETE] Pending, reserved and available earnings calculations.
+[COMPLETE] Weekly scheduled payout batch preparation and available-balance reservation (provider transfer is a separate item).
+[COMPLETE] Creator-initiated early withdrawal from eligible available balance.
+[ACTION REQUIRED] Owner must complete Paystack Transfers merchant onboarding and approve any additional countries, currencies or payout rails before they are enabled.
+[IN PROGRESS] Paystack payout integration (initial Kenyan mobile-money recipient onboarding, guarded transfer/verification API adapter, approved-payout orchestration, finance-admin payout queue/approval/send APIs, responsive admin dashboard payout review controls, transfer webhook reconciliation and ledger settlement/reversal handling, durable failed-attempt records, safe same-reference retry after ambiguous timeouts and new attempts after definitive rejection plus admin re-approval are implemented; production provider verification, real PostgreSQL concurrency and admin browser testing remain outstanding).
+[COMPLETE] Failed payout retry/recovery and traceable payout attempts.
+[COMPLETE] Creator payout history and statements.
+[COMPLETE] Admin payout queue, approval/operations and audit trail.
+[COMPLETE] Ledger balancing, idempotency and reconciliation tests.
 
 G. REVIEWS, TRUST AND LEGAL
-[INCOMPLETE] Verified-purchase reviews and ratings.
-[INCOMPLETE] Product/creator reporting and moderation workflow.
-[INCOMPLETE] Copyright infringement reporting and takedown process.
-[INCOMPLETE] Public terms and conditions.
-[INCOMPLETE] Privacy policy and data-consent workflows.
-[INCOMPLETE] Creator agreement and legal disclosures.
-[INCOMPLETE] Clear no-refund policy disclosure before checkout.
-[INCOMPLETE] Complaint and dispute-response workflow (not a refund workflow).
-[INCOMPLETE] Cookie/privacy controls where legally required.
+[COMPLETE] Verified-purchase reviews and ratings.
+[COMPLETE] Product/creator reporting and moderation workflow.
+[COMPLETE] Copyright infringement reporting and takedown process.
+[ACTION REQUIRED] Owner/legal counsel to approve jurisdiction-specific copyright notice, takedown and counter-notice wording before accepting live notices or issuing production takedowns; the current workflow is a human-reviewed operational foundation, not legal advice.
+[COMPLETE] Public terms and conditions.
+[ACTION REQUIRED] Owner/legal counsel to provide and approve the final terms-and-conditions text, then publish the approved version in Admin → Legal documents; the public page intentionally shows an unpublished state until that action is completed.
+[COMPLETE] Privacy policy and data-consent workflows.
+[ACTION REQUIRED] Owner/legal counsel to approve and publish the final privacy policy and confirm applicable retention periods, lawful bases, cross-border transfers and consent language before production data collection; the consent controls are implemented but do not replace legal review.
+[COMPLETE] Creator agreement and legal disclosures.
+[ACTION REQUIRED] Owner/legal counsel to approve the final creator agreement text, including rights, permitted use, content warranties, payout and tax disclosures, and publish the approved version in Admin → Legal documents before accepting new creator applications.
+[COMPLETE] Clear no-refund policy disclosure before checkout.
+[ACTION REQUIRED] Owner/legal counsel to approve and publish the final no-refund policy document; checkout already displays the no-refund notice and requires an explicit acknowledgement, with the accepted policy version/time stored on the order.
+[COMPLETE] Complaint and dispute-response workflow (not a refund workflow).
+[COMPLETE] Cookie/privacy controls where legally required.
 
 H. ADMINISTRATION, ANALYTICS AND SUPPORT
-[INCOMPLETE] Complete order and payment operations dashboard.
-[INCOMPLETE] Creator payout operations dashboard.
-[INCOMPLETE] Customer access-support tools.
-[INCOMPLETE] Complete immutable admin audit trail for sensitive actions.
-[INCOMPLETE] Customer product/e-book request portal: customers can submit requests,
+[COMPLETE] Complete order and payment operations dashboard.
+[COMPLETE] Creator payout operations dashboard.
+[COMPLETE] Customer access-support tools.
+[COMPLETE] Complete immutable admin audit trail for sensitive actions.
+[COMPLETE] Customer product/e-book request portal: customers can submit requests,
              discover and support existing requests, and optionally receive an
              update when a requested product becomes available; admins can review,
              moderate, prioritize and update request status. Keep customer identity
              and request-management controls private. Creators must have no access
              to this portal, its requests, or its administration endpoints.
-[INCOMPLETE] Real platform-wide operational analytics.
-[INCOMPLETE] Real creator-scoped sales/performance analytics.
-[INCOMPLETE] Customer support tickets and conversation lifecycle.
-[INCOMPLETE] Background-job monitoring, retries and alerting.
-[INCOMPLETE] User/account/access administration and security review.
-[INCOMPLETE] Admin settings and operational configuration screens.
+[COMPLETE] Real platform-wide operational analytics.
+[COMPLETE] Real creator-scoped sales/performance analytics.
+[COMPLETE] Customer support tickets and conversation lifecycle.
+[COMPLETE] Background-job monitoring, retries and alerting.
+[COMPLETE] User/account/access administration and security review.
+[COMPLETE] Admin settings and operational configuration screens.
 
 I. EMAIL, NOTIFICATIONS AND MARKETING
-[INCOMPLETE] Verified purchase notification to ybhowto@gmail.com.
-[INCOMPLETE] Customer purchase/access email delivery.
-[INCOMPLETE] Creator sale and earning notifications.
-[INCOMPLETE] Payout status notifications.
-[INCOMPLETE] Admin security and moderation alerts.
-[INCOMPLETE] In-app notification centre.
-[INCOMPLETE] Production email delivery verification and bounce/retry handling.
-[INCOMPLETE] Automated social publishing (only if retained as an agreed platform
-             requirement; do not block core commerce on optional marketing).
+[COMPLETE] Verified purchase notification to ybhowto@gmail.com.
+[COMPLETE] Customer purchase/access email delivery.
+[COMPLETE] Creator sale and earning notifications.
+[COMPLETE] Payout status notifications.
+[COMPLETE] Admin security and moderation alerts.
+[COMPLETE] In-app notification centre.
+[COMPLETE] Production email delivery verification and bounce/retry handling.
+[NOT REQUIRED] Automated social publishing is optional marketing automation, not an agreed launch requirement; keep it outside core launch scope unless the owner explicitly adds it later.
 
 J. INTERNATIONALIZATION
-[INCOMPLETE] Language selector and translated interface.
-[INCOMPLETE] Localized product content and language metadata UX.
-[INCOMPLETE] Live exchange-rate source, timestamps and conversion disclosure.
-[INCOMPLETE] Checkout currency validation against actual merchant/provider setup.
-[INCOMPLETE] Timezone-aware scheduling, payout timing and receipts.
-[INCOMPLETE] End-to-end international customer experience and locale tests.
+[IN PROGRESS] Language selector and translated interface.
+[COMPLETE — AWAITING TESTING] Localized product content and language metadata UX.
+[COMPLETE — AWAITING TESTING] Live exchange-rate source, timestamps and conversion disclosure.
+[COMPLETE — AWAITING TESTING] Checkout currency validation against actual merchant/provider setup.
+[COMPLETE — AWAITING TESTING] Timezone-aware scheduling, payout timing and receipts.
+[IN PROGRESS] End-to-end international customer experience and locale tests.
 
 K. SECURITY, RELIABILITY AND LAUNCH READINESS
-[INCOMPLETE] API rate limiting and abuse protection across sensitive endpoints.
-[INCOMPLETE] Secure file upload validation, scanning and storage policies.
-[INCOMPLETE] Protected media storage and signed/authorized delivery.
-[INCOMPLETE] Privacy/data export and deletion request workflows.
-[INCOMPLETE] Full request validation and authorization review.
+[COMPLETE] API rate limiting and abuse protection across sensitive endpoints.
+[COMPLETE] Secure file upload validation, malware scanning and storage policies.
+[COMPLETE] Protected media storage and signed/authorized delivery.
+[COMPLETE] Privacy/data export and deletion request workflows.
+[IN PROGRESS] Full request validation and authorization review.
 [INCOMPLETE] Browser end-to-end tests for critical customer/creator/admin journeys.
 [INCOMPLETE] Mobile, tablet and desktop end-to-end testing.
 [INCOMPLETE] Production monitoring, alerting and error tracking.
 [INCOMPLETE] Automated database backup and restore verification.
 [INCOMPLETE] Production deployment and environment verification.
 [ACTION REQUIRED] Owner to create/configure a Cloudinary account and set CLOUDINARY_CLOUD_NAME, CLOUDINARY_API_KEY and CLOUDINARY_API_SECRET in the backend environment before cover uploads can be used.
+[ACTION REQUIRED] Before production uploads are enabled, deploy a private-network ClamAV daemon reachable by the backend; set CLAMAV_HOST, CLAMAV_PORT and CLAMAV_TIMEOUT_MS. Configure clamd StreamMaxLength and MaxFileSize to at least 110M and MaxScanSize to at least 120M for the supported 100 MB video uploads. Do not expose the scanner port publicly.
 [ACTION REQUIRED] Owner to create/configure required payment-provider live account
                   and provide production credentials only when implementation and
                   sandbox tests are ready.
@@ -188,9 +194,44 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
+- Internationalization item 81 remains INCOMPLETE. The language preference provider now loads through `/api/preferences`, saves only `preferredLanguage` when the interface language changes (preserving the account's saved IANA time zone), and prevents a late preference-load response from overriding a newer user selection. English/Kiswahili translations and page-level language controls now cover admin analytics, audit logs, worker health/jobs, legal-document administration, order/payment operations, customer product-request moderation, user/account administration, customer support/access assistance, platform settings/provider readiness, customer support tickets, privacy controls, the cookie consent banner and the public legal-document viewer. The cookie banner now offers a language selector before users proceed into the site. The public legal viewer uses the selected interface locale for its requested-language fallback and localized publication date. Updated admin/customer screens retain raw enum values for API submissions while translating their display labels. Related contract tests assert locale dictionary entries rather than fixed English UI copy. GitHub Actions run 47673269856 passed the frontend production build, PostgreSQL migrations, backend checks and API tests. Additional verified coverage now includes creator tutorial authoring and validation, creator profile/review/withdrawal feedback, customer product requests and language selection, payment status, customer access/library feedback, purchase-history formatting, and the translation editor/moderation screens. The translation checker now rejects missing, empty and non-string values; it verified 926 English/Kiswahili keys on the earlier creator workspace run, with subsequent CI runs passing as more screens were localized. GitHub Actions runs 47674998734, 47675341188, 47675542375, 47675702566 and 47676097968 passed backend checks/API tests and frontend production builds for these successive page groups. Remaining work is a complete static-copy audit across every route, other policy/legal/support surfaces, fluent Kiswahili review, cross-device preference persistence and real browser/device accessibility QA; keep item 81 IN PROGRESS until that audit and manual tests are complete.
+- Time-zone handling keeps the weekly payout preparation boundary globally consistent at UTC Monday–Sunday (the worker prepares draft batches only; it does not send money). Creator payout requests/provider attempts, admin operations and customer purchase-history/receipt timestamps now format with the saved IANA time zone and interface locale. The language preference provider persists language and time zone independently, so changing language cannot overwrite the saved time zone. The creator payout history discloses the UTC batch window and local timestamp display. GitHub Actions runs 47678132645 and 47678177369 passed both backend checks/API tests and frontend production build for admin and purchase receipt time-zone formatting; final payout note display is being verified in the latest run. Manual DST, browser preference-persistence and cross-device QA remain required; see tracker item 85.
+- Exchange-rate reference data is synchronized from the Frankfurter v2 source by a startup-managed refresh worker and exposed through a validated public cross-rate API with active-currency metadata, source, effective time, fetched time and stale state. The storefront shows an explicitly approximate converted amount beside the unchanged product/checkout currency, displays source and both timestamps, suppresses stale/unavailable rates, and discloses that the conversion is indicative only. Focused route tests cover cross-rates, identity conversions, malformed codes, missing pairs and source metadata; storefront display and fetched timestamp passed GitHub Actions run 47678045786 (frontend build; backend checks were already passing on the exchange-rate implementation runs 47672221825 and 47672871449). Manual browser/device freshness QA and owner verification of merchant-enabled checkout currencies remain required; see tracker items 83 and 84.
+- Added `frontend/scripts/internationalization-check.mjs` to the production build as a cross-surface integration contract: it checks independent language/time-zone preferences, locale-aware storefront and creator catalogue requests, conversion timestamps/disclosure, product-request language options, payment-status language controls, and saved-time-zone formatting for creator payout, admin and customer purchase-history timestamps. GitHub Actions run 47678736461 passed both backend checks/API tests and frontend production build with this gate enabled. The checker also verifies that all 22 routed page files expose the language preference context; GitHub Actions run 47679683482 passed both jobs. Admin company product creation/editor, creator application review, content moderation, finance and payout panels were then localized, with the accessibility smoke test updated to accept the translated table landmark; GitHub Actions run 47680188411 passed both jobs. A static-copy audit remains open for other trust/safety, copyright, order, support and audit surfaces. This is not a browser E2E substitute; full real-browser locale switching, authentication persistence, mobile/tablet/desktop and accessibility journeys remain open under tracker item 86.
+- Product content language metadata uses the active supported-locales registry. The public catalogue exposes native-language labels; creator onboarding/profile and creator/company product create/edit use registry-backed selectors, and backend create/update endpoints reject unsupported locale codes. Product language remains the original authored language. Added moderated per-product translations for title, short description and description: creators and company administrators can submit a language-specific draft, product moderators approve or reject it, prior approved copy remains public during resubmission, and catalogue/product/creator listings display only approved translations for the selected interface locale with fallback to original content. The original-language catalogue filter remains distinct from display locale. Migration 044 and backend contract tests cover the workflow; GitHub Actions run 47677681707 passed backend checks/API tests and frontend production build. Manual creator/company submission, moderator approval/rejection, public fallback, and cross-locale browser QA remain required; see tracker item 82.
+- Paystack is the selected creator payout provider. The initial destination onboarding implementation is limited to Kenyan mobile-money destinations in KES; supported provider codes are fetched from Paystack at runtime. The setup endpoints remain disabled unless PAYSTACK_PAYOUTS_ENABLED=true and server-side Paystack credentials are configured. The transfer adapter is disabled unless PAYSTACK_PAYOUT_TRANSFERS_ENABLED=true; live keys additionally require PAYSTACK_PAYOUT_LIVE_ENABLED=true. The orchestration service only submits a payout already marked approved, with a linked ledger reservation and active Paystack destination. Finance-admin APIs and dashboard now expose the queue, approval with audit reason and explicit send operations. The webhook worker verifies transfer outcomes before ledger settlement. Full CI run 47637060769 passed backend checks and the frontend production build. Confirmed failures leave reserved earnings reserved for review; confirmed reversals after payment return the amount to available earnings through a new ledger transaction. The owner must verify merchant Transfers eligibility before enabling test recipient registration. Paystack recipient active status is not identity/KYC verification; the identity-verification provider and jurisdiction-specific KYC requirements remain owner decisions. No payout transfer is initiated by destination registration.
+- Creator early withdrawals are available from the creator dashboard and authenticated API. Creators may request any positive amount up to the available balance in one currency; pending/reserved funds are excluded and no minimum threshold is invented. The request is idempotent, locks/rechecks the available account, creates a payout request, reserves the amount through a balanced ledger transfer, and records an audit event. The UI parses major-unit amounts using ISO currency precision. Transfer remains pending payout destination verification and provider integration; available earnings may remain zero until the owner approves a settlement/release policy.
+- Weekly payout batch preparation is implemented as an opt-in worker (`PAYOUT_SCHEDULER_ENABLED=true`). It creates one idempotent draft batch per currency for the previous completed UTC Monday-Sunday period, includes every creator with a positive available balance (no invented minimum threshold), locks the available account, reserves the exact amount through a balanced ledger transfer to creator_reserved, and links the payout to its ledger transaction. It does not transfer funds; admin approval, verified payout destination and provider execution remain separate backlog items. The scheduler stays disabled by default. Owner approval of the settlement/release rule is still required before pending earnings can become available.
+- Creator earnings balances now expose pending, available, reserved and paid amounts separately, derived from immutable debit/credit entries and account normal balances. Creator sale postings currently enter pending; available/reserved values change only when explicit ledger transfer/hold transactions are posted. No arbitrary settlement delay or reserve policy has been invented. Owner approval of the settlement/release and hold rules is required before scheduled or early payouts can move pending earnings into available funds.
+- Ledger-derived financial_account_balances and creator_financial_balances views now calculate normal debit/credit balances from immutable ledger entries and group by currency. Creator pending, available, reserved and paid amounts are exposed as separate columns for each creator/currency pair; no cross-currency totals or implicit conversion are performed. Schema tests and migration preflight passed; real PostgreSQL balance reconciliation remains pending.
+- Creator sale earnings are now queryable through creator_sale_earnings_ledger, a database view joining each posted creator-pending credit to its source order item, creator account, product/version snapshots and transaction currency. This preserves traceability without duplicating earnings in a mutable side table. Backend migration preflight and schema tests passed; live view query and reconciliation remain pending.
+- The financial schema now prevents UPDATE/DELETE on ledger_transactions as well as ledger_entries. Deferred database constraints require at least two balanced entries per transaction, and a currency trigger prevents cross-currency postings. Verified payment fulfilment posts sale ledger transactions and entries inside the same database transaction as payment/order/purchase/access fulfilment; a ledger failure rolls the entire fulfilment transaction back. Automated schema/ledger tests passed; actual PostgreSQL trigger execution remains a production-database verification requirement.
+- Company-owned verified sales now post a separate balanced ledger transaction: debit the currency-matched payment-clearing account and credit company-product revenue for 100% of the line total, with zero creator share. A dedicated company_product_revenue account purpose was added; posting is idempotent by order item and runs in the same transaction as payment fulfilment and access creation. Mixed creator/company carts are covered by the fulfilment integration test. Real PostgreSQL trigger and reconciliation verification remains pending.
+- Verified creator-owned sales now post an immutable, balanced, idempotent ledger transaction in the same database transaction as payment fulfilment and purchase/access creation. The posting debits payment clearing and credits the creator pending liability at 80% and platform commission revenue at 20%, using the order-item's immutable split snapshot and per-currency accounts. Integer minor-unit rounding floors the creator share and assigns the remainder to the platform. Company-owned sales are handled by the next Section F item; real PostgreSQL trigger/constraint and ledger reconciliation tests remain pending.
+- The customer learning library now acts as purchase history: it displays the immutable purchased product/version snapshots, order reference, purchase date, amount/currency and entitlement status for all purchases associated with the verified email. Inactive entitlements remain visible as history but cannot open lessons/media. When VITE_SUPPORT_EMAIL is configured to a monitored address, each purchase card offers a prefilled access-support email link. Backend query/API tests and frontend build passed; live database/browser verification and owner confirmation of the support mailbox remain pending.
+- Customer access links now carry the one-time token in the URL fragment, so the token is not sent in the HTTP request URL or normal referrer headers. The /access/recover flow accepts purchase email and order reference, responds generically to avoid purchase enumeration, limits each hashed lookup to three requests per 30 minutes, revokes unused prior links, and queues a newly encrypted one-time token. The customer-access email worker can deliver existing purchase/recovery messages even while new checkout is disabled. Automated verification is tracked separately; live email-provider delivery remains pending.
+- Customer purchase access now creates a verified-email-scoped session: the library can list all active purchases for that verified email, while lesson and media requests still check that the selected purchase belongs to the same verified email and exact purchased version. Existing sessions are backfilled by migration 024. Private media is streamed through the API from authenticated Cloudinary assets; only a single byte range is forwarded, and responses are inline/no-store. Browser screenshot and screen-recording limitations remain disclosed. Real Cloudinary, production-cookie, live database and browser/device verification remain pending in the test tracker.
 - Catalogue discovery now supports server-validated category, language, publisher, free/paid and currency filters; newest, oldest, title and currency-scoped price sorting; and a transparent recommendation order based on actual paid purchases with recency as the tie-breaker. Available language/currency filter options are derived from published catalogue data. Testing is tracked separately and remains pending.
 - Product detail presentation now lists every published product version, allows customers to select a version, displays that version's own price and lesson outline, and clearly states exact-version lifetime access and separate later major-version purchases. Currency formatting uses ISO currency precision rather than assuming every currency has two decimal places. Automated currency-format tests have been added; verification is tracked separately.
+- SEO foundations now include dynamic page titles/descriptions/canonical URLs, Open Graph and Twitter metadata, crawler-readable product share-preview HTML, a live sitemap generated from approved/published products and published versions, and crawler rules. Configure VITE_SITE_URL and production FRONTEND_URL to the public canonical site origin.
 - Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.
+- Paystack webhook intake now captures raw JSON bytes before parsing, verifies the HMAC signature with timing-safe comparison and timestamp freshness, stores privacy-minimized event payloads, and deduplicates provider event IDs. Intake does not mark orders paid or grant access; event processing remains separate.
+- Paystack transaction initialization now uses the database order amount/reference, checks the customer email, requires an explicit payment-enable flag, confirmed fee policy, configured callback URL and owner-verified merchant currency allowlist, and validates the hosted checkout URL. The storefront connects to this guarded endpoint; no payment can start by default.
+- A passwordless checkout page now loads the exact published product version, validates the customer email, shows the order summary and no-refund notice, and creates an idempotent pending order without creating a customer password account. The page clearly states that payment is not enabled and no charge/access occurs.
+- Creator suspension/reinstatement is permission-gated, reasoned, transactional and audited. Suspended creators cannot edit/publish or access creator lesson authoring, their public profile and products are hidden from catalogue/sitemap/share pages, and their dashboard explains the suspension state.
+- Approved creators can update their public name, biography, country, language and time zone; public profile pages list only their published resources, and product detail pages link to the creator profile. Profile edits are audited; unapproved/suspended profiles are not publicly presented.
+- Creator analytics now reports paid sales by currency, product-level units/gross/creator share, daily 30-day sales by currency, product status counts, payout history and ledger balances using actual order/ledger data; it does not combine currencies or fabricate traffic/conversion metrics.
+- Creator application rejection feedback is returned to the applicant and displayed in Creator Studio; rejected applications can be updated and resubmitted with fresh acceptance of the current creator agreement. Resubmission resets review state and is audited.
+- Creator product commerce controls now support per-version pricing in minor units, semantic version listing/creation/editing, publication validation, publish and unpublish controls, with the exact purchased version retained. Merchant-supported currency activation remains an owner/provider configuration requirement.
+- Creator lesson authoring now supports private authenticated image/video/PDF uploads, per-lesson media listing/removal, signature/type/size checks, creator ownership and draft-version enforcement, and audit events.
+- Creator applications now fetch the current published, language-appropriate creator agreement and require explicit acceptance of that exact version before onboarding; acceptance records capture user, document version, timestamp, IP and user agent. The legal agreement text itself still requires owner approval and publication.
+- Company publishing rules are centralized and unit-tested for moderation approval, title/descriptions, cover image, active category and at least one lesson in the selected version; the publish route reports missing requirements and performs status changes transactionally.
+- Company-owned products now have audited publish, unpublish and archive controls. Publishing a version checks company ownership, approved moderation status, newest semantic version, active category, product descriptions, cover image and at least one lesson; publishing and product status changes are committed together. Published versions are not destructively archived.
+- Company product pricing controls are available per version in minor currency units. Provider-supported currency activation remains blocked until the owner verifies the actual merchant account's enabled currencies.
+- Company product version management now supports ordered semantic version listing, creation, draft editing, draft archiving, per-version release notes and per-version pricing. Published versions are immutable through these endpoints; creating a later version preserves exact-version purchase history.
+- Company product drafts now include a customer-facing storefront preview with draft-only status, cover image, title/descriptions, selected version price/language and lesson outline; it remains private to the admin editor.
+- Company-owned lesson media now supports bounded JPEG/PNG/WebP, MP4/WebM and PDF uploads, MIME/signature validation, private authenticated Cloudinary storage, draft/ownership checks, ordered metadata records, admin listing/removal, and audit events. Cloudinary credentials are still required for live storage verification.
+- Company-owned product drafts now support product metadata/category/language editing, lesson creation and lesson content editing through role- and ownership-scoped audited endpoints; editing is restricted to draft products and draft versions. Testing is tracked separately.
 - Checkout order creation is implemented on the working branch with database-authoritative published product/version pricing, pending order/payment records, an idempotency key, and creator/platform share snapshots. Mock-database automated tests and CI backend checks are passing. Keep the item IN PROGRESS until the migration is applied and the endpoint is verified against the configured PostgreSQL database; payment initiation and fulfilment are still outstanding.
 
 IMPLEMENTATION ORDER
@@ -205,3 +246,13 @@ A failed test does not undo implementation completion; record the failure in the
 test tracker and fix it. If an owner action is required, mark ACTION REQUIRED,
 tell the owner exactly what to do, and resume once completed. Never report
 "zero incomplete" until every applicable implementation item is COMPLETE.
+
+- Section K, API rate limiting: added migration 045 and PostgreSQL-backed atomic fixed-window counters shared across API instances. Authentication (12/15 min), checkout (20/min), customer access (30/min), and the general API (300/min) have separate scopes. Responses include standard RateLimit headers and Retry-After on 429; identifier values are HMAC-SHA256 digests rather than raw IP addresses, stale counters are cleaned after 24 hours, and database failures fail closed with 503. Trusted proxy hops are opt-in through TRUST_PROXY_HOPS. Focused tests were added; CI and live PostgreSQL migration/runtime verification remain pending in the test tracker.
+
+- Section K, secure uploads: completed shared file-signature/type/size validation, filename sanitization, IP ingress throttling before body buffering (80 uploads/hour), authenticated-account throttling (40 uploads/hour), per-format raw-body limits, compressed-body rejection, and ClamAV INSTREAM scanning across company and creator cover/lesson uploads. Production uploads fail closed if ClamAV is missing or unreachable; clean files proceed to existing Cloudinary storage policies. Focused tests and latest GitHub Actions verification remain pending in the test tracker. Live ClamAV/Cloudinary verification and private scanner deployment are owner actions.
+
+- Section K, protected media delivery: existing lesson media is stored as Cloudinary authenticated assets and streamed through a purchase-session API after exact-version entitlement checks. Hardened the stream path with configured-storefront origin/referer checks, redirect rejection, robust stream piping, malformed-cookie handling, safe internationalized filenames, no-store/nosniff headers, and correct 206/416 byte-range responses. Session activity is recorded before response headers are sent. Focused tests and GitHub Actions are pending; live Cloudinary/browser/device verification remains in the test tracker.
+
+- Section K, privacy requests: migration 046 adds a restricted privacy.manage permission for super_admin/platform_admin. Verified account and purchase-session users can submit and track access, correction, portability, restriction, objection and deletion requests; authorized administrators can review, update status and record immutable audit events. The privacy controls page shows request history and the admin dashboard links to a dedicated review queue. Requester APIs exclude internal resolution notes for both signed-in accounts and purchase-session users. Deletion remains a reviewed process (not automatic erasure) so financial/legal retention duties can be checked; export delivery is handled through verified review. Automated tests/CI and live account/browser verification remain pending.
+
+- Section K, request validation review: audited all 23 backend route modules for request-input handling, dynamic SQL interpolation and route-level authentication/permission guards. Added strict validation for admin audit filters, analytics periods, user status/search/pagination, support and product-request queue status, order filters/pagination and notification pagination; malformed arrays and unknown filter values now return 400 instead of silently widening a query. Automated route-security contract tests are added; the full route-by-route and live authorization review remains open.

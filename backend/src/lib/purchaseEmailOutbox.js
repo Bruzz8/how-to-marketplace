@@ -1,5 +1,7 @@
 const { pool } = require('../config/database');
 const { buildPurchaseEmail, sendTransactionalEmail } = require('./purchaseEmail');
+const { runMonitoredCycle, setWorkerEnabled } = require('./workerMonitoring');
+const { reconcileUnmatchedResendEvents } = require('./resendWebhook');
 
 const MAX_ATTEMPTS = 8;
 const POLL_INTERVAL_MS = 15000;
@@ -55,7 +57,7 @@ async function claimNextEmail() {
          LIMIT 1
        )
        UPDATE purchase_email_outbox o
-       SET status = 'processing',
+       SET status = 'processing', provider_reference = NULL,
            attempt_count = attempt_count + 1,
            updated_at = NOW()
        FROM candidate
@@ -103,7 +105,7 @@ async function loadPaidOrder(orderId) {
 }
 
 async function updateFailed(outboxId, attemptCount, error) {
-  const exhausted = attemptCount >= MAX_ATTEMPTS;
+  const exhausted = error.retryable === false || attemptCount >= MAX_ATTEMPTS;
   const delayMinutes = Math.min(60, 2 ** Math.min(attemptCount, 6));
   await pool.query(
     `UPDATE purchase_email_outbox
@@ -133,6 +135,7 @@ async function processOnePurchaseEmail() {
        WHERE id = $1 AND status = 'processing'`,
       [job.id, providerReference]
     );
+    await reconcileUnmatchedResendEvents(pool, providerReference);
     return true;
   } catch (error) {
     console.error('Purchase email delivery attempt failed:', error.message);
@@ -144,11 +147,22 @@ async function processOnePurchaseEmail() {
 async function runWorkerCycle() {
   if (workerRunning || !pool) return;
   workerRunning = true;
+  const cycleStartedAt = new Date();
   try {
-    // Drain a small batch without monopolising the database connection pool.
-    for (let index = 0; index < 5; index += 1) {
-      if (!await processOnePurchaseEmail()) break;
-    }
+    await runMonitoredCycle(pool, 'purchase_email', async () => {
+      let succeeded = 0;
+      for (let index = 0; index < 5; index += 1) {
+        if (!await processOnePurchaseEmail()) break;
+        succeeded += 1;
+      }
+      const failures = await pool.query(
+        `SELECT COUNT(*)::int AS count FROM purchase_email_outbox
+         WHERE status IN ('failed', 'dead', 'bounced', 'complained', 'suppressed') AND updated_at >= $1`,
+        [cycleStartedAt]
+      );
+      const failed = Number(failures.rows[0]?.count || 0);
+      return { claimed: succeeded + failed, succeeded, failed, lastError: failed ? 'Purchase email delivery needs review; inspect its outbox state and Resend event history.' : null };
+    });
   } catch (error) {
     console.error('Purchase email worker cycle failed:', error.message);
   } finally {
@@ -162,6 +176,7 @@ function startPurchaseEmailWorker() {
     console.warn('Purchase email worker is not started: configure RESEND_API_KEY and EMAIL_FROM to enable email delivery.');
     return;
   }
+  setWorkerEnabled(pool, 'purchase_email', true).catch(error => console.error('Could not update purchase email worker status:', error.message));
   workerTimer = setInterval(runWorkerCycle, POLL_INTERVAL_MS);
   workerTimer.unref();
   runWorkerCycle();
@@ -170,6 +185,7 @@ function startPurchaseEmailWorker() {
 function stopPurchaseEmailWorker() {
   if (workerTimer) clearInterval(workerTimer);
   workerTimer = undefined;
+  setWorkerEnabled(pool, 'purchase_email', false).catch(error => console.error('Could not update purchase email worker status:', error.message));
 }
 
 module.exports = {

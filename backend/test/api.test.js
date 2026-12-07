@@ -3,6 +3,8 @@ const assert = require('node:assert/strict');
 const { createServer } = require('node:http');
 const { app } = require('../src/server');
 const catalogueRoutes = require('../src/routes/catalogue');
+const { productShareHtml } = catalogueRoutes;
+const companyProductRoutes = require('../src/routes/companyProducts');
 
 let server;
 let baseUrl;
@@ -45,6 +47,52 @@ test('authenticated account endpoint rejects requests without a bearer token', a
   assert.equal(body.message, 'Authentication is required.');
 });
 
+test('creator profile editing requires creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/profile`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ publicName: 'Creator Name', preferredLanguage: 'en' }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('public creator profile rejects malformed identifiers safely', async () => {
+  const response = await fetch(`${baseUrl}/api/catalogue/creators/not-a-uuid`);
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).success, false);
+});
+
+test('admin payout queue requires administrator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/payouts`);
+  assert.equal(response.status, 401);
+});
+
+test('creator payout statement requires creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/payouts/statement`);
+  assert.equal(response.status, 401);
+});
+
+test('creator analytics dashboard requires creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/dashboard`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator agreement endpoint requires an authenticated applicant', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/agreement`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator onboarding requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/onboarding`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ publicName: 'Test Creator' }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
 test('creator tutorial API is mounted and protected by authentication', async () => {
   const response = await fetch(`${baseUrl}/api/creators/tutorials`);
   const body = await response.json();
@@ -54,6 +102,63 @@ test('creator tutorial API is mounted and protected by authentication', async ()
   assert.equal(body.message, 'Authentication is required.');
 });
 
+
+test('creator lesson media listing is protected by creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator lesson media upload is protected by creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media`, {
+    method: 'POST', headers: { 'content-type': 'application/pdf' }, body: '%PDF-1.7 test',
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator lesson media removal is protected by creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media/00000000-0000-4000-8000-000000000003`, { method: 'DELETE' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator pricing updates require creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/pricing`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ currencyCode: 'USD', priceMinor: 1200, isFree: false }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator version listing and creation require creator authentication', async () => {
+  const list = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/versions`);
+  assert.equal(list.status, 401);
+  const create = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/versions`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ majorVersion: 2, minorVersion: 0, patchVersion: 0 }),
+  });
+  assert.equal(create.status, 401);
+  assert.equal((await create.json()).success, false);
+});
+
+test('creator version editing and publication require creator authentication', async () => {
+  const edit = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/versions/00000000-0000-4000-8000-000000000002`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ majorVersion: 2, minorVersion: 0, patchVersion: 0 }),
+  });
+  assert.equal(edit.status, 401);
+  const publish = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/versions/00000000-0000-4000-8000-000000000002/publish`, { method: 'POST' });
+  assert.equal(publish.status, 401);
+  assert.equal((await publish.json()).success, false);
+});
+
+test('creator tutorial unpublishing requires creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/unpublish`, { method: 'POST' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
 
 test('creator tutorial submission endpoint is mounted and protected', async () => {
   const response = await fetch(`${baseUrl}/api/creators/tutorials/00000000-0000-4000-8000-000000000001/submit`, {
@@ -73,6 +178,152 @@ test('company product catalogue API is mounted and protected', async () => {
   assert.equal(response.status, 401);
   assert.equal(body.success, false);
   assert.equal(body.message, 'Authentication is required.');
+});
+
+test('company product detail editor API is protected by company product permissions', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001`);
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+});
+
+test('company product metadata updates require an authenticated product manager', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'Updated product', languageCode: 'en', categoryId: null }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+});
+
+test('company lesson updates require an authenticated product manager', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ title: 'Updated lesson', content: 'Lesson content' }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+});
+
+test('company lesson media listing requires an authenticated product manager', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company lesson media upload requires authentication before storage', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media`, {
+    method: 'POST', headers: { 'content-type': 'application/pdf' }, body: '%PDF-1.7 test',
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company lesson media deletion requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/lessons/00000000-0000-4000-8000-000000000002/media/00000000-0000-4000-8000-000000000003`, { method: 'DELETE' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company product version listing requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/versions`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company product version creation requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/versions`, {
+    method: 'POST', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ majorVersion: 2, minorVersion: 0, patchVersion: 0, isFree: true, currencyCode: 'USD', priceMinor: 0 }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company product version editing requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/versions/00000000-0000-4000-8000-000000000002`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ majorVersion: 2, minorVersion: 0, patchVersion: 0, isFree: true, currencyCode: 'USD', priceMinor: 0 }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company product version archiving requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/versions/00000000-0000-4000-8000-000000000002/archive`, { method: 'POST' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company product version publication requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/versions/00000000-0000-4000-8000-000000000002/publish`, { method: 'POST' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company product unpublishing requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/unpublish`, { method: 'POST' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company product archiving requires authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/company-products/00000000-0000-4000-8000-000000000001/archive`, { method: 'POST' });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('company publishing rules identify every missing requirement', () => {
+  const missing = companyProductRoutes.publicationRequirements({
+    moderation_status: 'pending',
+    title: 'A',
+    short_description: '',
+    description: 'Too short',
+    cover_image_key: null,
+  }, 0, 0);
+  assert.deepEqual(missing, [
+    'approved company product status',
+    'complete product title and descriptions',
+    'product cover image',
+    'at least one active category',
+    'at least one lesson in this version',
+  ]);
+});
+
+test('company publishing rules pass only when every requirement is satisfied', () => {
+  const missing = companyProductRoutes.publicationRequirements({
+    moderation_status: 'approved',
+    title: 'A complete learning product',
+    short_description: 'A clear summary',
+    description: 'A'.repeat(50),
+    cover_image_key: 'how-to/products/example/cover',
+  }, 1, 1);
+  assert.deepEqual(missing, []);
+});
+
+test('company publishing rules reject whitespace-only descriptions and empty counts', () => {
+  const missing = companyProductRoutes.publicationRequirements({
+    moderation_status: 'approved',
+    title: 'Valid title',
+    short_description: '   ',
+    description: ' '.repeat(50),
+    cover_image_key: 'cover-key',
+  }, 1, 0);
+  assert.ok(missing.includes('complete product title and descriptions'));
+  assert.ok(missing.includes('at least one lesson in this version'));
+});
+
+test('creator suspension and reinstatement require an authorized administrator', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/creators/00000000-0000-4000-8000-000000000001/suspension`, {
+    method: 'PATCH', headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ decision: 'suspend', reason: 'Policy violation' }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
 });
 
 test('admin product moderation queue is mounted and protected', async () => {
@@ -225,4 +476,99 @@ test('catalogue rejects invalid publisher and price filter values', () => {
     catalogueRoutes.buildCatalogueFilters({ price_type: 'discounted' }).error,
     /free or paid/i
   );
+});
+
+test('product social preview HTML safely escapes metadata and provides canonical Open Graph tags', () => {
+  const previous = {
+    frontend: process.env.FRONTEND_URL,
+    cloudName: process.env.CLOUDINARY_CLOUD_NAME,
+    apiKey: process.env.CLOUDINARY_API_KEY,
+    apiSecret: process.env.CLOUDINARY_API_SECRET,
+  };
+  process.env.FRONTEND_URL = 'https://howto.example';
+  process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+  process.env.CLOUDINARY_API_KEY = 'test-key';
+  process.env.CLOUDINARY_API_SECRET = 'test-secret';
+  try {
+    const html = productShareHtml({
+      title: 'Learn <script>alert(1)</script>',
+      slug: 'learn-basics',
+      short_description: 'A   useful\n guide & practical tutorial.',
+      cover_image_key: 'products/cover',
+    });
+    assert.match(html, /<title>Learn &lt;script&gt;alert\(1\)&lt;\/script&gt; \| HOW TO\?<\/title>/);
+    assert.match(html, /property="og:title"/);
+    assert.match(html, /property="og:description"/);
+    assert.match(html, /content="A useful guide &amp; practical tutorial\."/);
+    assert.match(html, /property="og:image"/);
+    assert.match(html, /rel="canonical" href="https:\/\/howto\.example\/products\/learn-basics"/);
+    assert.doesNotMatch(html, /<script>alert\(1\)<\/script>/);
+  } finally {
+    if (previous.frontend === undefined) delete process.env.FRONTEND_URL; else process.env.FRONTEND_URL = previous.frontend;
+    if (previous.cloudName === undefined) delete process.env.CLOUDINARY_CLOUD_NAME; else process.env.CLOUDINARY_CLOUD_NAME = previous.cloudName;
+    if (previous.apiKey === undefined) delete process.env.CLOUDINARY_API_KEY; else process.env.CLOUDINARY_API_KEY = previous.apiKey;
+    if (previous.apiSecret === undefined) delete process.env.CLOUDINARY_API_SECRET; else process.env.CLOUDINARY_API_SECRET = previous.apiSecret;
+  }
+});
+
+
+test('payment exception queue requires finance reconciliation permission', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/payments/exceptions`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('payment exception review requires finance reconciliation permission', async () => {
+  const response = await fetch(`${baseUrl}/api/admin/payments/exceptions/00000000-0000-4000-8000-000000000001/review`, {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ note: 'Reviewed payment provider exception.' }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+
+test('customer access exchange rejects malformed one-time tokens', async () => {
+  const response = await fetch(`${baseUrl}/api/customer-access/exchange`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ token: 'not-a-valid-access-token' }),
+  });
+  assert.equal(response.status, 400);
+  assert.equal((await response.json()).success, false);
+});
+
+test('customer learning library requires an access session cookie', async () => {
+  const response = await fetch(`${baseUrl}/api/customer-access/library`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+
+test('creator Paystack payout provider options require creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/payout-destinations/options`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator payout destination records cannot be read without creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/payout-destinations`);
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
+});
+
+test('creator payout destination changes cannot be submitted without creator authentication', async () => {
+  const response = await fetch(`${baseUrl}/api/creators/payout-destinations/mobile-money`, {
+    method: 'PUT',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({
+      accountHolderName: 'Example Creator',
+      phoneNumber: '0712345678',
+      providerCode: 'MPESA',
+      confirmOwnership: true,
+    }),
+  });
+  assert.equal(response.status, 401);
+  assert.equal((await response.json()).success, false);
 });

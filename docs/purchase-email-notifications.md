@@ -15,20 +15,23 @@ The backend uses Resend's transactional email API. Configure these backend envir
 
 Do not commit the API key. The email worker does not start until both settings are present.
 
-## Payment integration contract — required before live alerts
+## Verified payment integration
 
-The repository currently has commerce tables but does not yet contain a Paystack checkout or verified payment webhook handler. Therefore, this notification worker is infrastructure, not a claim that live purchases already trigger email.
+The Paystack integration is present in `backend/src/lib/paystackWebhookProcessor.js`. It validates the signed webhook, independently verifies the provider transaction, and matches the stored order reference, customer email, amount, currency and metadata before fulfilment.
 
-When the Paystack handler is implemented, it must:
-1. Verify the webhook signature and independently verify the transaction with Paystack.
-2. Match the provider reference, expected amount and currency to the pending order.
-3. In the same database transaction, mark the payment `successful`, set `verified_at`, mark the order `paid`, and create the purchase entitlements.
-4. Before committing that same transaction, call:
-   `await enqueuePurchaseEmail(client, orderId)`
-   from `backend/src/lib/purchaseEmailOutbox.js`.
-5. Commit the payment, entitlements and outbox row together. Do not enqueue from a browser redirect or an unverified webhook payload.
+For a verified successful charge, the worker uses one PostgreSQL transaction to mark the payment successful and verified, mark the order paid, create exact-version purchase entitlements and secure customer-access email outbox rows, post the applicable creator/company ledger entries, and call:
 
-The helper checks that the order is paid and has a successful, verified payment. Duplicate calls for the same order are harmless. If email delivery fails, the worker retries without rolling back the customer's paid order or purchase entitlement.
+`await enqueuePurchaseEmail(client, payment.order_id)`
+
+The purchase notification outbox row is therefore committed atomically with verified payment fulfilment. Browser redirects and unverified webhook payloads cannot enqueue a sale alert. The unique order constraint makes duplicate enqueue attempts harmless.
+
+The email worker retries transient provider failures with bounded exponential backoff, recovers stale processing rows, and marks exhausted rows dead for investigation. A notification failure does not roll back a valid paid order or customer entitlement.
+
+## Customer purchase-access email
+
+Each fulfilled purchase also queues a separate customer email to the verified purchase email address. The message confirms lifetime access to the exact purchased version and includes a one-time secure link to `/access#token=...`. The customer access page exchanges that token for a secure session and redirects to the library. Tokens are stored hashed for verification and encrypted only while queued for delivery; the outbox clears the encrypted token after successful delivery.
+
+The worker checks that the purchase entitlement is active, the access token remains unconsumed and unrevoked, and the decrypted token matches its stored hash. It requires the configured public HTTPS frontend origin, refreshes the token's 30-minute expiry before sending, and uses the same bounded retry/recovery/dead-letter strategy as the administrative sale alert. Customer links are never sent from an unverified payment event.
 
 ## Verification
 

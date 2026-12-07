@@ -1,0 +1,7 @@
+User-agent: *
+Allow: /
+Disallow: /admin
+Disallow: /creator
+Disallow: /sign-in
+Disallow: /auth
+Sitemap: /api/catalogue/sitemap.xml

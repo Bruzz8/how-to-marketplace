@@ -78,7 +78,13 @@ test('transfer.success posts reserved-to-paid ledger movement and marks payout p
   assert.ok(db.state.queries.some(q => q.values.includes('creator_reserved')));
   assert.ok(db.state.queries.some(q => q.values.includes('creator_paid')));
   assert.ok(db.state.queries.some(q => q.sql.includes("status = 'paid'")));
-  assert.ok(db.state.queries.some(q => q.sql.includes('INSERT INTO notifications') && q.values.includes('payout_status:' + '123e4567-e89b-42d3-a456-426614174000' + ':paid:attempt-1')));
+  assert.ok(
+    db.state.queries.some(
+      q =>
+        q.sql.includes('INSERT INTO notifications') &&
+        q.values.includes('payout_status:123e4567-e89b-42d3-a456-426614174000:paid:attempt-1')
+    )
+  );
 });
 
 test('transfer.failed marks attempt and payout failed without releasing reserved earnings', async () => {
@@ -88,7 +94,13 @@ test('transfer.failed marks attempt and payout failed without releasing reserved
   assert.equal(db.state.committed, true);
   assert.ok(!db.state.queries.some(q => q.sql.includes('INSERT INTO ledger_entries')));
   assert.ok(db.state.queries.some(q => q.sql.includes('reserved earnings remain reserved')));
-  assert.ok(db.state.queries.some(q => q.sql.includes('INSERT INTO notifications') && q.values.includes('payout_status:' + '123e4567-e89b-42d3-a456-426614174000' + ':failed:attempt-1')));
+  assert.ok(
+    db.state.queries.some(
+      q =>
+        q.sql.includes('INSERT INTO notifications') &&
+        q.values.includes('payout_status:123e4567-e89b-42d3-a456-426614174000:failed:attempt-1')
+    )
+  );
 });
 
 test('transfer.reversed moves paid earnings back to available with a new immutable ledger transaction', async () => {
@@ -98,7 +110,13 @@ test('transfer.reversed moves paid earnings back to available with a new immutab
   assert.ok(db.state.queries.some(q => q.values.includes('creator_paid')));
   assert.ok(db.state.queries.some(q => q.values.includes('creator_available')));
   assert.ok(db.state.queries.some(q => q.values.some(value => String(value).startsWith('creator-payout-reversed:'))));
-  assert.ok(db.state.queries.some(q => q.sql.includes('INSERT INTO notifications') && q.values.includes('payout_status:' + '123e4567-e89b-42d3-a456-426614174000' + ':reversed:attempt-1')));
+  assert.ok(
+    db.state.queries.some(
+      q =>
+        q.sql.includes('INSERT INTO notifications') &&
+        q.values.includes('payout_status:123e4567-e89b-42d3-a456-426614174000:reversed:attempt-1')
+    )
+  );
 });
 
 test('mismatched provider verification is rejected and transaction rolls back', async () => {
