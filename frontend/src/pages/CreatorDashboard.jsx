@@ -208,33 +208,13 @@ export default function CreatorDashboard() {
   if (status === 'error') return <main id="main-content" tabIndex="-1" className="workspace-message"><h1>{t('creatorDashboard.unavailable')}</h1><p>{error}</p><button className="button button-primary" onClick={() => window.location.reload()}>{t('creatorDashboard.tryAgain')}</button></main>;
 
   const creator = data.creator;
-  if (creator.status !== 'approved') {
-    const pending = creator.status === 'pending';
-    const rejected = creator.status === 'rejected';
-    const title = pending ? 'Your creator application is awaiting approval' : rejected ? 'Your creator application was not approved' : 'Creator workspace access is unavailable';
-    const message = pending
-      ? 'Our administration team must approve your creator application before you can access Creator Studio. You will be able to create products, configure pricing and publish to the public catalogue after approval.'
-      : rejected
-        ? (creator.rejection_reason || 'Please review the application decision. If resubmission is available, you can update your application.')
-        : creator.status === 'suspended'
-          ? (creator.suspension_reason || 'Your creator access has been suspended. Please contact platform support.')
-          : 'An approved creator account is required to use Creator Studio.';
-    return <main id="main-content" tabIndex="-1" className="workspace-message">
-      <ShieldCheck size={36}/>
-      <span className={'workspace-status status-' + creator.status}>{label(creator.status, t)}</span>
-      <h1>{title}</h1>
-      <p>{message}</p>
-      {rejected && <Link to="/creator/onboarding">Review or resubmit application</Link>}
-      <button className="button button-secondary" type="button" onClick={signOut}>Sign out</button>
-    </main>;
-  }
   const metrics = data.metrics || {};
   const availableBalances = (metrics.balances || []).filter(row => row.account_purpose === 'creator_available' && isPositiveMinor(row.balance_minor));
   return <div className="workspace-shell">
     <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">{t('workspace.creatorStudio')}</span><nav aria-label={t('creatorDash.workspaceNavigation')}><LanguageSwitcher/><Link to="/notifications"><Bell size={17}/> {t('nav.notifications')}</Link><a className="active" href="#overview"><Activity size={17}/> {t('workspace.overview')}</a><a href="#products"><BookOpen size={17}/> {t('workspace.myTutorials')}</a><a href="#earnings"><CircleDollarSign size={17}/> {t('workspace.earnings')}</a><a href="#payouts"><Clock3 size={17}/> {t('workspace.payoutHistory')}</a></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> {t('workspace.signOut')}</button></aside>
     <main className="workspace-main" id="main-content" tabIndex="-1">
       <header className="workspace-topbar" id="overview"><div><span className="workspace-kicker">{t('workspace.creatorStudio')}</span><h1>{t('workspace.welcome')}, {creator.public_name}</h1><p>{t('workspace.creatorSubtitle')}</p>{data.generatedAt && <small className="workspace-updated">{t('workspace.lastUpdated')} {new Date(data.generatedAt).toLocaleString(locale, { timeZone: timezone })}</small>}</div><div className="workspace-topbar-actions"><span className={'workspace-status status-' + creator.status}>{label(creator.status, t)}</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? t('workspace.refreshing') : t('workspace.refreshData')}</button></div></header>
-      {creator.status !== 'approved' && <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>{t('creatorDash.applicationStatus').replace('{status}', label(creator.status, t).toLowerCase())}</strong><p>{t('creatorDashboard.reviewGate')}</p>{creator.status === 'rejected' && creator.rejection_reason && <p><strong>{t('creatorDash.reviewFeedback')}</strong> {creator.rejection_reason}</p>}{creator.status === 'suspended' && creator.suspension_reason && <p><strong>{t('creatorDash.suspensionReason')}</strong> {creator.suspension_reason}</p>}{creator.status === 'rejected' && <Link className="button button-primary" to="/creator/onboarding">{t('creatorDash.resubmit')}</Link>}{creator.status === 'suspended' && <p>{t('creatorDash.suspendedDesc')}</p>}</div></div>}
+      {creator.status === 'pending' && <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>{t('creatorDash.applicationStatus').replace('{status}', label(creator.status, t).toLowerCase())}</strong><p>{t('creatorDashboard.reviewGate')}</p>{creator.status === 'rejected' && creator.rejection_reason && <p><strong>{t('creatorDash.reviewFeedback')}</strong> {creator.rejection_reason}</p>}{creator.status === 'suspended' && creator.suspension_reason && <p><strong>{t('creatorDash.suspensionReason')}</strong> {creator.suspension_reason}</p>}{creator.status === 'rejected' && <Link className="button button-primary" to="/creator/onboarding">{t('creatorDash.resubmit')}</Link>}{creator.status === 'suspended' && <p>{t('creatorDash.suspendedDesc')}</p>}</div></div>}
       {creator.status === 'approved' && <section className="workspace-panel" id="public-profile">
         <div className="workspace-panel-heading"><div><span className="workspace-kicker">{t('creatorDashboard.publicPresence')}</span><h2>{t('creatorDashboard.creatorProfile')}</h2></div><Link to={`/creators/${creator.id}`} className="button button-secondary">{t('creatorDashboard.viewPublicProfile')}</Link></div>
         {profileNotice && <p className="workspace-feedback success" role="status">{profileNotice}</p>}
