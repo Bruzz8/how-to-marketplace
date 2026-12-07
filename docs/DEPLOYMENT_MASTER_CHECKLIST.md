@@ -1,0 +1,174 @@
+# HOW TO? — Master Deployment Readiness Checklist
+
+**Reference file:** This is the single working checklist for preparing the current HOW TO? repository for its first controlled public deployment. Update this file as work is completed. Do not mark an item complete until its stated verification evidence exists.
+
+**Repository:** `Bruzz8/how-to-marketplace`  
+**Working branch:** `feat/advanced-catalogue-discovery`  
+**Current target:** Controlled public beta. Real customer checkout and creator withdrawals are explicitly deferred.
+
+## Status rules
+
+- `[NOT STARTED]` — work has not begun or no reliable evidence is available.
+- `[IN PROGRESS]` — work has started but is not verified complete.
+- `[COMPLETE]` — implementation/configuration and the required test have passed.
+- `[DEFERRED — OWNER DECISION]` — intentionally excluded from this launch; do not treat as a blocker for the agreed beta scope.
+- `[BLOCKED]` — cannot proceed until a stated dependency is resolved.
+
+**Working rule:** After every successful code/configuration change, run the focused test immediately and update this checklist before moving on. Keep implementation completion separate from live testing.
+
+---
+
+## 1. Verified completed work
+
+- [COMPLETE] Cloudinary account configured in GitHub Codespaces with separate `CLOUDINARY_CLOUD_NAME`, `CLOUDINARY_API_KEY`, and `CLOUDINARY_API_SECRET` secrets.
+- [COMPLETE] Cloudinary credentials confirmed available in Codespaces.
+- [COMPLETE] Cloudinary Admin API authentication test returned HTTP 200.
+- [COMPLETE] Existing backend Cloudinary module loaded successfully.
+- [COMPLETE] Real test asset uploaded successfully (640 × 360 SVG) and test asset cleanup succeeded.
+- [COMPLETE] Public catalogue, product detail, creator tutorial draft/lesson/submission and admin moderation foundations exist in the audited branch.
+- [COMPLETE] Backend test/API-contract and frontend production-build checks have passed on earlier recorded commits. **Re-run against the final release commit is still required below.**
+- [COMPLETE] Neon Auth sign-in/session retrieval was previously observed working in development. Production configuration and full profile/role routing remain to be tested.
+
+## 2. Release branch, dependencies and CI
+
+- [NOT STARTED] Review PR #13 and confirm its final contents are the intended release.
+- [NOT STARTED] Confirm the latest GitHub Actions run for the selected head commit completes successfully (the run observed during this checklist preparation was queued, not passed).
+- [NOT STARTED] Resolve the backend lockfile mismatch: `npm ci` was reported to fail because `jose` is missing from `backend/package-lock.json`; synchronize the lockfile and verify a clean install.
+- [NOT STARTED] Run `npm ci` (or the agreed reproducible install) and `npm test` in backend.
+- [NOT STARTED] Run a clean frontend dependency install and `npm run build`.
+- [NOT STARTED] Review dependency/security advisories and remove unintended debug/test code.
+- [NOT STARTED] Merge the approved release into `main` only after checks and review pass.
+- [NOT STARTED] Confirm the Codespace is on the intended release commit and clean/synchronized.
+
+## 3. Creator registration policy — owner decision to implement
+
+**Owner's decision:** Anyone may register as a creator and start preparing e-books/digital products. Mandatory automated KYC and manual creator pre-approval are deferred. This policy does not waive applicable privacy, child-safety, content, copyright or payment-provider obligations.
+
+- [NOT STARTED] Remove/adjust mandatory creator application approval as a prerequisite to creating a creator workspace, in line with the owner-approved open-registration policy.
+- [NOT STARTED] Ensure creator role assignment remains server-controlled; users must not be able to grant themselves admin or finance permissions.
+- [NOT STARTED] Allow a newly registered creator to create and save a private draft without waiting for admin approval.
+- [NOT STARTED] Confirm creator can edit their own drafts and cannot access another creator's products or lessons.
+- [NOT STARTED] Keep public publication controls and content moderation safeguards; open registration must not mean automatic publication of unreviewed public content unless the owner separately approves that policy.
+- [NOT STARTED] Update creator onboarding screens, dashboard copy, API authorization, tests and documentation to match the decision.
+- [NOT STARTED] Decide and implement appropriate age/privacy/guardian safeguards for any children's personal data before inviting minors to use the service.
+- [NOT STARTED] Test a fresh creator account end-to-end: register, verify account, enter creator workspace, create draft, save, edit, and sign out/in.
+
+## 4. Product creation, media and publication
+
+- [NOT STARTED] Complete and test creator product metadata and lesson editing.
+- [NOT STARTED] Complete and test product cover and lesson media upload workflows (images, PDF and video as supported).
+- [NOT STARTED] Deploy a private ClamAV scanning service and configure `CLAMAV_HOST`, `CLAMAV_PORT`, and timeout in the production backend.
+- [NOT STARTED] Verify scanner connectivity and clean-file result; verify an EICAR test file is rejected in a controlled test (never upload real malware).
+- [NOT STARTED] Keep uploads fail-closed in production if scanning is unavailable; disable unsupported upload types rather than bypass scanning.
+- [NOT STARTED] Verify MIME type, file signature, size limits, filename sanitization, authorization and rate limits.
+- [NOT STARTED] Verify private/protected media delivery and ensure draft or paid lesson content is not exposed by public storage URLs.
+- [NOT STARTED] Test draft → submitted/reviewed → approved → published lifecycle, rejection feedback and resubmission.
+- [NOT STARTED] Verify product versioning, price/currency validation and exact-version display/access rules.
+- [NOT STARTED] Test company-owned product creation, editing, preview, publish/unpublish and archive lifecycle if included in the beta.
+- [NOT STARTED] Verify public catalogue search, category browsing, pagination, product detail and empty/error states.
+
+## 5. Authentication, roles and database
+
+- [NOT STARTED] Confirm intended production Neon project/database branch and database owner access.
+- [NOT STARTED] Apply and verify all required migrations on the intended production database; migration 013 must be applied before testing its updated draft/moderation lifecycle.
+- [NOT STARTED] Confirm migration preflight/checksum validation and ensure migrations are not destructively rerun.
+- [NOT STARTED] Verify production `DATABASE_URL` and secure TLS/database connectivity.
+- [NOT STARTED] Verify production Neon Auth base URL, issuer and JWKS URL.
+- [NOT STARTED] Verify `/api/auth/me` returns the correct profile and role for a signed-in user.
+- [NOT STARTED] Test registration, email verification, sign-in, sign-out, session expiry and password recovery in the deployed environment.
+- [NOT STARTED] Test missing, invalid and expired bearer tokens; verify protected routes reject unauthorized requests.
+- [NOT STARTED] Test creator/admin permission boundaries and all privileged admin role scopes.
+- [NOT STARTED] Confirm no secrets, tokens, database credentials or sensitive diagnostics are exposed in browser output or logs.
+- [NOT STARTED] Verify database backup schedule and complete a restore test before accepting production data.
+
+## 6. Legal, privacy, contact and customer support
+
+- [NOT STARTED] Draft, owner-review and publish Terms and Conditions.
+- [NOT STARTED] Draft, owner-review and publish Privacy Policy.
+- [NOT STARTED] Draft, owner-review and publish Creator Agreement consistent with open creator registration.
+- [NOT STARTED] Publish copyright/intellectual-property and prohibited-content policies.
+- [NOT STARTED] Publish digital-product purchase/access and no-refund wording subject to mandatory consumer rights.
+- [NOT STARTED] Review privacy consent, cookies, data retention, account deletion/export and security incident handling.
+- [NOT STARTED] Establish appropriate age-related safeguards and parental/guardian consent processes where legally required.
+- [NOT STARTED] Configure company-controlled support email/social channels and verify they work.
+- [NOT STARTED] Test customer support and privacy request workflows, or clearly disable any unfinished feature in the beta.
+
+## 7. Email and background workers
+
+- [BLOCKED] Resend verified sender setup is waiting for an owner-controlled sending domain; owner has not yet obtained a domain.
+- [NOT STARTED] After domain decision, configure Resend API key and verified `EMAIL_FROM` securely.
+- [NOT STARTED] Test verification, account, support and other required transactional email delivery and failure handling.
+- [NOT STARTED] Verify background workers start, report health, retry safely and shut down cleanly.
+- [NOT STARTED] Ensure email-dependent features are disabled or clearly unavailable until a working sender is configured.
+
+## 8. Hosting, production configuration and domain
+
+- [NOT STARTED] Select a hosting provider for the frontend and Node.js backend; confirm persistent worker/runtime support and affordable free/low-cost tier constraints.
+- [NOT STARTED] Confirm private network access from backend to ClamAV and secure connectivity to Neon.
+- [NOT STARTED] Provision production services only after the hosting/cost review.
+- [NOT STARTED] Configure production environment variables and secrets in the hosting provider (never commit secrets).
+- [NOT STARTED] Configure backend `NODE_ENV=production`, `PORT`, `FRONTEND_URL`, `DATABASE_URL`, Neon Auth, Cloudinary and scanner settings.
+- [NOT STARTED] Configure frontend production API URL, Neon Auth URL and public support/contact settings.
+- [NOT STARTED] Configure exact CORS origins and trusted proxy settings for the selected host.
+- [NOT STARTED] Deploy backend and verify `/api/health` and `/api/health/database`.
+- [NOT STARTED] Deploy frontend and verify it calls the correct production backend.
+- [NOT STARTED] Use the host's free subdomain initially if no custom domain is owned; custom domain and DNS can be a later enhancement if HTTPS and required callbacks work on the host subdomain.
+- [NOT STARTED] Verify HTTPS/TLS, canonical URL, sitemap/robots, metadata and production crawler behavior.
+- [NOT STARTED] Configure logs, uptime/error monitoring, alerts, deployment rollback and operational ownership.
+
+## 9. Security, accessibility, responsive and international readiness
+
+- [NOT STARTED] Verify CORS, security headers, rate limiting, request size limits, input validation and safe error responses in production.
+- [NOT STARTED] Verify every protected API enforces authentication, ownership and role/permission checks.
+- [NOT STARTED] Review dependencies and known vulnerabilities; document accepted residual risks.
+- [NOT STARTED] Verify no private product/media content or personal data is publicly accessible without authorization.
+- [NOT STARTED] Test small Android phone, larger phone, tablet and desktop; fix horizontal overflow and broken layouts.
+- [NOT STARTED] Test keyboard navigation, visible focus, form labels, accessible error announcements, touch target sizes, contrast and reduced motion.
+- [NOT STARTED] Test language switching, locale formatting, timezone-aware dates and currency display; ensure unsupported checkout currencies are not presented as payable currencies.
+- [NOT STARTED] Verify empty/loading/success/error states and long content on all critical screens.
+
+## 10. End-to-end beta acceptance tests
+
+- [NOT STARTED] Fresh user registration → email verification → sign-in → creator workspace.
+- [NOT STARTED] Creator creates product → adds lessons/media → saves draft → edits draft → submits for moderation (where moderation applies).
+- [NOT STARTED] Admin sign-in → review queue → approve/reject with reason → audit log.
+- [NOT STARTED] Public visitor browses catalogue → opens product detail → sees accurate publication/version/price information.
+- [NOT STARTED] Customer access and protected reader behavior tested for any beta content that is made available.
+- [NOT STARTED] Creator cannot access another creator's content or financial records.
+- [NOT STARTED] Non-admin cannot access admin or finance APIs.
+- [NOT STARTED] Upload safe/rejected/oversized/scanner-unavailable scenarios tested.
+- [NOT STARTED] Verify dashboards show real database-backed values and honest empty states.
+- [NOT STARTED] Complete smoke test after deployment and record the deployed commit SHA, URLs, test date and results.
+
+## 11. Explicitly deferred by owner — not a blocker for a non-commerce public beta
+
+- [DEFERRED — OWNER DECISION] Paystack customer checkout and live payment activation.
+- [DEFERRED — OWNER DECISION] Alternative M-Pesa payment provider investigation and integration.
+- [DEFERRED — OWNER DECISION] Paystack Transfers and automated creator payouts.
+- [DEFERRED — OWNER DECISION] Automated creator KYC provider selection and integration.
+- [DEFERRED — OWNER DECISION] Creator withdrawal requests and live money movement.
+- [DEFERRED — OWNER DECISION] Custom domain purchase; use a suitable HTTPS hosting subdomain initially if possible.
+- [DEFERRED — OWNER DECISION] Resend account/domain setup until the owner has a sending domain.
+
+**Important launch limitation:** With checkout and payouts deferred, this deployment can be a public beta for browsing, creator registration and product preparation/publication under the configured rules. It is not a fully operational paid marketplace. Do not accept real customer payments or promise creator withdrawals until the corresponding end-to-end payment, entitlement, ledger and payout workflows are implemented, approved and tested.
+
+## 12. Final deployment sign-off
+
+- [NOT STARTED] All beta-scope implementation items above are complete or explicitly deferred with owner approval.
+- [NOT STARTED] Final release commit is merged to `main` and its CI checks pass.
+- [NOT STARTED] Production database, migrations, authentication and secrets are verified.
+- [NOT STARTED] Upload security and scanner checks pass, or unsupported upload functions are safely disabled.
+- [NOT STARTED] Legal and privacy launch documents are published and owner-approved.
+- [NOT STARTED] Critical creator, admin and public visitor journeys pass in production.
+- [NOT STARTED] Security, accessibility, mobile and internationalization smoke tests pass.
+- [NOT STARTED] Backups, monitoring, incident contact and rollback are ready.
+- [NOT STARTED] Owner gives final approval to announce the public beta.
+
+---
+
+## Change log
+
+- 2026-12-07: Created this consolidated master checklist from the current branch's launch-readiness checklist, feature-status audit, owner-action checklist and the owner's latest decisions.
+- 2026-12-07: Recorded Cloudinary as complete based on the successful credential, API authentication, upload and cleanup verification.
+- 2026-12-07: Recorded Paystack checkout/transfers and automated KYC as deferred by owner decision; recorded Resend as blocked pending an owner-controlled sending domain.
+- 2026-12-07: No other item has been marked complete without current verification evidence.
