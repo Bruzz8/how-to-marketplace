@@ -6,7 +6,7 @@ const { uploadProductCover, deliveryUrl, uploadLessonMedia, deleteLessonMedia } 
 const { validateUpload, sanitizeFilename, scanBuffer, UPLOAD_POLICIES } = require('../lib/uploadSecurity');
 const { createRateLimiter } = require('../middleware/rateLimit');
 const { isSupportedLocale } = require('../lib/supportedLocales');
-const { requireApprovedCreator } = require('../middleware/requireApprovedCreator');
+const { requireCreatorWorkspaceAccess } = require('../middleware/requireApprovedCreator');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -16,14 +16,14 @@ function slugify(value) {
     .replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 180) || 'tutorial';
 }
 
-async function getApprovedCreator(userId) {
+async function getCreatorProfile(userId) {
   const result = await pool.query(
     `SELECT id, status FROM creator_profiles WHERE user_id = $1 LIMIT 1`,
     [userId]
   );
   if (!result.rowCount) return { error: 'Creator profile not found.', status: 404 };
-  if (result.rows[0].status !== 'approved') {
-    return { error: 'Your creator application must be approved before you can create tutorials.', status: 403 };
+  if (!['pending', 'approved'].includes(result.rows[0].status)) {
+    return { error: 'Your creator account cannot access the workspace. Contact platform support.', status: 403 };
   }
   return { creator: result.rows[0] };
 }
@@ -35,7 +35,7 @@ async function ownedDraftVersion(userId, productId) {
      JOIN creator_profiles cp ON cp.id = p.creator_id
      JOIN product_versions pv ON pv.product_id = p.id
      WHERE p.id = $1 AND cp.user_id = $2
-       AND cp.status = 'approved'
+       AND cp.status IN ('pending', 'approved')
        AND p.owner_type = 'creator'
        AND p.publication_status <> 'archived'
        AND p.moderation_status IN ('draft', 'pending', 'approved', 'rejected')
@@ -47,7 +47,7 @@ async function ownedDraftVersion(userId, productId) {
   return result.rows[0] || null;
 }
 
-router.use(authenticate, requireRole('creator'), requireApprovedCreator(pool));
+router.use(authenticate, requireRole('creator'), requireCreatorWorkspaceAccess(pool));
 
 const uploadRateLimiter = pool
   ? createRateLimiter({ pool, scope: 'creator-file-uploads', windowMs: 60 * 60 * 1000, maxRequests: 40, keyGenerator: req => req.user?.id || req.ip })
@@ -55,7 +55,7 @@ const uploadRateLimiter = pool
 
 router.get('/categories', async (req, res) => {
   try {
-    const creator = await getApprovedCreator(req.user.id);
+    const creator = await getCreatorProfile(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
       `SELECT id, name, slug FROM categories WHERE is_active = TRUE ORDER BY display_order, name`
@@ -69,7 +69,7 @@ router.get('/categories', async (req, res) => {
 
 router.get('/', async (req, res) => {
   try {
-    const creator = await getApprovedCreator(req.user.id);
+    const creator = await getCreatorProfile(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.description, p.language_code, p.moderation_status,
@@ -114,7 +114,7 @@ router.post('/', async (req, res) => {
     return res.status(400).json({ success: false, message: 'Choose a valid category.' });
   }
 
-  const creator = await getApprovedCreator(req.user.id);
+  const creator = await getCreatorProfile(req.user.id);
   if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
 
   let client;
@@ -174,7 +174,7 @@ router.get('/:productId/versions', async (req, res) => {
   const { productId } = req.params;
   if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
   try {
-    const creator = await getApprovedCreator(req.user.id);
+    const creator = await getCreatorProfile(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const owned = await pool.query('SELECT id FROM products WHERE id = $1 AND creator_id = $2 AND owner_type = \'creator\'', [productId, creator.creator.id]);
     if (!owned.rowCount) return res.status(404).json({ success: false, message: 'Tutorial not found.' });
@@ -237,7 +237,7 @@ router.post('/:productId/versions', async (req, res) => {
   }
   let client;
   try {
-    const creator = await getApprovedCreator(req.user.id);
+    const creator = await getCreatorProfile(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     client = await pool.connect();
     await client.query('BEGIN');
@@ -304,7 +304,7 @@ router.patch('/:productId/versions/:versionId', async (req, res) => {
     return res.status(400).json({ success: false, message: 'Enter valid semantic version details and release notes.' });
   }
   try {
-    const creator = await getApprovedCreator(req.user.id);
+    const creator = await getCreatorProfile(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
       `UPDATE product_versions pv SET major_version = $3, minor_version = $4, patch_version = $5,
@@ -334,8 +334,11 @@ router.post('/:productId/versions/:versionId/publish', async (req, res) => {
   if (![productId, versionId].every(id => UUID_PATTERN.test(id))) return res.status(400).json({ success: false, message: 'Valid tutorial and version IDs are required.' });
   let client;
   try {
-    const creator = await getApprovedCreator(req.user.id);
+    const creator = await getCreatorProfile(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
+    if (creator.creator.status !== 'approved') {
+      return res.status(403).json({ success: false, code: 'CREATOR_APPROVAL_REQUIRED', creatorStatus: creator.creator.status, message: 'Your creator application must be approved before you can publish products to the public catalogue.' });
+    }
     client = await pool.connect();
     await client.query('BEGIN');
     const product = await client.query(
@@ -404,7 +407,7 @@ router.post('/:productId/unpublish', async (req, res) => {
   const { productId } = req.params;
   if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
   try {
-    const creator = await getApprovedCreator(req.user.id);
+    const creator = await getCreatorProfile(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
       `UPDATE products SET publication_status = 'unpublished', updated_at = NOW()
@@ -464,7 +467,7 @@ router.post('/:productId/submit', async (req, res) => {
        FROM products p
        JOIN creator_profiles cp ON cp.id = p.creator_id
        JOIN product_versions pv ON pv.product_id = p.id
-       WHERE p.id = $1 AND cp.user_id = $2 AND cp.status = 'approved'
+       WHERE p.id = $1 AND cp.user_id = $2 AND cp.status IN ('pending', 'approved')
          AND p.owner_type = 'creator' AND p.publication_status <> 'archived'
          AND pv.status = 'draft'
        ORDER BY pv.major_version DESC, pv.minor_version DESC, pv.patch_version DESC
@@ -610,7 +613,7 @@ router.get('/:productId/lessons', async (req, res) => {
     return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
   }
   try {
-    const creator = await getApprovedCreator(req.user.id);
+    const creator = await getCreatorProfile(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
       `SELECT l.id, l.title, l.introduction, l.content, l.display_order,
