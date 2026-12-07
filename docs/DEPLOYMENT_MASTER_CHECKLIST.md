@@ -33,10 +33,10 @@
 ## 2. Release branch, dependencies and CI
 
 - [IN PROGRESS] Review PR #13 and confirm its final contents are the intended release.
-- [IN PROGRESS] CI run #1626 (commit `9c60379`) passed the frontend production build and 300 backend tests; two ClamAV mock tests were cancelled due to a pending promise. Fix and rerun those tests before declaring CI green.
-- [NOT STARTED] Resolve the backend lockfile mismatch: `npm ci` was reported to fail because `jose` is missing from `backend/package-lock.json`; synchronize the lockfile and verify a clean install.
-- [NOT STARTED] Run `npm ci` (or the agreed reproducible install) and `npm test` in backend.
-- [NOT STARTED] Run a clean frontend dependency install and `npm run build`.
+- [IN PROGRESS] Latest CI run #47770434079 (commit `f8b9d024`) is still failing: frontend production build passed; backend migration step passed; backend test step reports 300 passed and 2 cancelled. The cancelled tests are `ClamAV scanner errors and timeouts fail closed` and `ClamAV malware response rejects the upload`; investigate the test-server/socket teardown and rerun the full suite before release.
+- [COMPLETE] Backend `npm ci --no-audit --no-fund` succeeds in CI; the current `backend/package-lock.json` includes `jose`. The earlier lockfile-mismatch note was stale and is resolved.
+- [IN PROGRESS] Backend syntax checks, migration preflight and API tests run as part of `npm test`; the full command remains failing because of the two cancelled ClamAV tests.
+- [COMPLETE — AWAITING TESTING] Frontend production build passed in CI run #47770434079; repeat against the final release commit before deployment.
 - [NOT STARTED] Review dependency/security advisories and remove unintended debug/test code.
 - [NOT STARTED] Merge the approved release into `main` only after checks and review pass.
 - [NOT STARTED] Confirm the Codespace is on the intended release commit and clean/synchronized.
@@ -172,4 +172,4 @@
 - 2026-12-07: Created this consolidated master checklist from the current branch's launch-readiness checklist, feature-status audit, owner-action checklist and the owner's latest decisions.
 - 2026-12-07: Recorded Cloudinary as complete based on the successful credential, API authentication, upload and cleanup verification.
 - 2026-12-07: Recorded Paystack checkout/transfers and automated KYC as deferred by owner decision; recorded Resend as blocked pending an owner-controlled sending domain.
-- 2026-12-07: No other item has been marked complete without current verification evidence.
+- 2026-12-07: Corrected Section 2 against CI run #47770434079 and its job logs: backend `npm ci` and ephemeral database migrations passed; frontend production build passed; backend suite had 300 passes and 2 cancelled ClamAV tests. Removed the stale claim that the current lockfile lacks `jose`.
