@@ -32,8 +32,8 @@
 
 ## 2. Release branch, dependencies and CI
 
-- [NOT STARTED] Review PR #13 and confirm its final contents are the intended release.
-- [NOT STARTED] Confirm the latest GitHub Actions run for the selected head commit completes successfully (the run observed during this checklist preparation was queued, not passed).
+- [IN PROGRESS] Review PR #13 and confirm its final contents are the intended release.
+- [IN PROGRESS] CI run #1626 (commit `9c60379`) passed the frontend production build and 300 backend tests; two ClamAV mock tests were cancelled due to a pending promise. Fix and rerun those tests before declaring CI green.
 - [NOT STARTED] Resolve the backend lockfile mismatch: `npm ci` was reported to fail because `jose` is missing from `backend/package-lock.json`; synchronize the lockfile and verify a clean install.
 - [NOT STARTED] Run `npm ci` (or the agreed reproducible install) and `npm test` in backend.
 - [NOT STARTED] Run a clean frontend dependency install and `npm run build`.
@@ -45,11 +45,11 @@
 
 **Owner's decision:** Anyone may register as a creator and start preparing e-books/digital products. Mandatory automated KYC and manual creator pre-approval are deferred. This policy does not waive applicable privacy, child-safety, content, copyright or payment-provider obligations.
 
-- [NOT STARTED] Remove/adjust mandatory creator application approval as a prerequisite to creating a creator workspace, in line with the owner-approved open-registration policy.
-- [NOT STARTED] Ensure creator role assignment remains server-controlled; users must not be able to grant themselves admin or finance permissions.
-- [NOT STARTED] Allow a newly registered creator to create and save a private draft without waiting for admin approval.
-- [NOT STARTED] Confirm creator can edit their own drafts and cannot access another creator's products or lessons.
-- [NOT STARTED] Keep public publication controls and content moderation safeguards; open registration must not mean automatic publication of unreviewed public content unless the owner separately approves that policy.
+- [INCOMPLETE] Remove mandatory creator application approval as a prerequisite to creating a creator workspace. Current code creates a `pending` profile and tutorial routes require `approved` status, which conflicts with the owner's open-registration/no-KYC decision.
+- [COMPLETE — AWAITING TESTING] Creator role assignment is performed server-side during onboarding; verify a user cannot assign creator/admin/finance roles through client-controlled input.
+- [INCOMPLETE] Allow a newly registered creator to create and save a private draft without waiting for admin approval; current `getApprovedCreator` checks block this.
+- [INCOMPLETE] Confirm creator can edit their own drafts and cannot access another creator's products or lessons after the open-registration policy change.
+- [INCOMPLETE] Keep public publication controls and content moderation safeguards; open registration must not mean automatic publication of unreviewed public content.
 - [NOT STARTED] Update creator onboarding screens, dashboard copy, API authorization, tests and documentation to match the decision.
 - [NOT STARTED] Decide and implement appropriate age/privacy/guardian safeguards for any children's personal data before inviting minors to use the service.
 - [NOT STARTED] Test a fresh creator account end-to-end: register, verify account, enter creator workspace, create draft, save, edit, and sign out/in.
