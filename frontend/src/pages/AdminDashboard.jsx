@@ -132,6 +132,7 @@ export default function AdminDashboard() {
   const [companyLessonTitle, setCompanyLessonTitle] = useState('');
   const [companyLessonContent, setCompanyLessonContent] = useState('');
   const [companyCoverBusy, setCompanyCoverBusy] = useState(false);
+  const [companyPublishBusy, setCompanyPublishBusy] = useState('');
 
   useEffect(() => {
     let active = true;
@@ -297,6 +298,24 @@ export default function AdminDashboard() {
     }
   }
 
+
+  async function publishCompanyProduct(productId) {
+    setCompanyError('');
+    setCompanyNotice('');
+    setCompanyPublishBusy(productId);
+    try {
+      await apiRequest(`/api/admin/company-products/${productId}/publish`, { method: 'POST' });
+      setCompanyProducts(current => current.map(product => product.id === productId
+        ? { ...product, publication_status: 'published', version_status: 'published' }
+        : product));
+      setCompanyNotice('Company product published. It is now eligible to appear in the public catalogue.');
+    } catch (err) {
+      setCompanyError(err.message || 'The company product could not be published.');
+    } finally {
+      setCompanyPublishBusy('');
+    }
+  }
+
   async function reviewProduct(productId, decision) {
     const notes = (productReviewNotes[productId] || '').trim();
     if (decision === 'rejected' && notes.length < 5) {
@@ -352,7 +371,7 @@ export default function AdminDashboard() {
       {canSeeFinance && <FinancialAnalytics financial={metrics.financial} payouts={metrics.payouts} />}
       {permissions.includes('company_products.manage') && <section className="workspace-panel tutorial-create-panel" id="company-products">
         <div className="workspace-panel-heading"><div><span className="workspace-kicker">YB HOW TO? COMPANY CATALOGUE</span><h2>My company products</h2></div><strong>{companyProducts.length} drafts / products</strong></div>
-        <p className="workspace-empty">This catalogue belongs to the company, not external creators. Company products do not enter creator moderation. New products remain private drafts until the separate publishing and checkout workflows are completed.</p>
+        <p className="workspace-empty">This catalogue belongs to the company, not external creators. Company products do not enter creator moderation. Company products remain private drafts until their cover, description and lesson content are complete. Publishing makes an approved company product visible in the public catalogue.</p>
         {companyError && <p className="workspace-feedback error" role="alert">{companyError}</p>}
         {companyNotice && <p className="workspace-feedback success" role="status">{companyNotice}</p>}
         <h3>Create a company product</h3>
@@ -398,6 +417,15 @@ export default function AdminDashboard() {
           <textarea id="company-lesson-content" value={companyLessonContent} onChange={event => setCompanyLessonContent(event.target.value)} rows="8" maxLength={50000} required placeholder="Write the lesson content here."/>
           <button className="button button-primary" type="submit" disabled={companyBusy}>{companyBusy ? 'Saving…' : 'Save lesson'}</button>
         </form>}
+        {selectedCompanyProduct && <div className="tutorial-form">
+          <h3>Publish selected company product</h3>
+          <p className="workspace-empty">Publishing requires a cover image, short and full descriptions, and at least one lesson with content. Only YB TECH COMPANY products can be published here.</p>
+          <button className="button button-primary" type="button"
+            onClick={() => publishCompanyProduct(selectedCompanyProduct)}
+            disabled={Boolean(companyPublishBusy) || companyProducts.find(product => product.id === selectedCompanyProduct)?.publication_status === 'published'}>
+            {companyPublishBusy === selectedCompanyProduct ? 'Publishing…' : companyProducts.find(product => product.id === selectedCompanyProduct)?.publication_status === 'published' ? 'Published' : 'Publish to public catalogue'}
+          </button>
+        </div>}
       </section>}
       <section className="workspace-grid">
         {canSeeCreatorMetrics &&         <article className="workspace-panel" id="creators"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR OPERATIONS</span><h2>Creator applications</h2></div></div>{(metrics.creators || []).length ? metrics.creators.map(row => <div className="workspace-data-row" key={row.status}><span>{label(row.status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No creator records yet.</p>}</article>}
