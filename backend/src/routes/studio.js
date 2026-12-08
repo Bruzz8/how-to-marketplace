@@ -139,24 +139,32 @@ router.post('/products/:productId/lessons', async (req, res) => {
   if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid product ID is required.' });
   if (title.length < 2 || title.length > 220 || introduction.length > 5000) return res.status(400).json({ success: false, message: 'Check the lesson title and introduction.' });
   const document = { type: 'doc', content: [{ type: 'paragraph' }] };
+  let client;
   try {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
-    const result = await pool.query(
-      `INSERT INTO lessons
-       (product_version_id, title, introduction, lesson_type, content, content_document, content_schema_version, content_format, display_order)
-       SELECT pv.id, $2, NULLIF($3, ''), 'mixed', '', $4::jsonb, 1, $5, COALESCE(MAX(l.display_order), 0) + 1
-       FROM product_versions pv LEFT JOIN lessons l ON l.product_version_id = pv.id
-       WHERE pv.id = $1 AND pv.status = 'draft' GROUP BY pv.id
-       RETURNING id, title, introduction, content_document, content_schema_version, content_format, display_order, updated_at`,
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const locked = await client.query("SELECT id FROM product_versions WHERE id = $1 AND product_id = $2 AND status = 'draft' FOR UPDATE", [product.version_id, productId]);
+    if (!locked.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ success: false, message: 'This product version is no longer editable.' }); }
+    const result = await client.query(
+      "INSERT INTO lessons (product_version_id, title, introduction, lesson_type, content, content_document, content_schema_version, content_format, display_order) " +
+      "SELECT pv.id, $2, NULLIF($3, ''), 'mixed', '', $4::jsonb, 1, $5, COALESCE(MAX(l.display_order), 0) + 1 " +
+      "FROM product_versions pv LEFT JOIN lessons l ON l.product_version_id = pv.id " +
+      "WHERE pv.id = $1 AND pv.status = 'draft' GROUP BY pv.id " +
+      "RETURNING id, title, introduction, content_document, content_schema_version, content_format, display_order, updated_at",
       [product.version_id, title, introduction, JSON.stringify(document), format]
     );
-    if (!result.rowCount) return res.status(409).json({ success: false, message: 'This product version is no longer editable.' });
-    await pool.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    if (!result.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ success: false, message: 'This product version is no longer editable.' }); }
+    await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    await client.query('COMMIT');
     return res.status(201).json({ success: true, lesson: result.rows[0] });
   } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
     console.error('Studio lesson creation failed:', error.message);
     return res.status(503).json({ success: false, message: 'The lesson could not be created.' });
+  } finally {
+    if (client) client.release();
   }
 });
 
