@@ -224,9 +224,10 @@ export default function StudioPage() {
     setMetadataBusy(true); setError('');
     try {
       const result = await apiRequest('/api/studio/products/' + selectedId + '/metadata', {
-        method: 'PATCH', body: JSON.stringify({ title: project?.title || '', shortDescription, description, languageCode: 'en' }),
+        method: 'PATCH', body: JSON.stringify({ title: projectTitle, shortDescription, description, languageCode: 'en' }),
       });
       setProject(current => ({ ...current, ...result.product }));
+      setProjectTitle(result.product.title);
       setProducts(items => items.map(item => item.id === selectedId ? { ...item, ...result.product } : item));
       setNotice('Product details saved.');
     } catch (err) { setError(err.message || 'Product details could not be saved.'); }
@@ -287,7 +288,7 @@ export default function StudioPage() {
 
   return <div className="studio-app studio-editor-app">
     <header className="studio-header"><button className="studio-back" type="button" onClick={async()=>{if (saveState === 'unsaved' || saveState === 'saving') await save();setLibrary(true);setProject(null);setSelectedId('');navigate('/studio');}}><ArrowLeft size={17}/> All projects</button><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><div className="studio-save-status">{saveState==='saving'?<><LoaderCircle className="spin" size={14}/> Saving…</>:saveState==='error'?'Save failed':<><Check size={15}/> All changes saved</>}</div></header>
-    <div className="studio-editor-heading"><div><span className="studio-eyebrow">{companyAdmin?'COMPANY PROJECT':'CREATOR PROJECT'} · PRIVATE DRAFT</span><h1>{project?.title}</h1><p>Build your content one section at a time. Changes save automatically.</p></div><div className="studio-editor-actions"><label className="studio-secondary"><ImagePlus size={16}/> {coverBusy?'Uploading…':'Add cover'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy}/></label><button className="studio-secondary" type="button" onClick={()=>setNotice('Buyer preview is scheduled for the reader milestone.')}><Eye size={16}/> Preview</button></div></div>
+    <div className="studio-editor-heading"><div><span className="studio-eyebrow">{companyAdmin?'COMPANY PROJECT':'CREATOR PROJECT'} · PRIVATE DRAFT</span><input className="studio-project-title" aria-label="Product title" value={projectTitle} onChange={e=>setProjectTitle(e.target.value)} maxLength={220}/><p>Build your content one section at a time. Changes save automatically.</p></div><div className="studio-editor-actions"><label className="studio-secondary"><ImagePlus size={16}/> {coverBusy?'Uploading…':'Add cover'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy}/></label><button className="studio-secondary" type="button" onClick={()=>setNotice('Buyer preview is scheduled for the reader milestone.')}><Eye size={16}/> Preview</button></div></div>
     {error && <div className="studio-feedback error" role="alert">{error}</div>}{notice && <div className="studio-feedback success" role="status">{notice}</div>}
     <div className="studio-workspace">
       <aside className="studio-outline"><div className="studio-outline-head"><span>CONTENT OUTLINE</span><button type="button" onClick={addLesson} title="Add section"><Plus size={17}/></button></div><div className="studio-outline-list">{lessons.map((item,index)=><button type="button" key={item.id} className={lessonId===item.id?'selected':''} onClick={()=>switchLesson(item)}><span>{String(index+1).padStart(2,'0')}</span><strong>{item.title}</strong></button>)}</div><button type="button" className="studio-add-section" onClick={addLesson} disabled={saving}><Plus size={16}/> Add section</button><div className="studio-outline-tip"><ShieldCheck size={16}/><p>Your draft is private. Creator publishing remains disabled until creator payouts are ready.</p></div></aside>
