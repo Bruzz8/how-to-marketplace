@@ -449,7 +449,7 @@ function CreatorOnboardingPage() {
     event.preventDefault(); setError(''); setBusy(true);
     try {
       await apiRequest('/api/creators/onboarding', { method: 'POST', body: JSON.stringify({ publicName, countryCode: countryCode || null, preferredLanguage: language, timezone: timezone || null, biography }) });
-      navigate('/creator/dashboard', { replace: true });
+      navigate('/creator/dashboard', { replace: true, state: { showMonetizationNotice: true } });
     } catch (err) { setError(err.message || 'We could not submit your creator application.'); }
     finally { setBusy(false); }
   }
