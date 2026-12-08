@@ -103,10 +103,6 @@ export default function CreatorTutorials() {
     }
   }
 
-  async function submitForReview() {
-    setNotice('Your tutorial is saved privately as a draft. Creator publishing is not available yet.');
-  }
-
   async function saveLesson(event) {
     event.preventDefault();
     if (!selectedId) return;
