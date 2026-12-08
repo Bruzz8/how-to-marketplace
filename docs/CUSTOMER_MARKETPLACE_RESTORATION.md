@@ -6,28 +6,28 @@ This document records the customer marketplace work added after the first live d
 
 ## Implemented — awaiting live testing
 
-- [x] Homepage "Access products" call to action routes to the same /catalogue page as the "Discover" navigation item.
-- [x] Responsive catalogue product grid with cover image (or branded placeholder), title, short description, publisher attribution, price and green Buy link.
-- [x] Search input filters while typing with a short debounce. Backend search includes product title, descriptions, creator publisher name and category name.
-- [x] Existing catalogue filters remain available: category, language, publisher type, free/paid, currency and sorting.
-- [x] Company product attribution displays "YB TECH COMPANY".
-- [x] Creator product attribution comes from the creator's saved creator_profiles.public_name; it is not re-entered for each product.
-- [x] Creator registration now asks for a "Work / business name". Creator onboarding retains the same profile field and explains that it appears on all products.
-- [x] Creator draft creation now supports free or paid resources, KES as the default currency, and USD/GBP/EUR alternatives.
-- [x] Account-free product request widget is available on the catalogue and product detail pages.
-- [x] Product requests are stored in the existing support_tickets and support_messages tables. Public requests require name, email, subject and details; a database-backed per-email throttle and honeypot are included.
-- [x] New requests create in-app notification records for active users with the support.manage permission.
-- [x] Administrator-only product request inbox is added to the admin dashboard. It supports search, viewing conversations, request status changes and private internal notes.
-- [x] Creator accounts cannot access the administrative request inbox; API access requires an admin/support role and support.manage permission.
-- [x] Responsive styling added for mobile, tablet and desktop catalogue cards, request widget and admin inbox.
+- [COMPLETE — AWAITING TESTING] Homepage "Access products" call to action routes to the same /catalogue page as the "Discover" navigation item.
+- [COMPLETE — AWAITING TESTING] Responsive catalogue product grid with cover image (or branded placeholder), title, short description, publisher attribution, price and green Buy link.
+- [COMPLETE — AWAITING TESTING] Search input filters while typing with a short debounce. Backend search includes product title, descriptions, creator publisher name and category name.
+- [COMPLETE — AWAITING TESTING] Existing catalogue filters remain available: category, language, publisher type, free/paid, currency and sorting.
+- [COMPLETE — AWAITING TESTING] Company product attribution displays "YB TECH COMPANY".
+- [COMPLETE — AWAITING TESTING] Creator product attribution comes from the creator's saved creator_profiles.public_name; it is not re-entered for each product.
+- [COMPLETE — AWAITING TESTING] Creator registration now asks for a "Work / business name". Creator onboarding retains the same profile field and explains that it appears on all products.
+- [COMPLETE — AWAITING TESTING] Creator draft creation now supports free or paid resources, KES as the default currency, and USD/GBP/EUR alternatives.
+- [COMPLETE — AWAITING TESTING] Account-free product request widget is available on the catalogue and product detail pages.
+- [COMPLETE — AWAITING TESTING] Product requests are stored in the existing support_tickets and support_messages tables. Public requests require name, email, subject and details; a database-backed per-email throttle and honeypot are included.
+- [COMPLETE — AWAITING TESTING] New requests create in-app notification records for active users with the support.manage permission.
+- [COMPLETE — AWAITING TESTING] Administrator-only product request inbox is added to the admin dashboard. It supports search, viewing conversations, request status changes and private internal notes.
+- [COMPLETE — AWAITING TESTING] Creator accounts cannot access the administrative request inbox; API access requires an admin/support role and support.manage permission.
+- [COMPLETE — AWAITING TESTING] Responsive styling added for mobile, tablet and desktop catalogue cards, request widget and admin inbox.
 
 ## Explicitly incomplete / external dependencies
 
-- [ ] **Live checkout / Paystack redirect.** The catalogue Buy link opens the product detail page, but the payment action remains disabled. The user previously chose to defer Paystack while company/KRA registration requirements are unresolved. Do not enable or simulate a payment. Select and configure a payment provider before accepting money.
-- [ ] **Admin email or Telegram alerts.** Requests are saved in the admin inbox and create in-app notification records. Email/Telegram delivery is not enabled; Resend/API credentials and a verified admin recipient or a separate messaging integration are still required.
-- [ ] **Customer-facing replies.** Admin notes are intentionally private and are not sent to customers. A real two-way support conversation requires an outbound email or messaging provider and customer reply handling.
-- [ ] **Live customer purchase retrieval and entitlement flow.** Existing customer library screen still indicates that this workflow is being prepared; test and complete it alongside payment activation.
-- [ ] **Visual device testing.** Production build passes, but the catalogue and request widget still need hands-on checks on Android phone, tablet and desktop widths.
+- [INCOMPLETE] **Live checkout / Paystack redirect.** The catalogue Buy link opens the product detail page, but the payment action remains disabled. The user previously chose to defer Paystack while company/KRA registration requirements are unresolved. Do not enable or simulate a payment. Select and configure a payment provider before accepting money.
+- [INCOMPLETE] **Admin email or Telegram alerts.** Requests are saved in the admin inbox and create in-app notification records. Email/Telegram delivery is not enabled; Resend/API credentials and a verified admin recipient or a separate messaging integration are still required.
+- [INCOMPLETE] **Customer-facing replies.** Admin notes are intentionally private and are not sent to customers. A real two-way support conversation requires an outbound email or messaging provider and customer reply handling.
+- [INCOMPLETE] **Live customer purchase retrieval and entitlement flow.** Existing customer library screen still indicates that this workflow is being prepared; test and complete it alongside payment activation.
+- [INCOMPLETE] **Visual device testing.** Production build passes, but the catalogue and request widget still need hands-on checks on Android phone, tablet and desktop widths.
 
 ## Routes and data
 
