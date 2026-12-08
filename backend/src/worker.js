@@ -1,11 +1,8 @@
 import { env } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
-import { createRequire } from "node:module";
 
-const require = createRequire(import.meta.url);
-
-// Apply Worker bindings before loading the CommonJS application, because
-// database/auth modules read configuration during module initialization.
+// Copy Worker bindings into process.env before the Express application is
+// loaded. The application is imported lazily inside fetch(), not at startup.
 const environmentKeys = [
   "FRONTEND_URL",
   "NEON_AUTH_BASE_URL",
@@ -35,26 +32,35 @@ if (databaseConnectionString) {
 
 process.env.CLOUDFLARE_WORKERS = "1";
 
-// Use synchronous CommonJS loading rather than top-level await/dynamic import.
-// Worker startup validation rejects asynchronous I/O performed in global scope.
-const { app } = require("./server.js");
-const { processOnePurchaseEmail } = require("./lib/purchaseEmailOutbox.js");
+const HTTP_PORT = 3000;
+let httpHandlerPromise;
 
-if (!app || typeof processOnePurchaseEmail !== "function") {
-  throw new Error("Cloudflare Worker failed to load the Express app or purchase email outbox.");
+function getHttpHandler() {
+  if (!httpHandlerPromise) {
+    httpHandlerPromise = import("./server.js").then(({ app }) => {
+      if (!app || typeof app.listen !== "function") {
+        throw new Error("Cloudflare Worker failed to load the Express application.");
+      }
+
+      app.listen(HTTP_PORT);
+      return httpServerHandler({ port: HTTP_PORT });
+    }).catch((error) => {
+      // Allow a later request to retry initialization after a transient failure.
+      httpHandlerPromise = undefined;
+      throw error;
+    });
+  }
+
+  return httpHandlerPromise;
 }
 
-const HTTP_PORT = 3000;
-app.listen(HTTP_PORT);
-
-const handleHttpRequest = httpServerHandler({ port: HTTP_PORT });
-
 export default {
-  fetch: handleHttpRequest,
+  async fetch(request, workerEnv, ctx) {
+    const handler = await getHttpHandler();
+    return handler(request, workerEnv, ctx);
+  },
 
-  // Cloudflare Cron Triggers replace the persistent setInterval worker.
-  // Process a bounded batch on each invocation; the outbox remains durable
-  // in PostgreSQL and failed messages retain their retry schedule.
+  // Load the email outbox only inside the scheduled event, never at startup.
   async scheduled(controller, workerEnv, ctx) {
     if (!process.env.RESEND_API_KEY || !process.env.EMAIL_FROM) {
       console.warn(
@@ -62,6 +68,8 @@ export default {
       );
       return;
     }
+
+    const { processOnePurchaseEmail } = await import("./lib/purchaseEmailOutbox.js");
 
     for (let index = 0; index < 5; index += 1) {
       const processed = await processOnePurchaseEmail();
