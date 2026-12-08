@@ -125,7 +125,7 @@ export default function AdminDashboard() {
   const [companyTitle, setCompanyTitle] = useState('');
   const [companyShortDescription, setCompanyShortDescription] = useState('');
   const [companyDescription, setCompanyDescription] = useState('');
-  const [companyCurrency, setCompanyCurrency] = useState('USD');
+  const [companyCurrency, setCompanyCurrency] = useState('KES');
   const [companyPriceMinor, setCompanyPriceMinor] = useState('0');
   const [companyIsFree, setCompanyIsFree] = useState(true);
   const [selectedCompanyProduct, setSelectedCompanyProduct] = useState('');
