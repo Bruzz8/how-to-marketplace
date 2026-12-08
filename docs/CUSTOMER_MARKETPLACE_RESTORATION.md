@@ -13,7 +13,7 @@ This document records the customer marketplace work added after the first live d
 - [COMPLETE — AWAITING TESTING] Company product attribution displays "YB TECH COMPANY".
 - [COMPLETE — AWAITING TESTING] Creator product attribution comes from the creator's saved creator_profiles.public_name; it is not re-entered for each product.
 - [COMPLETE — AWAITING TESTING] Creator registration now asks for a "Work / business name". Creator onboarding retains the same profile field and explains that it appears on all products.
-- [COMPLETE — AWAITING TESTING] Creator draft creation now supports free or paid resources, KES as the default currency, and USD/GBP/EUR alternatives.
+- [COMPLETE — AWAITING TESTING] Creator products can be prepared and saved as private drafts only; paid pricing, submission for publication and creator sales are blocked until creator monetization and payouts are enabled.
 - [COMPLETE — AWAITING TESTING] Account-free product request widget is available on the catalogue and product detail pages.
 - [COMPLETE — AWAITING TESTING] Product requests are stored in the existing support_tickets and support_messages tables. Public requests require name, email, subject and details; a database-backed per-email throttle and honeypot are included.
 - [COMPLETE — AWAITING TESTING] New requests create in-app notification records for active users with the support.manage permission.
@@ -23,7 +23,8 @@ This document records the customer marketplace work added after the first live d
 
 ## Explicitly incomplete / external dependencies
 
-- [INCOMPLETE] **Live checkout / Paystack redirect.** The catalogue Buy link opens the product detail page, but the payment action remains disabled. The user previously chose to defer Paystack while company/KRA registration requirements are unresolved. Do not enable or simulate a payment. Select and configure a payment provider before accepting money.
+- [INCOMPLETE] **Company Paystack checkout activation.** Paystack Starter is the selected company payment account. The current checkout route only creates a pending order/reference; it does not initialize a Paystack transaction, redirect the customer or process a verified webhook. Complete the company-only Paystack initialize/verify/webhook flow and test it before accepting live payments.
+- [COMPLETE — AWAITING TESTING] **Creator monetization lock.** Creators can register and prepare private drafts, but the API rejects creator pricing and publication attempts. Creator-owned products are excluded from checkout. Creator monetization and payouts remain disabled until a supported payout arrangement is ready.
 - [INCOMPLETE] **Admin email or Telegram alerts.** Requests are saved in the admin inbox and create in-app notification records. Email/Telegram delivery is not enabled; Resend/API credentials and a verified admin recipient or a separate messaging integration are still required.
 - [INCOMPLETE] **Customer-facing replies.** Admin notes are intentionally private and are not sent to customers. A real two-way support conversation requires an outbound email or messaging provider and customer reply handling.
 - [INCOMPLETE] **Live customer purchase retrieval and entitlement flow.** Existing customer library screen still indicates that this workflow is being prepared; test and complete it alongside payment activation.
