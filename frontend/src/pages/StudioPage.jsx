@@ -47,6 +47,8 @@ export default function StudioPage() {
   const [notice, setNotice] = useState('');
   const [library, setLibrary] = useState(!selectedId);
   const [coverBusy, setCoverBusy] = useState(false);
+  const [watermark, setWatermark] = useState({ enabled: true, opacity: 18, position: 'diagonal' });
+  const [watermarkBusy, setWatermarkBusy] = useState(false);
   const timer = useRef(null);
   const ready = useRef(false);
 
@@ -107,6 +109,11 @@ export default function StudioPage() {
   useEffect(() => {
     if (editor && lessonId) editor.commands.setContent(document || EMPTY_DOC, false);
   }, [editor, lessonId]);
+
+  useEffect(() => {
+    const saved = project?.studioSettings?.watermark;
+    if (saved) setWatermark({ enabled: saved.enabled !== false, opacity: Number(saved.opacity ?? 18), position: saved.position || 'diagonal' });
+  }, [project]);
 
   const filtered = useMemo(() => products.filter(p => String(p.title || '').toLowerCase().includes(query.toLowerCase())), [products, query]);
 
@@ -181,6 +188,19 @@ export default function StudioPage() {
     setSaveState('saved');
   }
 
+  async function saveWatermark() {
+    if (!selectedId) return;
+    setWatermarkBusy(true); setError('');
+    try {
+      const result = await apiRequest('/api/studio/products/' + selectedId + '/settings', {
+        method: 'PATCH', body: JSON.stringify({ settings: { watermark: { ...watermark, text: project?.publisherName || (companyAdmin ? 'YB TECH COMPANY' : '') } } }),
+      });
+      setProject(current => ({ ...current, studioSettings: result.settings }));
+      setNotice('Watermark preferences saved. Rendering onto buyer files is a separate pending milestone.');
+    } catch (err) { setError(err.message || 'Watermark preferences could not be saved.'); }
+    finally { setWatermarkBusy(false); }
+  }
+
   async function uploadCover(event) {
     const file = event.target.files?.[0]; event.target.value = '';
     if (!file || !selectedId) return;
@@ -238,7 +258,7 @@ export default function StudioPage() {
           <div className="studio-paper"><EditorContent editor={editor}/></div><div className="studio-bottom-save"><span>{saveState==='saved'?'Saved to your private draft':saveState==='saving'?'Saving your work…':saveState==='error'?'Could not save — retry below':'Unsaved changes'}</span><button type="button" className="studio-primary" onClick={save} disabled={saving}><Save size={16}/> Save now</button></div>
         </>:<div className="studio-empty"><BookOpen size={32}/><h3>Start with your first section</h3><p>Add a chapter or lesson to begin writing.</p><button type="button" className="studio-primary" onClick={addLesson}><Plus size={17}/> Add first section</button></div>}
       </main>
-      <aside className="studio-inspector"><div className="studio-inspector-title">DESIGN & DETAILS</div><section><h3>Publisher identity</h3><p>{project?.publisherName || (companyAdmin ? 'YB TECH COMPANY' : 'Approved creator work name')}</p><small>Publisher attribution will be applied to buyer-facing outputs.</small></section><section><h3>Cover image</h3>{project?.coverImageUrl?<img className="studio-inspector-cover" src={project.coverImageUrl} alt="Product cover"/>:<p>No cover uploaded yet.</p>}<label className="studio-secondary"><ImagePlus size={15}/> Upload cover<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy}/></label></section><section><h3>Watermark</h3><p>Watermark design and non-destructive rendering are in the next design milestone.</p><span className="studio-coming">IN DEVELOPMENT</span></section><section><h3>Import existing work</h3><p>PDF and Word conversion will preserve the original and create editable content.</p><span className="studio-coming">IN DEVELOPMENT</span></section></aside>
+      <aside className="studio-inspector"><div className="studio-inspector-title">DESIGN & DETAILS</div><section><h3>Publisher identity</h3><p>{project?.publisherName || (companyAdmin ? 'YB TECH COMPANY' : 'Approved creator work name')}</p><small>Publisher attribution will be applied to buyer-facing outputs.</small></section><section><h3>Cover image</h3>{project?.coverImageUrl?<img className="studio-inspector-cover" src={project.coverImageUrl} alt="Product cover"/>:<p>No cover uploaded yet.</p>}<label className="studio-secondary"><ImagePlus size={15}/> Upload cover<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy}/></label></section><section><h3>Publisher watermark</h3><p>Preview and save how your publisher name should appear. Final server-side rendering is still being built.</p><label className="studio-watermark-toggle"><input type="checkbox" checked={watermark.enabled} onChange={e=>setWatermark(w=>({...w,enabled:e.target.checked}))}/> Apply publisher watermark</label><label className="studio-watermark-control">Opacity <strong>{watermark.opacity}%</strong><input type="range" min="5" max="50" step="1" value={watermark.opacity} onChange={e=>setWatermark(w=>({...w,opacity:Number(e.target.value)}))}/></label><label className="studio-watermark-control">Placement<select value={watermark.position} onChange={e=>setWatermark(w=>({...w,position:e.target.value}))}><option value="diagonal">Diagonal repeat</option><option value="bottom">Bottom centre</option><option value="top">Top centre</option><option value="corner">Bottom corner</option></select></label><button type="button" className="studio-secondary" onClick={saveWatermark} disabled={watermarkBusy}>{watermarkBusy?'Saving…':'Save watermark preferences'}</button><span className="studio-coming">RENDERING NOT YET CONNECTED</span></section><section><h3>Import existing work</h3><p>PDF and Word conversion will preserve the original and create editable content.</p><span className="studio-coming">IN DEVELOPMENT</span></section></aside>
     </div>
   </div>;
 }
