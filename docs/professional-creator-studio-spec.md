@@ -348,3 +348,22 @@ This status snapshot reflects commits on the dedicated development branch. It is
 
 ### User-only actions intentionally skipped
 No account creation, API key, DNS, payment-provider, Cloudinary or Brevo configuration is required to continue local Studio code development. If later work requires a new paid provider, new secret, account approval or production change, leave it pending and ask the user only when they return.
+
+
+### Additional implementation completed in the current development pass
+- [COMPLETE — AWAITING TESTING] Rich-text controls now include font family, font size, text colour, highlight, left/centre/right/justified alignment, bold, italic, underline, strike, headings, lists, quotes, links and tables.
+- [COMPLETE — AWAITING TESTING] Product title, short description and full description can be edited in the Studio inspector and saved through an ownership-checked API.
+- [COMPLETE — AWAITING TESTING] Publisher watermark preferences (enabled state, opacity and placement) can be saved against the draft version. Actual server-side rendering is still incomplete.
+- [COMPLETE — AWAITING TESTING] Live word count and estimated reading time are shown for the active section.
+- [COMPLETE — AWAITING TESTING] Unsaved-change browser warning and save-before-switch behaviour are implemented.
+- [COMPLETE — AWAITING TESTING] Structured-document validator checks supported nodes/marks, depth, node count, payload size, safe hyperlink protocols, approved Cloudinary image host and safe typography values.
+- [COMPLETE — AWAITING TESTING] Section creation and reordering use draft-version checks/locking to reduce concurrent publication/edit collisions.
+- [COMPLETE — AWAITING TESTING] Backend unit tests cover valid documents, invalid roots/nodes, deep nesting, node limits, oversized payloads, unsafe links/images and safe typography.
+
+### CI evidence and known repository-wide blockers
+- Cloudflare Worker validation passed on development-branch commits d5c061f and 65d0f05 (backend syntax check and Worker bundle dry run).
+- Frontend production build passed on commit 2ad50da with the initial rich-editor dependencies and editor UI.
+- Backend migration preflight passed and the Studio unit tests passed in the observed run.
+- Full backend test job still fails on pre-existing repository gaps unrelated to the Studio tests: missing frontend/src/lib/i18n.js, missing backend/src/lib/weeklyPayouts, and existing creator payout/Paystack transfer/platform-settings test modules. Do not describe the complete backend suite as passing.
+- Newer changes after the above successful checks still require a fresh final CI run. This branch remains a draft PR and is not merged or deployed.
+
