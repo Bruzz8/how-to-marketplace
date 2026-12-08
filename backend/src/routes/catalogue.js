@@ -108,6 +108,7 @@ router.get('/', async (req, res) => {
       ORDER BY major_version DESC, minor_version DESC, patch_version DESC
       LIMIT 1
     ) pv ON TRUE
+    LEFT JOIN creator_profiles cp ON cp.id = p.creator_id
     LEFT JOIN LATERAL (
       SELECT COUNT(*)::int AS paid_sales
       FROM order_items oi
@@ -122,6 +123,7 @@ router.get('/', async (req, res) => {
     const result = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.description,
               p.owner_type, p.language_code, p.cover_image_key,
+              CASE WHEN p.owner_type = 'company' THEN 'YB TECH COMPANY' ELSE COALESCE(cp.public_name, 'Independent creator') END AS publisher_name,
               pv.id AS version_id, pv.version_label, pv.price_minor,
               pv.currency_code, pv.is_free,
               COALESCE(sales.paid_sales, 0) AS paid_sales,
@@ -227,11 +229,13 @@ router.get('/:slug', async (req, res) => {
     const productResult = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.description,
               p.owner_type, p.language_code, p.cover_image_key,
+              CASE WHEN p.owner_type = 'company' THEN 'YB TECH COMPANY' ELSE COALESCE(MAX(cp.public_name), 'Independent creator') END AS publisher_name,
               COALESCE(
                 json_agg(DISTINCT jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug))
                   FILTER (WHERE c.id IS NOT NULL), '[]'
               ) AS categories
        FROM products p
+       LEFT JOIN creator_profiles cp ON cp.id = p.creator_id
        LEFT JOIN product_categories pc ON pc.product_id = p.id
        LEFT JOIN categories c ON c.id = pc.category_id AND c.is_active = TRUE
        WHERE p.slug = $1
