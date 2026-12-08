@@ -83,6 +83,8 @@ router.get('/products/:productId', async (req, res) => {
        FROM lessons WHERE product_version_id = $1 ORDER BY display_order\`,
       [product.version_id]
     );
+    let coverImageUrl = null;
+    if (product.cover_image_key) { try { coverImageUrl = deliveryUrl(product.cover_image_key); } catch { /* cover remains unavailable until storage is configured */ } }
     const lessonRows = lessons.rows.map(lesson => {
       const doc = lesson.content_document;
       const isEmptyDefault = !doc || (doc.type === 'doc' && Array.isArray(doc.content)
@@ -93,7 +95,7 @@ router.get('/products/:productId', async (req, res) => {
     return res.json({ success: true, product: {
       id: product.product_id, title: product.title, shortDescription: product.short_description,
       description: product.description, coverImageKey: product.cover_image_key,
-      coverImageUrl: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null,
+      coverImageUrl,
       ownerType: product.owner_type, publisherName: product.owner_type === 'company' ? 'YB TECH COMPANY' : product.publisher_name, versionId: product.version_id,
       studioSettings: product.studio_settings || {}, documentSchemaVersion: product.document_schema_version,
     }, lessons: lessonRows });
