@@ -237,10 +237,10 @@ router.patch('/products/:productId/metadata', async (req, res) => {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
     const result = await pool.query(
-      \`UPDATE products SET title = $1, short_description = NULLIF($2, ''),
+      `UPDATE products SET title = $1, short_description = NULLIF($2, ''),
          description = NULLIF($3, ''), language_code = $4, updated_at = NOW()
        WHERE id = $5 AND publication_status = 'draft'
-       RETURNING id, title, short_description, description, language_code\`,
+       RETURNING id, title, short_description, description, language_code`,
       [title, shortDescription, description, languageCode, productId]
     );
     if (!result.rowCount) return res.status(409).json({ success: false, message: 'This product is no longer an editable draft.' });
