@@ -1,4 +1,6 @@
-require('dotenv').config();
+if (process.env.CLOUDFLARE_WORKERS !== '1') {
+  require('dotenv').config();
+}
 
 const express = require('express');
 const helmet = require('helmet');
@@ -17,6 +19,7 @@ const { createCheckoutRouter } = require('./routes/checkout');
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
 
+app.disable('x-powered-by');
 app.use(helmet());
 
 app.use(cors({
@@ -40,6 +43,7 @@ app.get('/api/health', (req, res) => {
   res.status(200).json({
     success: true,
     message: 'HOW TO? API is running.',
+    runtime: process.env.CLOUDFLARE_WORKERS === '1' ? 'cloudflare-workers' : 'node',
     timestamp: new Date().toISOString(),
   });
 });
@@ -99,9 +103,11 @@ app.use((error, req, res, next) => {
   return res.status(status).json({ success: false, message });
 });
 
+// The Cloudflare entry point owns the HTTP listener and scheduled email work.
+// Keep the traditional listener for local development and Node.js hosting.
 let server;
 
-if (require.main === module) {
+if (require.main === module && process.env.CLOUDFLARE_WORKERS !== '1') {
   server = app.listen(PORT, () => {
     console.log(`HOW TO? API running on port ${server.address().port}`);
     startPurchaseEmailWorker();
