@@ -15,6 +15,7 @@ const { startPurchaseEmailWorker, stopPurchaseEmailWorker } = require('./lib/pur
 const companyProductRoutes = require('./routes/companyProducts');
 const catalogueRoutes = require('./routes/catalogue');
 const { createCheckoutRouter } = require('./routes/checkout');
+const supportRoutes = require('./routes/support');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -38,6 +39,7 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/admin/company-products', companyProductRoutes);
 app.use('/api/catalogue', catalogueRoutes);
 app.use('/api/checkout', createCheckoutRouter(pool));
+app.use('/api/support', supportRoutes);
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
