@@ -1,7 +1,7 @@
 {
   "name": "backend",
   "version": "1.0.0",
-  "description": "HOW TO? API and Cloudflare Workers runtime",
+  "description": "HOW TO? Express API and Cloudflare Workers runtime",
   "main": "src/server.js",
   "scripts": {
     "test": "npm run check && npm run db:migrate:check && node --test",
