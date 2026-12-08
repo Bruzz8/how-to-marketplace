@@ -1,4 +1,4 @@
-name = "how-to-marketplace-api"
+name = "how-to-marketplace"
 main = "src/worker.js"
 compatibility_date = "2026-12-08"
 compatibility_flags = ["nodejs_compat"]
