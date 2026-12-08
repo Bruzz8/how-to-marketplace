@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { formatMinorAmount } from '../lib/money';
+import SupportRequestWidget from '../components/SupportRequestWidget';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const pageStyle = { maxWidth: 1180, margin: '0 auto', padding: '36px 22px 80px' };
@@ -27,6 +28,7 @@ function CataloguePage() {
   const [products, setProducts] = useState([]);
   const [categories, setCategories] = useState([]);
   const [facets, setFacets] = useState({ languages: [], currencies: [] });
+  const [searchInput, setSearchInput] = useState('');
   const [search, setSearch] = useState('');
   const [category, setCategory] = useState('');
   const [language, setLanguage] = useState('');
@@ -89,7 +91,7 @@ function CataloguePage() {
   return <><StoreHeader/><main style={pageStyle}>
     <div style={{ marginBottom: 28 }}><div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.4, fontSize: 12 }}>THE HOW TO? LIBRARY</div><h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '10px 0' }}>Find knowledge that moves you.</h1><p style={mutedStyle}>Explore practical tutorials and guides from HOW TO? and approved independent creators.</p></div>
     <section aria-label="Search and filter learning products" style={{ ...panelStyle, marginBottom: 26 }}>
-      <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px', marginBottom: 16 }}><Search size={18} aria-hidden="true"/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>Search products</span><input value={search} onChange={e => { setSearch(e.target.value); setPage(1); }} placeholder="Search tutorials and guides" style={{ width: '100%', minWidth: 0, border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
+      <label style={{ display: 'flex', alignItems: 'center', gap: 10, border: '1px solid #dce3ed', borderRadius: 10, padding: '0 12px', marginBottom: 16 }}><Search size={18} aria-hidden="true"/><span style={{ position: 'absolute', width: 1, height: 1, overflow: 'hidden', clip: 'rect(0,0,0,0)' }}>Search products</span><input value={searchInput} onChange={e => setSearchInput(e.target.value)} placeholder="Search tutorials and guides" style={{ width: '100%', minWidth: 0, border: 0, outline: 0, padding: 13, font: 'inherit' }}/></label>
       <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, marginBottom: 12 }}><div style={{ display: 'flex', alignItems: 'center', gap: 8, color: '#10243e', fontWeight: 800 }}><SlidersHorizontal size={17}/> Refine your results</div><button type="button" onClick={clearFilters} disabled={!activeFilterCount && sort === 'recommended'} style={{ border: 0, background: 'transparent', color: '#2458ae', fontWeight: 700, cursor: 'pointer', display: 'inline-flex', alignItems: 'center', gap: 5 }}><X size={15}/> Clear filters</button></div>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,180px),1fr))', gap: 12 }}>
         <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Category<select aria-label="Filter by category" value={category} onChange={e => { setCategory(e.target.value); setPage(1); }} style={controlStyle}><option value="">All categories</option>{categories.map(item => <option key={item.id} value={item.slug}>{item.name}</option>)}</select></label>
@@ -106,13 +108,13 @@ function CataloguePage() {
     {status === 'error' && <div role="alert" style={{ ...panelStyle, color: '#9b2525' }}>{error} <button style={{ ...buttonStyle, marginLeft: 12 }} onClick={() => setRefresh(value => value + 1)}>Try again</button></div>}
     {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>No matching products found</h3><p style={mutedStyle}>Try changing or clearing one or more filters. New tutorials and guides will appear here when they are published.</p><button type="button" onClick={clearFilters} style={buttonStyle}>Clear filters</button></div>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 18 }}>
-      {products.map(product => <article key={product.id} style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        {product.cover_image_url && <img src={product.cover_image_url} alt={`Cover for ${product.title}`} loading="lazy" decoding="async" style={{ width: '100%', aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 12 }}/>}
-        <div style={{ display: 'flex', gap: 7, flexWrap: 'wrap' }}>{(product.categories || []).map(item => <span key={item.id} style={{ background: '#eef4ff', color: '#2458ae', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>{item.name}</span>)}{Number(product.paid_sales) > 0 && <span style={{ background: '#eaf7ef', color: '#17663a', borderRadius: 99, padding: '5px 9px', fontSize: 12 }}>Purchased by learners</span>}</div>
-        <h3 style={{ color: '#10243e', fontSize: 20, margin: 0 }}>{product.title}</h3>
-        <p style={{ ...mutedStyle, margin: 0, flex: 1 }}>{product.short_description || product.description || 'A practical learning resource.'}</p>
-        <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 12 }}><strong style={{ color: '#10243e', fontSize: 18 }}>{money(product)}</strong><span style={{ color: '#65748b', fontSize: 12 }}>{product.owner_type === 'company' ? 'HOW TO? original' : 'Creator resource'}</span></div>
-        <Link to={`/products/${encodeURIComponent(product.slug)}`} style={buttonStyle}>View details <ArrowRight size={16}/></Link>
+      {products.map(product => <article key={product.id} className="catalogue-product-card" style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        {product.cover_image_url ? <img className="catalogue-product-cover" src={product.cover_image_url} alt={`Cover for ${product.title}`} loading="lazy" decoding="async"/> : <div className="catalogue-product-cover catalogue-cover-placeholder"><BookOpen size={34}/><span>HOW TO?</span></div>}
+        <div className="catalogue-product-tags">{(product.categories || []).map(item => <span key={item.id}>{item.name}</span>)}{Number(product.paid_sales) > 0 && <span className="catalogue-popular-tag">Popular with learners</span>}</div>
+        <h3 className="catalogue-product-title">{product.title}</h3>
+        <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
+        <div className="catalogue-publisher"><span>PUBLISHED BY</span><strong>{product.publisher_name || (product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></div>
+        <div className="catalogue-buy-row"><strong className="catalogue-price">{money(product)}</strong><Link className="catalogue-buy-link" to={`/products/${encodeURIComponent(product.slug)}`}>Buy <ArrowRight size={16}/></Link></div>
       </article>)}
     </div>
     {pagination.pages > 1 && <nav aria-label="Catalogue pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 28 }}><button style={{ ...buttonStyle, opacity: page <= 1 ? .5 : 1 }} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span aria-live="polite">Page {page} of {pagination.pages}</span><button style={buttonStyle} disabled={page >= pagination.pages} onClick={() => setPage(value => value + 1)}>Next</button></nav>}
@@ -133,7 +135,7 @@ function ProductPresentation({ data }) {
   return <>
     <section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}>
       {data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}
-      <div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'A HOW TO? ORIGINAL' : 'INDEPENDENT CREATOR'}</div>
+      <div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'YB TECH COMPANY ORIGINAL' : 'INDEPENDENT CREATOR'}</div><p className="catalogue-detail-publisher">Published by <strong>{data.product.publisher_name || (data.product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></p>
       <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1>
       <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 14, marginTop: 24, alignItems: 'end' }}>
@@ -143,7 +145,7 @@ function ProductPresentation({ data }) {
           </select>
         </label>
         <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Selected version price</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Version {versionName(selectedVersion)}</span></div>
-        <button type="button" disabled style={{ ...buttonStyle, opacity: .55 }} title="Secure checkout is being implemented next"><ShoppingBag size={17}/> Purchase — coming next</button>
+        <button type="button" disabled className="catalogue-checkout-disabled" title="Live payment checkout is awaiting payment-provider activation"><ShoppingBag size={17}/> Payments opening soon</button>
       </div>
       <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p>
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
