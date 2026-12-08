@@ -280,7 +280,7 @@ router.post('/:productId/publish', async (req, res) => {
          LIMIT 1
        ) pv ON TRUE
        WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
-       FOR UPDATE OF p, pv`,
+       FOR UPDATE OF p`,
       [productId]
     );
     if (!result.rowCount) {
@@ -296,6 +296,10 @@ router.post('/:productId/publish', async (req, res) => {
     if (product.moderation_status !== 'approved') {
       await client.query('ROLLBACK');
       return res.status(409).json({ success: false, message: 'This product must pass moderation before publication.' });
+    }
+    if (product.version_status !== 'draft') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Only a draft product version can be published.' });
     }
     if (product.title.trim().length < 4 || !product.short_description?.trim() || !product.description?.trim()) {
       await client.query('ROLLBACK');
