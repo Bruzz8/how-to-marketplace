@@ -172,8 +172,9 @@ export default function StudioPage() {
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [document, lessonTitle, introduction, editor, lessonId, save]);
 
-  function switchLesson(item) {
+  async function switchLesson(item) {
     if (timer.current) clearTimeout(timer.current);
+    if (saveState === 'unsaved' || saveState === 'saving') await save();
     setLessonId(item.id); setLessonTitle(item.title); setIntroduction(item.introduction || '');
     setDocument(item.content_document || EMPTY_DOC);
     editor?.commands.setContent(item.content_document || EMPTY_DOC, false);
@@ -220,7 +221,7 @@ export default function StudioPage() {
   </div>;
 
   return <div className="studio-app studio-editor-app">
-    <header className="studio-header"><button className="studio-back" type="button" onClick={()=>{setLibrary(true);setProject(null);setSelectedId('');navigate('/studio');}}><ArrowLeft size={17}/> All projects</button><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><div className="studio-save-status">{saveState==='saving'?<><LoaderCircle className="spin" size={14}/> Saving…</>:saveState==='error'?'Save failed':<><Check size={15}/> All changes saved</>}</div></header>
+    <header className="studio-header"><button className="studio-back" type="button" onClick={async()=>{if (saveState === 'unsaved' || saveState === 'saving') await save();setLibrary(true);setProject(null);setSelectedId('');navigate('/studio');}}><ArrowLeft size={17}/> All projects</button><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><div className="studio-save-status">{saveState==='saving'?<><LoaderCircle className="spin" size={14}/> Saving…</>:saveState==='error'?'Save failed':<><Check size={15}/> All changes saved</>}</div></header>
     <div className="studio-editor-heading"><div><span className="studio-eyebrow">{companyAdmin?'COMPANY PROJECT':'CREATOR PROJECT'} · PRIVATE DRAFT</span><h1>{project?.title}</h1><p>Build your content one section at a time. Changes save automatically.</p></div><div className="studio-editor-actions"><label className="studio-secondary"><ImagePlus size={16}/> {coverBusy?'Uploading…':'Add cover'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy}/></label><button className="studio-secondary" type="button" onClick={()=>setNotice('Buyer preview is scheduled for the reader milestone.')}><Eye size={16}/> Preview</button></div></div>
     {error && <div className="studio-feedback error" role="alert">{error}</div>}{notice && <div className="studio-feedback success" role="status">{notice}</div>}
     <div className="studio-workspace">
