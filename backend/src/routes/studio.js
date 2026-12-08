@@ -145,11 +145,13 @@ router.post('/products/:productId/lessons', async (req, res) => {
     const result = await pool.query(
       `INSERT INTO lessons
        (product_version_id, title, introduction, lesson_type, content, content_document, content_schema_version, content_format, display_order)
-       SELECT $1, $2, NULLIF($3, ''), 'mixed', '', $4::jsonb, 1, $5, COALESCE(MAX(display_order), 0) + 1
-       FROM lessons WHERE product_version_id = $1
+       SELECT pv.id, $2, NULLIF($3, ''), 'mixed', '', $4::jsonb, 1, $5, COALESCE(MAX(l.display_order), 0) + 1
+       FROM product_versions pv LEFT JOIN lessons l ON l.product_version_id = pv.id
+       WHERE pv.id = $1 AND pv.status = 'draft' GROUP BY pv.id
        RETURNING id, title, introduction, content_document, content_schema_version, content_format, display_order, updated_at`,
       [product.version_id, title, introduction, JSON.stringify(document), format]
     );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: 'This product version is no longer editable.' });
     await pool.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
     return res.status(201).json({ success: true, lesson: result.rows[0] });
   } catch (error) {
@@ -176,6 +178,7 @@ router.put('/products/:productId/lessons/:lessonId/document', async (req, res) =
        SET title = $1, introduction = NULLIF($2, ''), content_document = $3::jsonb,
            content_schema_version = 1, content_format = $4, editor_updated_by = $5, updated_at = NOW()
        WHERE id = $6 AND product_version_id = $7
+         AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.id = $7 AND pv.status = 'draft')
        RETURNING id, title, introduction, content_document, content_schema_version, content_format, display_order, updated_at`,
       [title, introduction, JSON.stringify(document), format, req.user.id, lessonId, product.version_id]
     );
@@ -240,6 +243,7 @@ router.patch('/products/:productId/metadata', async (req, res) => {
       `UPDATE products SET title = $1, short_description = NULLIF($2, ''),
          description = NULLIF($3, ''), language_code = $4, updated_at = NOW()
        WHERE id = $5 AND publication_status = 'draft'
+         AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.product_id = products.id AND pv.status = 'draft')
        RETURNING id, title, short_description, description, language_code`,
       [title, shortDescription, description, languageCode, productId]
     );
