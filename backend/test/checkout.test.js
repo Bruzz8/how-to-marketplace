@@ -18,8 +18,8 @@ function createFakeDatabase(options = {}) {
   const product = options.product === undefined ? {
     product_id: PRODUCT_ID,
     title: 'Practical JavaScript',
-    owner_type: 'creator',
-    creator_id: '44444444-4444-4444-8444-444444444444',
+    owner_type: 'company',
+    creator_id: null,
     product_version_id: VERSION_ID,
     version_label: '1.2.0',
     price_minor: '12501',
@@ -125,7 +125,7 @@ test('checkout rejects invalid email, product identifiers and missing idempotenc
   assert.equal(database.state.orderInsertCount, 0);
 });
 
-test('checkout creates an order using the published database price and snapshots the 80/20 creator split', async () => {
+test('checkout creates an order for a published YB TECH COMPANY product without creator earnings', async () => {
   const database = createFakeDatabase();
   await withCheckout(database, async baseUrl => {
     const response = await checkoutRequest(baseUrl);
@@ -140,8 +140,8 @@ test('checkout creates an order using the published database price and snapshots
     assert.match(body.paymentReference, /^HTO-[A-F0-9]{32}$/);
     assert.equal(database.state.orderInsertCount, 1);
     assert.equal(database.state.paymentInsertCount, 1);
-    assert.equal(database.state.orderItemValues[8], 10000);
-    assert.equal(database.state.orderItemValues[9], 2501);
+    assert.equal(database.state.orderItemValues[8], 0);
+    assert.equal(database.state.orderItemValues[9], 12501);
     assert.equal(database.state.paymentValues[2], 12501);
   });
 });
