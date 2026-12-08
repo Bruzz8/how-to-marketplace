@@ -204,6 +204,8 @@ router.patch('/products/:productId/lessons/reorder', async (req, res) => {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
     await client.query('BEGIN');
+    const lockedVersion = await client.query("SELECT id FROM product_versions WHERE id = $1 AND product_id = $2 AND status = 'draft' FOR UPDATE", [product.version_id, productId]);
+    if (!lockedVersion.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({ success: false, message: 'This product version is no longer editable.' }); }
     const existing = await client.query('SELECT id FROM lessons WHERE product_version_id = $1 FOR UPDATE', [product.version_id]);
     if (existing.rowCount !== lessonIds.length || existing.rows.some(row => !lessonIds.includes(row.id))) {
       await client.query('ROLLBACK');
