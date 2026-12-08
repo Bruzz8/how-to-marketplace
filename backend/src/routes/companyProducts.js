@@ -250,4 +250,112 @@ router.post('/:productId/lessons', async (req, res) => {
   }
 });
 
+
+router.post('/:productId/publish', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) {
+    return res.status(400).json({ success: false, message: 'A valid company product is required.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const result = await client.query(
+      `SELECT p.id, p.title, p.short_description, p.description, p.cover_image_key,
+              p.moderation_status, p.publication_status,
+              pv.id AS version_id, pv.status AS version_status, pv.is_free,
+              pv.price_minor, pv.currency_code,
+              (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count,
+              (SELECT COUNT(*)::int FROM lessons l
+               WHERE l.product_version_id = pv.id
+                 AND (NULLIF(BTRIM(COALESCE(l.content, '')), '') IS NOT NULL
+                   OR NULLIF(BTRIM(COALESCE(l.introduction, '')), '') IS NOT NULL)) AS usable_lesson_count
+       FROM products p
+       JOIN LATERAL (
+         SELECT id, status, is_free, price_minor, currency_code
+         FROM product_versions
+         WHERE product_id = p.id
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+         LIMIT 1
+       ) pv ON TRUE
+       WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
+       FOR UPDATE OF p, pv`,
+      [productId]
+    );
+    if (!result.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'Company product not found.' });
+    }
+
+    const product = result.rows[0];
+    if (product.publication_status === 'published' && product.version_status === 'published') {
+      await client.query('COMMIT');
+      return res.status(200).json({ success: true, alreadyPublished: true, productId });
+    }
+    if (product.moderation_status !== 'approved') {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'This product must pass moderation before publication.' });
+    }
+    if (product.title.trim().length < 4 || !product.short_description?.trim() || !product.description?.trim()) {
+      await client.query('ROLLBACK');
+      return res.status(422).json({ success: false, message: 'Add a short description and full product description before publishing.' });
+    }
+    if (!product.cover_image_key) {
+      await client.query('ROLLBACK');
+      return res.status(422).json({ success: false, message: 'Upload a product cover image before publishing.' });
+    }
+    if (Number(product.lesson_count) < 1 || Number(product.usable_lesson_count) < 1) {
+      await client.query('ROLLBACK');
+      return res.status(422).json({ success: false, message: 'Add at least one lesson with an introduction or lesson content before publishing.' });
+    }
+    if (!product.is_free && (!Number.isSafeInteger(Number(product.price_minor)) || Number(product.price_minor) < 1)) {
+      await client.query('ROLLBACK');
+      return res.status(422).json({ success: false, message: 'Set a valid positive price before publishing.' });
+    }
+    if (!/^[A-Z]{3}$/.test(product.currency_code)) {
+      await client.query('ROLLBACK');
+      return res.status(422).json({ success: false, message: 'Set a valid ISO currency code before publishing.' });
+    }
+
+    await client.query(
+      `UPDATE product_versions
+       SET status = 'published', published_at = COALESCE(published_at, NOW())
+       WHERE id = $1 AND product_id = $2 AND status = 'draft'`,
+      [product.version_id, productId]
+    );
+    await client.query(
+      `UPDATE products
+       SET publication_status = 'published',
+           published_at = COALESCE(published_at, NOW()),
+           updated_at = NOW()
+       WHERE id = $1 AND owner_type = 'company' AND creator_id IS NULL`,
+      [productId]
+    );
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.product_published', 'product', $2,
+               'Company-owned product published to the public catalogue', $3::jsonb)`,
+      [req.user.id, productId, JSON.stringify({
+        versionId: product.version_id,
+        currencyCode: product.currency_code,
+        priceMinor: String(product.price_minor),
+        isFree: product.is_free,
+      })]
+    );
+    await client.query('COMMIT');
+    return res.status(200).json({ success: true, published: true, productId, versionId: product.version_id });
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Company product publication rollback failed:', rollbackError.message);
+      }
+    }
+    console.error('Company product publication failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The company product could not be published. Please try again.' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 module.exports = router;
