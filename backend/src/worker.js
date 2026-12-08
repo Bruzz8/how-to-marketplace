@@ -1,8 +1,5 @@
 import { env } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
-import { createRequire } from "node:module";
-
-const require = createRequire(import.meta.url);
 
 // Copy Cloudflare bindings into process.env before loading the existing
 // CommonJS Express application. Its modules read these values at startup.
@@ -37,8 +34,16 @@ process.env.CLOUDFLARE_WORKERS = "1";
 
 // Load after environment setup so the existing route modules and database
 // adapter receive the Worker bindings at initialization.
-const { app } = require("./server.js");
-const { processOnePurchaseEmail } = require("./lib/purchaseEmailOutbox.js");
+const serverModule = await import("./server.js");
+const app = serverModule.app || serverModule.default?.app;
+const emailOutboxModule = await import("./lib/purchaseEmailOutbox.js");
+const processOnePurchaseEmail =
+  emailOutboxModule.processOnePurchaseEmail ||
+  emailOutboxModule.default?.processOnePurchaseEmail;
+
+if (!app || typeof processOnePurchaseEmail !== "function") {
+  throw new Error("Cloudflare Worker failed to load the Express app or purchase email outbox.");
+}
 
 const HTTP_PORT = 3000;
 app.listen(HTTP_PORT);
