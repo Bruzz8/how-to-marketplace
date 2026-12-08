@@ -6,7 +6,7 @@ const { deliveryUrl } = require('../lib/cloudinary');
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const CONTENT_FORMATS = new Set(['rich_text', 'ebook_page', 'image_guide', 'video_lesson', 'audio_lesson', 'mixed']);
-const NODE_TYPES = new Set(['doc','paragraph','text','heading','bulletList','orderedList','listItem','blockquote','hardBreak','horizontalRule','codeBlock','image','table','tableRow','tableCell','tableHeader','callout','video','audio','assetPlaceholder','quiz','step','diagram','pageBreak']);
+const NODE_TYPES = new Set(['doc','paragraph','text','heading','bulletList','orderedList','listItem','blockquote','hardBreak','horizontalRule','codeBlock','image','table','tableRow','tableCell','tableHeader']);
 const MAX_DOCUMENT_BYTES = 1024 * 1024;
 const MAX_NODES = 5000;
 const MAX_DEPTH = 32;
@@ -62,6 +62,10 @@ function validateDocument(document) {
     if (count > MAX_NODES || !NODE_TYPES.has(node.type)) return false;
     if (node.text != null && (typeof node.text !== 'string' || node.text.length > 200000)) return false;
     if (node.attrs != null && (typeof node.attrs !== 'object' || Array.isArray(node.attrs))) return false;
+    if (node.attrs?.textAlign != null && !['left','center','right','justify'].includes(node.attrs.textAlign)) return false;
+    if (node.type === 'heading' && ![1,2,3].includes(Number(node.attrs?.level))) return false;
+    if (node.type === 'image' && ((node.attrs?.alt != null && String(node.attrs.alt).length > 500)
+        || (node.attrs?.title != null && String(node.attrs.title).length > 500))) return false;
     if (node.marks != null) {
       const safeMarks = new Set(['bold','italic','strike','underline','code','link','highlight','textStyle']);
       if (!Array.isArray(node.marks) || node.marks.some(mark => {
