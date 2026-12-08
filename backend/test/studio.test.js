@@ -40,6 +40,6 @@ test('Studio rejects documents exceeding the node limit', () => {
 });
 
 test('Studio rejects oversized document payloads', () => {
-  const document = { type: 'doc', content: [{ type: 'paragraph', content: [{ type: 'text', text: 'x'.repeat(1_100_000) }] }] };
+  const document = { type: 'doc', content: Array.from({ length: 6 }, () => ({ type: 'paragraph', content: [{ type: 'text', text: 'x'.repeat(190_000) }] })) };
   assert.match(validateDocument(document), /too large/);
 });
