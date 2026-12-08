@@ -1,4 +1,3 @@
-const dns = require('node:dns').promises;
 const { domainToASCII } = require('node:url');
 
 const DEFAULT_DISPOSABLE_DOMAINS = new Set([
@@ -60,7 +59,7 @@ function parseEmailAddress(value) {
   if (typeof value !== 'string') return null;
 
   const email = value.trim().toLowerCase();
-  if (!email || email.length > 254 || /\s/.test(email)) return null;
+  if (!email || email.length > 254 || /\\s/.test(email)) return null;
 
   const at = email.lastIndexOf('@');
   if (at < 1 || at !== email.indexOf('@')) return null;
@@ -100,7 +99,57 @@ function isDisposableDomain(domain, extraDomains = '') {
   );
 }
 
-async function hasMailRoute(domain, resolver = dns) {
+function dnsNoDataError() {
+  return Object.assign(new Error('No DNS records found.'), { code: 'ENODATA' });
+}
+
+async function queryDnsOverHttps(domain, type) {
+  const url = new URL('https://cloudflare-dns.com/dns-query');
+  url.searchParams.set('name', domain);
+  url.searchParams.set('type', type);
+
+  const response = await fetch(url, {
+    headers: { accept: 'application/dns-json' },
+    signal: AbortSignal.timeout(5000),
+  });
+
+  if (!response.ok) {
+    throw Object.assign(new Error('DNS lookup service is temporarily unavailable.'), { code: 'EAI_AGAIN' });
+  }
+
+  const payload = await response.json();
+  if (payload.Status === 3 || !Array.isArray(payload.Answer)) {
+    throw dnsNoDataError();
+  }
+  if (payload.Status !== 0) {
+    throw Object.assign(new Error('DNS lookup could not be completed.'), { code: 'EAI_AGAIN' });
+  }
+
+  return payload.Answer
+    .filter(answer => Number(answer.type) === type)
+    .map(answer => String(answer.data || '').trim())
+    .filter(Boolean);
+}
+
+// Cloudflare Workers do not expose Node's dns resolver. DNS-over-HTTPS
+// provides the MX/A/AAAA checks through the Workers-supported fetch API.
+const workersDnsResolver = {
+  async resolveMx(domain) {
+    const records = await queryDnsOverHttps(domain, 15);
+    return records.map(record => {
+      const [priority, ...exchangeParts] = record.split(/\\s+/);
+      return { priority: Number(priority), exchange: exchangeParts.join(' ').replace(/\\.$/, '') };
+    }).filter(record => record.exchange);
+  },
+  resolve4(domain) {
+    return queryDnsOverHttps(domain, 1);
+  },
+  resolve6(domain) {
+    return queryDnsOverHttps(domain, 28);
+  },
+};
+
+async function hasMailRoute(domain, resolver = workersDnsResolver) {
   try {
     const records = await resolver.resolveMx(domain);
     return Array.isArray(records) && records.some(record => record.exchange && record.exchange !== '.');
@@ -133,7 +182,7 @@ async function validateEmailAddress(value, options = {}) {
     return { valid: false, reason: 'Temporary or disposable email addresses are not accepted. Use a permanent email address.' };
   }
 
-  const resolver = options.resolver || dns;
+  const resolver = options.resolver || workersDnsResolver;
   const hasRoute = await hasMailRoute(parsed.domain, resolver);
   if (!hasRoute) {
     return { valid: false, reason: 'This email domain does not appear able to receive email. Check the address or use another email provider.' };
