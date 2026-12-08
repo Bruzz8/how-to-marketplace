@@ -12,10 +12,15 @@ function createWorkerDatabaseAdapter(connectionString) {
       await client.connect();
 
       let released = false;
-      client.release = async () => {
+      // Existing route handlers follow pg.Pool's synchronous release() contract.
+      // Close the per-operation Hyperdrive client asynchronously and always
+      // handle shutdown errors so callers do not leak unhandled rejections.
+      client.release = () => {
         if (released) return;
         released = true;
-        await client.end();
+        void client.end().catch(error => {
+          console.error('Database client release failed:', error.message);
+        });
       };
 
       return client;
