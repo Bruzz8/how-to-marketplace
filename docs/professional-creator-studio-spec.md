@@ -323,3 +323,28 @@ Do not mark a parent milestone complete while any child requirement remains inco
 9. Security, accessibility, performance, regression and end-to-end testing.
 
 Every milestone must include code, automated tests, build validation, security review and truthful status updates in this same reference file.
+
+
+## Current implementation status — 9 December 2026
+
+This status snapshot reflects commits on the dedicated development branch. It is not a claim of production deployment.
+
+- [COMPLETE — AWAITING TESTING] Master Studio product requirements and single-source checklist expanded to include document editing, templates, import formats, image/screenshot editing, video/audio, covers, publisher identity/watermarks, protected reader, review/collaboration, accessibility, localisation, optional AI, security, privacy, reliability and regression requirements.
+- [COMPLETE — AWAITING TESTING] Migration 017 adds versioned JSON document storage to lessons, version-level Studio settings, and a private studio asset registry.
+- [COMPLETE — AWAITING TESTING] Backend Studio API added for loading editable drafts, creating lessons, saving structured documents, reordering lessons and saving limited project settings. Access is checked against approved creator ownership or company-admin permission.
+- [COMPLETE — AWAITING TESTING] Legacy plain-text lesson content is converted to paragraph blocks when opened in Studio so existing creator content is not silently hidden.
+- [COMPLETE — AWAITING TESTING] Dedicated frontend /studio route and initial project library/editor implemented with rich-text formatting, headings, lists, links, quotes, tables, horizontal rules, image/video placeholders, autosave, manual save, section navigation and cover upload.
+- [COMPLETE — AWAITING TESTING] Creator and company admin dashboards now have dedicated Studio entry buttons.
+- [INCOMPLETE] PDF/DOCX/PPTX import and OCR.
+- [INCOMPLETE] General image/video/audio asset upload and editing pipeline; only the existing cover-image upload is currently connected.
+- [INCOMPLETE] Crop/resize/rotate and annotation/redaction tools.
+- [INCOMPLETE] Cover design canvas beyond cover upload.
+- [INCOMPLETE] Configurable publisher watermark and server-side derivative rendering.
+- [INCOMPLETE] Buyer preview/protected reader and content delivery changes.
+- [INCOMPLETE] Version history, named checkpoints, project folders/templates, collaboration/comments, knowledge-check delivery and optional AI assistance.
+- [INCOMPLETE] Full security, accessibility, mobile/desktop and end-to-end verification.
+- [INCOMPLETE] Run database migration 017 against the configured Neon database and verify schema.
+- [INCOMPLETE] Deploy the branch only after review and successful CI; do not deploy unfinished Studio work to production.
+
+### User-only actions intentionally skipped
+No account creation, API key, DNS, payment-provider, Cloudinary or Brevo configuration is required to continue local Studio code development. If later work requires a new paid provider, new secret, account approval or production change, leave it pending and ask the user only when they return.
