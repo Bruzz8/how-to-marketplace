@@ -213,11 +213,11 @@ export default function StudioPage() {
   }, [selectedId, lessonId, editor, lessonTitle, introduction]);
 
   useEffect(() => {
-    if (!editor || !lessonId || !ready.current) return;
+    if (!editor || !lessonId || !ready.current || saveState !== 'unsaved') return;
     if (timer.current) clearTimeout(timer.current);
     timer.current = setTimeout(save, 1500);
     return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [document, lessonTitle, introduction, editor, lessonId, save]);
+  }, [document, lessonTitle, introduction, editor, lessonId, save, saveState]);
 
   async function switchLesson(item) {
     if (timer.current) clearTimeout(timer.current);
@@ -302,7 +302,7 @@ export default function StudioPage() {
     <div className="studio-workspace">
       <aside className="studio-outline"><div className="studio-outline-head"><span>CONTENT OUTLINE</span><button type="button" onClick={addLesson} title="Add section"><Plus size={17}/></button></div><div className="studio-outline-list">{lessons.map((item,index)=><button type="button" key={item.id} className={lessonId===item.id?'selected':''} onClick={()=>switchLesson(item)}><span>{String(index+1).padStart(2,'0')}</span><strong>{item.title}</strong></button>)}</div><button type="button" className="studio-add-section" onClick={addLesson} disabled={saving}><Plus size={16}/> Add section</button><div className="studio-outline-tip"><ShieldCheck size={16}/><p>Your draft is private. Creator publishing remains disabled until creator payouts are ready.</p></div></aside>
       <main className="studio-canvas-area">
-        {lessonId?<><div className="studio-document-meta"><input aria-label="Section title" value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} placeholder="Section title"/><span>Autosave on</span></div><input className="studio-introduction" value={introduction} onChange={e=>setIntroduction(e.target.value)} placeholder="Add a short introduction (optional)"/>
+        {lessonId?<><div className="studio-document-meta"><input aria-label="Section title" value={lessonTitle} onChange={e=>{setLessonTitle(e.target.value);setSaveState('unsaved');}} placeholder="Section title"/><span>Autosave on</span></div><input className="studio-introduction" value={introduction} onChange={e=>{setIntroduction(e.target.value);setSaveState('unsaved');}} placeholder="Add a short introduction (optional)"/>
           <div className="studio-toolbar" role="toolbar" aria-label="Text formatting">
             <Tool label="Undo" disabled={!editor?.can().undo()} onClick={()=>editor?.chain().focus().undo().run()}><Undo2 size={17}/></Tool><Tool label="Redo" disabled={!editor?.can().redo()} onClick={()=>editor?.chain().focus().redo().run()}><Redo2 size={17}/></Tool><i/>
             <Tool label="Paragraph" onClick={()=>editor?.chain().focus().setParagraph().run()}><Type size={17}/></Tool><Tool label="Heading 1" active={editor?.isActive('heading',{level:1})} onClick={()=>editor?.chain().focus().toggleHeading({level:1}).run()}><Heading1 size={18}/></Tool><Tool label="Heading 2" active={editor?.isActive('heading',{level:2})} onClick={()=>editor?.chain().focus().toggleHeading({level:2}).run()}><Heading2 size={18}/></Tool><select className="studio-toolbar-select" aria-label="Font family" defaultValue="Arial" onChange={e=>editor?.chain().focus().setFontFamily(e.target.value).run()}><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Verdana">Verdana</option><option value="Times New Roman">Times New Roman</option><option value="Trebuchet MS">Trebuchet</option></select><select className="studio-toolbar-select studio-size-select" aria-label="Font size" defaultValue="16px" onChange={e=>editor?.chain().focus().setMark('textStyle',{fontSize:e.target.value}).run()}><option value="12px">12</option><option value="14px">14</option><option value="16px">16</option><option value="18px">18</option><option value="22px">22</option><option value="28px">28</option><option value="36px">36</option></select><i/>
