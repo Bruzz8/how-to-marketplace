@@ -222,4 +222,5 @@ router.patch('/products/:productId/settings', async (req, res) => {
   }
 });
 
+router.validateDocument = validateDocument;
 module.exports = router;
