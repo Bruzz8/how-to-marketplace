@@ -47,7 +47,22 @@ The Worker reads the database connection from `env.HYPERDRIVE.connectionString`.
 
 GitHub repository secrets are not automatically copied into Cloudflare. Add the values separately in Cloudflare, and never paste secret values into source files or chat.
 
-### 3. Deployment settings
+### 3. Apply database migrations before deploying
+
+The Worker does not run schema migrations at startup. Run migrations from a trusted Node.js environment with the production Neon connection string, or use the Neon SQL Editor to apply only migrations that are not yet recorded in `schema_migrations`.
+
+From the repository root, in a trusted Node.js environment:
+
+```bash
+cd backend
+npm ci
+DATABASE_URL='YOUR_NEON_CONNECTION_STRING' npm run db:migrate
+DATABASE_URL='YOUR_NEON_CONNECTION_STRING' npm run db:migrate:check
+```
+
+Do not put the production connection string in GitHub files or paste it into chat. Confirm the migration check reports no pending migrations before enabling production traffic.
+
+### 4. Deployment settings
 
 - Root directory: `backend`
 - Build/install: `npm ci`
@@ -65,6 +80,7 @@ The Cron Trigger is configured for every minute in `wrangler.toml`. It processes
 4. Confirm `/api/health/database` returns HTTP 200.
 5. Verify Neon Auth/JWKS, creator onboarding, creator workspace, catalogue, media upload, and admin endpoints against the deployed Worker.
 6. Verify the Cron Trigger can process a test purchase-email outbox item.
-7. Update the Cloudflare Pages frontend API base URL to the deployed Worker URL and test CORS from `https://ybhowto.bbroot.com`.
+7. In Cloudflare Pages → HOW TO? project → Settings → Environment variables, set `VITE_API_BASE_URL` to the deployed Worker URL (for example, `https://how-to-marketplace-api.<your-workers-subdomain>.workers.dev`). Trigger a new Pages deployment so Vite embeds the new value in the frontend build.
+8. Test CORS and the API from `https://ybhowto.bbroot.com`.
 
 A successful Wrangler build is not a production readiness sign-off. Do not switch customer traffic or enable paid checkout until the database, authentication, media, email, and checkout flows have been tested end-to-end.
