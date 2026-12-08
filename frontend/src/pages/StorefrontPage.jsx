@@ -43,6 +43,11 @@ function CataloguePage() {
   const [error, setError] = useState('');
 
   useEffect(() => {
+    const timer = setTimeout(() => { setSearch(searchInput.trim()); setPage(1); }, 220);
+    return () => clearTimeout(timer);
+  }, [searchInput]);
+
+  useEffect(() => {
     let active = true;
     Promise.all([publicRequest('/categories'), publicRequest('/filters')])
       .then(([categoryData, filterData]) => {
