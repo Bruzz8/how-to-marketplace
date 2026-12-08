@@ -83,7 +83,7 @@ export default function StudioPage() {
     setError('');
     try {
       const result = await apiRequest('/api/studio/products/' + id);
-      setProject(result.product);
+      setProject({ ...result.product, coverImageUrl: products.find(item => item.id === id)?.cover_image_url || null });
       setLessons(result.lessons || []);
       const first = result.lessons?.[0];
       setLessonId(first?.id || '');
@@ -237,7 +237,7 @@ export default function StudioPage() {
           <div className="studio-paper"><EditorContent editor={editor}/></div><div className="studio-bottom-save"><span>{saveState==='saved'?'Saved to your private draft':saveState==='saving'?'Saving your work…':saveState==='error'?'Could not save — retry below':'Unsaved changes'}</span><button type="button" className="studio-primary" onClick={save} disabled={saving}><Save size={16}/> Save now</button></div>
         </>:<div className="studio-empty"><BookOpen size={32}/><h3>Start with your first section</h3><p>Add a chapter or lesson to begin writing.</p><button type="button" className="studio-primary" onClick={addLesson}><Plus size={17}/> Add first section</button></div>}
       </main>
-      <aside className="studio-inspector"><div className="studio-inspector-title">DESIGN & DETAILS</div><section><h3>Publisher identity</h3><p>{companyAdmin?'YB TECH COMPANY':identity?.displayName||'Approved creator work name'}</p><small>Publisher attribution will be applied to buyer-facing outputs.</small></section><section><h3>Cover image</h3>{project?.coverImageUrl?<img className="studio-inspector-cover" src={project.coverImageUrl} alt="Product cover"/>:<p>No cover uploaded yet.</p>}<label className="studio-secondary"><ImagePlus size={15}/> Upload cover<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy}/></label></section><section><h3>Watermark</h3><p>Watermark design and non-destructive rendering are in the next design milestone.</p><span className="studio-coming">IN DEVELOPMENT</span></section><section><h3>Import existing work</h3><p>PDF and Word conversion will preserve the original and create editable content.</p><span className="studio-coming">IN DEVELOPMENT</span></section></aside>
+      <aside className="studio-inspector"><div className="studio-inspector-title">DESIGN & DETAILS</div><section><h3>Publisher identity</h3><p>{project?.publisherName || (companyAdmin ? 'YB TECH COMPANY' : 'Approved creator work name')}</p><small>Publisher attribution will be applied to buyer-facing outputs.</small></section><section><h3>Cover image</h3>{project?.coverImageUrl?<img className="studio-inspector-cover" src={project.coverImageUrl} alt="Product cover"/>:<p>No cover uploaded yet.</p>}<label className="studio-secondary"><ImagePlus size={15}/> Upload cover<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy}/></label></section><section><h3>Watermark</h3><p>Watermark design and non-destructive rendering are in the next design milestone.</p><span className="studio-coming">IN DEVELOPMENT</span></section><section><h3>Import existing work</h3><p>PDF and Word conversion will preserve the original and create editable content.</p><span className="studio-coming">IN DEVELOPMENT</span></section></aside>
     </div>
   </div>;
 }
