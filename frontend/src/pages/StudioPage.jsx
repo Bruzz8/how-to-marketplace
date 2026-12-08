@@ -39,7 +39,7 @@ const EDITOR_EXTENSIONS = [
 
 function countWords(node) {
   if (!node) return 0;
-  const own = typeof node.text === 'string' ? node.text.trim().split(/\\s+/).filter(Boolean).length : 0;
+  const own = typeof node.text === 'string' ? node.text.trim().split(/\s+/).filter(Boolean).length : 0;
   return own + (Array.isArray(node.content) ? node.content.reduce((sum, child) => sum + countWords(child), 0) : 0);
 }
 
