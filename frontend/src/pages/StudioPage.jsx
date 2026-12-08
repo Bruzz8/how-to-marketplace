@@ -112,6 +112,7 @@ export default function StudioPage() {
     try {
       const result = await apiRequest('/api/studio/products/' + id);
       setProject(result.product);
+      setProjectTitle(result.product.title || '');
       setProjectFormat(result.product.studioSettings?.format || 'mixed');
       setShortDescription(result.product.shortDescription || '');
       setDescription(result.product.description || '');
