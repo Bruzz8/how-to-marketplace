@@ -1,8 +1,11 @@
 import { env } from "cloudflare:workers";
 import { httpServerHandler } from "cloudflare:node";
+import { createRequire } from "node:module";
 
-// Copy Cloudflare bindings into process.env before loading the existing
-// CommonJS Express application. Its modules read these values at startup.
+const require = createRequire(import.meta.url);
+
+// Apply Worker bindings before loading the CommonJS application, because
+// database/auth modules read configuration during module initialization.
 const environmentKeys = [
   "FRONTEND_URL",
   "NEON_AUTH_BASE_URL",
@@ -32,14 +35,10 @@ if (databaseConnectionString) {
 
 process.env.CLOUDFLARE_WORKERS = "1";
 
-// Load after environment setup so the existing route modules and database
-// adapter receive the Worker bindings at initialization.
-const serverModule = await import("./server.js");
-const app = serverModule.app || serverModule.default?.app;
-const emailOutboxModule = await import("./lib/purchaseEmailOutbox.js");
-const processOnePurchaseEmail =
-  emailOutboxModule.processOnePurchaseEmail ||
-  emailOutboxModule.default?.processOnePurchaseEmail;
+// Use synchronous CommonJS loading rather than top-level await/dynamic import.
+// Worker startup validation rejects asynchronous I/O performed in global scope.
+const { app } = require("./server.js");
+const { processOnePurchaseEmail } = require("./lib/purchaseEmailOutbox.js");
 
 if (!app || typeof processOnePurchaseEmail !== "function") {
   throw new Error("Cloudflare Worker failed to load the Express app or purchase email outbox.");
