@@ -12,6 +12,9 @@ export default function CreatorTutorials() {
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState('');
+  const [currencyCode, setCurrencyCode] = useState('KES');
+  const [priceMajor, setPriceMajor] = useState('');
+  const [isFree, setIsFree] = useState(true);
   const [lessonTitle, setLessonTitle] = useState('');
   const [lessonIntroduction, setLessonIntroduction] = useState('');
   const [lessonContent, setLessonContent] = useState('');
@@ -65,7 +68,7 @@ export default function CreatorTutorials() {
     try {
       const result = await apiRequest('/api/creators/tutorials', {
         method: 'POST',
-        body: JSON.stringify({ title, shortDescription, description, categoryId: categoryId || null, languageCode: 'en' }),
+        body: JSON.stringify({ title, shortDescription, description, categoryId: categoryId || null, languageCode: 'en', currencyCode, isFree, priceMinor: isFree ? 0 : Math.round(Number(priceMajor) * 100) }),
       });
       setProducts(current => [ { ...result.product, version_id: result.version.id, major_version: 1, minor_version: 0, patch_version: 0, version_status: 'draft', lesson_count: 0 }, ...current ]);
       setSelectedId(result.product.id);
@@ -182,6 +185,12 @@ export default function CreatorTutorials() {
             <option value="">Choose a category later</option>
             {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
+          <label htmlFor="tutorial-currency">Price currency</label>
+          <select id="tutorial-currency" value={currencyCode} onChange={e => setCurrencyCode(e.target.value)}>
+            <option value="KES">KES · Kenyan shilling</option><option value="USD">USD · US dollar</option><option value="GBP">GBP · Pound sterling</option><option value="EUR">EUR · Euro</option>
+          </select>
+          <label className="tutorial-free-toggle"><input type="checkbox" checked={isFree} onChange={e => setIsFree(e.target.checked)}/> Offer this resource for free</label>
+          {!isFree && <><label htmlFor="tutorial-price">Price ({currencyCode})</label><input id="tutorial-price" type="number" min="0.01" step="0.01" value={priceMajor} onChange={e => setPriceMajor(e.target.value)} required placeholder="e.g. 500"/></>}
           <button className="button button-primary" type="submit" disabled={busy}><Plus size={17}/>{busy ? 'Creating…' : 'Create draft tutorial'}</button>
         </form>
       </section>
