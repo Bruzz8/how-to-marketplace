@@ -64,7 +64,9 @@ export default function CreatorTutorials() {
   }, [selectedId]);
 
   async function createTutorial(event) {
-    event.preventDefault(); setError(''); setNotice(''); setBusy(true);
+    event.preventDefault(); setError(''); setNotice('');
+    if (!isFree && (!Number.isFinite(Number(priceMajor)) || Number(priceMajor) <= 0)) { setError('Enter a price greater than zero, or mark the resource as free.'); return; }
+    setBusy(true);
     try {
       const result = await apiRequest('/api/creators/tutorials', {
         method: 'POST',
