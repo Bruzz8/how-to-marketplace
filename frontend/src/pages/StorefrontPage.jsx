@@ -83,6 +83,7 @@ function CataloguePage() {
 
   const activeFilterCount = [search.trim(), category, language, ownerType, priceType, currency].filter(Boolean).length;
   const clearFilters = () => {
+    setSearchInput('');
     setSearch('');
     setCategory('');
     setLanguage('');
@@ -123,7 +124,7 @@ function CataloguePage() {
       </article>)}
     </div>
     {pagination.pages > 1 && <nav aria-label="Catalogue pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 28 }}><button style={{ ...buttonStyle, opacity: page <= 1 ? .5 : 1 }} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span aria-live="polite">Page {page} of {pagination.pages}</span><button style={buttonStyle} disabled={page >= pagination.pages} onClick={() => setPage(value => value + 1)}>Next</button></nav>}
-  </main></>;
+  </main><SupportRequestWidget/></>;
 }
 
 function ProductPresentation({ data }) {
@@ -181,7 +182,7 @@ function ProductDetailPage() {
     {status === 'loading' && <p role="status">Loading product…</p>}
     {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
     {status === 'ready' && data && <ProductPresentation key={data.product.id} data={data}/>}
-  </main></>;
+  </main><SupportRequestWidget/></>;
 }
 
 export default function StorefrontPage() {
