@@ -89,9 +89,14 @@ router.post('/', async (req, res) => {
   const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
   const languageCode = typeof req.body.languageCode === 'string' ? req.body.languageCode.trim() : 'en';
   const categoryId = typeof req.body.categoryId === 'string' ? req.body.categoryId : null;
-  const currencyCode = typeof req.body.currencyCode === 'string' ? req.body.currencyCode.trim().toUpperCase() : 'KES';
-  const isFree = req.body.isFree !== false;
-  const priceMinor = isFree ? 0 : Number(req.body.priceMinor);
+  // Creator monetization is not enabled yet. Creator drafts are stored as free placeholders;
+  // paid pricing and publication are blocked until creator payouts are operational.
+  const currencyCode = 'KES';
+  const isFree = true;
+  const priceMinor = 0;
+  if (req.body.isFree === false || (req.body.priceMinor != null && Number(req.body.priceMinor) > 0)) {
+    return res.status(403).json({ success: false, code: 'CREATOR_MONETIZATION_UNAVAILABLE', message: 'Creator monetization is coming soon. You can prepare and save drafts, but creator products cannot be priced, published or sold yet.' });
+  }
 
   if (title.length < 4 || title.length > 220) {
     return res.status(400).json({ success: false, message: 'Tutorial title must be between 4 and 220 characters.' });
@@ -99,9 +104,7 @@ router.post('/', async (req, res) => {
   if (shortDescription.length > 500 || description.length > 20000 || languageCode.length < 2 || languageCode.length > 12) {
     return res.status(400).json({ success: false, message: 'Check the description and language fields.' });
   }
-  if (!/^[A-Z]{3}$/.test(currencyCode) || !Number.isSafeInteger(priceMinor) || priceMinor < 0 || (!isFree && priceMinor < 1)) {
-    return res.status(400).json({ success: false, message: 'Choose a valid currency and a positive price, or mark the resource as free.' });
-  }
+  // Currency and price are intentionally fixed for unpublished creator drafts.
   if (categoryId && !UUID_PATTERN.test(categoryId)) {
     return res.status(400).json({ success: false, message: 'Choose a valid category.' });
   }
@@ -192,92 +195,13 @@ router.post('/:productId/cover-image', async (req, res) => {
 });
 
 router.post('/:productId/submit', async (req, res) => {
-  const { productId } = req.params;
-  if (!UUID_PATTERN.test(productId)) {
-    return res.status(400).json({ success: false, message: 'A valid tutorial ID is required.' });
-  }
-
-  let client;
-  try {
-    client = await pool.connect();
-    await client.query('BEGIN');
-    const draft = await client.query(
-      `SELECT p.id, p.title, pv.id AS version_id
-       FROM products p
-       JOIN creator_profiles cp ON cp.id = p.creator_id
-       JOIN product_versions pv ON pv.product_id = p.id
-       WHERE p.id = $1 AND cp.user_id = $2 AND cp.status = 'approved'
-         AND p.owner_type = 'creator' AND p.publication_status = 'draft'
-         AND pv.status = 'draft'
-       ORDER BY pv.major_version DESC, pv.minor_version DESC, pv.patch_version DESC
-       LIMIT 1
-       FOR UPDATE OF p, pv`,
-      [productId, req.user.id]
-    );
-
-    if (!draft.rowCount) {
-      await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'An editable tutorial draft was not found.' });
-    }
-
-    const lessonCount = await client.query(
-      `SELECT COUNT(*)::int AS count
-       FROM lessons
-       WHERE product_version_id = $1
-         AND (
-           NULLIF(BTRIM(content), '') IS NOT NULL
-           OR NULLIF(BTRIM(introduction), '') IS NOT NULL
-         )`,
-      [draft.rows[0].version_id]
-    );
-    if (lessonCount.rows[0].count < 1) {
-      await client.query('ROLLBACK');
-      return res.status(400).json({ success: false, message: 'Add at least one lesson with an introduction or lesson content before submitting.' });
-    }
-
-    // Creator applications are reviewed once. After approval, new tutorials
-    // are trusted submissions and do not return to the manual moderation queue.
-    // They remain unpublished until the creator completes the separate pricing
-    // and publication workflow.
-    // Keep the version editable as a draft. Creator approval is a one-time
-    // trust decision; this product-level approval prevents repeat moderation
-    // while the creator continues preparing the content for publication.
-    await client.query(
-      `UPDATE product_versions
-       SET updated_at = NOW()
-       WHERE id = $1`,
-      [draft.rows[0].version_id]
-    );
-    await client.query(
-      `UPDATE products
-       SET moderation_status = 'approved', reviewed_by = NULL, reviewed_at = NULL,
-           moderation_notes = NULL, updated_at = NOW()
-       WHERE id = $1`,
-      [productId]
-    );
-    await client.query(
-      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
-       VALUES ($1, 'user', 'creator.tutorial_trusted_submission', 'product', $2,
-               'Approved creator submitted content under the trusted creator policy; no manual review required', $3::jsonb)`,
-      [req.user.id, productId, JSON.stringify({ versionId: draft.rows[0].version_id, moderation: 'trusted_creator_auto_approved' })]
-    );
-
-    await client.query('COMMIT');
-    return res.json({
-      success: true,
-      product: { id: draft.rows[0].id, title: draft.rows[0].title, moderationStatus: 'approved', versionStatus: 'draft' },
-    });
-  } catch (error) {
-    if (client) {
-      try { await client.query('ROLLBACK'); } catch (rollbackError) {
-        console.error('Tutorial submission rollback failed:', rollbackError.message);
-      }
-    }
-    console.error('Tutorial submission failed:', error.message);
-    return res.status(503).json({ success: false, message: 'The tutorial could not be submitted for review.' });
-  } finally {
-    if (client) client.release();
-  }
+  // Keep creator content private in draft state until creator monetization and
+  // the payout arrangement are enabled by the platform.
+  return res.status(403).json({
+    success: false,
+    code: 'CREATOR_MONETIZATION_UNAVAILABLE',
+    message: 'Creator publishing is not enabled yet. Your tutorial remains saved as a private draft. We will notify you when creator monetization and payouts are ready.',
+  });
 });
 
 router.post('/:productId/lessons', async (req, res) => {
