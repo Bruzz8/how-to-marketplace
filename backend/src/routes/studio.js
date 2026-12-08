@@ -1,6 +1,7 @@
 const express = require('express');
 const { pool } = require('../config/database');
 const { authenticate } = require('../middleware/authenticate');
+const { deliveryUrl } = require('../lib/cloudinary');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -92,6 +93,7 @@ router.get('/products/:productId', async (req, res) => {
     return res.json({ success: true, product: {
       id: product.product_id, title: product.title, shortDescription: product.short_description,
       description: product.description, coverImageKey: product.cover_image_key,
+      coverImageUrl: product.cover_image_key ? deliveryUrl(product.cover_image_key) : null,
       ownerType: product.owner_type, publisherName: product.owner_type === 'company' ? 'YB TECH COMPANY' : product.publisher_name, versionId: product.version_id,
       studioSettings: product.studio_settings || {}, documentSchemaVersion: product.document_schema_version,
     }, lessons: lessonRows });
