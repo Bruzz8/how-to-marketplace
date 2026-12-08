@@ -1,0 +1,41 @@
+name: Validate Cloudflare Workers backend
+
+on:
+  push:
+    paths:
+      - "backend/**"
+      - ".github/workflows/cloudflare-worker-validation.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: backend/package-lock.json
+
+      - name: Install backend dependencies
+        working-directory: backend
+        run: npm ci
+
+      - name: Check backend JavaScript syntax
+        working-directory: backend
+        run: npm run check
+
+      - name: Run backend unit tests
+        working-directory: backend
+        run: node --test
+
+      - name: Build Worker bundle without deploying
+        working-directory: backend
+        run: npm run cf:dry-run
