@@ -222,6 +222,35 @@ router.patch('/products/:productId/lessons/reorder', async (req, res) => {
   }
 });
 
+router.patch('/products/:productId/metadata', async (req, res) => {
+  const { productId } = req.params;
+  const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+  const shortDescription = typeof req.body.shortDescription === 'string' ? req.body.shortDescription.trim() : '';
+  const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
+  const languageCode = typeof req.body.languageCode === 'string' ? req.body.languageCode.trim().toLowerCase() : 'en';
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid product ID is required.' });
+  if (title.length < 4 || title.length > 220 || shortDescription.length > 500 || description.length > 20000
+      || languageCode.length < 2 || languageCode.length > 12 || !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(languageCode)) {
+    return res.status(400).json({ success: false, message: 'Check the title, description and language fields.' });
+  }
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
+    const result = await pool.query(
+      \`UPDATE products SET title = $1, short_description = NULLIF($2, ''),
+         description = NULLIF($3, ''), language_code = $4, updated_at = NOW()
+       WHERE id = $5 AND publication_status = 'draft'
+       RETURNING id, title, short_description, description, language_code\`,
+      [title, shortDescription, description, languageCode, productId]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: 'This product is no longer an editable draft.' });
+    return res.json({ success: true, product: result.rows[0] });
+  } catch (error) {
+    console.error('Studio product metadata save failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Product details could not be saved.' });
+  }
+});
+
 router.patch('/products/:productId/settings', async (req, res) => {
   const { productId } = req.params;
   const settings = req.body.settings;
