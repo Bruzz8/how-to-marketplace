@@ -1,0 +1,206 @@
+const express = require('express');
+const { pool } = require('../config/database');
+const { authenticate } = require('../middleware/authenticate');
+
+const router = express.Router();
+const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const CONTENT_FORMATS = new Set(['rich_text', 'ebook_page', 'image_guide', 'video_lesson', 'audio_lesson', 'mixed']);
+const NODE_TYPES = new Set(['doc','paragraph','text','heading','bulletList','orderedList','listItem','blockquote','hardBreak','horizontalRule','codeBlock','image','table','tableRow','tableCell','tableHeader','callout','video','audio','assetPlaceholder','quiz','step','diagram','pageBreak']);
+const MAX_DOCUMENT_BYTES = 1024 * 1024;
+const MAX_NODES = 5000;
+const MAX_DEPTH = 32;
+
+router.use(authenticate);
+
+function isAdmin(user) {
+  return user.roles.some(role => ['super_admin', 'platform_admin'].includes(role))
+    && user.permissions.includes('company_products.manage');
+}
+
+async function accessibleDraft(productId, user) {
+  const result = await pool.query(
+    \`SELECT p.id AS product_id, p.owner_type, p.creator_id, p.title,
+            p.short_description, p.description, p.cover_image_key,
+            pv.id AS version_id, pv.status AS version_status,
+            pv.studio_settings, pv.document_schema_version
+     FROM products p
+     JOIN LATERAL (
+       SELECT id, status, studio_settings, document_schema_version
+       FROM product_versions
+       WHERE product_id = p.id AND status = 'draft'
+       ORDER BY major_version DESC, minor_version DESC, patch_version DESC
+       LIMIT 1
+     ) pv ON TRUE
+     LEFT JOIN creator_profiles cp ON cp.id = p.creator_id
+     WHERE p.id = $1
+       AND (
+         (p.owner_type = 'creator' AND cp.user_id = $2 AND cp.status = 'approved'
+          AND 'creator' = ANY($3::varchar[]))
+         OR
+         (p.owner_type = 'company' AND p.creator_id IS NULL AND $4::boolean = TRUE)
+       )
+     LIMIT 1\`,
+    [productId, user.id, user.roles, isAdmin(user)]
+  );
+  return result.rows[0] || null;
+}
+
+function validateDocument(document) {
+  if (!document || typeof document !== 'object' || Array.isArray(document) || document.type !== 'doc') return 'The editor document must have a valid document root.';
+  let count = 0;
+  function walk(node, depth) {
+    if (!node || typeof node !== 'object' || Array.isArray(node) || depth > MAX_DEPTH) return false;
+    count += 1;
+    if (count > MAX_NODES || !NODE_TYPES.has(node.type)) return false;
+    if (node.text != null && (typeof node.text !== 'string' || node.text.length > 200000)) return false;
+    if (node.attrs != null && (typeof node.attrs !== 'object' || Array.isArray(node.attrs))) return false;
+    if (node.content != null && (!Array.isArray(node.content) || node.content.length > MAX_NODES)) return false;
+    return !node.content || node.content.every(child => walk(child, depth + 1));
+  }
+  if (!walk(document, 0)) return 'The document contains unsupported, oversized or deeply nested content.';
+  if (Buffer.byteLength(JSON.stringify(document), 'utf8') > MAX_DOCUMENT_BYTES) return 'The document is too large. Split it into smaller lessons.';
+  return null;
+}
+
+router.get('/products/:productId', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid product ID is required.' });
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
+    const lessons = await pool.query(
+      \`SELECT id, title, introduction, lesson_type, content, content_document,
+              content_schema_version, content_format, display_order,
+              estimated_minutes, is_preview, updated_at
+       FROM lessons WHERE product_version_id = $1 ORDER BY display_order\`,
+      [product.version_id]
+    );
+    return res.json({ success: true, product: {
+      id: product.product_id, title: product.title, shortDescription: product.short_description,
+      description: product.description, coverImageKey: product.cover_image_key,
+      ownerType: product.owner_type, versionId: product.version_id,
+      studioSettings: product.studio_settings || {}, documentSchemaVersion: product.document_schema_version,
+    }, lessons: lessons.rows });
+  } catch (error) {
+    console.error('Studio project load failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The Studio project could not be loaded.' });
+  }
+});
+
+router.post('/products/:productId/lessons', async (req, res) => {
+  const { productId } = req.params;
+  const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+  const format = CONTENT_FORMATS.has(req.body.contentFormat) ? req.body.contentFormat : 'rich_text';
+  const introduction = typeof req.body.introduction === 'string' ? req.body.introduction.trim() : '';
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid product ID is required.' });
+  if (title.length < 2 || title.length > 220 || introduction.length > 5000) return res.status(400).json({ success: false, message: 'Check the lesson title and introduction.' });
+  const document = { type: 'doc', content: [{ type: 'paragraph' }] };
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
+    const result = await pool.query(
+      \`INSERT INTO lessons
+       (product_version_id, title, introduction, lesson_type, content, content_document, content_schema_version, content_format, display_order)
+       SELECT $1, $2, NULLIF($3, ''), 'mixed', '', $4::jsonb, 1, $5, COALESCE(MAX(display_order), 0) + 1
+       FROM lessons WHERE product_version_id = $1
+       RETURNING id, title, introduction, content_document, content_schema_version, content_format, display_order, updated_at\`,
+      [product.version_id, title, introduction, JSON.stringify(document), format]
+    );
+    await pool.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    return res.status(201).json({ success: true, lesson: result.rows[0] });
+  } catch (error) {
+    console.error('Studio lesson creation failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The lesson could not be created.' });
+  }
+});
+
+router.put('/products/:productId/lessons/:lessonId/document', async (req, res) => {
+  const { productId, lessonId } = req.params;
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(lessonId)) return res.status(400).json({ success: false, message: 'Valid product and lesson IDs are required.' });
+  const document = req.body.document;
+  const validationError = validateDocument(document);
+  if (validationError) return res.status(400).json({ success: false, message: validationError });
+  const format = CONTENT_FORMATS.has(req.body.contentFormat) ? req.body.contentFormat : 'rich_text';
+  const title = typeof req.body.title === 'string' ? req.body.title.trim() : '';
+  const introduction = typeof req.body.introduction === 'string' ? req.body.introduction.trim() : '';
+  if (title.length < 2 || title.length > 220 || introduction.length > 5000) return res.status(400).json({ success: false, message: 'Check the lesson title and introduction.' });
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
+    const result = await pool.query(
+      \`UPDATE lessons
+       SET title = $1, introduction = NULLIF($2, ''), content_document = $3::jsonb,
+           content_schema_version = 1, content_format = $4, editor_updated_by = $5, updated_at = NOW()
+       WHERE id = $6 AND product_version_id = $7
+       RETURNING id, title, introduction, content_document, content_schema_version, content_format, display_order, updated_at\`,
+      [title, introduction, JSON.stringify(document), format, req.user.id, lessonId, product.version_id]
+    );
+    if (!result.rowCount) return res.status(404).json({ success: false, message: 'Lesson not found in this editable product version.' });
+    await pool.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    return res.json({ success: true, lesson: result.rows[0] });
+  } catch (error) {
+    console.error('Studio document save failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Your changes could not be saved. Keep the local draft and retry.' });
+  }
+});
+
+router.patch('/products/:productId/lessons/reorder', async (req, res) => {
+  const { productId } = req.params;
+  const lessonIds = req.body.lessonIds;
+  if (!UUID_PATTERN.test(productId) || !Array.isArray(lessonIds) || lessonIds.length > 500
+      || lessonIds.some(id => typeof id !== 'string' || !UUID_PATTERN.test(id))
+      || new Set(lessonIds).size !== lessonIds.length) {
+    return res.status(400).json({ success: false, message: 'Provide a valid ordered list of unique lesson IDs.' });
+  }
+  const client = await pool.connect();
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
+    await client.query('BEGIN');
+    const existing = await client.query('SELECT id FROM lessons WHERE product_version_id = $1 FOR UPDATE', [product.version_id]);
+    if (existing.rowCount !== lessonIds.length || existing.rows.some(row => !lessonIds.includes(row.id))) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'The lesson list changed. Refresh the Studio and try again.' });
+    }
+    for (let index = 0; index < lessonIds.length; index += 1) {
+      await client.query('UPDATE lessons SET display_order = $1, updated_at = NOW() WHERE id = $2 AND product_version_id = $3', [index + 1, lessonIds[index], product.version_id]);
+    }
+    await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    await client.query('COMMIT');
+    return res.json({ success: true, lessonIds });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Studio lesson reorder failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Lessons could not be reordered.' });
+  } finally {
+    client.release();
+  }
+});
+
+router.patch('/products/:productId/settings', async (req, res) => {
+  const { productId } = req.params;
+  const settings = req.body.settings;
+  if (!UUID_PATTERN.test(productId) || !settings || typeof settings !== 'object' || Array.isArray(settings)
+      || Buffer.byteLength(JSON.stringify(settings), 'utf8') > 30000) {
+    return res.status(400).json({ success: false, message: 'Valid Studio settings are required.' });
+  }
+  const allowed = ['coverDesign', 'watermark', 'publisher', 'reader', 'brandKit'];
+  if (Object.keys(settings).some(key => !allowed.includes(key))) return res.status(400).json({ success: false, message: 'The settings contain unsupported fields.' });
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
+    const merged = { ...(product.studio_settings || {}), ...settings };
+    const result = await pool.query(
+      \`UPDATE product_versions SET studio_settings = $1::jsonb, updated_at = NOW()
+       WHERE id = $2 AND product_id = $3 AND status = 'draft' RETURNING studio_settings\`,
+      [JSON.stringify(merged), product.version_id, productId]
+    );
+    if (!result.rowCount) return res.status(409).json({ success: false, message: 'This product version is no longer editable.' });
+    return res.json({ success: true, settings: result.rows[0].studio_settings });
+  } catch (error) {
+    console.error('Studio settings save failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Studio settings could not be saved.' });
+  }
+});
+
+module.exports = router;
