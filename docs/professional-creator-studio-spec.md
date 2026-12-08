@@ -138,3 +138,188 @@ A single product may mix content blocks and lessons. Initial supported formats:
 - Existing company/creator role boundaries, creator monetization restrictions, payment rules and catalogue behaviour remain intact.
 - Mobile layout is usable on common Android phone widths and desktop browsers.
 - Build, API tests, migration checks, security tests and end-to-end workflows pass before marking complete.
+
+
+# Expanded requirements and single-source implementation register
+
+This section is part of the same authoritative specification. It expands the original scope and is not an optional wish list. Every requirement must be implemented, explicitly deferred with a reason, or shown as incomplete. Do not create competing Studio checklists.
+
+## Studio information architecture and navigation
+- [ ] Dedicated full-page /studio route, separate from dashboards.
+- [ ] Admin dashboard has a simple “Studio” entry button; approved creator dashboard has “Open Studio”.
+- [ ] Shared editor engine with role-aware company/creator modes and strict server-side permissions.
+- [ ] Dedicated Studio header, project library, editor, settings, help and exit/back navigation.
+- [ ] Breadcrumbs, clear save state, unsaved-change guard and accessible keyboard navigation.
+- [ ] Empty states explain how to start, import or use a template.
+- [ ] First-run guided tour, contextual help, searchable shortcut reference and accessible help centre.
+- [ ] Responsive layouts for small Android phones, tablets, laptops and desktop monitors.
+
+## Project creation, organisation and reusable assets
+- [ ] Start blank or from professional templates: e-book, workbook, checklist, how-to guide, photo guide, software walkthrough, course, video course, slide guide, case study, study notes, business document and printable worksheet.
+- [ ] Template preview, intended audience, difficulty, language, outcomes and estimated learning time.
+- [ ] Product metadata: title, subtitle, short/full description, category, tags, language, audience, prerequisites, outcomes, author/publisher, version notes and estimated duration.
+- [ ] Project library search, sort, filters, folders/collections, archive, restore, duplicate, rename and delete confirmation.
+- [ ] Draft, needs-attention, ready-for-review, published/locked and archived states.
+- [ ] Named checkpoints, version history, compare/restore, draft recovery and autosave timestamp.
+- [ ] Optional reusable brand kit: publisher name, logo, colours, fonts, heading styles and watermark defaults.
+- [ ] Reusable snippets, saved blocks, reusable lesson structures and personal templates.
+
+## Content formats and instructional design
+- [ ] One product can mix chapters, lessons, rich text, photos, screenshots, video, audio, tables, diagrams, code, quizzes and attachments.
+- [ ] E-books, text tutorials, image guides, video lessons, audio lessons, courses, workbooks, checklists, templates, mixed-media manuals and reference guides.
+- [ ] Nested chapter/lesson outline, drag ordering, numbering, section dividers, estimated duration and optional preview/free sample markers.
+- [ ] Learning outcomes, prerequisites, glossary, references/citations, resources and end-of-course summary.
+- [ ] Knowledge checks: multiple choice, true/false, short answer and reflection prompts with answer explanations (interactive delivery can be staged).
+- [ ] Callout blocks: tip, warning, note, important, example, success and caution.
+- [ ] Step-by-step blocks with numbered steps, expected result and troubleshooting.
+- [ ] Code blocks with language selection and safe syntax highlighting.
+- [ ] Accessible responsive tables, formulas/equations, special characters and math rendering.
+- [ ] Safe allowlisted embeds only; never arbitrary scripts, unsafe HTML or untrusted iframes.
+
+## Rich document editor and canvas
+- [ ] Full-page editor with top toolbar, outline/lesson navigator, central canvas and contextual inspector; collapsible panels on phones.
+- [ ] Rich text: paragraph, heading levels, font family/size, bold, italic, underline, strikethrough, text/highlight colour, alignment, indentation, line spacing, lists, links, quote, tables, footnotes, page breaks and callouts.
+- [ ] Block insertion menu and visible plus buttons between content blocks.
+- [ ] Image, video, audio, table, diagram, code, quiz, quote, attachment and placeholder blocks.
+- [ ] Drag/reorder, duplicate, delete with undo, move between lessons and multi-select where appropriate.
+- [ ] Undo/redo, keyboard shortcuts, focus mode, distraction-free writing and preview mode.
+- [ ] Find/replace, word count, reading-time estimate, spellcheck/browser proofreading and outline navigation.
+- [ ] Page/document settings: page size, margins, orientation, columns, headers/footers, page numbering and page breaks for paginated exports.
+- [ ] Safe paste from Word/web with formatting cleanup; sanitize pasted HTML.
+- [ ] Autosave indicator, manual save, restore, conflict detection and recovery after interruption.
+
+## Import and local file handling
+- [ ] Phone gallery/file picker, desktop file picker and drag/drop.
+- [ ] PDF import with page order, text/image extraction, conversion preview and source-file preservation.
+- [ ] Scanned PDF handling via OCR where available; otherwise import pages as images with manual editing and clear warnings.
+- [ ] DOCX import preserving headings, paragraphs, lists, tables and inline images as far as possible.
+- [ ] PPTX/slide import as slide/page blocks with editable accompanying text and annotations (later milestone only if explicitly marked deferred).
+- [ ] Images: JPEG, PNG and WebP; validate file signatures, optimize, create responsive variants and enforce size limits.
+- [ ] Video: MP4/WebM where supported; poster, thumbnail, upload progress, retry/resume, captions and transcript.
+- [ ] Audio: supported audio formats, player, cover art, transcript and chapters.
+- [ ] Upload queue with progress, cancel, retry, clear error messages, quotas and recovery after temporary network failure.
+- [ ] Never trust file extension or browser MIME alone; server validates actual file signature and safe parser constraints.
+- [ ] Preserve raw originals separately from editable content and generated derivatives.
+
+## Image, screenshot, diagram and cover tools
+- [ ] Image library with search, reuse, replace, rename, alt text, caption, attribution/source and focal point.
+- [ ] Crop presets/free crop, aspect ratio, rotate, flip, resize, fit/fill, alignment, margins and borders.
+- [ ] Annotation layer: arrows, lines, circles, rectangles, numbered pins, text labels, highlights, callouts, blur/pixelate and irreversible redaction on exported derivatives.
+- [ ] Select/move/resize/reorder/lock/duplicate/delete annotation layers; undo/redo; preserve original image.
+- [ ] Diagram/flowchart builder with shapes, connectors, labels, grouping and image export.
+- [ ] Screenshot sequences, step markers and before/after comparisons.
+- [ ] Placeholders for image, screenshot, video, audio, table, diagram and resource with descriptive prompt and dimensions.
+- [ ] Cover designer: professional templates, upload, crop, focal point, title/subtitle, typography, colour palette, shapes, overlays, gradients and safe-area guides.
+- [ ] Separate catalogue thumbnail, product hero and document-cover previews.
+- [ ] Check cover dimensions, contrast, legibility, file size and mobile crop.
+- [ ] Do not offer unlicensed stock assets; any optional stock library must include licensing/attribution checks.
+
+## Video and audio production
+- [ ] Local video upload with progress, pause/resume where supported, retry, cancel and recovery.
+- [ ] Video trim in/out, poster selection, aspect ratio, playback preview, lesson chapters and metadata.
+- [ ] Captions/subtitles, transcripts, transcript language and transcript editing.
+- [ ] Audio upload/player, cover art, transcript and chapter markers.
+- [ ] Optional voice recording only where device/browser permission is available; explicit permission and recording indicators.
+- [ ] Adaptive streaming/transcoding and short-lived signed playback URLs for protected assets.
+- [ ] Never load entire large video into browser memory or promise screenshot/recording prevention.
+
+## Publisher identity, copyright and watermark
+- [ ] Creator products use the approved public/work/business name; company products use YB TECH COMPANY.
+- [ ] Optional publisher logo and author attribution subject to rights and moderation.
+- [ ] Watermark preview and controls for text/logo, placement, size, opacity, angle, repetition and content scope.
+- [ ] Non-destructive watermarking: never overwrite the editable source.
+- [ ] Server-side watermark derivatives for supported PDF/image/video outputs and/or protected viewer overlay.
+- [ ] Publisher attribution appears in buyer-facing reader and previews.
+- [ ] Copyright notice, licence selection, attribution/source notes and author rights confirmation.
+- [ ] Explain watermarking is attribution/deterrence, not foolproof DRM.
+
+## Preview, protected reader and buyer experience
+- [ ] Preview exactly as buyer sees it on phone, tablet and desktop.
+- [ ] Table of contents, lesson navigation, progress indicator, reading preferences, zoom, full-screen and accessible text selection policy.
+- [ ] Reflowable document and page-preserving PDF modes where applicable.
+- [ ] Search within purchased content, bookmarks and resume reading subject to privacy model.
+- [ ] Text size, line spacing, contrast themes and reduced-motion support.
+- [ ] Preview/free-sample boundaries and clear locked-content indicators.
+- [ ] Protected media delivery and lifetime access to the exact purchased version.
+- [ ] No ordinary downloads of protected paid content under current policy; source attachments are not automatically downloadable.
+- [ ] Clear message that technical controls cannot prevent all screenshots or external recording.
+
+## Review, collaboration and productivity
+- [ ] Internal creator notes never visible to buyers.
+- [ ] Block-anchored comments, resolve/reopen, review checklist and change requests (permission model required).
+- [ ] Optional private draft review invitations only with explicit access permissions; drafts private by default.
+- [ ] Admin moderation preview, correction requests and suspension powers continue under existing permissions.
+- [ ] Audit trail for important content and permission changes.
+- [ ] Offline draft queue only where safe; conflict detection and explicit resolution.
+- [ ] Optional private author backup/export only if platform policy allows; buyer download policy remains separate.
+
+## Accessibility, localisation and AI assistance
+- [ ] WCAG 2.2 AA target: semantic landmarks, keyboard-only editing, visible focus, screen-reader labels, contrast, accessible dialogs and error announcements.
+- [ ] Alt text, captions, transcripts, meaningful links, heading hierarchy and accessible tables.
+- [ ] Localised UI/content language, Unicode, right-to-left readiness, locale-aware dates/numbers and language-specific typography.
+- [ ] Reduced motion and responsive touch targets; no hover-only essential controls.
+- [ ] Optional AI outline, clarity rewrite, headings, chapter summary, quiz draft, alt-text suggestion and proofreading.
+- [ ] AI changes appear as suggestions/diffs; never overwrite or publish without explicit author acceptance.
+- [ ] Explicit consent before sending private draft content to any external AI provider; disclose AI-generated content and author responsibility for accuracy/rights.
+- [ ] AI assistance remains optional and is not required to use the Studio.
+
+## Security, privacy and reliability
+- [ ] Server-side authentication, role and ownership checks on every project/version/lesson/asset/import/export operation.
+- [ ] Private storage, short-lived scoped signed URLs and no public exposure of original paid assets.
+- [ ] File signature/MIME validation, extension allowlist, size quotas, archive-bomb protection and malware scanning/quarantine strategy.
+- [ ] Safe parsing of PDF/DOCX/PPTX; sanitize rich text/imported HTML; block scripts, event handlers, unsafe CSS, javascript URLs and arbitrary iframes.
+- [ ] Rate limits, abuse controls, audit logs, secure error handling and monitoring.
+- [ ] Encryption in transit and provider-managed at-rest encryption; secrets never in browser.
+- [ ] Privacy export/delete, retention and asset lifecycle policy.
+- [ ] Tests for IDOR, XSS, path traversal, SSRF, upload spoofing, signed URL leakage and race conditions.
+- [ ] Backups and restore tests; no silent data loss on refresh, browser close or connection failure.
+- [ ] Performance budgets, lazy-loaded editor tools, image resizing, large-file handling and mobile memory tests.
+
+## Business rules that must never regress
+- [ ] Creator requires approved status before Studio authoring access.
+- [ ] Creator drafts stay private and free while monetization is disabled.
+- [ ] Creator pricing, publishing and sales stay blocked until creator payments/payouts are enabled.
+- [ ] Company products retain existing admin permission, moderation and publication checks.
+- [ ] Checkout remains restricted to company products until creator monetization is launched.
+- [ ] Creator publisher identity is approved work/business name; company identity is YB TECH COMPANY.
+- [ ] Account-free customer purchase and purchase-by-email retrieval remain intact.
+- [ ] Lifetime access applies only to exact purchased version.
+- [ ] Final-sale/no-refund policy is not contradicted by editor features.
+- [ ] Existing catalogue, Paystack, email, role and financial workflows must not regress.
+
+## Required end-to-end test matrix
+- [ ] Approved creator on Android creates project, inserts text/image, saves, refreshes and reopens.
+- [ ] Creator imports PDF, inspects conversion warnings and edits content.
+- [ ] Creator imports DOCX and checks headings/lists/tables/images.
+- [ ] Creator uploads video, selects poster and adds captions/transcript.
+- [ ] Creator builds cover and checks catalogue preview.
+- [ ] Creator configures watermark and verifies generated derivative and reader attribution.
+- [ ] Admin creates a company product using the same editor engine.
+- [ ] Unauthorised user cannot read or mutate another user's drafts or assets.
+- [ ] Spoofed, oversized and malicious files are rejected safely.
+- [ ] Network interruption does not silently lose edits.
+- [ ] Small Android, tablet and desktop responsive tests pass.
+- [ ] Accessibility, keyboard and screen-reader checks pass.
+- [ ] Existing catalogue, checkout, customer access and payment regression tests pass.
+
+## Single-source status rules
+Use these exact statuses in this file:
+- [INCOMPLETE] — not implemented or not verified.
+- [COMPLETE — AWAITING TESTING] — implementation exists; device/production testing remains.
+- [COMPLETE — TESTED] — test evidence exists for the stated scope.
+- [DEFERRED — EXPLICIT] — intentionally postponed with reason, owner and revisit trigger.
+
+Do not mark a parent milestone complete while any child requirement remains incomplete. A static mockup is not implementation. A successful frontend build is not end-to-end verification. External account creation, DNS, API keys, provider approvals, production secrets and other user-only actions must be left pending and listed for the user when they return.
+
+## Implementation sequence
+1. Dedicated Studio route, access guard, project library and role-aware entry points.
+2. Versioned structured content schema and persistence APIs.
+3. Rich editor, outline, blocks, formatting, autosave, undo/redo and recovery.
+4. Image pipeline, image annotation tools and cover designer.
+5. PDF/DOCX import and conversion preview; OCR for scanned documents.
+6. Video/audio upload, poster, trim, captions and transcripts.
+7. Publisher identity, watermark derivatives and protected buyer reader.
+8. Review/collaboration and optional consent-based AI.
+9. Security, accessibility, performance, regression and end-to-end testing.
+
+Every milestone must include code, automated tests, build validation, security review and truthful status updates in this same reference file.
