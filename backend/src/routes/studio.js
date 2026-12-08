@@ -176,6 +176,7 @@ router.patch('/products/:productId/lessons/reorder', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(409).json({ success: false, message: 'The lesson list changed. Refresh the Studio and try again.' });
     }
+    await client.query('UPDATE lessons SET display_order = display_order + 10000 WHERE product_version_id = $1', [product.version_id]);
     for (let index = 0; index < lessonIds.length; index += 1) {
       await client.query('UPDATE lessons SET display_order = $1, updated_at = NOW() WHERE id = $2 AND product_version_id = $3', [index + 1, lessonIds[index], product.version_id]);
     }
