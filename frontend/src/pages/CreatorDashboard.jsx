@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react';
+import { useLocation, useNavigate } from 'react-router-dom';
 import { Link } from 'react-router-dom';
 import { Activity, BookOpen, CircleDollarSign, Clock3, LogOut, ShieldCheck } from 'lucide-react';
 import { apiRequest } from '../lib/api';
@@ -8,6 +9,9 @@ import { formatMinorAmount } from '../lib/money';
 const label = value => String(value || '').replaceAll('_', ' ').replace(/\b\w/g, c => c.toUpperCase());
 
 export default function CreatorDashboard() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  const [showMonetizationNotice, setShowMonetizationNotice] = useState(Boolean(location.state?.showMonetizationNotice));
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -39,7 +43,8 @@ export default function CreatorDashboard() {
     <aside className="workspace-sidebar"><Link className="workspace-brand" to="/">HOW TO<span>?</span></Link><span className="workspace-kicker">CREATOR STUDIO</span><nav><a className="active" href="#overview"><Activity size={17}/> Overview</a><a href="#products"><BookOpen size={17}/> My tutorials</a><a href="#earnings"><CircleDollarSign size={17}/> Earnings</a><a href="#payouts"><Clock3 size={17}/> Payout history</a></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="overview">
       <header className="workspace-topbar"><div><span className="workspace-kicker">CREATOR STUDIO</span><h1>Welcome, {creator.public_name}</h1><p>Your content, performance and creator finances in one place.</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions"><span className={'workspace-status status-' + creator.status}>{label(creator.status)}</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
-      {creator.status !== 'approved' && <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Your creator application is {label(creator.status).toLowerCase()}.</strong><p>Content publishing and monetization features unlock after the required review is complete.</p></div></div>}
+      <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Creator monetization is coming soon.</strong><p>Your application status is {label(creator.status).toLowerCase()}. Once your creator application is approved, you can prepare products and save drafts. Publishing and sales will remain disabled until creator payments and payouts are ready. We will notify you when monetization launches.</p></div></div>
+      {showMonetizationNotice && <div className="creator-monetization-modal" role="dialog" aria-modal="true" aria-labelledby="creator-monetization-title"><div className="creator-monetization-modal-card"><span className="workspace-kicker">CREATOR PROGRAMME UPDATE</span><h2 id="creator-monetization-title">Creator monetization is coming soon!</h2><p>You can register and prepare your products, upload content and save drafts. Publishing and earning from creator products will be enabled once our creator payment and payout system is ready. We will notify you when it launches.</p><button className="button button-primary" type="button" onClick={() => { setShowMonetizationNotice(false); navigate(location.pathname, { replace: true, state: {} }); }}>Continue to Creator Studio</button></div></div>}
       <section className="workspace-grid">
         <article className="workspace-panel" id="products"><span className="workspace-kicker">YOUR CATALOGUE</span><h2>Tutorials</h2>{(metrics.products || []).length ? metrics.products.map((row,i)=><div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">Create tutorials, organise lessons and prepare your learning content.</p>}{creator.status === 'approved' ? <Link className="button button-primary" to="/creator/tutorials">Open tutorial workspace</Link> : <p className="workspace-empty">The tutorial workspace will unlock after your creator application is approved.</p>}</article>
         <article className="workspace-panel" id="earnings"><span className="workspace-kicker">SALES PERFORMANCE</span><h2>Gross creator sales</h2>{(metrics.sales || []).length ? metrics.sales.map(row=><div className="workspace-data-row" key={row.currency_code}><span>{row.items_sold} gross item sales · {row.currency_code}</span><strong>{formatMinorAmount(row.creator_share_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No paid sales have been recorded yet.</p>}</article>
