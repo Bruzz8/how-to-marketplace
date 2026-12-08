@@ -62,6 +62,27 @@ function validateDocument(document) {
     if (count > MAX_NODES || !NODE_TYPES.has(node.type)) return false;
     if (node.text != null && (typeof node.text !== 'string' || node.text.length > 200000)) return false;
     if (node.attrs != null && (typeof node.attrs !== 'object' || Array.isArray(node.attrs))) return false;
+    if (node.marks != null) {
+      const safeMarks = new Set(['bold','italic','strike','underline','code','link','highlight','textStyle']);
+      if (!Array.isArray(node.marks) || node.marks.some(mark => {
+        if (!mark || typeof mark !== 'object' || !safeMarks.has(mark.type)) return true;
+        if (mark.type === 'link') {
+          const href = mark.attrs?.href;
+          if (typeof href !== 'string' || href.length > 2048) return true;
+          try { const url = new URL(href); if (!['https:', 'mailto:'].includes(url.protocol)) return true; }
+          catch { return true; }
+        }
+        if (mark.type === 'textStyle' && mark.attrs?.color != null
+            && !/^#[0-9a-f]{6}$/i.test(String(mark.attrs.color))) return true;
+        return false;
+      })) return false;
+    }
+    if (node.type === 'image') {
+      const src = node.attrs?.src;
+      if (typeof src !== 'string' || src.length > 2048) return false;
+      try { const url = new URL(src); if (url.protocol !== 'https:' || url.hostname !== 'res.cloudinary.com') return false; }
+      catch { return false; }
+    }
     if (node.content != null && (!Array.isArray(node.content) || node.content.length > MAX_NODES)) return false;
     return !node.content || node.content.every(child => walk(child, depth + 1));
   }
