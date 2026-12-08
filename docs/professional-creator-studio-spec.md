@@ -386,3 +386,7 @@ No account creation, API key, DNS, payment-provider, Cloudinary or Brevo configu
 - Cloudflare Worker syntax/bundle validation: PASSED on commit 7e28621, which includes the Studio backend route and project-format settings.
 - Full backend suite: BLOCKED by pre-existing missing application modules and dependent tests listed above; no claim of full suite success.
 - Current development branch includes additional validator hardening after the last successful Worker bundle check; a fresh validation is running/required before merge.
+
+
+- Cloudflare Worker validation on commit 1a91a25: PASSED, including backend JavaScript syntax, Worker bundle dry-run and the workflow's backend unit-test step.
+- Pull-request quality workflow on commit 6db30d7: frontend production build PASSED; backend full-suite job FAILED only on existing unrelated missing modules/test dependencies. Studio-specific tests and migration preflight passed within that job.
