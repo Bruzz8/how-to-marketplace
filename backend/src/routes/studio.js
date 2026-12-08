@@ -20,7 +20,7 @@ function isAdmin(user) {
 async function accessibleDraft(productId, user) {
   const result = await pool.query(
     \`SELECT p.id AS product_id, p.owner_type, p.creator_id, p.title,
-            p.short_description, p.description, p.cover_image_key,
+            p.short_description, p.description, p.cover_image_key, cp.public_name AS publisher_name,
             pv.id AS version_id, pv.status AS version_status,
             pv.studio_settings, pv.document_schema_version
      FROM products p
@@ -78,7 +78,7 @@ router.get('/products/:productId', async (req, res) => {
     return res.json({ success: true, product: {
       id: product.product_id, title: product.title, shortDescription: product.short_description,
       description: product.description, coverImageKey: product.cover_image_key,
-      ownerType: product.owner_type, versionId: product.version_id,
+      ownerType: product.owner_type, publisherName: product.owner_type === 'company' ? 'YB TECH COMPANY' : product.publisher_name, versionId: product.version_id,
       studioSettings: product.studio_settings || {}, documentSchemaVersion: product.document_schema_version,
     }, lessons: lessons.rows });
   } catch (error) {
