@@ -12,9 +12,6 @@ export default function CreatorTutorials() {
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [currencyCode, setCurrencyCode] = useState('KES');
-  const [priceMajor, setPriceMajor] = useState('');
-  const [isFree, setIsFree] = useState(true);
   const [lessonTitle, setLessonTitle] = useState('');
   const [lessonIntroduction, setLessonIntroduction] = useState('');
   const [lessonContent, setLessonContent] = useState('');
@@ -65,17 +62,16 @@ export default function CreatorTutorials() {
 
   async function createTutorial(event) {
     event.preventDefault(); setError(''); setNotice('');
-    if (!isFree && (!Number.isFinite(Number(priceMajor)) || Number(priceMajor) <= 0)) { setError('Enter a price greater than zero, or mark the resource as free.'); return; }
     setBusy(true);
     try {
       const result = await apiRequest('/api/creators/tutorials', {
         method: 'POST',
-        body: JSON.stringify({ title, shortDescription, description, categoryId: categoryId || null, languageCode: 'en', currencyCode, isFree, priceMinor: isFree ? 0 : Math.round(Number(priceMajor) * 100) }),
+        body: JSON.stringify({ title, shortDescription, description, categoryId: categoryId || null, languageCode: 'en' }),
       });
       setProducts(current => [ { ...result.product, version_id: result.version.id, major_version: 1, minor_version: 0, patch_version: 0, version_status: 'draft', lesson_count: 0 }, ...current ]);
       setSelectedId(result.product.id);
       setTitle(''); setShortDescription(''); setDescription('');
-      setNotice('Tutorial draft created. Add your first lesson below.');
+      setNotice('Tutorial draft saved privately. You can keep building it; publishing will open when creator monetization and payouts are ready.');
     } catch (err) { setError(err.message || 'Tutorial could not be created.'); }
     finally { setBusy(false); }
   }
@@ -108,23 +104,7 @@ export default function CreatorTutorials() {
   }
 
   async function submitForReview() {
-    if (!selectedId || !lessons.length) {
-      setError('Add at least one lesson before submitting this tutorial.');
-      return;
-    }
-    setError(''); setNotice(''); setBusy(true);
-    try {
-      const result = await apiRequest(`/api/creators/tutorials/${selectedId}/submit`, { method: 'POST' });
-      setProducts(current => current.map(product => product.id === selectedId
-        ? { ...product, moderation_status: result.product.moderationStatus, version_status: result.product.versionStatus }
-        : product
-      ));
-      setNotice('Your tutorial has been accepted under the trusted creator policy. It does not need another manual content review.');
-    } catch (err) {
-      setError(err.message || 'The tutorial could not be submitted.');
-    } finally {
-      setBusy(false);
-    }
+    setNotice('Your tutorial is saved privately as a draft. Creator publishing is not available yet.');
   }
 
   async function saveLesson(event) {
@@ -170,7 +150,7 @@ export default function CreatorTutorials() {
         <div><span className="workspace-kicker">CONTENT WORKSPACE</span><h1>Your tutorials</h1><p>Create structured learning resources and build them lesson by lesson.</p></div>
         <Link className="button button-secondary" to="/creator/dashboard">Back to overview</Link>
       </header>
-      <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Trusted creator publishing.</strong><p>Your creator account has already been approved. New tutorial submissions are automatically approved under the trusted creator policy; drafts remain private until the publishing workflow is completed.</p></div></div>
+      <div className="workspace-notice"><ShieldCheck size={18}/><div><strong>Creator monetization is coming soon.</strong><p>You can create products, upload cover images and build lessons. For now, every creator product is saved as a private draft. Publishing and sales will be enabled once the creator payment and payout system is ready. We will notify you when it is available.</p></div></div>
       {error && <div className="workspace-feedback error" role="alert">{error}</div>}
       {notice && <div className="workspace-feedback success" role="status">{notice}</div>}
       <section className="workspace-panel tutorial-create-panel">
@@ -187,12 +167,7 @@ export default function CreatorTutorials() {
             <option value="">Choose a category later</option>
             {categories.map(category => <option key={category.id} value={category.id}>{category.name}</option>)}
           </select>
-          <label htmlFor="tutorial-currency">Price currency</label>
-          <select id="tutorial-currency" value={currencyCode} onChange={e => setCurrencyCode(e.target.value)}>
-            <option value="KES">KES · Kenyan shilling</option><option value="USD">USD · US dollar</option><option value="GBP">GBP · Pound sterling</option><option value="EUR">EUR · Euro</option>
-          </select>
-          <label className="tutorial-free-toggle"><input type="checkbox" checked={isFree} onChange={e => setIsFree(e.target.checked)}/> Offer this resource for free</label>
-          {!isFree && <><label htmlFor="tutorial-price">Price ({currencyCode})</label><input id="tutorial-price" type="number" min="0.01" step="0.01" value={priceMajor} onChange={e => setPriceMajor(e.target.value)} required placeholder="e.g. 500"/></>}
+          <p className="form-hint">Creator pricing and publishing are temporarily unavailable. Your product will be saved as a private draft until monetization and payouts are ready.</p>
           <button className="button button-primary" type="submit" disabled={busy}><Plus size={17}/>{busy ? 'Creating…' : 'Create draft tutorial'}</button>
         </form>
       </section>
@@ -224,7 +199,7 @@ export default function CreatorTutorials() {
         </form> : <div className="workspace-notice" role="status"><ShieldCheck size={18}/><div><strong>{selectedProduct?.version_status === 'submitted' ? 'Under review' : 'This version is approved.'}</strong><p>{selectedProduct?.version_status === 'submitted' ? 'Your tutorial is approved and is awaiting the separate pricing and publishing controls.' : 'This version is approved for the next publishing step. Publishing and pricing controls are not available yet, so it remains private and cannot be purchased.'}</p></div></div>}
         <div className="lesson-list"><h3>Lessons in this tutorial</h3>
           {lessons.length ? lessons.map((lesson, index) => <article className="lesson-row" key={lesson.id}><span className="lesson-number">{index + 1}</span><div><strong>{lesson.title}</strong><p>{lesson.introduction || 'No introduction added.'}</p></div>{canEditSelected && lesson.version_status === 'draft' && <button className="button button-secondary" type="button" onClick={() => editLesson(lesson)}>Edit</button>}</article>) : <p className="workspace-empty">No lessons yet. Add the first lesson using the editor above.</p>}
-          {canEditSelected && selectedProduct?.moderation_status !== 'approved' && <button className="button button-primary" type="button" onClick={submitForReview} disabled={busy || lessons.length === 0}>{busy ? 'Submitting…' : 'Confirm trusted submission'}</button>}
+
         </div>
       </section>}
     </main>
