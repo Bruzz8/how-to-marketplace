@@ -55,3 +55,17 @@ test('Studio rejects external image URLs outside the approved media host', () =>
   const document = { type: 'doc', content: [{ type: 'image', attrs: { src: 'https://example.invalid/tracker.png' } }] };
   assert.match(validateDocument(document), /unsupported/);
 });
+
+test('Studio accepts supported typography marks', () => {
+  const document = { type: 'doc', content: [{ type: 'paragraph', content: [{
+    type: 'text', text: 'Styled text', marks: [{ type: 'textStyle', attrs: { fontFamily: 'Georgia', fontSize: '18px', color: '#123456' } }],
+  }] }] };
+  assert.equal(validateDocument(document), null);
+});
+
+test('Studio rejects unsafe font-family values', () => {
+  const document = { type: 'doc', content: [{ type: 'paragraph', content: [{
+    type: 'text', text: 'Unsafe style', marks: [{ type: 'textStyle', attrs: { fontFamily: 'url(https://tracker.invalid)' } }],
+  }] }] };
+  assert.match(validateDocument(document), /unsupported/);
+});
