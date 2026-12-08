@@ -89,12 +89,18 @@ router.post('/', async (req, res) => {
   const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
   const languageCode = typeof req.body.languageCode === 'string' ? req.body.languageCode.trim() : 'en';
   const categoryId = typeof req.body.categoryId === 'string' ? req.body.categoryId : null;
+  const currencyCode = typeof req.body.currencyCode === 'string' ? req.body.currencyCode.trim().toUpperCase() : 'KES';
+  const isFree = req.body.isFree !== false;
+  const priceMinor = isFree ? 0 : Number(req.body.priceMinor);
 
   if (title.length < 4 || title.length > 220) {
     return res.status(400).json({ success: false, message: 'Tutorial title must be between 4 and 220 characters.' });
   }
   if (shortDescription.length > 500 || description.length > 20000 || languageCode.length < 2 || languageCode.length > 12) {
     return res.status(400).json({ success: false, message: 'Check the description and language fields.' });
+  }
+  if (!/^[A-Z]{3}$/.test(currencyCode) || !Number.isSafeInteger(priceMinor) || priceMinor < 0 || (!isFree && priceMinor < 1)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid currency and a positive price, or mark the resource as free.' });
   }
   if (categoryId && !UUID_PATTERN.test(categoryId)) {
     return res.status(400).json({ success: false, message: 'Choose a valid category.' });
@@ -130,7 +136,7 @@ router.post('/', async (req, res) => {
     const versionResult = await client.query(
       `INSERT INTO product_versions
        (product_id, major_version, minor_version, patch_version, version_label, price_minor, currency_code, is_free, status, created_by)
-       VALUES ($1, 1, 0, 0, '1.0.0', 0, 'USD', TRUE, 'draft', $2)
+       VALUES ($1, 1, 0, 0, '1.0.0', $3, $4, $5, 'draft', $2)
        RETURNING id, major_version, minor_version, patch_version, status, is_free, price_minor, currency_code`,
       [product.id, req.user.id]
     );
