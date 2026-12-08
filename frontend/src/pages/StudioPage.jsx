@@ -83,7 +83,7 @@ export default function StudioPage() {
     setError('');
     try {
       const result = await apiRequest('/api/studio/products/' + id);
-      setProject({ ...result.product, coverImageUrl: products.find(item => item.id === id)?.cover_image_url || null });
+      setProject(result.product);
       setLessons(result.lessons || []);
       const first = result.lessons?.[0];
       setLessonId(first?.id || '');
