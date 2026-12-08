@@ -367,3 +367,13 @@ No account creation, API key, DNS, payment-provider, Cloudinary or Brevo configu
 - Full backend test job still fails on pre-existing repository gaps unrelated to the Studio tests: missing frontend/src/lib/i18n.js, missing backend/src/lib/weeklyPayouts, and existing creator payout/Paystack transfer/platform-settings test modules. Do not describe the complete backend suite as passing.
 - Newer changes after the above successful checks still require a fresh final CI run. This branch remains a draft PR and is not merged or deployed.
 
+
+
+### Latest Studio implementation additions
+- [COMPLETE — AWAITING TESTING] New-project setup lets the author choose e-book/document, step-by-step tutorial, video course, image guide or mixed-media format; the choice is stored in draft version settings.
+- [COMPLETE — AWAITING TESTING] Studio outline has up/down section reordering controls connected to the ownership-checked reorder endpoint.
+- [COMPLETE — AWAITING TESTING] Product metadata editor supports editable title, short description and full description.
+- [COMPLETE — AWAITING TESTING] Draft writes are guarded against concurrent publication; section creation/reordering lock the draft version and document/metadata updates re-check draft status.
+- [INCOMPLETE] The full media import/upload/processing pipeline is not yet implemented. Do not let the UI claim PDF/Word/video/photo imports are already available.
+- [INCOMPLETE] Image/video blocks currently have placeholders only; no actual private lesson-media upload or protected buyer delivery yet.
+- [INCOMPLETE] The watermark controls save preferences only; no watermarked buyer file or reader overlay is generated yet.
