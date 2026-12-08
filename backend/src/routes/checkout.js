@@ -82,6 +82,8 @@ function createCheckoutRouter(database = pool) {
          WHERE p.id = $1
            AND pv.id = $2
            AND p.moderation_status = 'approved'
+           AND p.owner_type = 'company'
+           AND p.creator_id IS NULL
            AND p.publication_status = 'published'
            AND pv.status = 'published'
          FOR SHARE OF p, pv`,
@@ -95,6 +97,12 @@ function createCheckoutRouter(database = pool) {
       }
 
       const product = productResult.rows[0];
+      // Only YB TECH COMPANY-owned products may enter the company Paystack checkout.
+      if (product.owner_type !== 'company' || product.creator_id !== null) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(403).json({ success: false, message: 'Creator product sales are not enabled yet. Creator monetization and payouts are coming soon.' });
+      }
       const priceMinor = BigInt(product.price_minor);
       if (product.is_free || priceMinor <= 0n) {
         await client.query('ROLLBACK');
@@ -112,10 +120,8 @@ function createCheckoutRouter(database = pool) {
       const subtotalMinor = Number(priceMinor);
       const processingFeeMinor = 0;
       const totalMinor = subtotalMinor;
-      const creatorShareMinor = product.owner_type === 'creator'
-        ? Number((priceMinor * 80n) / 100n)
-        : 0;
-      const platformShareMinor = totalMinor - creatorShareMinor;
+      const creatorShareMinor = 0;
+      const platformShareMinor = totalMinor;
       const reference = `HTO-${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
 
       const orderResult = await client.query(
