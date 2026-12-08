@@ -377,3 +377,12 @@ No account creation, API key, DNS, payment-provider, Cloudinary or Brevo configu
 - [INCOMPLETE] The full media import/upload/processing pipeline is not yet implemented. Do not let the UI claim PDF/Word/video/photo imports are already available.
 - [INCOMPLETE] Image/video blocks currently have placeholders only; no actual private lesson-media upload or protected buyer delivery yet.
 - [INCOMPLETE] The watermark controls save preferences only; no watermarked buyer file or reader overlay is generated yet.
+
+
+### Latest verification snapshot
+- Frontend production build: PASSED on commit 6db30d74 (dedicated Studio route, project library, editor, project metadata and section controls included).
+- Backend migration preflight: PASSED on the development branch; migration 017 is structurally sequenced and transaction-wrapped.
+- Studio-specific backend tests: PASSED in the latest observed backend test run (all ten Studio document-validation tests).
+- Cloudflare Worker syntax/bundle validation: PASSED on commit 7e28621, which includes the Studio backend route and project-format settings.
+- Full backend suite: BLOCKED by pre-existing missing application modules and dependent tests listed above; no claim of full suite success.
+- Current development branch includes additional validator hardening after the last successful Worker bundle check; a fresh validation is running/required before merge.
