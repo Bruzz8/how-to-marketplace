@@ -4,6 +4,11 @@ compatibility_date = "2026-12-08"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+# Neon PostgreSQL connection managed securely by Cloudflare Hyperdrive.
+[[hyperdrive]]
+binding = "HYPERDRIVE"
+id = "26f701caa1ef40c7a6ef634ed6cd5d2a"
+
 # Public configuration (not secret). Keeps production CORS aligned with Pages.
 [vars]
 FRONTEND_URL = "https://ybhowto.bbroot.com"
