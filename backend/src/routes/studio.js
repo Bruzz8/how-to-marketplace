@@ -272,8 +272,9 @@ router.patch('/products/:productId/settings', async (req, res) => {
       || Buffer.byteLength(JSON.stringify(settings), 'utf8') > 30000) {
     return res.status(400).json({ success: false, message: 'Valid Studio settings are required.' });
   }
-  const allowed = ['coverDesign', 'watermark', 'publisher', 'reader', 'brandKit'];
+  const allowed = ['coverDesign', 'watermark', 'publisher', 'reader', 'brandKit', 'format'];
   if (Object.keys(settings).some(key => !allowed.includes(key))) return res.status(400).json({ success: false, message: 'The settings contain unsupported fields.' });
+  if (settings.format != null && !['ebook','step_by_step','video_course','image_guide','mixed'].includes(settings.format)) return res.status(400).json({ success: false, message: 'Choose a supported Studio project format.' });
   try {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
