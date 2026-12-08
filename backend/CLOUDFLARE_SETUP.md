@@ -62,7 +62,17 @@ DATABASE_URL='YOUR_NEON_CONNECTION_STRING' npm run db:migrate:check
 
 Do not put the production connection string in GitHub files or paste it into chat. Confirm the migration check reports no pending migrations before enabling production traffic.
 
-### 4. Deployment settings
+### 4. Optional GitHub Actions deployment
+
+For one-click deployments from GitHub, configure:
+
+- GitHub Actions secret: `CLOUDFLARE_API_TOKEN` with permission to deploy Workers.
+- GitHub Actions repository variable: `CLOUDFLARE_ACCOUNT_ID`.
+- Confirm the Hyperdrive binding is configured in `wrangler.toml` before deploying.
+
+Then open **GitHub → Actions → Deploy HOW TO? API to Cloudflare Workers → Run workflow** and type `DEPLOY` to confirm. This workflow is manual; ordinary code pushes do not automatically deploy production.
+
+### 5. Deployment settings
 
 - Root directory: `backend`
 - Build/install: `npm ci`
