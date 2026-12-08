@@ -127,15 +127,15 @@ export default function SupportInbox() {
             </div>
             <div className="request-thread-messages">
               {messages.map(message => <article key={message.id} className={`request-thread-message ${message.sender_type === 'support' ? 'from-support' : 'from-customer'}`}>
-                <div><strong>{message.sender_type === 'support' ? 'HOW TO? team' : (ticket.customer_name || 'Customer')}</strong><time>{new Date(message.created_at).toLocaleString()}</time></div>
+                <div><strong>{message.is_internal_note ? 'Private admin note' : (message.sender_type === 'support' ? 'HOW TO? team' : (ticket.customer_name || 'Customer'))}</strong><time>{new Date(message.created_at).toLocaleString()}</time></div>
                 <p>{message.message}</p>
               </article>)}
             </div>
             <form className="request-thread-reply" onSubmit={sendReply}>
-              <label htmlFor="request-admin-reply">Internal reply draft / team response</label>
-              <textarea id="request-admin-reply" rows={3} value={reply} onChange={event => setReply(event.target.value)} maxLength={5000} placeholder="Write a response or note for the team…"/>
-              <button className="button button-primary" type="submit" disabled={busy || reply.trim().length < 2}>{busy ? 'Saving…' : 'Save reply'} <Send size={15}/></button>
-              <small>Replies are saved in this private inbox. Customer email delivery is not enabled until an outbound email provider is configured.</small>
+              <label htmlFor="request-admin-reply">Private internal note</label>
+              <textarea id="request-admin-reply" rows={3} value={reply} onChange={event => setReply(event.target.value)} maxLength={5000} placeholder="Add a private note for the HOW TO? admin team… "/>
+              <button className="button button-primary" type="submit" disabled={busy || reply.trim().length < 2}>{busy ? 'Saving…' : 'Save internal note'} <Send size={15}/></button>
+              <small>Notes are visible only to authorized HOW TO? administrators. They are not sent to customers or creators.</small>
             </form>
           </> : <div className="request-inbox-empty"><Inbox size={28}/><h3>Select a product request</h3><p>Customer ideas and follow-up messages will appear here. Creators cannot access this inbox.</p></div>}
         </div>
