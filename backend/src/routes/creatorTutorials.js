@@ -138,7 +138,7 @@ router.post('/', async (req, res) => {
        (product_id, major_version, minor_version, patch_version, version_label, price_minor, currency_code, is_free, status, created_by)
        VALUES ($1, 1, 0, 0, '1.0.0', $3, $4, $5, 'draft', $2)
        RETURNING id, major_version, minor_version, patch_version, status, is_free, price_minor, currency_code`,
-      [product.id, req.user.id]
+      [product.id, req.user.id, priceMinor, currencyCode, isFree]
     );
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
