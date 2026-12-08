@@ -23,7 +23,7 @@ jobs:
 
       - name: Regenerate backend lock file
         working-directory: backend
-        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund
+        run: npm install --package-lock-only --ignore-scripts --no-audit --no-fund --include=optional --include=dev
 
       - name: Commit updated lock file
         run: |
