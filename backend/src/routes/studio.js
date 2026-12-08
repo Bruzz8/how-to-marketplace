@@ -9,6 +9,7 @@ const NODE_TYPES = new Set(['doc','paragraph','text','heading','bulletList','ord
 const MAX_DOCUMENT_BYTES = 1024 * 1024;
 const MAX_NODES = 5000;
 const MAX_DEPTH = 32;
+const EMPTY_DOCUMENT = { type: 'doc', content: [{ type: 'paragraph' }] };
 
 router.use(authenticate);
 
@@ -45,6 +46,12 @@ async function accessibleDraft(productId, user) {
   return result.rows[0] || null;
 }
 
+function legacyTextDocument(value) {
+  const text = typeof value === 'string' ? value : '';
+  const paragraphs = text.split(/\\r?\\n/).map(line => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] }));
+  return { type: 'doc', content: paragraphs.length ? paragraphs : [{ type: 'paragraph' }] };
+}
+
 function validateDocument(document) {
   if (!document || typeof document !== 'object' || Array.isArray(document) || document.type !== 'doc') return 'The editor document must have a valid document root.';
   let count = 0;
@@ -75,12 +82,19 @@ router.get('/products/:productId', async (req, res) => {
        FROM lessons WHERE product_version_id = $1 ORDER BY display_order\`,
       [product.version_id]
     );
+    const lessonRows = lessons.rows.map(lesson => {
+      const doc = lesson.content_document;
+      const isEmptyDefault = !doc || (doc.type === 'doc' && Array.isArray(doc.content)
+        && doc.content.length === 1 && doc.content[0]?.type === 'paragraph'
+        && (!doc.content[0].content || doc.content[0].content.length === 0));
+      return { ...lesson, content_document: isEmptyDefault && lesson.content ? legacyTextDocument(lesson.content) : (doc || EMPTY_DOCUMENT) };
+    });
     return res.json({ success: true, product: {
       id: product.product_id, title: product.title, shortDescription: product.short_description,
       description: product.description, coverImageKey: product.cover_image_key,
       ownerType: product.owner_type, publisherName: product.owner_type === 'company' ? 'YB TECH COMPANY' : product.publisher_name, versionId: product.version_id,
       studioSettings: product.studio_settings || {}, documentSchemaVersion: product.document_schema_version,
-    }, lessons: lessons.rows });
+    }, lessons: lessonRows });
   } catch (error) {
     console.error('Studio project load failed:', error.message);
     return res.status(503).json({ success: false, message: 'The Studio project could not be loaded.' });
