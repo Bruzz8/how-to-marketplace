@@ -1,8 +1,8 @@
 import { env } from "cloudflare:workers";
-import { httpServerHandler } from "cloudflare:node";
+import { handleAsNodeRequest } from "cloudflare:node";
 
 const HTTP_PORT = 3000;
-let httpHandlerPromise;
+let serverInitializationPromise;
 
 function configureRuntimeEnvironment() {
   const environmentKeys = [
@@ -35,10 +35,10 @@ function configureRuntimeEnvironment() {
   process.env.CLOUDFLARE_WORKERS = "1";
 }
 
-function getHttpHandler() {
-  if (!httpHandlerPromise) {
-    httpHandlerPromise = (async () => {
-      // Defer all runtime setup and application loading until a request arrives.
+function ensureHttpServer() {
+  if (!serverInitializationPromise) {
+    serverInitializationPromise = (async () => {
+      // Defer runtime setup and Express loading until the first request.
       configureRuntimeEnvironment();
 
       const { app } = await import("./server.js");
@@ -47,20 +47,19 @@ function getHttpHandler() {
       }
 
       app.listen(HTTP_PORT);
-      return httpServerHandler({ port: HTTP_PORT });
     })().catch((error) => {
-      httpHandlerPromise = undefined;
+      serverInitializationPromise = undefined;
       throw error;
     });
   }
 
-  return httpHandlerPromise;
+  return serverInitializationPromise;
 }
 
 export default {
-  async fetch(request, workerEnv, ctx) {
-    const handler = await getHttpHandler();
-    return handler(request, workerEnv, ctx);
+  async fetch(request) {
+    await ensureHttpServer();
+    return handleAsNodeRequest(HTTP_PORT, request);
   },
 
   async scheduled(controller, workerEnv, ctx) {
