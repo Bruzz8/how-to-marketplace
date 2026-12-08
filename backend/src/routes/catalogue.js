@@ -55,7 +55,15 @@ function buildCatalogueFilters(query) {
   if (search) {
     values.push(`%${search}%`);
     const parameter = `$${values.length}`;
-    filters.push(`(p.title ILIKE ${parameter} OR p.short_description ILIKE ${parameter} OR p.description ILIKE ${parameter})`);
+    filters.push(`(p.title ILIKE ${parameter}
+      OR p.short_description ILIKE ${parameter}
+      OR p.description ILIKE ${parameter}
+      OR cp.public_name ILIKE ${parameter}
+      OR EXISTS (
+        SELECT 1 FROM product_categories search_pc
+        JOIN categories search_c ON search_c.id = search_pc.category_id
+        WHERE search_pc.product_id = p.id AND search_c.name ILIKE ${parameter}
+      ))`);
   }
   if (category) {
     addFilter(`EXISTS (
