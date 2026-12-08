@@ -72,7 +72,12 @@ function validateDocument(document) {
           try { const url = new URL(href); if (!['https:', 'mailto:'].includes(url.protocol)) return true; }
           catch { return true; }
         }
-        if (mark.type === 'textStyle' && mark.attrs?.color != null
+        if (mark.type === 'textStyle') {
+          if (mark.attrs?.color != null && !/^#[0-9a-f]{6}$/i.test(String(mark.attrs.color))) return true;
+          if (mark.attrs?.fontFamily != null && !['Arial','Georgia','Verdana','Times New Roman','Trebuchet MS'].includes(mark.attrs.fontFamily)) return true;
+          if (mark.attrs?.fontSize != null && !/^(12|14|16|18|22|28|36)px$/.test(String(mark.attrs.fontSize))) return true;
+        }
+        if (mark.type === 'highlight' && mark.attrs?.color != null
             && !/^#[0-9a-f]{6}$/i.test(String(mark.attrs.color))) return true;
         return false;
       })) return false;
