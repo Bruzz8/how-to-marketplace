@@ -163,3 +163,9 @@ vite.config.ts.timestamp-*
 backend/.env
 backend/.env.*
 !backend/.env.example
+
+# Cloudflare local development secrets and generated state
+.dev.vars
+.dev.vars.*
+!.dev.vars.example
+.wrangler/
