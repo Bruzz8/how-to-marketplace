@@ -221,6 +221,22 @@ export default function StudioPage() {
     return () => { if (timer.current) clearTimeout(timer.current); };
   }, [document, lessonTitle, introduction, editor, lessonId, save, saveState]);
 
+  async function moveSection(index, direction) {
+    const target = index + direction;
+    if (target < 0 || target >= lessons.length) return;
+    const next = [...lessons];
+    [next[index], next[target]] = [next[target], next[index]];
+    setLessons(next);
+    try {
+      await apiRequest('/api/studio/products/' + selectedId + '/lessons/reorder', {
+        method: 'PATCH', body: JSON.stringify({ lessonIds: next.map(item => item.id) }),
+      });
+    } catch (err) {
+      setLessons(lessons);
+      setError(err.message || 'Section order could not be saved.');
+    }
+  }
+
   async function switchLesson(item) {
     if (timer.current) clearTimeout(timer.current);
     if (saveState === 'unsaved' || saveState === 'saving') await save();
