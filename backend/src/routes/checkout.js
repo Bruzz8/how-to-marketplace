@@ -39,8 +39,8 @@ function createCheckoutRouter(database = pool) {
                 o.subtotal_minor, o.processing_fee_minor, o.total_minor, o.status,
                 p.provider_reference, oi.product_id, oi.product_version_id
          FROM orders o
-         JOIN order_items oi ON oi.order_id = o.id
-         JOIN payments p ON p.order_id = o.id
+         JOIN order_items oi ON oi.order_id = o.id AND oi.owner_type_snapshot = 'company' AND oi.creator_id_snapshot IS NULL
+         JOIN payments p ON p.order_id = o.id AND p.provider = 'paystack'
          WHERE o.checkout_idempotency_key = $1
          FOR UPDATE OF o`,
         [idempotencyKey]
