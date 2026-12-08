@@ -49,7 +49,7 @@ async function accessibleDraft(productId, user) {
 
 function legacyTextDocument(value) {
   const text = typeof value === 'string' ? value : '';
-  const paragraphs = text.split(/\\r?\\n/).map(line => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] }));
+  const paragraphs = text.split(/\r?\n/).map(line => ({ type: 'paragraph', content: line ? [{ type: 'text', text: line }] : [] }));
   return { type: 'doc', content: paragraphs.length ? paragraphs : [{ type: 'paragraph' }] };
 }
 
