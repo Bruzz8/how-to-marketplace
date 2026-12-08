@@ -43,3 +43,15 @@ test('Studio rejects oversized document payloads', () => {
   const document = { type: 'doc', content: Array.from({ length: 6 }, () => ({ type: 'paragraph', content: [{ type: 'text', text: 'x'.repeat(190_000) }] })) };
   assert.match(validateDocument(document), /too large/);
 });
+
+test('Studio rejects unsafe javascript links in document marks', () => {
+  const document = { type: 'doc', content: [{ type: 'paragraph', content: [{
+    type: 'text', text: 'unsafe', marks: [{ type: 'link', attrs: { href: 'javascript:alert(1)' } }],
+  }] }] };
+  assert.match(validateDocument(document), /unsupported/);
+});
+
+test('Studio rejects external image URLs outside the approved media host', () => {
+  const document = { type: 'doc', content: [{ type: 'image', attrs: { src: 'https://example.invalid/tracker.png' } }] };
+  assert.match(validateDocument(document), /unsupported/);
+});
