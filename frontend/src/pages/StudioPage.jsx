@@ -60,6 +60,7 @@ export default function StudioPage() {
   const [introduction, setIntroduction] = useState('');
   const [document, setDocument] = useState(EMPTY_DOC);
   const [newTitle, setNewTitle] = useState('');
+  const [projectFormat, setProjectFormat] = useState('mixed');
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
   const [metadataBusy, setMetadataBusy] = useState(false);
@@ -285,7 +286,7 @@ export default function StudioPage() {
     <main className="studio-library">
       <div className="studio-library-intro"><div><span className="studio-eyebrow">YOUR CREATIVE WORKSPACE</span><h1>What are we creating today?</h1><p>Start from a blank project or continue building something you've already started.</p></div><div className="studio-intro-icon"><Sparkles size={34}/></div></div>
       <section className="studio-start-grid">
-        <form className="studio-new-card" onSubmit={createProject}><div className="studio-card-icon"><FilePlus2 size={23}/></div><h2>Start a new project</h2><p>Create an e-book, tutorial or mixed-media learning product.</p><label htmlFor="studio-new-title">Project title</label><input id="studio-new-title" value={newTitle} onChange={e=>setNewTitle(e.target.value)} minLength={4} maxLength={220} required placeholder="e.g. The complete photography guide"/><button className="studio-primary" disabled={creating || newTitle.trim().length<4}>{creating?'Creating draft…':<><Plus size={17}/> Create project</>}</button></form>
+        <form className="studio-new-card" onSubmit={createProject}><div className="studio-card-icon"><FilePlus2 size={23}/></div><h2>Start a new project</h2><p>Create an e-book, tutorial or mixed-media learning product.</p><label htmlFor="studio-new-title">Project title</label><input id="studio-new-title" value={newTitle} onChange={e=>setNewTitle(e.target.value)} minLength={4} maxLength={220} required placeholder="e.g. The complete photography guide"/><label htmlFor="studio-project-format">What are you creating?</label><select id="studio-project-format" value={projectFormat} onChange={e=>setProjectFormat(e.target.value)}><option value="mixed">Mixed-media tutorial</option><option value="ebook">E-book / document</option><option value="step_by_step">Step-by-step tutorial</option><option value="video_course">Video course</option><option value="image_guide">Photo / screenshot guide</option></select><button className="studio-primary" disabled={creating || newTitle.trim().length<4}>{creating?'Creating draft…':<><Plus size={17}/> Create project</>}</button></form>
         <div className="studio-import-card"><div className="studio-card-icon"><CloudUpload size={23}/></div><h2>Bring in existing work</h2><p>Import a document or existing tutorial and continue editing in Studio.</p><div className="studio-import-types"><span>PDF</span><span>Word</span><span>Images</span><span>Video</span></div><small>PDF/Word conversion and bulk media import are scheduled for the import milestone. Existing work is not discarded.</small></div>
       </section>
       {error && <div className="studio-feedback error" role="alert">{error}</div>}
