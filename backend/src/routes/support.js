@@ -124,9 +124,9 @@ router.get('/admin/tickets/:ticketId', async (req, res) => {
     );
     if (!ticket.rowCount) return res.status(404).json({ success: false, message: 'This request was not found.' });
     const messages = await pool.query(
-      `SELECT id, sender_type, sender_email, message, created_at
+      `SELECT id, sender_type, sender_email, message, is_internal_note, created_at
        FROM support_messages
-       WHERE ticket_id = $1 AND is_internal_note = FALSE
+       WHERE ticket_id = $1
        ORDER BY created_at ASC`,
       [req.params.ticketId]
     );
@@ -156,15 +156,10 @@ router.post('/admin/tickets/:ticketId/replies', async (req, res) => {
       return res.status(404).json({ success: false, message: 'This request was not found.' });
     }
     const inserted = await client.query(
-      `INSERT INTO support_messages (ticket_id, sender_user_id, sender_type, message)
-       VALUES ($1, $2, 'support', $3)
+      `INSERT INTO support_messages (ticket_id, sender_user_id, sender_type, message, is_internal_note)
+       VALUES ($1, $2, 'support', $3, TRUE)
        RETURNING id, sender_type, message, created_at`,
       [ticketId, req.user.id, message]
-    );
-    await client.query(
-      `UPDATE support_tickets SET status = 'waiting_for_customer', updated_at = NOW()
-       WHERE id = $1 AND status <> 'closed'`,
-      [ticketId]
     );
     await client.query('COMMIT');
     return res.status(201).json({ success: true, message: inserted.rows[0] });
