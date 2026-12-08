@@ -59,7 +59,7 @@ function parseEmailAddress(value) {
   if (typeof value !== 'string') return null;
 
   const email = value.trim().toLowerCase();
-  if (!email || email.length > 254 || /\\s/.test(email)) return null;
+  if (!email || email.length > 254 || /\s/.test(email)) return null;
 
   const at = email.lastIndexOf('@');
   if (at < 1 || at !== email.indexOf('@')) return null;
@@ -137,8 +137,8 @@ const workersDnsResolver = {
   async resolveMx(domain) {
     const records = await queryDnsOverHttps(domain, 15);
     return records.map(record => {
-      const [priority, ...exchangeParts] = record.split(/\\s+/);
-      return { priority: Number(priority), exchange: exchangeParts.join(' ').replace(/\\.$/, '') };
+      const [priority, ...exchangeParts] = record.split(/\s+/);
+      return { priority: Number(priority), exchange: exchangeParts.join(' ').replace(/\.$/, '') };
     }).filter(record => record.exchange);
   },
   resolve4(domain) {
