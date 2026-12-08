@@ -21,7 +21,7 @@ function isAdmin(user) {
 
 async function accessibleDraft(productId, user) {
   const result = await pool.query(
-    \`SELECT p.id AS product_id, p.owner_type, p.creator_id, p.title,
+    `SELECT p.id AS product_id, p.owner_type, p.creator_id, p.title,
             p.short_description, p.description, p.cover_image_key, cp.public_name AS publisher_name,
             pv.id AS version_id, pv.status AS version_status,
             pv.studio_settings, pv.document_schema_version
@@ -41,7 +41,7 @@ async function accessibleDraft(productId, user) {
          OR
          (p.owner_type = 'company' AND p.creator_id IS NULL AND $4::boolean = TRUE)
        )
-     LIMIT 1\`,
+     LIMIT 1`,
     [productId, user.id, user.roles, isAdmin(user)]
   );
   return result.rows[0] || null;
@@ -98,10 +98,10 @@ router.get('/products/:productId', async (req, res) => {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
     const lessons = await pool.query(
-      \`SELECT id, title, introduction, lesson_type, content, content_document,
+      `SELECT id, title, introduction, lesson_type, content, content_document,
               content_schema_version, content_format, display_order,
               estimated_minutes, is_preview, updated_at
-       FROM lessons WHERE product_version_id = $1 ORDER BY display_order\`,
+       FROM lessons WHERE product_version_id = $1 ORDER BY display_order`,
       [product.version_id]
     );
     let coverImageUrl = null;
@@ -138,11 +138,11 @@ router.post('/products/:productId/lessons', async (req, res) => {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
     const result = await pool.query(
-      \`INSERT INTO lessons
+      `INSERT INTO lessons
        (product_version_id, title, introduction, lesson_type, content, content_document, content_schema_version, content_format, display_order)
        SELECT $1, $2, NULLIF($3, ''), 'mixed', '', $4::jsonb, 1, $5, COALESCE(MAX(display_order), 0) + 1
        FROM lessons WHERE product_version_id = $1
-       RETURNING id, title, introduction, content_document, content_schema_version, content_format, display_order, updated_at\`,
+       RETURNING id, title, introduction, content_document, content_schema_version, content_format, display_order, updated_at`,
       [product.version_id, title, introduction, JSON.stringify(document), format]
     );
     await pool.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
@@ -167,11 +167,11 @@ router.put('/products/:productId/lessons/:lessonId/document', async (req, res) =
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
     const result = await pool.query(
-      \`UPDATE lessons
+      `UPDATE lessons
        SET title = $1, introduction = NULLIF($2, ''), content_document = $3::jsonb,
            content_schema_version = 1, content_format = $4, editor_updated_by = $5, updated_at = NOW()
        WHERE id = $6 AND product_version_id = $7
-       RETURNING id, title, introduction, content_document, content_schema_version, content_format, display_order, updated_at\`,
+       RETURNING id, title, introduction, content_document, content_schema_version, content_format, display_order, updated_at`,
       [title, introduction, JSON.stringify(document), format, req.user.id, lessonId, product.version_id]
     );
     if (!result.rowCount) return res.status(404).json({ success: false, message: 'Lesson not found in this editable product version.' });
@@ -231,8 +231,8 @@ router.patch('/products/:productId/settings', async (req, res) => {
     if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
     const merged = { ...(product.studio_settings || {}), ...settings };
     const result = await pool.query(
-      \`UPDATE product_versions SET studio_settings = $1::jsonb, updated_at = NOW()
-       WHERE id = $2 AND product_id = $3 AND status = 'draft' RETURNING studio_settings\`,
+      `UPDATE product_versions SET studio_settings = $1::jsonb, updated_at = NOW()
+       WHERE id = $2 AND product_id = $3 AND status = 'draft' RETURNING studio_settings`,
       [JSON.stringify(merged), product.version_id, productId]
     );
     if (!result.rowCount) return res.status(409).json({ success: false, message: 'This product version is no longer editable.' });
