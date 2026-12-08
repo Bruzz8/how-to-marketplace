@@ -56,6 +56,20 @@ router.post('/requests', async (req, res) => {
        VALUES ($1, $2, 'customer', $3)`,
       [ticket.rows[0].id, email, message]
     );
+    // Create durable in-app alerts for platform administrators/support staff.
+    // These stay inside the admin environment; creator accounts are excluded.
+    await client.query(
+      `INSERT INTO notifications
+         (recipient_user_id, notification_type, title, message, action_url, delivery_channel, status)
+       SELECT DISTINCT ura.user_id, 'customer_product_request', 'New customer product idea',
+              $1, '/admin#support-inbox', 'in_app', 'pending'
+       FROM user_role_assignments ura
+       JOIN role_permissions rp ON rp.role_id = ura.role_id
+       JOIN permissions p ON p.id = rp.permission_id AND p.code = 'support.manage'
+       JOIN app_users u ON u.id = ura.user_id AND u.account_status = 'active'
+       WHERE ura.revoked_at IS NULL`,
+      [`${name} submitted a product idea: ${subject}`]
+    );
     await client.query('COMMIT');
     return res.status(201).json({
       success: true,
