@@ -1,0 +1,12 @@
+name = "how-to-marketplace-api"
+main = "src/worker.js"
+compatibility_date = "2026-12-08"
+compatibility_flags = ["nodejs_compat"]
+workers_dev = true
+
+[observability]
+enabled = true
+
+[triggers]
+# Run the durable purchase-email outbox worker once per minute.
+crons = ["* * * * *"]
