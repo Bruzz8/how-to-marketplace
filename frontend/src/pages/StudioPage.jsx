@@ -115,6 +115,16 @@ export default function StudioPage() {
     if (saved) setWatermark({ enabled: saved.enabled !== false, opacity: Number(saved.opacity ?? 18), position: saved.position || 'diagonal' });
   }, [project]);
 
+  useEffect(() => {
+    const guard = event => {
+      if (saveState === 'unsaved' || saveState === 'saving' || saveState === 'error') {
+        event.preventDefault(); event.returnValue = '';
+      }
+    };
+    window.addEventListener('beforeunload', guard);
+    return () => window.removeEventListener('beforeunload', guard);
+  }, [saveState]);
+
   const filtered = useMemo(() => products.filter(p => String(p.title || '').toLowerCase().includes(query.toLowerCase())), [products, query]);
 
   async function createProject(event) {
