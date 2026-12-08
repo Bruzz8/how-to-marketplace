@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { EditorContent, useEditor } from '@tiptap/react';
+import { Extension } from '@tiptap/core';
 import StarterKit from '@tiptap/starter-kit';
 import Underline from '@tiptap/extension-underline';
 import LinkExtension from '@tiptap/extension-link';
@@ -9,13 +10,28 @@ import Table from '@tiptap/extension-table';
 import TableRow from '@tiptap/extension-table-row';
 import TableCell from '@tiptap/extension-table-cell';
 import TableHeader from '@tiptap/extension-table-header';
-import { ArrowLeft, BookOpen, Check, CloudUpload, FilePlus2, FolderOpen, ImagePlus, Italic, Link2, List, ListOrdered, LoaderCircle, Plus, Redo2, Save, Search, ShieldCheck, Sparkles, Strikethrough, Table2, Type, Underline as UnderlineIcon, Undo2, Video, Bold, Heading1, Heading2, Quote, Minus, Eye } from 'lucide-react';
+import TextStyle from '@tiptap/extension-text-style';
+import Color from '@tiptap/extension-color';
+import Highlight from '@tiptap/extension-highlight';
+import TextAlign from '@tiptap/extension-text-align';
+import FontFamily from '@tiptap/extension-font-family';
+import { ArrowLeft, BookOpen, Check, CloudUpload, FilePlus2, FolderOpen, ImagePlus, Italic, Link2, List, ListOrdered, LoaderCircle, Plus, Redo2, Save, Search, ShieldCheck, Sparkles, Strikethrough, Table2, Type, Underline as UnderlineIcon, Undo2, Video, Bold, Heading1, Heading2, Quote, Minus, Eye, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import './studio.css';
 
 const EMPTY_DOC = { type: 'doc', content: [{ type: 'paragraph' }] };
+const FontSize = Extension.create({
+  name: 'fontSize',
+  addGlobalAttributes() {
+    return [{ types: ['textStyle'], attributes: { fontSize: {
+      default: null,
+      parseHTML: element => element.style.fontSize || null,
+      renderHTML: attributes => attributes.fontSize ? { style: 'font-size: ' + attributes.fontSize } : {},
+    } } }];
+  },
+});
 const EDITOR_EXTENSIONS = [
-  StarterKit.configure({ heading: { levels: [1, 2, 3] } }), Underline,
+  StarterKit.configure({ heading: { levels: [1, 2, 3] } }), Underline, TextStyle, Color, Highlight.configure({ multicolor: true }), TextAlign.configure({ types: ['heading', 'paragraph'] }), FontFamily, FontSize,
   LinkExtension.configure({ openOnClick: false, protocols: ['http', 'https', 'mailto'] }),
   Image.configure({ inline: false, allowBase64: false }),
   Table.configure({ resizable: true }), TableRow, TableHeader, TableCell,
