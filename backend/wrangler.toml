@@ -4,6 +4,10 @@ compatibility_date = "2026-12-08"
 compatibility_flags = ["nodejs_compat"]
 workers_dev = true
 
+# Public configuration (not secret). Keeps production CORS aligned with Pages.
+[vars]
+FRONTEND_URL = "https://ybhowto.bbroot.com"
+
 [observability]
 enabled = true
 
