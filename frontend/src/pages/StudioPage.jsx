@@ -323,14 +323,7 @@ export default function StudioPage() {
   }
 
   async function publish() {
-    if (!companyAdmin || !selectedId) return;
-    setBusy(true); setError(''); setNotice('');
-    try {
-      await apiRequest('/api/admin/company-products/' + selectedId + '/publish', { method: 'POST' });
-      setNotice('Company product published to the public catalogue.');
-      await refreshProducts(true);
-    } catch (err) { setError(err.message || 'The product could not be published.'); }
-    finally { setBusy(false); }
+    setError('Publishing is intentionally locked until purchase-authorized delivery and watermark rendering are implemented and tested. Your product remains saved privately as a draft.');
   }
 
   if (loading) return <div className="studio-loading"><LoaderCircle className="spin"/> Preparing your Studio…</div>;
@@ -410,7 +403,7 @@ export default function StudioPage() {
       </section>
       <div className="studio-publish-row">
         <p>{companyAdmin ? 'Publish the selected company product when its cover, descriptions and lesson content are complete.' : 'Creator publishing remains unavailable until creator payouts are operational.'}</p>
-        <button type="button" className="studio-primary" onClick={publish} disabled={busy || !companyAdmin || !selectedId}><Check size={17}/> Publish to public catalogue</button>
+        <button type="button" className="studio-primary" onClick={publish} disabled={busy || !companyAdmin || !selectedId}><Check size={17}/> Publish to public catalogue (delivery pending)</button>
       </div>
     </main>
   </div>;
