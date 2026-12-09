@@ -163,7 +163,7 @@ router.patch('/:productId/pricing', async (req, res) => {
     }
     const updated = await client.query(
       `UPDATE product_versions SET price_minor = $1, currency_code = $2, is_free = $3, updated_at = NOW()
-       WHERE id = $3 AND status = 'draft'
+       WHERE id = $4 AND status = 'draft'
        RETURNING price_minor, currency_code, is_free`,
       [priceMinor, currencyCode, isFree, product.rows[0].version_id]
     );
