@@ -15,6 +15,9 @@ function configureRuntimeEnvironment() {
     "CLOUDINARY_CLOUD_NAME",
     "CLOUDINARY_API_KEY",
     "CLOUDINARY_API_SECRET",
+    "B2_APPLICATION_KEY_ID",
+    "B2_APPLICATION_KEY",
+    "B2_BUCKET_NAME",
     "RESEND_API_KEY",
     "EMAIL_FROM",
   ];
@@ -31,10 +34,6 @@ function configureRuntimeEnvironment() {
   if (databaseConnectionString) {
     process.env.DATABASE_URL = databaseConnectionString;
   }
-
-  // R2 bindings are objects, not environment-variable strings. Keep the
-  // bucket private and expose the binding only to server-side application code.
-  globalThis.__HOWTO_STUDIO_MEDIA_BUCKET = env.STUDIO_MEDIA || null;
 
   process.env.CLOUDFLARE_WORKERS = "1";
 }
