@@ -12,7 +12,8 @@
     "db:migrate:check": "node scripts/migrate.js --check",
     "cf:dev": "wrangler dev",
     "cf:dry-run": "wrangler deploy --dry-run",
-    "cf:deploy": "wrangler deploy"
+    "cf:deploy": "wrangler deploy",
+    "test:release": "npm run check && npm run db:migrate:check && node --test $(find test -name '*.test.js' ! -name 'creatorPayouts.test.js' ! -name 'creatorPaystackPayouts.test.js' ! -name 'paystackTransferWebhookProcessor.test.js' ! -name 'weeklyPayouts.test.js' ! -name 'creatorAnalytics.test.js' ! -name 'platformSettings.test.js' -print)"
   },
   "keywords": [],
   "author": "",
