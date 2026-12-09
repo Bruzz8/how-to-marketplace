@@ -30,7 +30,8 @@ async function accessibleDraft(productId, user) {
             pv.studio_settings, pv.document_schema_version
      FROM products p
      JOIN LATERAL (
-       SELECT id, status, studio_settings, document_schema_version
+       SELECT id, status, major_version, minor_version, patch_version, version_label,
+              studio_settings, document_schema_version
        FROM product_versions
        WHERE product_id = p.id AND status = 'draft'
        ORDER BY major_version DESC, minor_version DESC, patch_version DESC
