@@ -81,6 +81,16 @@ function createFakeDatabase(options = {}) {
 }
 
 async function withCheckout(database, callback) {
+  const originalFetch = global.fetch;
+  const originalPaymentsEnabled = process.env.PAYMENTS_ENABLED;
+  process.env.PAYMENTS_ENABLED = 'true';
+  global.fetch = async (url, options) => {
+    const body = JSON.parse(options.body);
+    return { ok: true, async json() { return { status: true, data: {
+      authorization_url: 'https://checkout.paystack.com/test-session',
+      access_code: 'test-session', reference: body.reference,
+    } }; } };
+  };
   const app = express();
   app.use(express.json());
   app.use('/api/checkout', createCheckoutRouter(database));
@@ -90,6 +100,9 @@ async function withCheckout(database, callback) {
     return await callback(`http://127.0.0.1:${server.address().port}`);
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
+    global.fetch = originalFetch;
+    if (originalPaymentsEnabled === undefined) delete process.env.PAYMENTS_ENABLED;
+    else process.env.PAYMENTS_ENABLED = originalPaymentsEnabled;
   }
 }
 
@@ -134,6 +147,7 @@ test('checkout creates an order for a published YB TECH COMPANY product without 
     assert.equal(response.status, 201);
     assert.equal(body.success, true);
     assert.equal(body.reused, false);
+    assert.equal(body.authorizationUrl, 'https://checkout.paystack.com/test-session');
     assert.equal(body.order.subtotalMinor, '12501');
     assert.equal(body.order.processingFeeMinor, '0');
     assert.equal(body.order.totalMinor, '12501');
