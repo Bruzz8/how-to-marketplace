@@ -61,4 +61,53 @@ async function uploadProductCover(buffer, contentType, productId) {
   };
 }
 
-module.exports = { uploadProductCover, deliveryUrl };
+
+async function uploadAuthenticatedStudioMedia(buffer, contentType, productId, assetKind) {
+  const { cloudName, apiKey, apiSecret } = cloudinaryConfiguration();
+  const resourceType = assetKind === 'video' ? 'video' : 'image';
+  const timestamp = Math.floor(Date.now() / 1000);
+  const folder = `how-to/private-studio/${productId}/${assetKind}`;
+  const publicId = `asset-${crypto.randomBytes(16).toString('hex')}`;
+  const signed = {
+    folder,
+    overwrite: 'false',
+    public_id: publicId,
+    timestamp: String(timestamp),
+    type: 'authenticated',
+  };
+  const signatureBase = Object.keys(signed).sort().map(key => `${key}=${signed[key]}`).join('&');
+  const signature = crypto.createHash('sha1').update(signatureBase + apiSecret).digest('hex');
+  const form = new FormData();
+  form.append('file', new Blob([buffer], { type: contentType }), 'studio-media');
+  form.append('api_key', apiKey);
+  form.append('timestamp', String(timestamp));
+  form.append('folder', folder);
+  form.append('public_id', publicId);
+  form.append('overwrite', 'false');
+  form.append('type', 'authenticated');
+  form.append('signature', signature);
+
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`, {
+    method: 'POST',
+    body: form,
+    signal: AbortSignal.timeout(45000),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.public_id !== `${folder}/${publicId}` || result.type !== 'authenticated') {
+    const error = new Error('The private media upload could not be completed.');
+    error.code = 'STORAGE_UPLOAD_FAILED';
+    throw error;
+  }
+  return {
+    publicId: result.public_id,
+    resourceType,
+    contentType,
+    format: result.format || null,
+    bytes: Number(result.bytes) || buffer.byteLength,
+    width: Number.isFinite(result.width) ? result.width : null,
+    height: Number.isFinite(result.height) ? result.height : null,
+    duration: Number.isFinite(result.duration) ? result.duration : null,
+  };
+}
+
+module.exports = { uploadProductCover, deliveryUrl, uploadAuthenticatedStudioMedia };
