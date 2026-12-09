@@ -83,8 +83,10 @@ function createStudioChunkedUploadAuthorization(productId, assetKind) {
 }
 
 function verifyCloudinaryUploadResponse(result, expectedPublicId, expectedResourceType, expectedBytes) {
+  const allowedFormats = expectedResourceType === 'video' ? ['mp4','webm'] : ['jpg','jpeg','png','webp'];
   if (!result || result.public_id !== expectedPublicId || result.resource_type !== expectedResourceType
       || result.type !== 'authenticated' || Number(result.bytes) !== Number(expectedBytes)
+      || !allowedFormats.includes(String(result.format || '').toLowerCase())
       || !Number.isInteger(Number(result.version)) || typeof result.signature !== 'string') return false;
   const { apiSecret } = cloudinaryConfiguration();
   const expected = crypto.createHash('sha1').update(result.public_id + result.version + apiSecret).digest('hex');
