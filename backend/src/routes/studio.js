@@ -102,6 +102,144 @@ function validateDocument(document) {
   return null;
 }
 
+async function accessibleProductForManagement(client, productId, user) {
+  const result = await client.query(
+    \`SELECT p.id AS product_id, p.owner_type, p.creator_id, p.publication_status,
+            pv.id AS version_id, pv.major_version, pv.minor_version, pv.patch_version,
+            pv.version_label, pv.status AS version_status, pv.price_minor,
+            pv.currency_code, pv.is_free, pv.studio_settings, pv.document_schema_version
+     FROM products p
+     JOIN LATERAL (
+       SELECT id, major_version, minor_version, patch_version, version_label, status,
+              price_minor, currency_code, is_free, studio_settings, document_schema_version
+       FROM product_versions WHERE product_id = p.id
+       ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
+     ) pv ON TRUE
+     LEFT JOIN creator_profiles cp ON cp.id = p.creator_id
+     WHERE p.id = $1 AND (
+       (p.owner_type = 'creator' AND cp.user_id = $2 AND cp.status = 'approved'
+        AND 'creator' = ANY($3::varchar[]))
+       OR (p.owner_type = 'company' AND p.creator_id IS NULL AND $4::boolean = TRUE)
+     )
+     FOR UPDATE OF p\`,
+    [productId, user.id, user.roles, isAdmin(user)]
+  );
+  return result.rows[0] || null;
+}
+
+router.post('/products/:productId/versions', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid product ID is required.' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const product = await accessibleProductForManagement(client, productId, req.user);
+    if (!product) { await client.query('ROLLBACK'); return res.status(404).json({ success: false, message: 'This product is not available in your workspace.' }); }
+    if (product.publication_status === 'archived') { await client.query('ROLLBACK'); return res.status(409).json({ success: false, message: 'Archived products cannot be edited.' }); }
+    if (product.version_status === 'draft') {
+      await client.query('COMMIT');
+      return res.json({ success: true, created: false, versionId: product.version_id, versionLabel: product.version_label || 'Draft' });
+    }
+    if (product.version_status !== 'published') { await client.query('ROLLBACK'); return res.status(409).json({ success: false, message: 'Only a published version can be used to start the next version.' }); }
+
+    const nextMajor = Number(product.major_version) + 1;
+    const versionResult = await client.query(
+      \`INSERT INTO product_versions
+         (product_id, major_version, minor_version, patch_version, version_label,
+          price_minor, currency_code, is_free, status, created_by, studio_settings, document_schema_version)
+       VALUES ($1,$2,0,0,$3,$4,$5,$6,'draft',$7,$8::jsonb,$9)
+       RETURNING id, version_label\`,
+      [productId, nextMajor, \`\${nextMajor}.0.0\`, product.price_minor,
+       product.currency_code, product.is_free, req.user.id,
+       JSON.stringify(product.studio_settings || {}), product.document_schema_version || 1]
+    );
+    const nextVersion = versionResult.rows[0];
+    const lessons = await client.query(
+      \`SELECT id, title, introduction, lesson_type, content, display_order, estimated_minutes,
+              is_preview, content_document, content_schema_version, content_format, source_file_key
+       FROM lessons WHERE product_version_id = $1 ORDER BY display_order, created_at\`,
+      [product.version_id]
+    );
+    const lessonMap = new Map();
+    for (const lesson of lessons.rows) {
+      const copied = await client.query(
+        \`INSERT INTO lessons
+           (product_version_id, title, introduction, lesson_type, content, display_order,
+            estimated_minutes, is_preview, content_document, content_schema_version,
+            content_format, source_file_key)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12) RETURNING id\`,
+        [nextVersion.id, lesson.title, lesson.introduction, lesson.lesson_type, lesson.content,
+         lesson.display_order, lesson.estimated_minutes, lesson.is_preview,
+         JSON.stringify(lesson.content_document || EMPTY_DOCUMENT), lesson.content_schema_version || 1,
+         lesson.content_format || 'rich_text', lesson.source_file_key]
+      );
+      lessonMap.set(lesson.id, copied.rows[0].id);
+    }
+    const assets = await client.query(
+      \`SELECT lesson_id, uploaded_by, asset_kind, storage_provider, storage_key, original_filename,
+              detected_content_type, size_bytes, checksum_sha256, processing_status,
+              is_source_original, metadata
+       FROM studio_assets WHERE product_version_id = $1 ORDER BY created_at\`,
+      [product.version_id]
+    );
+    for (const asset of assets.rows) {
+      await client.query(
+        \`INSERT INTO studio_assets
+           (product_id, product_version_id, lesson_id, uploaded_by, asset_kind, storage_provider,
+            storage_key, original_filename, detected_content_type, size_bytes, checksum_sha256,
+            processing_status, is_source_original, metadata)
+         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb)\`,
+        [productId, nextVersion.id, asset.lesson_id ? lessonMap.get(asset.lesson_id) || null : null,
+         asset.uploaded_by, asset.asset_kind, asset.storage_provider, asset.storage_key,
+         asset.original_filename, asset.detected_content_type, asset.size_bytes, asset.checksum_sha256,
+         asset.processing_status, asset.is_source_original, JSON.stringify(asset.metadata || {})]
+      );
+    }
+    await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
+    await client.query(
+      \`INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1,'user','product.version_draft_created','product',$2,
+               'Publisher created a new editable major version from the latest published version',$3::jsonb)\`,
+      [req.user.id, productId, JSON.stringify({ previousVersionId: product.version_id, versionId: nextVersion.id, versionLabel: nextVersion.version_label })]
+    );
+    await client.query('COMMIT');
+    return res.status(201).json({ success: true, created: true, versionId: nextVersion.id, versionLabel: nextVersion.version_label });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('Product version draft creation failed:', error.message);
+    return res.status(503).json({ success: false, message: 'A new product version could not be created.' });
+  } finally { if (client) client.release(); }
+});
+
+router.delete('/products/:productId', async (req, res) => {
+  const { productId } = req.params;
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid product ID is required.' });
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const product = await accessibleProductForManagement(client, productId, req.user);
+    if (!product) { await client.query('ROLLBACK'); return res.status(404).json({ success: false, message: 'This product is not available in your workspace.' }); }
+    if (product.publication_status === 'archived') { await client.query('COMMIT'); return res.json({ success: true, archived: true, alreadyArchived: true }); }
+    await client.query(\`UPDATE products SET publication_status = 'archived', updated_at = NOW() WHERE id = $1\`, [productId]);
+    await client.query(
+      \`INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, before_data, after_data)
+       VALUES ($1,'user','product.archived_by_publisher','product',$2,
+               'Publisher removed product from the public catalogue while retaining historical versions and purchases',
+               $3::jsonb,$4::jsonb)\`,
+      [req.user.id, productId, JSON.stringify({ publicationStatus: product.publication_status, versionId: product.version_id }),
+       JSON.stringify({ publicationStatus: 'archived', preservesPurchaseAccess: true })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, archived: true, removedFromCatalogue: true, historicalPurchasesPreserved: true });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('Product archival failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The product could not be removed from the catalogue.' });
+  } finally { if (client) client.release(); }
+});
+
 router.get('/products/:productId', async (req, res) => {
   const { productId } = req.params;
   if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid product ID is required.' });
