@@ -136,8 +136,36 @@ function ProductPresentation({ data }) {
     lessons: data.lessons || [],
   }];
   const [selectedVersionId, setSelectedVersionId] = useState(versions[0].id);
+  const [customerEmail, setCustomerEmail] = useState('');
+  const [checkoutBusy, setCheckoutBusy] = useState(false);
+  const [checkoutError, setCheckoutError] = useState('');
+  const [checkoutKey, setCheckoutKey] = useState('');
   const selectedVersion = versions.find(version => version.id === selectedVersionId) || versions[0];
   const lessons = selectedVersion.lessons || [];
+  const canUsePaystack = data.product.owner_type === 'company' && !selectedVersion.is_free;
+  async function beginCheckout(event) {
+    event.preventDefault();
+    setCheckoutError('');
+    const email = customerEmail.trim().toLowerCase();
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setCheckoutError('Enter a valid email address.'); return; }
+    setCheckoutBusy(true);
+    const key = checkoutKey || crypto.randomUUID();
+    setCheckoutKey(key);
+    try {
+      const response = await fetch(API_BASE_URL + '/api/checkout/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, Accept: 'application/json' },
+        body: JSON.stringify({ email, productId: data.product.id, productVersionId: selectedVersion.id }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || 'We could not start your payment.');
+      if (!payload.authorizationUrl || !payload.authorizationUrl.startsWith('https://checkout.paystack.com/')) throw new Error('Paystack did not return a valid secure checkout link.');
+      window.location.assign(payload.authorizationUrl);
+    } catch (error) {
+      setCheckoutError(error.message || 'Checkout could not be started.');
+      setCheckoutBusy(false);
+    }
+  }
   return <>
     <section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}>
       {data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}
@@ -151,7 +179,16 @@ function ProductPresentation({ data }) {
           </select>
         </label>
         <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Selected version price</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Version {versionName(selectedVersion)}</span></div>
-        <button type="button" disabled className="catalogue-checkout-disabled" title="Live payment checkout is awaiting payment-provider activation"><ShoppingBag size={17}/> Payments opening soon</button>
+        {canUsePaystack ? <form onSubmit={beginCheckout} style={{ display: 'grid', gap: 8 }}>
+          <label htmlFor="checkout-customer-email" style={{ color: '#65748b', fontSize: 12, fontWeight: 700 }}>Email for your purchase</label>
+          <input id="checkout-customer-email" type="email" autoComplete="email" required maxLength={254} value={customerEmail} onChange={event => setCustomerEmail(event.target.value)} placeholder="you@example.com" style={controlStyle}/>
+          <button type="submit" disabled={checkoutBusy || !customerEmail.trim()} style={{ ...buttonStyle, opacity: checkoutBusy ? .7 : 1 }}><ShoppingBag size={17}/>{checkoutBusy ? 'Connecting to Paystack…' : 'Continue to secure payment'}</button>
+          {checkoutError && <p role="alert" style={{ color: '#a12626', fontSize: 13, margin: 0 }}>{checkoutError}</p>}
+          <small style={mutedStyle}>Secure payment powered by Paystack. Lifetime access is granted after payment verification.</small>
+        </form> : <div style={{ display: 'grid', gap: 8 }}>
+          <button type="button" disabled className="catalogue-checkout-disabled"><ShoppingBag size={17}/>{data.product.owner_type === 'creator' ? 'Creator sales opening later' : 'Free access opening soon'}</button>
+          {data.product.owner_type === 'creator' && <small style={mutedStyle}>Creator publishing and sales will be enabled after HOW TO? monetization and creator payment systems are ready.</small>}
+        </div>}
       </div>
       <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p>
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
