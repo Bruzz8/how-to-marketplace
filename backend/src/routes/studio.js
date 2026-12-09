@@ -2,7 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate } = require('../middleware/authenticate');
-const { deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia, createStudioChunkedUploadAuthorization, verifyCloudinaryUploadResponse } = require('../lib/cloudinary');
+const { deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia, createStudioChunkedUploadAuthorization, signStudioChunkedUpload, verifyCloudinaryUploadResponse } = require('../lib/cloudinary');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -349,6 +349,23 @@ router.post('/products/:productId/assets/authorize', async (req, res) => {
   }
 });
 
+router.post('/products/:productId/assets/:uploadId/refresh', async (req, res) => {
+  const productId = req.params.productId;
+  const uploadId = req.params.uploadId;
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(uploadId)) return res.status(400).json({ success: false, message: 'Valid upload identifiers are required.' });
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'The editable product draft was not found.' });
+    const found = await pool.query("SELECT public_id, resource_type FROM studio_upload_sessions WHERE id = $1 AND product_id = $2 AND product_version_id = $3 AND uploaded_by = $4 AND status = 'pending' AND expires_at > NOW()", [uploadId, productId, product.version_id, req.user.id]);
+    if (!found.rowCount) return res.status(404).json({ success: false, message: 'This upload session has expired or is unavailable.' });
+    const signed = signStudioChunkedUpload(found.rows[0].public_id, found.rows[0].resource_type);
+    await pool.query('UPDATE studio_upload_sessions SET upload_timestamp = $1, expires_at = NOW() + INTERVAL \'2 hours\', updated_at = NOW() WHERE id = $2', [signed.timestamp, uploadId]);
+    return res.json({ success: true, timestamp: signed.timestamp, signature: signed.signature });
+  } catch (error) {
+    console.error('Studio upload signature refresh failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The upload signature could not be refreshed.' });
+  }
+});
 router.post('/products/:productId/assets/complete', async (req, res) => {
   const productId = req.params.productId;
   const body = req.body || {};
