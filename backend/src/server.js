@@ -31,6 +31,11 @@ app.use(cors({
 // Product cover uploads are raw image bytes, isolated from the JSON API parser.
 app.use('/api/admin/company-products', express.raw({ type: 'image/*', limit: '5mb' }));
 app.use('/api/creators/tutorials', express.raw({ type: 'image/*', limit: '5mb' }));
+// Studio media uses raw request bodies so multipart parsers are not required.
+app.use('/api/studio', express.raw({
+  type: ['image/jpeg','image/png','image/webp','video/mp4','video/webm'],
+  limit: '25mb',
+}));
 app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/auth', authRoutes);
