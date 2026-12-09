@@ -106,4 +106,27 @@ async function uploadAuthenticatedStudioMedia(buffer, contentType, productId, as
   };
 }
 
-module.exports = { uploadProductCover, deliveryUrl, uploadAuthenticatedStudioMedia };
+
+async function deleteAuthenticatedStudioMedia(resourceType, publicId) {
+  const { cloudName, apiKey, apiSecret } = cloudinaryConfiguration();
+  const timestamp = Math.floor(Date.now() / 1000);
+  const signed = { public_id: publicId, timestamp: String(timestamp), type: 'authenticated' };
+  const signatureBase = Object.keys(signed).sort().map(key => `${key}=${signed[key]}`).join('&');
+  const signature = crypto.createHash('sha1').update(signatureBase + apiSecret).digest('hex');
+  const form = new FormData();
+  form.append('public_id', publicId);
+  form.append('timestamp', String(timestamp));
+  form.append('type', 'authenticated');
+  form.append('api_key', apiKey);
+  form.append('signature', signature);
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/destroy`, {
+    method: 'POST', body: form, signal: AbortSignal.timeout(20000),
+  });
+  const result = await response.json().catch(() => ({}));
+  if (!response.ok || result.result !== 'ok' && result.result !== 'not found') {
+    throw new Error('Private media cleanup failed.');
+  }
+  return true;
+}
+
+module.exports = { uploadProductCover, deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia };
