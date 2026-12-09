@@ -441,7 +441,9 @@ router.post('/products/:productId/assets/complete', async (req, res) => {
     }
     await b2.completeMultipartUpload({ key: session.b2_object_key, uploadId: session.b2_multipart_upload_id, parts });
     const head = await b2.headObject(session.b2_object_key);
-    if (Number(head.ContentLength) !== Number(session.expected_size) || String(head.ContentType || '').toLowerCase() !== String(session.detected_content_type).toLowerCase()) {
+    const prefix = await b2.readObjectPrefix(session.b2_object_key, 16);
+    const detected = detectStudioMedia(prefix, session.detected_content_type);
+    if (!detected || Number(head.ContentLength) !== Number(session.expected_size) || String(head.ContentType || '').toLowerCase() !== String(session.detected_content_type).toLowerCase()) {
       await b2.deleteObject(session.b2_object_key).catch(() => {});
       await client.query("UPDATE studio_upload_sessions SET status='rejected',updated_at=NOW() WHERE id=$1", [uploadId]);
       await client.query('COMMIT');
