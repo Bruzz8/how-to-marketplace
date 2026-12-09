@@ -19,6 +19,10 @@ export default function StudioPage() {
   const [description, setDescription] = useState('');
   const [price, setPrice] = useState('');
   const [currency, setCurrency] = useState('KES');
+  const [language, setLanguage] = useState('en');
+  const [categories, setCategories] = useState([]);
+  const [categoryId, setCategoryId] = useState('');
+  const [isFree, setIsFree] = useState(false);
   const [lessonTitle, setLessonTitle] = useState('Main content');
   const [lessonIntroduction, setLessonIntroduction] = useState('');
   const [lessonContent, setLessonContent] = useState('');
@@ -60,6 +64,7 @@ export default function StudioPage() {
           && user.permissions?.includes('company_products.manage');
         if (!admin && !user.roles?.includes('creator')) throw new Error('Your account does not have Studio permissions.');
         const result = await apiRequest(admin ? '/api/admin/company-products' : '/api/creators/tutorials');
+        if (admin) { const categoryResult = await apiRequest('/api/admin/company-products/categories'); if (active) setCategories(categoryResult.categories || []); }
         if (!active) return;
         const list = result.products || [];
         setProducts(list);
@@ -85,6 +90,9 @@ export default function StudioPage() {
       setCoverUrl(p.coverImageUrl || item.cover_image_url || '');
       setCurrency(item.currency_code || 'KES');
       setPrice(item.is_free ? '0' : item.price_minor != null ? String(Number(item.price_minor) / 100) : '');
+      setIsFree(Boolean(item.is_free));
+      setCategoryId(item.category_id || '');
+      setLanguage(p.languageCode || item.language_code || 'en');
       const lesson = result.lessons?.[0];
       setLessonList(result.lessons || []);
       setLessonId(lesson?.id || '');
@@ -109,15 +117,15 @@ export default function StudioPage() {
       return;
     }
     const amount = Number(price);
-    if (companyAdmin && (!Number.isFinite(amount) || amount <= 0)) {
+    if (companyAdmin && !isFree && (!Number.isFinite(amount) || amount <= 0)) {
       setError('Enter a price greater than zero.');
       return;
     }
     setBusy(true); setError('');
     try {
       const payload = companyAdmin
-        ? { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), currencyCode: currency, isFree: false, priceMinor: Math.round(amount * 100), languageCode: 'en' }
-        : { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: 'en' };
+        ? { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), currencyCode: currency, isFree, priceMinor: isFree ? 0 : Math.round(amount * 100), categoryId: categoryId || null, languageCode: language.trim().toLowerCase() }
+        : { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: language.trim().toLowerCase() };
       const created = await apiRequest(companyAdmin ? '/api/admin/company-products' : '/api/creators/tutorials', {
         method: 'POST', body: JSON.stringify(payload),
       });
@@ -142,12 +150,12 @@ export default function StudioPage() {
     try {
       await apiRequest('/api/studio/products/' + selectedId + '/metadata', {
         method: 'PATCH',
-        body: JSON.stringify({ title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: 'en' }),
+        body: JSON.stringify({ title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: language.trim().toLowerCase() }),
       });
       if (companyAdmin) {
         const amount = Number(price);
-        if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a price greater than zero.');
-        await apiRequest('/api/admin/company-products/' + selectedId + '/pricing', {
+        if (!isFree && (!Number.isFinite(amount) || amount <= 0)) throw new Error('Enter a price greater than zero.');
+        if (!isFree) await apiRequest('/api/admin/company-products/' + selectedId + '/pricing', {
           method: 'PATCH', body: JSON.stringify({ priceMinor: Math.round(amount * 100), currencyCode: currency, isFree: false }),
         });
       }
@@ -315,7 +323,14 @@ export default function StudioPage() {
   }
 
   async function publish() {
-    setError('Publishing is intentionally locked until purchase-authorized delivery is implemented and tested. This prevents customers paying for files they cannot yet access. Your uploaded work remains saved privately as a draft.');
+    if (!companyAdmin || !selectedId) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest('/api/admin/company-products/' + selectedId + '/publish', { method: 'POST' });
+      setNotice('Company product published to the public catalogue.');
+      await refreshProducts(true);
+    } catch (err) { setError(err.message || 'The product could not be published.'); }
+    finally { setBusy(false); }
   }
 
   if (loading) return <div className="studio-loading"><LoaderCircle className="spin"/> Preparing your Studio…</div>;
@@ -331,9 +346,10 @@ export default function StudioPage() {
         <label>Product title<input value={title} onChange={e=>setTitle(e.target.value)} minLength={4} maxLength={220} required placeholder="e.g. The complete photography guide"/></label>
         <label>Short catalogue description<input value={shortDescription} onChange={e=>setShortDescription(e.target.value)} maxLength={500} required placeholder="A short summary customers see in the catalogue"/></label>
         <label>Product description<textarea value={description} onChange={e=>setDescription(e.target.value)} maxLength={20000} rows={4} required placeholder="Briefly explain what the buyer receives."/></label>
+        {companyAdmin && <><label>Product category<select value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Choose a category</option>{categories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>Content language (ISO language code)<input value={language} onChange={e=>setLanguage(e.target.value.toLowerCase())} minLength={2} maxLength={12} required/></label></>}
         <label>Lesson / section title<input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} maxLength={220} placeholder="Main eBook or tutorial"/></label>
         <label>Lesson introduction<input value={lessonIntroduction} onChange={e=>setLessonIntroduction(e.target.value)} maxLength={5000} placeholder="Optional short introduction"/></label>
-        {companyAdmin ? <div className="studio-price-row"><label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)} required placeholder="e.g. 500"/></label><label>Currency<select value={currency} onChange={e=>setCurrency(e.target.value)}><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label></div> : <p className="studio-feedback">Creator pricing and publishing will unlock when creator monetization and payouts are enabled.</p>}
+        {companyAdmin ? <><label className="studio-watermark-toggle"><input type="checkbox" checked={isFree} onChange={e=>setIsFree(e.target.checked)}/> This product is free</label><div className="studio-price-row">{!isFree && <label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)} required placeholder="e.g. 500"/></label>}<label>Price currency<select value={currency} onChange={e=>setCurrency(e.target.value)}><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label></div></> : <p className="studio-feedback">Creator pricing and publishing will unlock when creator monetization and payouts are enabled.</p>}
         <button className="studio-primary" disabled={busy}><Plus size={17}/> {busy ? 'Creating…' : 'Create product draft'}</button>
       </form>
       <section className="studio-project-section"><div className="studio-section-heading"><h2>Existing products</h2></div>
@@ -360,7 +376,7 @@ export default function StudioPage() {
           <label>Product title<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={220}/></label>
           <label>Short catalogue description<input value={shortDescription} onChange={e=>setShortDescription(e.target.value)} maxLength={500}/></label>
           <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)} rows={4} maxLength={20000}/></label>
-          {companyAdmin ? <div className="studio-price-row"><label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)}/></label><label>Currency<select value={currency} onChange={e=>setCurrency(e.target.value)}><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label></div> : <p className="studio-feedback">Creator pricing and publishing are currently disabled.</p>}
+          {companyAdmin ? <><label className="studio-watermark-toggle"><input type="checkbox" checked={isFree} onChange={e=>setIsFree(e.target.checked)}/> This product is free</label><div className="studio-price-row">{!isFree && <label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)}/></label>}<label>Price currency<select value={currency} onChange={e=>setCurrency(e.target.value)}><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label></div></> : <p className="studio-feedback">Creator pricing and publishing are currently disabled.</p>}
           <button type="button" className="studio-secondary" onClick={saveDetails} disabled={busy}><Save size={16}/> {busy ? 'Saving…' : 'Save details'}</button>
         </div>
         <div className="studio-new-card">
@@ -393,8 +409,8 @@ export default function StudioPage() {
         </div>
       </section>
       <div className="studio-publish-row">
-        <p>{companyAdmin ? 'Catalogue publishing is locked until buyers can securely access purchased files.' : 'Creator publishing remains unavailable until creator payouts are operational.'}</p>
-        <button type="button" className="studio-primary" onClick={publish} disabled={busy || !companyAdmin}><Check size={17}/> Publish (delivery pending)</button>
+        <p>{companyAdmin ? 'Publish the selected company product when its cover, descriptions and lesson content are complete.' : 'Creator publishing remains unavailable until creator payouts are operational.'}</p>
+        <button type="button" className="studio-primary" onClick={publish} disabled={busy || !companyAdmin || !selectedId}><Check size={17}/> Publish to public catalogue</button>
       </div>
     </main>
   </div>;
