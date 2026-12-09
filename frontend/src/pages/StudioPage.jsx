@@ -209,8 +209,8 @@ export default function StudioPage() {
       if (companyAdmin) {
         const amount = Number(price);
         if (!isFree && (!Number.isFinite(amount) || amount <= 0)) throw new Error('Enter a price greater than zero.');
-        if (!isFree) await apiRequest('/api/admin/company-products/' + selectedId + '/pricing', {
-          method: 'PATCH', body: JSON.stringify({ priceMinor: Math.round(amount * 100), currencyCode: currency, isFree: false }),
+        await apiRequest('/api/admin/company-products/' + selectedId + '/pricing', {
+          method: 'PATCH', body: JSON.stringify({ priceMinor: isFree ? 0 : Math.round(amount * 100), currencyCode: currency, isFree }),
         });
       }
       let savedLessonId = lessonId;
