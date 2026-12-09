@@ -174,7 +174,7 @@ function ProductPresentation({ data }) {
       <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p>
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 14, marginTop: 24, alignItems: 'end' }}>
         <label style={{ display: 'grid', gap: 7, color: '#65748b', fontSize: 13, fontWeight: 700 }} htmlFor="product-version-select">Choose a published version
-          <select id="product-version-select" value={selectedVersion.id} onChange={event => setSelectedVersionId(event.target.value)} style={controlStyle}>
+          <select id="product-version-select" value={selectedVersion.id} onChange={event => { setSelectedVersionId(event.target.value); setCheckoutKey(''); setCheckoutError(''); }} style={controlStyle}>
             {versions.map(version => <option key={version.id} value={version.id}>Version {versionName(version)} · {money(version)}</option>)}
           </select>
         </label>
