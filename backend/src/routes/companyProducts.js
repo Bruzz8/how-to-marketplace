@@ -130,6 +130,62 @@ router.post('/', async (req, res) => {
   }
 });
 
+router.patch('/:productId/pricing', async (req, res) => {
+  const { productId } = req.params;
+  const priceMinor = Number(req.body.priceMinor);
+  const currencyCode = typeof req.body.currencyCode === 'string' ? req.body.currencyCode.trim().toUpperCase() : '';
+  if (!UUID_PATTERN.test(productId) || req.body.isFree !== false
+      || !Number.isSafeInteger(priceMinor) || priceMinor < 1
+      || !/^[A-Z]{3}$/.test(currencyCode)) {
+    return res.status(400).json({ success: false, message: 'Enter a positive price in minor units and a valid ISO currency code.' });
+  }
+  const client = await pool.connect();
+  try {
+    await client.query('BEGIN');
+    const product = await client.query(
+      `SELECT pv.id AS version_id
+       FROM products p
+       JOIN LATERAL (
+         SELECT id, status FROM product_versions
+         WHERE product_id = p.id
+         ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
+       ) pv ON TRUE
+       WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
+         AND p.publication_status = 'draft' AND pv.status = 'draft'
+       FOR UPDATE OF p`,
+      [productId]
+    );
+    if (!product.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'An editable company product draft was not found.' });
+    }
+    const updated = await client.query(
+      `UPDATE product_versions SET price_minor = $1, currency_code = $2, is_free = FALSE, updated_at = NOW()
+       WHERE id = $3 AND status = 'draft'
+       RETURNING price_minor, currency_code, is_free`,
+      [priceMinor, currencyCode, product.rows[0].version_id]
+    );
+    if (!updated.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'This product version is no longer editable.' });
+    }
+    await client.query(
+      `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'company.product_pricing_updated', 'product', $2,
+               'Company product draft price updated', $3::jsonb)`,
+      [req.user.id, productId, JSON.stringify(updated.rows[0])]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, pricing: updated.rows[0] });
+  } catch (error) {
+    await client.query('ROLLBACK').catch(() => {});
+    console.error('Company product pricing update failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Product pricing could not be saved.' });
+  } finally {
+    client.release();
+  }
+});
+
 router.post('/:productId/cover-image', async (req, res) => {
   const { productId } = req.params;
   const buffer = req.body;
