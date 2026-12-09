@@ -32,6 +32,10 @@ function configureRuntimeEnvironment() {
     process.env.DATABASE_URL = databaseConnectionString;
   }
 
+  // R2 bindings are objects, not environment-variable strings. Keep the
+  // bucket private and expose the binding only to server-side application code.
+  globalThis.__HOWTO_STUDIO_MEDIA_BUCKET = env.STUDIO_MEDIA || null;
+
   process.env.CLOUDFLARE_WORKERS = "1";
 }
 
