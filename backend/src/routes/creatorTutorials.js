@@ -73,6 +73,7 @@ router.get('/', async (req, res) => {
          ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
        ) pv ON TRUE
        WHERE p.creator_id = $1 AND p.owner_type = 'creator'
+         AND p.publication_status <> 'archived'
        ORDER BY p.updated_at DESC, p.created_at DESC`,
       [creator.creator.id]
     );
