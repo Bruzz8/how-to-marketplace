@@ -9,11 +9,8 @@ workers_dev = true
 binding = "HYPERDRIVE"
 id = "26f701caa1ef40c7a6ef634ed6cd5d2a"
 
-# Private object storage for creator source media. Create this bucket in the
-# same Cloudflare account before deploying a Worker build that uses this binding.
-[[r2_buckets]]
-binding = "STUDIO_MEDIA"
-bucket_name = "how-to-private-media"
+# Backblaze B2 credentials are configured as encrypted Worker secrets.
+# S3-compatible endpoint and region are defined in backend/src/lib/b2Storage.js.
 
 # Public configuration (not secret). Keep in sync with Cloudflare Worker settings.
 [vars]
