@@ -36,7 +36,7 @@ function isAllowedFrontendOrigin(origin) {
   try {
     const parsed = new URL(origin);
     return parsed.protocol === 'https:'
-      && /^(?:[a-z0-9-]+\\.)?how-to-marketplace\\.pages\\.dev$/i.test(parsed.hostname);
+      && /^(?:[a-z0-9-]+\.)?how-to-marketplace\.pages\.dev$/i.test(parsed.hostname);
   } catch {
     return false;
   }
@@ -52,7 +52,7 @@ app.use(cors({
 // Paystack must receive the exact raw bytes for HMAC signature verification.
 app.use('/api/webhooks/paystack', createPaystackWebhookRouter(pool));
 
-// // Product cover uploads are raw image bytes, isolated from the JSON API parser.
+// Product cover uploads are raw image bytes, isolated from the JSON API parser.
 app.use('/api/admin/company-products', express.raw({ type: 'image/*', limit: '5mb' }));
 app.use('/api/creators/tutorials', express.raw({ type: 'image/*', limit: '5mb' }));
 // Studio chunked uploads use small JSON authorization/completion requests; media chunks
