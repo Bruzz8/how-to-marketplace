@@ -12,6 +12,7 @@ import CreatorDashboard from './pages/CreatorDashboard';
 import CreatorTutorials from './pages/CreatorTutorials';
 import StudioPage from './pages/StudioPage';
 import StorefrontPage from './pages/StorefrontPage';
+import CheckoutReturnPage from './pages/CheckoutReturnPage';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
@@ -527,6 +528,7 @@ export default function App() {
   return <AuthProvider><Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/catalogue" element={<StorefrontPage />} />
+    <Route path="/checkout/return" element={<CheckoutReturnPage />} />
     <Route path="/products/:slug" element={<StorefrontPage />} />
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/sign-up" element={<SignUpPage />} />
