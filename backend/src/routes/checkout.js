@@ -11,6 +11,7 @@ function createCheckoutRouter(database = pool) {
   const router = express.Router();
 
   router.get('/verify', async (req, res) => {
+    res.set('Cache-Control', 'no-store, private');
     const reference = typeof req.query.reference === 'string' ? req.query.reference : '';
     if (!/^[A-Za-z0-9.=-]{1,100}$/.test(reference)) {
       return res.status(400).json({ success: false, message: 'A valid payment reference is required.' });
@@ -39,7 +40,6 @@ function createCheckoutRouter(database = pool) {
         paid: order.status === 'paid',
         status: order.status,
         orderReference: order.order_reference,
-        customerEmail: order.customer_email,
       });
     } catch (error) {
       console.error('Paystack return verification failed:', error.message);
