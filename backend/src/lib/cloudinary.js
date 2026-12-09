@@ -67,13 +67,11 @@ async function uploadAuthenticatedStudioMedia(buffer, contentType, productId, as
   const resourceType = assetKind === 'video' ? 'video' : 'image';
   const timestamp = Math.floor(Date.now() / 1000);
   const folder = `how-to/private-studio/${productId}/${assetKind}`;
-  const publicId = `asset-${crypto.randomBytes(16).toString('hex')}`;
+  const publicId = `${folder}/asset-${crypto.randomBytes(16).toString('hex')}`;
   const signed = {
-    folder,
     overwrite: 'false',
     public_id: publicId,
     timestamp: String(timestamp),
-    type: 'authenticated',
   };
   const signatureBase = Object.keys(signed).sort().map(key => `${key}=${signed[key]}`).join('&');
   const signature = crypto.createHash('sha1').update(signatureBase + apiSecret).digest('hex');
@@ -81,19 +79,17 @@ async function uploadAuthenticatedStudioMedia(buffer, contentType, productId, as
   form.append('file', new Blob([buffer], { type: contentType }), 'studio-media');
   form.append('api_key', apiKey);
   form.append('timestamp', String(timestamp));
-  form.append('folder', folder);
   form.append('public_id', publicId);
   form.append('overwrite', 'false');
-  form.append('type', 'authenticated');
   form.append('signature', signature);
 
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`, {
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/authenticated`, {
     method: 'POST',
     body: form,
     signal: AbortSignal.timeout(45000),
   });
   const result = await response.json().catch(() => ({}));
-  if (!response.ok || result.public_id !== `${folder}/${publicId}` || result.type !== 'authenticated') {
+  if (!response.ok || result.public_id !== publicId || result.type !== 'authenticated') {
     const error = new Error('The private media upload could not be completed.');
     error.code = 'STORAGE_UPLOAD_FAILED';
     throw error;
