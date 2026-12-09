@@ -1,13 +1,51 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { pool } = require('../config/database');
-const { initializeTransaction } = require('../lib/paystack');
+const { initializeTransaction, verifyTransaction } = require('../lib/paystack');
+const { processPaystackWebhook } = require('../lib/paystackWebhook');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function createCheckoutRouter(database = pool) {
   const router = express.Router();
+
+  router.get('/verify', async (req, res) => {
+    const reference = typeof req.query.reference === 'string' ? req.query.reference : '';
+    if (!/^[A-Za-z0-9.=-]{1,100}$/.test(reference)) {
+      return res.status(400).json({ success: false, message: 'A valid payment reference is required.' });
+    }
+    if (process.env.PAYMENTS_ENABLED !== 'true') {
+      return res.status(503).json({ success: false, message: 'Payment verification is temporarily unavailable.' });
+    }
+    try {
+      const verified = await verifyTransaction(reference);
+      if (verified.status === 'success') {
+        await processPaystackWebhook({ event: 'charge.success', data: verified }, database, async () => verified);
+      } else if (verified.status === 'failed') {
+        await processPaystackWebhook({ event: 'charge.failed', data: verified }, database, async () => verified);
+      }
+      const result = await database.query(
+        `SELECT o.order_reference, o.status, o.customer_email, o.currency_code,
+                o.total_minor, p.provider_reference
+         FROM orders o JOIN payments p ON p.order_id = o.id
+         WHERE p.provider = 'paystack' AND p.provider_reference = $1`,
+        [reference]
+      );
+      if (!result.rowCount) return res.status(404).json({ success: false, message: 'We could not find this order.' });
+      const order = result.rows[0];
+      return res.status(200).json({
+        success: true,
+        paid: order.status === 'paid',
+        status: order.status,
+        orderReference: order.order_reference,
+        customerEmail: order.customer_email,
+      });
+    } catch (error) {
+      console.error('Paystack return verification failed:', error.message);
+      return res.status(503).json({ success: false, message: 'We could not confirm this payment yet. Your order has not been granted access. Please refresh in a moment.' });
+    }
+  });
 
   router.post('/orders', async (req, res) => {
     if (process.env.PAYMENTS_ENABLED !== 'true') {
