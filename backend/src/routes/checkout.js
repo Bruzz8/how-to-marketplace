@@ -1,6 +1,8 @@
 const express = require('express');
 const crypto = require('node:crypto');
 const { pool } = require('../config/database');
+const { initializeTransaction, verifyTransaction } = require('../lib/paystack');
+const { processPaystackWebhook } = require('../lib/paystackWebhook');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -8,7 +10,47 @@ const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 function createCheckoutRouter(database = pool) {
   const router = express.Router();
 
+  router.get('/verify', async (req, res) => {
+    res.set('Cache-Control', 'no-store, private');
+    const reference = typeof req.query.reference === 'string' ? req.query.reference : '';
+    if (!/^[A-Za-z0-9.=-]{1,100}$/.test(reference)) {
+      return res.status(400).json({ success: false, message: 'A valid payment reference is required.' });
+    }
+    if (process.env.PAYMENTS_ENABLED !== 'true') {
+      return res.status(503).json({ success: false, message: 'Payment verification is temporarily unavailable.' });
+    }
+    try {
+      const verified = await verifyTransaction(reference);
+      if (verified.status === 'success') {
+        await processPaystackWebhook({ event: 'charge.success', data: verified }, database, async () => verified);
+      } else if (verified.status === 'failed') {
+        await processPaystackWebhook({ event: 'charge.failed', data: verified }, database, async () => verified);
+      }
+      const result = await database.query(
+        `SELECT o.order_reference, o.status, o.customer_email, o.currency_code,
+                o.total_minor, p.provider_reference
+         FROM orders o JOIN payments p ON p.order_id = o.id
+         WHERE p.provider = 'paystack' AND p.provider_reference = $1`,
+        [reference]
+      );
+      if (!result.rowCount) return res.status(404).json({ success: false, message: 'We could not find this order.' });
+      const order = result.rows[0];
+      return res.status(200).json({
+        success: true,
+        paid: order.status === 'paid',
+        status: order.status,
+        orderReference: order.order_reference,
+      });
+    } catch (error) {
+      console.error('Paystack return verification failed:', error.message);
+      return res.status(503).json({ success: false, message: 'We could not confirm this payment yet. Your order has not been granted access. Please refresh in a moment.' });
+    }
+  });
+
   router.post('/orders', async (req, res) => {
+    if (process.env.PAYMENTS_ENABLED !== 'true') {
+      return res.status(503).json({ success: false, message: 'Online payments are not enabled yet. Please try again later.' });
+    }
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const productId = typeof req.body?.productId === 'string' ? req.body.productId : '';
     const productVersionId = typeof req.body?.productVersionId === 'string' ? req.body.productVersionId : '';
@@ -57,19 +99,23 @@ function createCheckoutRouter(database = pool) {
         if (!sameRequest) {
           return res.status(409).json({ success: false, message: 'This checkout key was already used for different purchase details. Start a new checkout.' });
         }
+        if (order.status === 'paid') {
+          return res.status(200).json({ success: true, reused: true, paid: true, order: { id: order.id, reference: order.order_reference, status: order.status }, paymentReference: order.provider_reference });
+        }
+        const checkout = await initializeTransaction({
+          email,
+          amount: Number(order.total_minor),
+          currency: order.currency_code,
+          reference: order.provider_reference,
+          callbackUrl: process.env.FRONTEND_URL ? `${process.env.FRONTEND_URL.replace(/\/$/, '')}/checkout/return` : undefined,
+          metadata: { order_reference: order.order_reference, product_id: productId, product_version_id: productVersionId },
+        });
         return res.status(200).json({
-          success: true,
-          reused: true,
-          order: {
-            id: order.id,
-            reference: order.order_reference,
-            status: order.status,
-            currencyCode: order.currency_code,
-            subtotalMinor: String(order.subtotal_minor),
-            processingFeeMinor: String(order.processing_fee_minor),
-            totalMinor: String(order.total_minor),
-          },
-          paymentReference: order.provider_reference,
+          success: true, reused: true, paid: false,
+          order: { id: order.id, reference: order.order_reference, status: order.status,
+            currencyCode: order.currency_code, subtotalMinor: String(order.subtotal_minor),
+            processingFeeMinor: String(order.processing_fee_minor), totalMinor: String(order.total_minor) },
+          paymentReference: checkout.reference, authorizationUrl: checkout.authorizationUrl,
         });
       }
 
@@ -160,19 +206,20 @@ function createCheckoutRouter(database = pool) {
       await client.query('COMMIT');
       transactionOpen = false;
 
+      const checkout = await initializeTransaction({
+        email,
+        amount: totalMinor,
+        currency: product.currency_code,
+        reference,
+        callbackUrl: process.env.FRONTEND_URL ? `${process.env.FRONTEND_URL.replace(/\/$/, '')}/checkout/return` : undefined,
+        metadata: { order_reference: order.order_reference, product_id: productId, product_version_id: productVersionId },
+      });
       return res.status(201).json({
-        success: true,
-        reused: false,
-        order: {
-          id: order.id,
-          reference: order.order_reference,
-          status: order.status,
-          currencyCode: order.currency_code,
-          subtotalMinor: String(order.subtotal_minor),
-          processingFeeMinor: String(order.processing_fee_minor),
-          totalMinor: String(order.total_minor),
-        },
-        paymentReference: reference,
+        success: true, reused: false, paid: false,
+        order: { id: order.id, reference: order.order_reference, status: order.status,
+          currencyCode: order.currency_code, subtotalMinor: String(order.subtotal_minor),
+          processingFeeMinor: String(order.processing_fee_minor), totalMinor: String(order.total_minor) },
+        paymentReference: checkout.reference, authorizationUrl: checkout.authorizationUrl,
       });
     } catch (error) {
       if (client && transactionOpen) {

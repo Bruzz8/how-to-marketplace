@@ -9,6 +9,9 @@ workers_dev = true
 binding = "HYPERDRIVE"
 id = "26f701caa1ef40c7a6ef634ed6cd5d2a"
 
+# Backblaze B2 credentials are configured as encrypted Worker secrets.
+# S3-compatible endpoint and region are defined in backend/src/lib/b2Storage.js.
+
 # Public configuration (not secret). Keep in sync with Cloudflare Worker settings.
 [vars]
 FRONTEND_URL = "https://ybhowto.bbroot.com"

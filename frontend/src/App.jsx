@@ -10,7 +10,9 @@ import { authClient, authConfigured } from './lib/auth';
 import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
 import CreatorTutorials from './pages/CreatorTutorials';
+import StudioPage from './pages/StudioPage';
 import StorefrontPage from './pages/StorefrontPage';
+import CheckoutReturnPage from './pages/CheckoutReturnPage';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
@@ -526,6 +528,7 @@ export default function App() {
   return <AuthProvider><Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/catalogue" element={<StorefrontPage />} />
+    <Route path="/checkout/return" element={<CheckoutReturnPage />} />
     <Route path="/products/:slug" element={<StorefrontPage />} />
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/sign-up" element={<SignUpPage />} />
@@ -536,6 +539,7 @@ export default function App() {
     <Route path="/creator/onboarding" element={<CreatorOnboardingPage />} />
     <Route path="/creator/dashboard" element={<CreatorDashboard />} />
     <Route path="/creator/tutorials" element={<CreatorTutorials />} />
+    <Route path="/studio" element={<StudioPage />} />
     <Route path="/admin" element={<AdminDashboard />} />
     <Route path="*" element={<NotFound />} />
   </Routes></AuthProvider>;

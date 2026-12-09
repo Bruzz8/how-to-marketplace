@@ -15,7 +15,9 @@ const { startPurchaseEmailWorker, stopPurchaseEmailWorker } = require('./lib/pur
 const companyProductRoutes = require('./routes/companyProducts');
 const catalogueRoutes = require('./routes/catalogue');
 const { createCheckoutRouter } = require('./routes/checkout');
+const { createPaystackWebhookRouter } = require('./lib/paystackWebhook');
 const supportRoutes = require('./routes/support');
+const studioRoutes = require('./routes/studio');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -27,9 +29,15 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
 }));
 
-// Product cover uploads are raw image bytes, isolated from the JSON API parser.
+// Paystack must receive the exact raw bytes for HMAC signature verification.\napp.use('/api/webhooks/paystack', createPaystackWebhookRouter(pool));\n\n// Product cover uploads are raw image bytes, isolated from the JSON API parser.
 app.use('/api/admin/company-products', express.raw({ type: 'image/*', limit: '5mb' }));
 app.use('/api/creators/tutorials', express.raw({ type: 'image/*', limit: '5mb' }));
+// Studio chunked uploads use small JSON authorization/completion requests; media chunks
+// travel directly to Cloudinary. Keep the legacy small-file endpoint capped for compatibility.
+app.use('/api/studio', express.raw({
+  type: ['image/jpeg','image/png','image/webp','video/mp4','video/webm'],
+  limit: '25mb',
+}));
 app.use(express.json({ limit: '1mb' }));
 
 app.use('/api/auth', authRoutes);
@@ -40,6 +48,7 @@ app.use('/api/admin/company-products', companyProductRoutes);
 app.use('/api/catalogue', catalogueRoutes);
 app.use('/api/checkout', createCheckoutRouter(pool));
 app.use('/api/support', supportRoutes);
+app.use('/api/studio', studioRoutes);
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({

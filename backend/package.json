@@ -7,27 +7,33 @@
     "test": "npm run check && npm run db:migrate:check && node --test",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "check": "node --check src/server.js && node --check src/lib/emailValidation.js && node --check src/config/database.js && node --check src/middleware/authenticate.js && node --check src/routes/auth.js && node --check src/routes/creators.js && node --check src/routes/creatorTutorials.js && node --check src/routes/admin.js && node --check src/routes/companyProducts.js && node --check src/lib/purchaseEmail.js && node --check src/lib/purchaseEmailOutbox.js && node --check src/routes/catalogue.js && node --check src/routes/checkout.js && node --check src/routes/support.js && node --check src/lib/paystack.js && node --check src/lib/cloudinary.js",
+    "check": "node --check src/server.js && node --check src/lib/emailValidation.js && node --check src/config/database.js && node --check src/middleware/authenticate.js && node --check src/routes/auth.js && node --check src/routes/creators.js && node --check src/routes/creatorTutorials.js && node --check src/routes/admin.js && node --check src/routes/companyProducts.js && node --check src/lib/purchaseEmail.js && node --check src/lib/purchaseEmailOutbox.js && node --check src/routes/catalogue.js && node --check src/routes/checkout.js && node --check src/routes/support.js && node --check src/lib/paystack.js && node --check src/lib/paystackWebhook.js && node --check src/lib/cloudinary.js && node --check src/routes/studio.js",
     "db:migrate": "node scripts/migrate.js",
     "db:migrate:check": "node scripts/migrate.js --check",
     "cf:dev": "wrangler dev",
     "cf:dry-run": "wrangler deploy --dry-run",
-    "cf:deploy": "wrangler deploy"
+    "cf:deploy": "wrangler deploy",
+    "test:release": "npm run check && npm run db:migrate:check && node --test $(find test -name '*.test.js' ! -name 'creatorPayouts.test.js' ! -name 'creatorPaystackPayouts.test.js' ! -name 'paystackTransferWebhookProcessor.test.js' ! -name 'weeklyPayouts.test.js' ! -name 'creatorAnalytics.test.js' ! -name 'platformSettings.test.js' -print)"
   },
   "keywords": [],
   "author": "",
   "license": "ISC",
   "type": "commonjs",
   "dependencies": {
+    "@aws-sdk/client-s3": "^3.958.0",
+    "@aws-sdk/s3-request-presigner": "^3.958.0",
     "cors": "^2.8.6",
     "dotenv": "^18.0.10",
     "express": "^5.3.0",
     "helmet": "^8.3.0",
-    "pg": "^8.23.1",
-    "jose": "^6.1.0"
+    "jose": "^6.1.0",
+    "pg": "^8.23.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.14",
     "wrangler": "^4.171.1"
+  },
+  "overrides": {
+    "minimatch": "11.0.12"
   }
 }

@@ -53,3 +53,18 @@ TEST QUEUE
    - Missing or unpublished versions are never offered for selection.
    - Version selection remains usable with keyboard navigation and at mobile widths.
    Evidence/CI/manual notes: currency unit tests added in backend/test/money.test.js. New commits are not yet associated with a GitHub Actions run; database-backed product detail verification and browser/manual checks remain pending.
+
+
+4. [IN PROGRESS] Paystack company-product checkout and settlement.
+   Required checks:
+   - Checkout creates orders only for published YB TECH COMPANY-owned products; creator products are rejected server-side.
+   - Server initializes Paystack using the stored order amount, currency, customer email and immutable payment reference.
+   - Reusing the same idempotency key and purchase details reuses the same pending order/reference; reusing it for different details is rejected.
+   - Paystack callback verification and signed webhook processing independently verify transaction status, amount, currency and reference before settlement.
+   - Duplicate webhook deliveries cannot create duplicate purchases or email jobs.
+   - Successful settlement marks the payment/order successful/paid and creates one active purchase record for the exact product version.
+   - Failed or mismatched transactions never grant purchase access.
+   - The storefront redirects buyers to the validated Paystack-hosted checkout URL and provides a payment-return verification screen.
+   - Creator publishing/sales remain disabled; creator drafts and existing creator products cannot use the company checkout.
+   - Cloudflare Worker runtime receives PAYSTACK_SECRET_KEY and PAYMENTS_ENABLED; the latter remains false until deployment and external test setup are explicitly approved.
+   Evidence: GitHub Actions Cloudflare Worker validation run 48288638474 passed frontend build, backend syntax checks, backend unit tests and Worker dry-run build. PR quality run 48288649338 confirmed the frontend production build passed and the new checkout/webhook tests passed. The overall backend PR suite remains [FAILED] due unrelated existing missing modules/files: frontend/src/lib/i18n.js, backend/src/lib/creatorPayouts.js, backend/src/lib/creatorPaystackPayouts.js, backend/src/lib/paystackTransferWebhookProcessor.js, backend/src/lib/weeklyPayouts.js and database/migrations/039_platform_settings.sql. Payment end-to-end test against Paystack test mode, deployed webhook delivery, customer purchase retrieval/content authorization, buyer receipt email and Resend configuration remain pending.
