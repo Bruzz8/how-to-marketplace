@@ -25,6 +25,7 @@ async function accessibleDraft(productId, user) {
   const result = await pool.query(
     `SELECT p.id AS product_id, p.owner_type, p.creator_id, p.title,
             p.short_description, p.description, p.cover_image_key, cp.public_name AS publisher_name,
+            (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id = p.id ORDER BY pc.assigned_at LIMIT 1) AS category_id,
             pv.id AS version_id, pv.status AS version_status,
             pv.major_version, pv.minor_version, pv.patch_version, pv.version_label,
             pv.studio_settings, pv.document_schema_version
@@ -274,7 +275,7 @@ router.get('/products/:productId', async (req, res) => {
     return res.json({ success: true, versions: versionsResult.rows, product: {
       id: product.product_id, title: product.title, shortDescription: product.short_description,
       description: product.description, coverImageKey: product.cover_image_key,
-      coverImageUrl,
+      coverImageUrl, categoryId: product.category_id,
       ownerType: product.owner_type, publisherName: product.owner_type === 'company' ? 'YB TECH COMPANY' : product.publisher_name, versionId: product.version_id,
       versionLabel: product.version_label, majorVersion: product.major_version, minorVersion: product.minor_version, patchVersion: product.patch_version, versionStatus: product.version_status,
       studioSettings: product.studio_settings || {}, documentSchemaVersion: product.document_schema_version,
@@ -395,6 +396,8 @@ router.patch('/products/:productId/metadata', async (req, res) => {
   const shortDescription = typeof req.body.shortDescription === 'string' ? req.body.shortDescription.trim() : '';
   const description = typeof req.body.description === 'string' ? req.body.description.trim() : '';
   const languageCode = typeof req.body.languageCode === 'string' ? req.body.languageCode.trim().toLowerCase() : 'en';
+  const hasCategoryUpdate = Object.prototype.hasOwnProperty.call(req.body, 'categoryId');
+  const categoryId = typeof req.body.categoryId === 'string' && req.body.categoryId.trim() ? req.body.categoryId.trim() : null;
   if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid product ID is required.' });
   if (title.length < 4 || title.length > 220 || shortDescription.length > 500 || description.length > 20000
       || languageCode.length < 2 || languageCode.length > 12 || !/^[a-z]{2,3}(?:-[a-z0-9]{2,8})*$/i.test(languageCode)) {
@@ -403,6 +406,11 @@ router.patch('/products/:productId/metadata', async (req, res) => {
   try {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
+    if (hasCategoryUpdate && categoryId) {
+      if (!UUID_PATTERN.test(categoryId)) return res.status(400).json({ success: false, message: 'Choose a valid product category.' });
+      const category = await pool.query('SELECT id FROM categories WHERE id = $1 AND is_active = TRUE', [categoryId]);
+      if (!category.rowCount) return res.status(400).json({ success: false, message: 'Choose an active product category.' });
+    }
     const result = await pool.query(
       `UPDATE products SET title = $1, short_description = NULLIF($2, ''),
          description = NULLIF($3, ''), language_code = $4, updated_at = NOW()
@@ -412,7 +420,11 @@ router.patch('/products/:productId/metadata', async (req, res) => {
       [title, shortDescription, description, languageCode, productId]
     );
     if (!result.rowCount) return res.status(409).json({ success: false, message: 'This product is no longer an editable draft.' });
-    return res.json({ success: true, product: result.rows[0] });
+    if (hasCategoryUpdate) {
+      await pool.query('DELETE FROM product_categories WHERE product_id = $1', [productId]);
+      if (categoryId) await pool.query('INSERT INTO product_categories (product_id, category_id) VALUES ($1, $2)', [productId, categoryId]);
+    }
+    return res.json({ success: true, product: { ...result.rows[0], category_id: hasCategoryUpdate ? categoryId : product.category_id } });
   } catch (error) {
     console.error('Studio product metadata save failed:', error.message);
     return res.status(503).json({ success: false, message: 'Product details could not be saved.' });
