@@ -378,14 +378,24 @@ router.post('/products/:productId/assets/complete', async (req, res) => {
     if (!product) return res.status(404).json({ success: false, message: 'The editable product draft was not found.' });
     client = await pool.connect();
     await client.query('BEGIN');
-    const found = await client.query("SELECT * FROM studio_upload_sessions WHERE id = $1 AND product_id = $2 AND product_version_id = $3 AND uploaded_by = $4 AND status = 'pending' AND expires_at > NOW() FOR UPDATE", [uploadId, productId, product.version_id, req.user.id]);
+    const found = await client.query("SELECT * FROM studio_upload_sessions WHERE id = $1 AND product_id = $2 AND product_version_id = $3 AND uploaded_by = $4 FOR UPDATE", [uploadId, productId, product.version_id, req.user.id]);
     const session = found.rows[0];
-    if (!session) { await client.query('ROLLBACK'); return res.status(404).json({ success: false, message: 'This upload session expired or was already completed.' }); }
+    if (!session) { await client.query('ROLLBACK'); return res.status(404).json({ success: false, message: 'This upload session is unavailable.' }); }
+    if (session.status === 'completed') {
+      const existing = await client.query('SELECT id, lesson_id, asset_kind, original_filename, detected_content_type, size_bytes, processing_status, created_at FROM studio_assets WHERE upload_session_id = $1', [uploadId]);
+      await client.query('COMMIT');
+      if (!existing.rowCount) return res.status(409).json({ success: false, message: 'The completed upload record needs reconciliation.' });
+      return res.status(200).json({ success: true, asset: existing.rows[0], delivery: 'protected_delivery_pending', idempotent: true });
+    }
+    if (session.status !== 'pending' || new Date(session.expires_at).getTime() <= Date.now()) {
+      await client.query('ROLLBACK');
+      return res.status(404).json({ success: false, message: 'This upload session expired or is no longer active.' });
+    }
     const valid = cloudinaryResult.done === true && verifyCloudinaryUploadResponse(cloudinaryResult, session.public_id, session.resource_type, session.expected_size);
     if (!valid) { await client.query("UPDATE studio_upload_sessions SET status = 'rejected', updated_at = NOW() WHERE id = $1", [uploadId]); await client.query('COMMIT'); return res.status(400).json({ success: false, message: 'Cloudinary did not return a valid signed completion receipt.' }); }
     const inserted = await client.query(
-      "INSERT INTO studio_assets (product_id, product_version_id, lesson_id, uploaded_by, asset_kind, storage_provider, storage_key, original_filename, detected_content_type, size_bytes, processing_status, is_source_original, metadata) VALUES ($1,$2,$3,$4,$5,'cloudinary',$6,$7,$8,$9,'ready',TRUE,$10::jsonb) RETURNING id, lesson_id, asset_kind, original_filename, detected_content_type, size_bytes, processing_status, created_at",
-      [productId, product.version_id, session.lesson_id, req.user.id, session.resource_type === 'video' ? 'video' : 'image', session.resource_type + '/authenticated/' + session.public_id, session.original_filename, session.detected_content_type, session.expected_size, JSON.stringify({ resourceType: session.resource_type, format: cloudinaryResult.format || null, width: cloudinaryResult.width || null, height: cloudinaryResult.height || null, duration: cloudinaryResult.duration || null, cloudinaryVersion: cloudinaryResult.version })]
+      "INSERT INTO studio_assets (product_id, product_version_id, lesson_id, uploaded_by, upload_session_id, asset_kind, storage_provider, storage_key, original_filename, detected_content_type, size_bytes, processing_status, is_source_original, metadata) VALUES ($1,$2,$3,$4,$5,$6,'cloudinary',$7,$8,$9,$10,'ready',TRUE,$11::jsonb) RETURNING id, lesson_id, asset_kind, original_filename, detected_content_type, size_bytes, processing_status, created_at",
+      [productId, product.version_id, session.lesson_id, req.user.id, uploadId, session.resource_type === 'video' ? 'video' : 'image', session.resource_type + '/authenticated/' + session.public_id, session.original_filename, session.detected_content_type, session.expected_size, JSON.stringify({ resourceType: session.resource_type, format: cloudinaryResult.format || null, width: cloudinaryResult.width || null, height: cloudinaryResult.height || null, duration: cloudinaryResult.duration || null, cloudinaryVersion: cloudinaryResult.version })]
     );
     await client.query("UPDATE studio_upload_sessions SET status = 'completed', updated_at = NOW() WHERE id = $1", [uploadId]);
     await client.query('COMMIT');
