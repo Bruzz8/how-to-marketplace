@@ -100,6 +100,7 @@ async function uploadAuthenticatedStudioMedia(buffer, contentType, productId, as
     overwrite: 'false',
     public_id: publicId,
     timestamp: String(timestamp),
+    type: 'authenticated',
   };
   const signatureBase = Object.keys(signed).sort().map(key => `${key}=${signed[key]}`).join('&');
   const signature = crypto.createHash('sha1').update(signatureBase + apiSecret).digest('hex');
@@ -109,6 +110,7 @@ async function uploadAuthenticatedStudioMedia(buffer, contentType, productId, as
   form.append('timestamp', String(timestamp));
   form.append('public_id', publicId);
   form.append('overwrite', 'false');
+  form.append('type', 'authenticated');
   form.append('signature', signature);
 
   const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`, {
