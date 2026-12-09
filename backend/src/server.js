@@ -25,11 +25,34 @@ const PORT = Number(process.env.PORT) || 5000;
 app.disable('x-powered-by');
 app.use(helmet());
 
+const configuredFrontendOrigins = String(process.env.FRONTEND_URL || 'http://localhost:5173')
+  .split(',')
+  .map(origin => origin.trim())
+  .filter(Boolean);
+
+function isAllowedFrontendOrigin(origin) {
+  if (!origin) return true;
+  if (configuredFrontendOrigins.includes(origin)) return true;
+  try {
+    const parsed = new URL(origin);
+    return parsed.protocol === 'https:'
+      && /^(?:[a-z0-9-]+\.)?how-to-marketplace\.pages\.dev$/i.test(parsed.hostname);
+  } catch {
+    return false;
+  }
+}
+
 app.use(cors({
-  origin: process.env.FRONTEND_URL || 'http://localhost:5173',
+  origin(origin, callback) {
+    if (isAllowedFrontendOrigin(origin)) return callback(null, true);
+    return callback(new Error('This frontend origin is not allowed to access the HOW TO? API.'));
+  },
 }));
 
-// Paystack must receive the exact raw bytes for HMAC signature verification.\napp.use('/api/webhooks/paystack', createPaystackWebhookRouter(pool));\n\n// Product cover uploads are raw image bytes, isolated from the JSON API parser.
+// Paystack must receive the exact raw bytes for HMAC signature verification.
+app.use('/api/webhooks/paystack', createPaystackWebhookRouter(pool));
+
+// Product cover uploads are raw image bytes, isolated from the JSON API parser.
 app.use('/api/admin/company-products', express.raw({ type: 'image/*', limit: '5mb' }));
 app.use('/api/creators/tutorials', express.raw({ type: 'image/*', limit: '5mb' }));
 // Studio chunked uploads use small JSON authorization/completion requests; media chunks
