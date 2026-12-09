@@ -69,3 +69,23 @@ test('Studio rejects unsafe font-family values', () => {
   }] }] };
   assert.match(validateDocument(document), /unsupported/);
 });
+
+test('Studio media detector accepts JPEG, PNG, WebP, MP4 and WebM signatures', () => {
+  const samples = [
+    ['image/jpeg', Buffer.from([0xff,0xd8,0xff,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00,0x00])],
+    ['image/png', Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a,0,0,0,0])],
+    ['image/webp', Buffer.from('RIFF0000WEBP')],
+    ['video/mp4', Buffer.from('0000ftypisom')],
+    ['video/webm', Buffer.from([0x1a,0x45,0xdf,0xa3,0,0,0,0,0,0,0,0])],
+  ];
+  for (const [type, bytes] of samples) {
+    assert.equal(studioRouter.detectStudioMedia(bytes, type)?.type, type);
+  }
+});
+
+test('Studio media detector rejects mismatched and untrusted MIME declarations', () => {
+  const jpeg = Buffer.from([0xff,0xd8,0xff,0,0,0,0,0,0,0,0,0]);
+  assert.equal(studioRouter.detectStudioMedia(jpeg, 'image/png'), null);
+  assert.equal(studioRouter.detectStudioMedia(jpeg, 'image/svg+xml'), null);
+  assert.equal(studioRouter.detectStudioMedia(Buffer.from('<svg></svg>'), 'image/svg+xml'), null);
+});
