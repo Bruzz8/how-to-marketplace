@@ -151,15 +151,17 @@ export default function StudioPage() {
           method: 'PATCH', body: JSON.stringify({ priceMinor: Math.round(amount * 100), currencyCode: currency, isFree: false }),
         });
       }
-      if (!lessonId) {
+      let savedLessonId = lessonId;
+      if (!savedLessonId) {
         const lessonResult = await apiRequest('/api/studio/products/' + selectedId + '/lessons', {
           method: 'POST',
           body: JSON.stringify({ title: lessonTitle.trim() || 'Main content', introduction: lessonIntroduction.trim(), contentFormat: 'ebook_page' }),
         });
-        setLessonId(lessonResult.lesson.id);
+        savedLessonId = lessonResult.lesson.id;
+        setLessonId(savedLessonId);
         setLessonList(current => [...current, lessonResult.lesson]);
       }
-      const activeLessonId = lessonId || lessonList[0]?.id;
+      const activeLessonId = savedLessonId;
       if (activeLessonId) {
         const paragraphs = lessonContent.split(/\\r?\\n/).map(line => ({
           type: 'paragraph',
