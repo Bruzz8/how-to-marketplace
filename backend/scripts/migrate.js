@@ -21,13 +21,19 @@ function getMigrations() {
     throw new Error('No migration files were found.');
   }
 
-  return files.map((filename, index) => {
-    const expected = `${String(index + 1).padStart(3, '0')}_`;
+  const seenVersions = new Set();
 
-    if (!filename.startsWith(expected)) {
-      throw new Error(`Migration sequence error: ${filename}`);
+  return files.map(filename => {
+    const version = filename.slice(0, 3);
+
+    if (seenVersions.has(version)) {
+      throw new Error(`Duplicate migration version: ${version}`);
     }
+    seenVersions.add(version);
 
+    // Gaps are intentional: a database may already contain migrations
+    // from another established migration stream. New migrations must use
+    // unused versions and remain lexicographically ordered.
     const sql = fs.readFileSync(
       path.join(MIGRATIONS_DIR, filename),
       'utf8'
