@@ -62,6 +62,34 @@ async function uploadProductCover(buffer, contentType, productId) {
 }
 
 
+function createStudioChunkedUploadAuthorization(productId, assetKind) {
+  const { cloudName, apiKey, apiSecret } = cloudinaryConfiguration();
+  const resourceType = assetKind === 'video' ? 'video' : 'image';
+  const timestamp = Math.floor(Date.now() / 1000);
+  const publicId = 'how-to/private-studio/' + productId + '/' + assetKind + '/asset-' + crypto.randomBytes(16).toString('hex');
+  const signed = { overwrite: 'false', public_id: publicId, timestamp: String(timestamp), type: 'authenticated' };
+  const signatureBase = Object.keys(signed).sort().map(key => key + '=' + signed[key]).join('&');
+  const signature = crypto.createHash('sha1').update(signatureBase + apiSecret).digest('hex');
+  return {
+    cloudName, apiKey, resourceType, timestamp, publicId, signature,
+    uploadUrl: 'https://api.cloudinary.com/v1_1/' + encodeURIComponent(cloudName) + '/' + resourceType + '/upload',
+    assetType: 'authenticated',
+  };
+}
+
+function verifyCloudinaryUploadResponse(result, expectedPublicId, expectedResourceType, expectedBytes) {
+  if (!result || result.public_id !== expectedPublicId || result.resource_type !== expectedResourceType
+      || result.type !== 'authenticated' || Number(result.bytes) !== Number(expectedBytes)
+      || !Number.isInteger(Number(result.version)) || typeof result.signature !== 'string') return false;
+  const { apiSecret } = cloudinaryConfiguration();
+  const expected = crypto.createHash('sha1').update(result.public_id + result.version + apiSecret).digest('hex');
+  const actual = result.signature.toLowerCase();
+  if (!/^[a-f0-9]{40}$/.test(actual)) return false;
+  const a = Buffer.from(expected, 'hex');
+  const b = Buffer.from(actual, 'hex');
+  return a.length === b.length && crypto.timingSafeEqual(a, b);
+}
+
 async function uploadAuthenticatedStudioMedia(buffer, contentType, productId, assetKind) {
   const { cloudName, apiKey, apiSecret } = cloudinaryConfiguration();
   const resourceType = assetKind === 'video' ? 'video' : 'image';
@@ -83,7 +111,7 @@ async function uploadAuthenticatedStudioMedia(buffer, contentType, productId, as
   form.append('overwrite', 'false');
   form.append('signature', signature);
 
-  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/authenticated`, {
+  const response = await fetch(`https://api.cloudinary.com/v1_1/${encodeURIComponent(cloudName)}/${resourceType}/upload`, {
     method: 'POST',
     body: form,
     signal: AbortSignal.timeout(45000),
@@ -129,4 +157,4 @@ async function deleteAuthenticatedStudioMedia(resourceType, publicId) {
   return true;
 }
 
-module.exports = { uploadProductCover, deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia };
+module.exports = { uploadProductCover, deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia, createStudioChunkedUploadAuthorization, verifyCloudinaryUploadResponse };
