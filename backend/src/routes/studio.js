@@ -1,7 +1,8 @@
 const express = require('express');
+const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate } = require('../middleware/authenticate');
-const { deliveryUrl, uploadAuthenticatedStudioMedia } = require('../lib/cloudinary');
+const { deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia } = require('../lib/cloudinary');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -313,7 +314,7 @@ router.post('/products/:productId/assets', async (req, res) => {
   const { productId } = req.params;
   const buffer = req.body;
   const declaredType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
-  const filename = String(req.headers['x-file-name'] || 'upload').replace(/[\\/\\r\\n\\0]/g, '').slice(0, 180);
+  const filename = String(req.headers['x-file-name'] || 'upload').replace(/[\\/\r\n\0]/g, '').slice(0, 180);
   if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid product ID is required.' });
   if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 25 * 1024 * 1024) {
     return res.status(413).json({ success: false, message: 'Choose a non-empty image or video up to 25 MB.' });
@@ -324,8 +325,17 @@ router.post('/products/:productId/assets', async (req, res) => {
   try {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
+    const recent = await pool.query(
+      `SELECT COUNT(*)::int AS uploads, COALESCE(SUM(size_bytes), 0)::bigint AS bytes
+       FROM studio_assets WHERE uploaded_by = $1 AND created_at > NOW() - INTERVAL '1 hour'`,
+      [req.user.id]
+    );
+    if (Number(recent.rows[0]?.uploads || 0) >= 30
+        || Number(recent.rows[0]?.bytes || 0) + buffer.length > 500 * 1024 * 1024) {
+      return res.status(429).json({ success: false, message: 'Studio upload limit reached. Please try again later.' });
+    }
     uploaded = await uploadAuthenticatedStudioMedia(buffer, detected.type, productId, detected.kind);
-    const checksum = require('crypto').createHash('sha256').update(buffer).digest('hex');
+    const checksum = crypto.createHash('sha256').update(buffer).digest('hex');
     const result = await pool.query(
       `INSERT INTO studio_assets
          (product_id, product_version_id, uploaded_by, asset_kind, storage_provider,
@@ -346,6 +356,10 @@ router.post('/products/:productId/assets', async (req, res) => {
       message: 'Media stored as a private authenticated asset. Buyer delivery will remain unavailable until purchase-authorized reader delivery is completed.',
     });
   } catch (error) {
+    if (uploaded) {
+      try { await deleteAuthenticatedStudioMedia(uploaded.resourceType, uploaded.publicId); }
+      catch (cleanupError) { console.error('Studio orphaned private asset cleanup failed:', cleanupError.message); }
+    }
     console.error('Studio private media upload failed:', error.message);
     const status = error.code === 'STORAGE_NOT_CONFIGURED' ? 503
       : error.code === 'STORAGE_UPLOAD_FAILED' ? 502 : 503;
