@@ -268,18 +268,7 @@ export default function StudioPage() {
   }
 
   async function publish() {
-    if (!companyAdmin) {
-      setError('Creator publishing and paid sales are not enabled yet. Your draft remains private.');
-      return;
-    }
-    setBusy(true); setError('');
-    try {
-      await saveDetails();
-      const result = await apiRequest('/api/admin/company-products/' + selectedId + '/publish', { method: 'POST' });
-      setNotice(result.alreadyPublished ? 'This product is already published.' : 'Product published to the catalogue.');
-      await refreshProducts(companyAdmin);
-    } catch (err) { setError(err.message || 'The product could not be published.'); }
-    finally { setBusy(false); }
+    setError('Publishing is intentionally locked until purchase-authorized delivery is implemented and tested. This prevents customers paying for files they cannot yet access. Your uploaded work remains saved privately as a draft.');
   }
 
   if (loading) return <div className="studio-loading"><LoaderCircle className="spin"/> Preparing your Studio…</div>;
@@ -354,8 +343,8 @@ export default function StudioPage() {
         </div>
       </section>
       <div className="studio-publish-row">
-        <p>{companyAdmin ? 'Publishing requires an approved product, cover, description and lesson.' : 'Creator publishing remains unavailable until creator payouts are operational.'}</p>
-        <button type="button" className="studio-primary" onClick={publish} disabled={busy || !companyAdmin}><Check size={17}/> Publish to catalogue</button>
+        <p>{companyAdmin ? 'Catalogue publishing is locked until buyers can securely access purchased files.' : 'Creator publishing remains unavailable until creator payouts are operational.'}</p>
+        <button type="button" className="studio-primary" onClick={publish} disabled={busy || !companyAdmin}><Check size={17}/> Publish (delivery pending)</button>
       </div>
     </main>
   </div>;
