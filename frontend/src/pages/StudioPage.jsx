@@ -1,51 +1,11 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
-import { EditorContent, useEditor } from '@tiptap/react';
-import { Extension } from '@tiptap/core';
-import StarterKit from '@tiptap/starter-kit';
-import Underline from '@tiptap/extension-underline';
-import LinkExtension from '@tiptap/extension-link';
-import Image from '@tiptap/extension-image';
-import Table from '@tiptap/extension-table';
-import TableRow from '@tiptap/extension-table-row';
-import TableCell from '@tiptap/extension-table-cell';
-import TableHeader from '@tiptap/extension-table-header';
-import TextStyle from '@tiptap/extension-text-style';
-import Color from '@tiptap/extension-color';
-import Highlight from '@tiptap/extension-highlight';
-import TextAlign from '@tiptap/extension-text-align';
-import FontFamily from '@tiptap/extension-font-family';
-import { ArrowLeft, BookOpen, Check, CloudUpload, FilePlus2, FolderOpen, ImagePlus, Italic, Link2, List, ListOrdered, LoaderCircle, Plus, Redo2, Save, Search, ShieldCheck, Sparkles, Strikethrough, Table2, Type, Underline as UnderlineIcon, Undo2, Video, Bold, Heading1, Heading2, Quote, Minus, Eye, AlignLeft, AlignCenter, AlignRight, AlignJustify, Highlighter } from 'lucide-react';
+import { ArrowLeft, BookOpen, Check, CloudUpload, ImagePlus, LoaderCircle, Plus, Save, ShieldCheck, Upload, X } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import './studio.css';
 
-const EMPTY_DOC = { type: 'doc', content: [{ type: 'paragraph' }] };
-const FontSize = Extension.create({
-  name: 'fontSize',
-  addGlobalAttributes() {
-    return [{ types: ['textStyle'], attributes: { fontSize: {
-      default: null,
-      parseHTML: element => element.style.fontSize || null,
-      renderHTML: attributes => attributes.fontSize ? { style: 'font-size: ' + attributes.fontSize } : {},
-    } } }];
-  },
-});
-const EDITOR_EXTENSIONS = [
-  StarterKit.configure({ heading: { levels: [1, 2, 3] } }), Underline, TextStyle, Color, Highlight.configure({ multicolor: true }), TextAlign.configure({ types: ['heading', 'paragraph'] }), FontFamily, FontSize,
-  LinkExtension.configure({ openOnClick: false, protocols: ['http', 'https', 'mailto'] }),
-  Image.configure({ inline: false, allowBase64: false }),
-  Table.configure({ resizable: true }), TableRow, TableHeader, TableCell,
-];
-
-function countWords(node) {
-  if (!node) return 0;
-  const own = typeof node.text === 'string' ? node.text.trim().split(/\s+/).filter(Boolean).length : 0;
-  return own + (Array.isArray(node.content) ? node.content.reduce((sum, child) => sum + countWords(child), 0) : 0);
-}
-
-function Tool({ label, active, disabled, onClick, children }) {
-  return <button type="button" className={active ? 'studio-tool active' : 'studio-tool'} title={label} aria-label={label} disabled={disabled} onClick={onClick}>{children}</button>;
-}
+const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
+const MEDIA_TYPES = [...IMAGE_TYPES, 'video/mp4', 'video/webm', 'application/pdf'];
 
 export default function StudioPage() {
   const [params] = useSearchParams();
@@ -54,40 +14,37 @@ export default function StudioPage() {
   const [products, setProducts] = useState([]);
   const [selectedId, setSelectedId] = useState(params.get('product') || '');
   const [project, setProject] = useState(null);
-  const [lessons, setLessons] = useState([]);
-  const [lessonId, setLessonId] = useState('');
-  const [lessonTitle, setLessonTitle] = useState('');
-  const [introduction, setIntroduction] = useState('');
-  const [document, setDocument] = useState(EMPTY_DOC);
-  const [newTitle, setNewTitle] = useState('');
-  const [projectTitle, setProjectTitle] = useState('');
-  const [projectFormat, setProjectFormat] = useState('mixed');
+  const [title, setTitle] = useState('');
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
-  const [metadataBusy, setMetadataBusy] = useState(false);
-  const [query, setQuery] = useState('');
+  const [price, setPrice] = useState('');
+  const [currency, setCurrency] = useState('KES');
+  const [lessonTitle, setLessonTitle] = useState('Main content');
+  const [lessonIntroduction, setLessonIntroduction] = useState('');
+  const [lessonId, setLessonId] = useState('');
+  const [assets, setAssets] = useState([]);
+  const [coverUrl, setCoverUrl] = useState('');
+  const [watermark, setWatermark] = useState({ enabled: true, opacity: 18, position: 'diagonal' });
   const [loading, setLoading] = useState(true);
-  const [creating, setCreating] = useState(false);
-  const [saving, setSaving] = useState(false);
-  const [saveState, setSaveState] = useState('saved');
-  const [error, setError] = useState('');
-  const [notice, setNotice] = useState('');
-  const [library, setLibrary] = useState(!selectedId);
+  const [busy, setBusy] = useState(false);
   const [coverBusy, setCoverBusy] = useState(false);
   const [uploadBusy, setUploadBusy] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
-  const [uploadedAssetName, setUploadedAssetName] = useState('');
-  const mediaInputRef = useRef(null);
-  const uploadAbortRef = useRef(null);
-  const [watermark, setWatermark] = useState({ enabled: true, opacity: 18, position: 'diagonal' });
-  const [watermarkBusy, setWatermarkBusy] = useState(false);
-  const timer = useRef(null);
-  const ready = useRef(false);
+  const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const coverInput = useRef(null);
+  const mediaInput = useRef(null);
+  const abortRef = useRef(null);
 
   const roles = identity?.roles || [];
-  const companyAdmin = roles.some(r => ['super_admin','platform_admin'].includes(r)) && (identity?.permissions || []).includes('company_products.manage');
+  const companyAdmin = roles.some(role => ['super_admin', 'platform_admin'].includes(role))
+    && (identity?.permissions || []).includes('company_products.manage');
   const creator = roles.includes('creator');
-  const mode = companyAdmin ? 'company' : 'creator';
+
+  const refreshProducts = useCallback(async (admin) => {
+    const result = await apiRequest(admin ? '/api/admin/company-products' : '/api/creators/tutorials');
+    setProducts(result.products || []);
+  }, []);
 
   useEffect(() => {
     let active = true;
@@ -97,315 +54,309 @@ export default function StudioPage() {
         const user = auth.user || {};
         if (!active) return;
         setIdentity(user);
-        const admin = user.roles?.some(r => ['super_admin','platform_admin'].includes(r)) && user.permissions?.includes('company_products.manage');
+        const admin = user.roles?.some(role => ['super_admin', 'platform_admin'].includes(role))
+          && user.permissions?.includes('company_products.manage');
         if (!admin && !user.roles?.includes('creator')) throw new Error('Your account does not have Studio permissions.');
         const result = await apiRequest(admin ? '/api/admin/company-products' : '/api/creators/tutorials');
         if (!active) return;
         const list = result.products || [];
         setProducts(list);
-        const id = params.get('product') || list[0]?.id || '';
+        const id = params.get('product') || '';
         setSelectedId(id);
-        setLibrary(!id);
-      } catch (err) { if (active) setError(err.message || 'Studio access could not be checked.'); }
+      } catch (err) { if (active) setError(err.message || 'Studio could not be loaded.'); }
       finally { if (active) setLoading(false); }
     })();
     return () => { active = false; };
   }, [params]);
 
-  const openProject = useCallback(async id => {
+  const openProject = useCallback(async (id) => {
     if (!id) return;
-    setError('');
+    setBusy(true); setError(''); setNotice('');
     try {
       const result = await apiRequest('/api/studio/products/' + id);
-      setProject(result.product);
-      setProjectTitle(result.product.title || '');
-      setProjectFormat(result.product.studioSettings?.format || 'mixed');
-      setShortDescription(result.product.shortDescription || '');
-      setDescription(result.product.description || '');
-      setLessons(result.lessons || []);
-      const first = result.lessons?.[0];
-      setLessonId(first?.id || '');
-      setLessonTitle(first?.title || '');
-      setIntroduction(first?.introduction || '');
-      setDocument(first?.content_document || EMPTY_DOC);
-      ready.current = true;
-      setSaveState('saved');
-      setLibrary(false);
-    } catch (err) { setError(err.message || 'This project could not be opened.'); }
-  }, []);
+      const p = result.product || {};
+      const item = products.find(entry => entry.id === id) || {};
+      setProject(p);
+      setTitle(p.title || '');
+      setShortDescription(p.shortDescription || '');
+      setDescription(p.description || '');
+      setCoverUrl(p.coverImageUrl || item.cover_image_url || '');
+      setCurrency(item.currency_code || 'KES');
+      setPrice(item.is_free ? '0' : item.price_minor != null ? String(Number(item.price_minor) / 100) : '');
+      const lesson = result.lessons?.[0];
+      setLessonId(lesson?.id || '');
+      setLessonTitle(lesson?.title || 'Main content');
+      setLessonIntroduction(lesson?.introduction || '');
+      setAssets([]);
+      const savedWatermark = p.studioSettings?.watermark;
+      if (savedWatermark) setWatermark({ enabled: savedWatermark.enabled !== false, opacity: Number(savedWatermark.opacity ?? 18), position: savedWatermark.position || 'diagonal' });
+      navigate('/studio?product=' + id, { replace: true });
+    } catch (err) { setError(err.message || 'This product could not be loaded.'); }
+    finally { setBusy(false); }
+  }, [navigate, products]);
 
   useEffect(() => { if (selectedId && identity) openProject(selectedId); }, [selectedId, identity, openProject]);
 
-  const editor = useEditor({
-    extensions: EDITOR_EXTENSIONS, content: EMPTY_DOC,
-    editorProps: { attributes: { class: 'studio-editor-content', 'aria-label': 'Tutorial content editor' } },
-    onUpdate: ({ editor: activeEditor }) => { setDocument(activeEditor.getJSON()); setSaveState('unsaved'); },
-  });
-
-  useEffect(() => {
-    if (editor && lessonId) editor.commands.setContent(document || EMPTY_DOC, false);
-  }, [editor, lessonId]);
-
-  useEffect(() => {
-    const saved = project?.studioSettings?.watermark;
-    if (saved) setWatermark({ enabled: saved.enabled !== false, opacity: Number(saved.opacity ?? 18), position: saved.position || 'diagonal' });
-  }, [project]);
-
-  useEffect(() => {
-    const guard = event => {
-      if (saveState === 'unsaved' || saveState === 'saving' || saveState === 'error') {
-        event.preventDefault(); event.returnValue = '';
-      }
-    };
-    window.addEventListener('beforeunload', guard);
-    return () => window.removeEventListener('beforeunload', guard);
-  }, [saveState]);
-
-  const wordCount = useMemo(() => countWords(document), [document]);
-  const readingMinutes = Math.max(1, Math.ceil(wordCount / 200));
-
-  const filtered = useMemo(() => products.filter(p => String(p.title || '').toLowerCase().includes(query.toLowerCase())), [products, query]);
-
   async function createProject(event) {
     event.preventDefault();
-    const title = newTitle.trim();
-    if (title.length < 4) return;
-    setCreating(true); setError('');
-    try {
-      const result = await apiRequest(companyAdmin ? '/api/admin/company-products' : '/api/creators/tutorials', {
-        method: 'POST',
-        body: JSON.stringify(companyAdmin
-          ? { title, shortDescription: '', description: '', currencyCode: 'KES', isFree: true, priceMinor: 0, languageCode: 'en' }
-          : { title, shortDescription: '', description: '', languageCode: 'en' }),
-      });
-      setProducts(items => [{ ...result.product, version_id: result.version?.id, version_status: 'draft' }, ...items]);
-      setNewTitle('');
-      setSelectedId(result.product.id);
-      setLibrary(false);
-      navigate('/studio?product=' + result.product.id, { replace: true });
-      setNotice('Private draft created. It has not been published.');
-    } catch (err) { setError(err.message || 'Project creation failed.'); }
-    finally { setCreating(false); }
-  }
-
-  async function addLesson() {
-    if (!selectedId) return;
-    setSaving(true); setError('');
-    try {
-      const result = await apiRequest('/api/studio/products/' + selectedId + '/lessons', {
-        method: 'POST', body: JSON.stringify({ title: 'Section ' + (lessons.length + 1), contentFormat: 'rich_text' }),
-      });
-      setLessons(items => [...items, result.lesson]);
-      setLessonId(result.lesson.id);
-      setLessonTitle(result.lesson.title);
-      setIntroduction('');
-      setDocument(result.lesson.content_document || EMPTY_DOC);
-      editor?.commands.setContent(result.lesson.content_document || EMPTY_DOC, false);
-      setSaveState('saved');
-    } catch (err) { setError(err.message || 'Could not add a section.'); }
-    finally { setSaving(false); }
-  }
-
-  const save = useCallback(async () => {
-    if (!selectedId || !lessonId || !editor || !ready.current) return;
-    setSaving(true); setSaveState('saving');
-    try {
-      const savedDoc = editor.getJSON();
-      await apiRequest('/api/studio/products/' + selectedId + '/lessons/' + lessonId + '/document', {
-        method: 'PUT',
-        body: JSON.stringify({ title: lessonTitle, introduction, document: savedDoc, contentFormat: 'rich_text' }),
-      });
-      setSaveState('saved');
-      setLessons(items => items.map(item => item.id === lessonId ? { ...item, title: lessonTitle, introduction, content_document: savedDoc } : item));
-    } catch (err) { setSaveState('error'); setError(err.message || 'Save failed. Your changes remain in this editor; retry saving.'); }
-    finally { setSaving(false); }
-  }, [selectedId, lessonId, editor, lessonTitle, introduction]);
-
-  useEffect(() => {
-    if (!editor || !lessonId || !ready.current || saveState !== 'unsaved') return;
-    if (timer.current) clearTimeout(timer.current);
-    timer.current = setTimeout(save, 1500);
-    return () => { if (timer.current) clearTimeout(timer.current); };
-  }, [document, lessonTitle, introduction, editor, lessonId, save, saveState]);
-
-  async function moveSection(index, direction) {
-    const target = index + direction;
-    if (target < 0 || target >= lessons.length) return;
-    const next = [...lessons];
-    [next[index], next[target]] = [next[target], next[index]];
-    setLessons(next);
-    try {
-      await apiRequest('/api/studio/products/' + selectedId + '/lessons/reorder', {
-        method: 'PATCH', body: JSON.stringify({ lessonIds: next.map(item => item.id) }),
-      });
-    } catch (err) {
-      setLessons(lessons);
-      setError(err.message || 'Section order could not be saved.');
+    if (title.trim().length < 4 || !shortDescription.trim() || !description.trim()) {
+      setError('Enter a title, short catalogue description and product description first.');
+      return;
     }
-  }
-
-  async function switchLesson(item) {
-    if (timer.current) clearTimeout(timer.current);
-    if (saveState === 'unsaved' || saveState === 'saving') await save();
-    setLessonId(item.id); setLessonTitle(item.title); setIntroduction(item.introduction || '');
-    setDocument(item.content_document || EMPTY_DOC);
-    editor?.commands.setContent(item.content_document || EMPTY_DOC, false);
-    setSaveState('saved');
-  }
-
-  async function saveMetadata() {
-    if (!selectedId) return;
-    setMetadataBusy(true); setError('');
+    const amount = Number(price);
+    if (companyAdmin && (!Number.isFinite(amount) || amount <= 0)) {
+      setError('Enter a price greater than zero.');
+      return;
+    }
+    setBusy(true); setError('');
     try {
-      const result = await apiRequest('/api/studio/products/' + selectedId + '/metadata', {
-        method: 'PATCH', body: JSON.stringify({ title: projectTitle, shortDescription, description, languageCode: 'en' }),
+      const payload = companyAdmin
+        ? { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), currencyCode: currency, isFree: false, priceMinor: Math.round(amount * 100), languageCode: 'en' }
+        : { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: 'en' };
+      const created = await apiRequest(companyAdmin ? '/api/admin/company-products' : '/api/creators/tutorials', {
+        method: 'POST', body: JSON.stringify(payload),
       });
-      setProject(current => ({ ...current, ...result.product }));
-      setProjectTitle(result.product.title);
-      setProducts(items => items.map(item => item.id === selectedId ? { ...item, ...result.product } : item));
+      const id = created.product.id;
+      const lessonPayload = { title: lessonTitle.trim() || 'Main content', introduction: (lessonIntroduction || shortDescription).trim() || 'Main product content', content: '' };
+      const lessonResult = await apiRequest(companyAdmin ? '/api/admin/company-products/' + id + '/lessons' : '/api/creators/tutorials/' + id + '/lessons', {
+        method: 'POST', body: JSON.stringify(lessonPayload),
+      });
+      setLessonId(lessonResult.lesson.id);
+      setProject({ id, title: created.product.title, shortDescription, description, studioSettings: {}, publisherName: companyAdmin ? 'YB TECH COMPANY' : '' });
+      setSelectedId(id);
+      setNotice('Draft created. Add the cover and finished product file below.');
+      await refreshProducts(companyAdmin);
+      navigate('/studio?product=' + id, { replace: true });
+    } catch (err) { setError(err.message || 'The product draft could not be created.'); }
+    finally { setBusy(false); }
+  }
+
+  async function saveDetails() {
+    if (!selectedId) return;
+    setBusy(true); setError('');
+    try {
+      await apiRequest('/api/studio/products/' + selectedId + '/metadata', {
+        method: 'PATCH',
+        body: JSON.stringify({ title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: 'en' }),
+      });
+      if (companyAdmin) {
+        const amount = Number(price);
+        if (!Number.isFinite(amount) || amount <= 0) throw new Error('Enter a price greater than zero.');
+        await apiRequest('/api/admin/company-products/' + selectedId + '/pricing', {
+          method: 'PATCH', body: JSON.stringify({ priceMinor: Math.round(amount * 100), currencyCode: currency, isFree: false }),
+        });
+      }
+      if (!lessonId) {
+        const lessonResult = await apiRequest(companyAdmin ? '/api/admin/company-products/' + selectedId + '/lessons' : '/api/creators/tutorials/' + selectedId + '/lessons', {
+          method: 'POST',
+          body: JSON.stringify({ title: lessonTitle.trim() || 'Main content', introduction: (lessonIntroduction || shortDescription).trim() || 'Main product content', content: '' }),
+        });
+        setLessonId(lessonResult.lesson.id);
+      } else {
+        await apiRequest('/api/studio/products/' + selectedId + '/lessons/' + lessonId + '/document', {
+          method: 'PUT',
+          body: JSON.stringify({ title: lessonTitle.trim() || 'Main content', introduction: (lessonIntroduction || shortDescription).trim() || 'Main product content', document: { type: 'doc', content: [{ type: 'paragraph' }] }, contentFormat: 'rich_text' }),
+        }).catch(async () => {
+          await apiRequest('/api/creators/tutorials/' + selectedId + '/lessons/' + lessonId, {
+            method: 'PATCH', body: JSON.stringify({ title: lessonTitle.trim() || 'Main content', introduction: (lessonIntroduction || shortDescription).trim() || 'Main product content', content: '' }),
+          });
+        });
+      }
       setNotice('Product details saved.');
+      await refreshProducts(companyAdmin);
     } catch (err) { setError(err.message || 'Product details could not be saved.'); }
-    finally { setMetadataBusy(false); }
-  }
-
-  async function saveWatermark() {
-    if (!selectedId) return;
-    setWatermarkBusy(true); setError('');
-    try {
-      const result = await apiRequest('/api/studio/products/' + selectedId + '/settings', {
-        method: 'PATCH', body: JSON.stringify({ settings: { watermark: { ...watermark, text: project?.publisherName || (companyAdmin ? 'YB TECH COMPANY' : '') } } }),
-      });
-      setProject(current => ({ ...current, studioSettings: result.settings }));
-      setNotice('Watermark preferences saved. Rendering onto buyer files is a separate pending milestone.');
-    } catch (err) { setError(err.message || 'Watermark preferences could not be saved.'); }
-    finally { setWatermarkBusy(false); }
+    finally { setBusy(false); }
   }
 
   async function uploadCover(event) {
     const file = event.target.files?.[0]; event.target.value = '';
     if (!file || !selectedId) return;
-    if (!['image/jpeg','image/png','image/webp'].includes(file.type) || file.size > 5 * 1024 * 1024) {
-      setError('Choose a JPEG, PNG or WebP image smaller than 5 MB.'); return;
+    if (!IMAGE_TYPES.includes(file.type) || file.size > 5 * 1024 * 1024) {
+      setError('Choose a JPEG, PNG or WebP cover image smaller than 5 MB.'); return;
     }
     setCoverBusy(true); setError('');
     try {
-      const prefix = companyAdmin ? '/api/admin/company-products/' : '/api/creators/tutorials/';
-      const result = await apiRequest(prefix + selectedId + '/cover-image', { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
-      setProject(p => ({ ...p, coverImageUrl: result.coverImage.url }));
-      setProducts(items => items.map(p => p.id === selectedId ? { ...p, cover_image_url: result.coverImage.url } : p));
-      setNotice('Cover image uploaded and optimized.');
-    } catch (err) { setError(err.message || 'Cover upload failed.'); }
+      const route = companyAdmin ? '/api/admin/company-products/' : '/api/creators/tutorials/';
+      const result = await apiRequest(route + selectedId + '/cover-image', { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
+      setCoverUrl(result.coverImage.url);
+      setNotice('Cover photo uploaded.');
+      await refreshProducts(companyAdmin);
+    } catch (err) { setError(err.message || 'Cover photo upload failed.'); }
     finally { setCoverBusy(false); }
   }
 
-  async function uploadStudioMedia(event) {
-    const file = event.target.files?.[0];
-    event.target.value = '';
-    if (!file || !selectedId || !lessonId) { if (file) setError('Create or select a lesson before uploading media.'); return; }
-    const imageTypes = ['image/jpeg','image/png','image/webp'];
-    const videoTypes = ['video/mp4','video/webm'];
-    const isImage = imageTypes.includes(file.type);
-    const isVideo = videoTypes.includes(file.type);
+  async function ensureLesson() {
+    if (lessonId) return lessonId;
+    const route = companyAdmin ? '/api/admin/company-products/' : '/api/creators/tutorials/';
+    const result = await apiRequest(route + selectedId + '/lessons', {
+      method: 'POST',
+      body: JSON.stringify({ title: lessonTitle.trim() || 'Main content', introduction: (lessonIntroduction || shortDescription).trim() || 'Main product content', content: '' }),
+    });
+    setLessonId(result.lesson.id);
+    return result.lesson.id;
+  }
+
+  async function uploadMedia(event) {
+    const file = event.target.files?.[0]; event.target.value = '';
+    if (!file || !selectedId) return;
+    const isImage = IMAGE_TYPES.includes(file.type);
+    const isVideo = ['video/mp4', 'video/webm'].includes(file.type);
     const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
     const contentType = isPdf ? 'application/pdf' : file.type;
-    const maxSize = isVideo ? 500 * 1024 * 1024 : isPdf ? 100 * 1024 * 1024 : 15 * 1024 * 1024;
-    if ((!isImage && !isVideo && !isPdf) || file.size < 12 || file.size > maxSize) { setError('Images: JPEG, PNG or WebP up to 15 MB. Videos: MP4 or WebM up to 500 MB. PDF eBooks: up to 100 MB.'); return; }
-    setUploadBusy(true); setUploadProgress(0); setUploadedAssetName(''); setError('');
-    const controller = new AbortController(); uploadAbortRef.current = controller;
-    let activeUploadId = null;
+    const max = isVideo ? 500 * 1024 * 1024 : isPdf ? 100 * 1024 * 1024 : 15 * 1024 * 1024;
+    if ((!isImage && !isVideo && !isPdf) || file.size < 12 || file.size > max) {
+      setError('Accepted: PDF up to 100 MB, MP4/WebM up to 500 MB, or JPEG/PNG/WebP up to 15 MB.');
+      return;
+    }
+    setUploadBusy(true); setUploadProgress(0); setError('');
+    const controller = new AbortController(); abortRef.current = controller;
+    let uploadId = null;
     try {
+      const activeLessonId = await ensureLesson();
       const auth = await apiRequest('/api/studio/products/' + selectedId + '/assets/authorize', {
-        method: 'POST',
-        body: JSON.stringify({ fileName: file.name, contentType, size: file.size, lessonId }),
+        method: 'POST', body: JSON.stringify({ fileName: file.name, contentType, size: file.size, lessonId: activeLessonId }),
       });
-      activeUploadId = auth.uploadId;
+      uploadId = auth.uploadId;
       const chunkSize = auth.chunkSize || 8 * 1024 * 1024;
       const partCount = Math.ceil(file.size / chunkSize);
-      const completedParts = [];
+      const parts = [];
       for (let index = 0; index < partCount; index += 1) {
         if (controller.signal.aborted) throw new Error('Upload cancelled.');
         const partNumber = index + 1;
         const start = index * chunkSize;
         const end = Math.min(start + chunkSize, file.size);
-        let lastError;
         let etag = '';
         for (let attempt = 0; attempt < 3; attempt += 1) {
           try {
-            const signed = await apiRequest('/api/studio/products/' + selectedId + '/assets/' + auth.uploadId + '/parts/' + partNumber + '/sign', { method: 'POST' });
-            const response = await fetch(signed.url, {
-              method: 'PUT',
-              body: file.slice(start, end),
-              signal: controller.signal,
-            });
-            if (!response.ok) throw new Error('Backblaze rejected upload part ' + partNumber + ' (' + response.status + ').');
+            const signed = await apiRequest('/api/studio/products/' + selectedId + '/assets/' + uploadId + '/parts/' + partNumber + '/sign', { method: 'POST' });
+            const response = await fetch(signed.url, { method: 'PUT', body: file.slice(start, end), signal: controller.signal });
+            if (!response.ok) throw new Error('Storage rejected upload part ' + partNumber + ' (' + response.status + ').');
             etag = response.headers.get('ETag') || response.headers.get('etag') || '';
-            if (!etag) throw new Error('The storage service did not expose the part receipt (ETag). Check the bucket CORS configuration.');
+            if (!etag) throw new Error('Storage did not return an ETag. Check the private bucket CORS settings.');
             break;
           } catch (err) {
-            if (controller.signal.aborted) throw new Error('Upload cancelled.');
-            lastError = err;
-            if (attempt === 2) throw lastError;
-            await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+            if (controller.signal.aborted || attempt === 2) throw err;
+            await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
           }
         }
-        completedParts.push({ PartNumber: partNumber, ETag: etag });
-        setUploadProgress(Math.round((end / file.size) * 100));
+        parts.push({ PartNumber: partNumber, ETag: etag });
+        setUploadProgress(Math.round(end / file.size * 100));
       }
-      await apiRequest('/api/studio/products/' + selectedId + '/assets/complete', {
-        method: 'POST',
-        body: JSON.stringify({ uploadId: auth.uploadId, parts: completedParts }),
+      const completed = await apiRequest('/api/studio/products/' + selectedId + '/assets/complete', {
+        method: 'POST', body: JSON.stringify({ uploadId, parts }),
       });
-      setUploadedAssetName(file.name);
-      setNotice((isPdf ? 'PDF eBook ' : 'Uploaded ') + file.name + ' to private Backblaze storage and attached it to this lesson. The source file is stored securely; buyer PDF reader access is still being completed and is not yet enabled.');
+      setAssets(current => [...current, completed.asset || { original_filename: file.name, asset_kind: isPdf ? 'document' : isVideo ? 'video' : 'image' }]);
+      setNotice('File uploaded to private storage. Buyer delivery must be enabled and tested before this item can be sold.');
     } catch (err) {
-      if (activeUploadId) await apiRequest('/api/studio/products/' + selectedId + '/assets/' + activeUploadId + '/cancel', { method: 'POST' }).catch(() => {});
-      setError(err.message || 'The media upload failed.');
-    } finally {
-      setUploadBusy(false);
-      uploadAbortRef.current = null;
-    }
+      if (uploadId) await apiRequest('/api/studio/products/' + selectedId + '/assets/' + uploadId + '/cancel', { method: 'POST' }).catch(() => {});
+      setError(err.message || 'The file upload failed.');
+    } finally { setUploadBusy(false); abortRef.current = null; }
   }
-  function insertPlaceholder(label) {
-    editor?.chain().focus().insertContent([{ type: 'paragraph', content: [{ type: 'text', text: '[' + label + ' — add your media here]' }] }, { type: 'paragraph' }]).run();
+
+  async function saveWatermark() {
+    if (!selectedId) return;
+    setBusy(true); setError('');
+    try {
+      const result = await apiRequest('/api/studio/products/' + selectedId + '/settings', {
+        method: 'PATCH',
+        body: JSON.stringify({ settings: { watermark: { ...watermark, text: project?.publisherName || (companyAdmin ? 'YB TECH COMPANY' : '') } } }),
+      });
+      setProject(current => ({ ...current, studioSettings: { ...(current?.studioSettings || {}), ...result.settings } }));
+      setNotice('Watermark preferences saved. Applying the watermark to buyer files is a separate delivery milestone.');
+    } catch (err) { setError(err.message || 'Watermark settings could not be saved.'); }
+    finally { setBusy(false); }
+  }
+
+  async function publish() {
+    if (!companyAdmin) {
+      setError('Creator publishing and paid sales are not enabled yet. Your draft remains private.');
+      return;
+    }
+    setBusy(true); setError('');
+    try {
+      await saveDetails();
+      const result = await apiRequest('/api/admin/company-products/' + selectedId + '/publish', { method: 'POST' });
+      setNotice(result.alreadyPublished ? 'This product is already published.' : 'Product published to the catalogue.');
+      await refreshProducts(companyAdmin);
+    } catch (err) { setError(err.message || 'The product could not be published.'); }
+    finally { setBusy(false); }
   }
 
   if (loading) return <div className="studio-loading"><LoaderCircle className="spin"/> Preparing your Studio…</div>;
   if (!creator && !companyAdmin) return <main className="studio-access-error"><ShieldCheck size={34}/><h1>Studio access required</h1><p>{error || 'Your account does not have the required permissions.'}</p><Link to="/">Return home</Link></main>;
 
-  if (library || !selectedId) return <div className="studio-app">
-    <header className="studio-header"><Link to={companyAdmin ? '/admin' : '/creator/dashboard'} className="studio-back"><ArrowLeft size={17}/> Dashboard</Link><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><span className="studio-role">{companyAdmin ? 'YB TECH COMPANY' : 'CREATOR WORKSPACE'}</span></header>
+  if (!selectedId || !project) return <div className="studio-app">
+    <header className="studio-header"><Link className="studio-back" to={companyAdmin ? '/admin' : '/creator/dashboard'}><ArrowLeft size={17}/> Dashboard</Link><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><span className="studio-role">{companyAdmin ? 'YB TECH COMPANY' : 'CREATOR WORKSPACE'}</span></header>
     <main className="studio-library">
-      <div className="studio-library-intro"><div><span className="studio-eyebrow">YOUR CREATIVE WORKSPACE</span><h1>What are we creating today?</h1><p>Start from a blank project or continue building something you've already started.</p></div><div className="studio-intro-icon"><Sparkles size={34}/></div></div>
-      <section className="studio-start-grid">
-        <form className="studio-new-card" onSubmit={createProject}><div className="studio-card-icon"><FilePlus2 size={23}/></div><h2>Start a new project</h2><p>Create an e-book, tutorial or mixed-media learning product.</p><label htmlFor="studio-new-title">Project title</label><input id="studio-new-title" value={newTitle} onChange={e=>setNewTitle(e.target.value)} minLength={4} maxLength={220} required placeholder="e.g. The complete photography guide"/><label htmlFor="studio-project-format">What are you creating?</label><select id="studio-project-format" value={projectFormat} onChange={e=>setProjectFormat(e.target.value)}><option value="mixed">Mixed-media tutorial</option><option value="ebook">E-book / document</option><option value="step_by_step">Step-by-step tutorial</option><option value="video_course">Video course</option><option value="image_guide">Photo / screenshot guide</option></select><button className="studio-primary" disabled={creating || newTitle.trim().length<4}>{creating?'Creating draft…':<><Plus size={17}/> Create project</>}</button></form>
-        <div className="studio-import-card"><div className="studio-card-icon"><CloudUpload size={23}/></div><h2>Bring in existing work</h2><p>Import a document or existing tutorial and continue editing in Studio.</p><div className="studio-import-types"><span>PDF</span><span>Word</span><span>Images</span><span>Video</span></div><small>PDF/Word conversion and bulk media import are scheduled for the import milestone. Existing work is not discarded.</small></div>
-      </section>
+      <div className="studio-library-intro"><div><span className="studio-eyebrow">SIMPLE PRODUCT STUDIO</span><h1>Upload your finished work</h1><p>Prepare your eBook or tutorial outside HOW TO?. Add its sales details and upload the finished file here.</p></div></div>
       {error && <div className="studio-feedback error" role="alert">{error}</div>}
-      <section className="studio-project-section"><div className="studio-section-heading"><div><span className="studio-eyebrow">PROJECT LIBRARY</span><h2>Your projects</h2></div><label className="studio-search"><Search size={17}/><input value={query} onChange={e=>setQuery(e.target.value)} placeholder="Search projects"/></label></div>
-        {filtered.length ? <div className="studio-project-grid">{filtered.map(item=><button type="button" className="studio-project-card" key={item.id} onClick={()=>{setSelectedId(item.id);navigate('/studio?product='+item.id);}}><div className="studio-project-cover">{item.cover_image_url?<img src={item.cover_image_url} alt=""/>:<BookOpen size={28}/>}</div><div className="studio-project-info"><strong>{item.title}</strong><span>{item.lesson_count||0} sections · {String(item.version_status||'draft').replaceAll('_',' ')}</span><small>Open in Studio <ArrowLeft size={13}/></small></div></button>)}</div>:<div className="studio-empty"><FolderOpen size={32}/><h3>Your library is ready</h3><p>Create your first project to begin.</p></div>}
+      <form className="studio-new-card" onSubmit={createProject}>
+        <h2>Product information</h2>
+        <label>Product title<input value={title} onChange={e=>setTitle(e.target.value)} minLength={4} maxLength={220} required placeholder="e.g. The complete photography guide"/></label>
+        <label>Short catalogue description<input value={shortDescription} onChange={e=>setShortDescription(e.target.value)} maxLength={500} required placeholder="A short summary customers see in the catalogue"/></label>
+        <label>Product description<textarea value={description} onChange={e=>setDescription(e.target.value)} maxLength={20000} rows={4} required placeholder="Briefly explain what the buyer receives."/></label>
+        <label>Lesson / section title<input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} maxLength={220} placeholder="Main eBook or tutorial"/></label>
+        <label>Lesson introduction<input value={lessonIntroduction} onChange={e=>setLessonIntroduction(e.target.value)} maxLength={5000} placeholder="Optional short introduction"/></label>
+        {companyAdmin ? <div className="studio-price-row"><label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)} required placeholder="e.g. 500"/></label><label>Currency<select value={currency} onChange={e=>setCurrency(e.target.value)}><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label></div> : <p className="studio-feedback">Creator pricing and publishing will unlock when creator monetization and payouts are enabled.</p>}
+        <button className="studio-primary" disabled={busy}><Plus size={17}/> {busy ? 'Creating…' : 'Create product draft'}</button>
+      </form>
+      <section className="studio-project-section"><div className="studio-section-heading"><h2>Existing products</h2></div>
+        {products.length ? <div className="studio-project-grid">{products.map(item=><button type="button" className="studio-project-card" key={item.id} onClick={()=>{setSelectedId(item.id);setProject(null);}}><div className="studio-project-cover">{item.cover_image_url?<img src={item.cover_image_url} alt=""/>:<BookOpen size={28}/>}</div><div className="studio-project-info"><strong>{item.title}</strong><span>{item.version_status || item.publication_status || 'draft'}</span><small>Open product</small></div></button>)}</div> : <div className="studio-empty"><BookOpen size={32}/><h3>No products yet</h3><p>Create your first product above.</p></div>}
       </section>
     </main>
   </div>;
 
   return <div className="studio-app studio-editor-app">
-    <header className="studio-header"><button className="studio-back" type="button" onClick={async()=>{if (saveState === 'unsaved' || saveState === 'saving') await save();setLibrary(true);setProject(null);setSelectedId('');navigate('/studio');}}><ArrowLeft size={17}/> All projects</button><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><div className="studio-save-status">{saveState==='saving'?<><LoaderCircle className="spin" size={14}/> Saving…</>:saveState==='error'?'Save failed':<><Check size={15}/> All changes saved</>}</div></header>
-    <div className="studio-editor-heading"><div><span className="studio-eyebrow">{companyAdmin?'COMPANY PROJECT':'CREATOR PROJECT'} · PRIVATE DRAFT</span><input className="studio-project-title" aria-label="Product title" value={projectTitle} onChange={e=>setProjectTitle(e.target.value)} maxLength={220}/><p>Build your content one section at a time. Changes save automatically.</p></div><div className="studio-editor-actions"><label className="studio-secondary"><ImagePlus size={16}/> {coverBusy?'Uploading…':'Add cover'}<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy}/></label><button className="studio-secondary" type="button" onClick={()=>setNotice('Buyer preview is scheduled for the reader milestone.')}><Eye size={16}/> Preview</button></div></div>
-    {error && <div className="studio-feedback error" role="alert">{error}</div>}{notice && <div className="studio-feedback success" role="status">{notice}</div>}
-    <div className="studio-workspace">
-      <aside className="studio-outline"><div className="studio-outline-head"><span>CONTENT OUTLINE</span><button type="button" onClick={addLesson} title="Add section"><Plus size={17}/></button></div><div className="studio-outline-list">{lessons.map((item,index)=><div className={lessonId===item.id?'studio-outline-row selected':'studio-outline-row'} key={item.id}><button type="button" className="studio-outline-select" onClick={()=>switchLesson(item)}><span>{String(index+1).padStart(2,'0')}</span><strong>{item.title}</strong></button><div className="studio-outline-move"><button type="button" aria-label="Move section up" disabled={index===0} onClick={()=>moveSection(index,-1)}>↑</button><button type="button" aria-label="Move section down" disabled={index===lessons.length-1} onClick={()=>moveSection(index,1)}>↓</button></div></div>)}</div><button type="button" className="studio-add-section" onClick={addLesson} disabled={saving}><Plus size={16}/> Add section</button><div className="studio-outline-tip"><ShieldCheck size={16}/><p>Your draft is private. Creator publishing remains disabled until creator payouts are ready.</p></div></aside>
-      <main className="studio-canvas-area">
-        {lessonId?<><div className="studio-document-meta"><input aria-label="Section title" value={lessonTitle} onChange={e=>{setLessonTitle(e.target.value);setSaveState('unsaved');}} placeholder="Section title"/><span>Autosave on</span></div><input className="studio-introduction" value={introduction} onChange={e=>{setIntroduction(e.target.value);setSaveState('unsaved');}} placeholder="Add a short introduction (optional)"/>
-          <div className="studio-toolbar" role="toolbar" aria-label="Text formatting">
-            <Tool label="Undo" disabled={!editor?.can().undo()} onClick={()=>editor?.chain().focus().undo().run()}><Undo2 size={17}/></Tool><Tool label="Redo" disabled={!editor?.can().redo()} onClick={()=>editor?.chain().focus().redo().run()}><Redo2 size={17}/></Tool><i/>
-            <Tool label="Paragraph" onClick={()=>editor?.chain().focus().setParagraph().run()}><Type size={17}/></Tool><Tool label="Heading 1" active={editor?.isActive('heading',{level:1})} onClick={()=>editor?.chain().focus().toggleHeading({level:1}).run()}><Heading1 size={18}/></Tool><Tool label="Heading 2" active={editor?.isActive('heading',{level:2})} onClick={()=>editor?.chain().focus().toggleHeading({level:2}).run()}><Heading2 size={18}/></Tool><select className="studio-toolbar-select" aria-label="Font family" defaultValue="Arial" onChange={e=>editor?.chain().focus().setFontFamily(e.target.value).run()}><option value="Arial">Arial</option><option value="Georgia">Georgia</option><option value="Verdana">Verdana</option><option value="Times New Roman">Times New Roman</option><option value="Trebuchet MS">Trebuchet</option></select><select className="studio-toolbar-select studio-size-select" aria-label="Font size" defaultValue="16px" onChange={e=>editor?.chain().focus().setMark('textStyle',{fontSize:e.target.value}).run()}><option value="12px">12</option><option value="14px">14</option><option value="16px">16</option><option value="18px">18</option><option value="22px">22</option><option value="28px">28</option><option value="36px">36</option></select><i/>
-            <Tool label="Bold" active={editor?.isActive('bold')} onClick={()=>editor?.chain().focus().toggleBold().run()}><Bold size={17}/></Tool><Tool label="Italic" active={editor?.isActive('italic')} onClick={()=>editor?.chain().focus().toggleItalic().run()}><Italic size={17}/></Tool><Tool label="Underline" active={editor?.isActive('underline')} onClick={()=>editor?.chain().focus().toggleUnderline().run()}><UnderlineIcon size={17}/></Tool><Tool label="Strikethrough" active={editor?.isActive('strike')} onClick={()=>editor?.chain().focus().toggleStrike().run()}><Strikethrough size={17}/></Tool><label className="studio-colour-tool" title="Text colour">A<input type="color" aria-label="Text colour" defaultValue="#24364b" onChange={e=>editor?.chain().focus().setColor(e.target.value).run()}/></label><Tool label="Highlight" active={editor?.isActive('highlight')} onClick={()=>editor?.chain().focus().toggleHighlight({color:'#fff0a6'}).run()}><Highlighter size={17}/></Tool><i/>
-            <Tool label="Bullet list" active={editor?.isActive('bulletList')} onClick={()=>editor?.chain().focus().toggleBulletList().run()}><List size={17}/></Tool><Tool label="Numbered list" active={editor?.isActive('orderedList')} onClick={()=>editor?.chain().focus().toggleOrderedList().run()}><ListOrdered size={17}/></Tool><Tool label="Quote" active={editor?.isActive('blockquote')} onClick={()=>editor?.chain().focus().toggleBlockquote().run()}><Quote size={17}/></Tool><Tool label="Align left" onClick={()=>editor?.chain().focus().setTextAlign('left').run()}><AlignLeft size={17}/></Tool><Tool label="Align centre" onClick={()=>editor?.chain().focus().setTextAlign('center').run()}><AlignCenter size={17}/></Tool><Tool label="Align right" onClick={()=>editor?.chain().focus().setTextAlign('right').run()}><AlignRight size={17}/></Tool><Tool label="Justify" onClick={()=>editor?.chain().focus().setTextAlign('justify').run()}><AlignJustify size={17}/></Tool><Tool label="Insert link" onClick={()=>{const url=window.prompt('Enter a secure https:// link');if(url && /^https:\/\//i.test(url))editor?.chain().focus().setLink({href:url}).run();}}><Link2 size={17}/></Tool><Tool label="Insert table" onClick={()=>editor?.chain().focus().insertTable({rows:3,cols:3,withHeaderRow:true}).run()}><Table2 size={17}/></Tool><Tool label="Divider" onClick={()=>editor?.chain().focus().setHorizontalRule().run()}><Minus size={17}/></Tool>
-          </div>
-          <div className="studio-insert-row"><span>ADD CONTENT</span><input ref={mediaInputRef} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf,.pdf" onChange={uploadStudioMedia} hidden/><button type="button" disabled={uploadBusy || !lessonId} onClick={()=>mediaInputRef.current?.click()}><CloudUpload size={15}/> Upload eBook / media</button><button type="button" onClick={()=>insertPlaceholder('Table placeholder')}><Table2 size={15}/> Table</button><small className="studio-upload-hint">PDF eBooks up to 100 MB · images up to 15 MB · videos up to 500 MB</small></div>{uploadBusy&&<div className="studio-upload-progress" role="status"><div><span>Uploading in secure chunks… {uploadProgress}%</span><button type="button" onClick={()=>uploadAbortRef.current?.abort()}>Cancel</button></div><progress max="100" value={uploadProgress}/></div>}{uploadedAssetName&&<p className="studio-upload-success"><Check size={14}/> Attached privately: {uploadedAssetName}</p>}
-          <div className="studio-paper"><EditorContent editor={editor}/></div><div className="studio-bottom-save"><span>{saveState==='saved'?'Saved to your private draft':saveState==='saving'?'Saving your work…':saveState==='error'?'Could not save — retry below':'Unsaved changes'} · {wordCount} words · ~{readingMinutes} min read</span><button type="button" className="studio-primary" onClick={save} disabled={saving}><Save size={16}/> Save now</button></div>
-        </>:<div className="studio-empty"><BookOpen size={32}/><h3>Start with your first section</h3><p>Add a chapter or lesson to begin writing.</p><button type="button" className="studio-primary" onClick={addLesson}><Plus size={17}/> Add first section</button></div>}
-      </main>
-      <aside className="studio-inspector"><div className="studio-inspector-title">DESIGN & DETAILS</div><section><h3>Product details</h3><label className="studio-detail-field">Short description<input maxLength={500} value={shortDescription} onChange={e=>setShortDescription(e.target.value)} placeholder="A concise catalogue summary"/></label><label className="studio-detail-field">Full description<textarea maxLength={20000} rows={5} value={description} onChange={e=>setDescription(e.target.value)} placeholder="What will the learner gain from this product?"/></label><button type="button" className="studio-secondary" onClick={saveMetadata} disabled={metadataBusy}>{metadataBusy?'Saving…':'Save product details'}</button></section><section><h3>Publisher identity</h3><p>{project?.publisherName || (companyAdmin ? 'YB TECH COMPANY' : 'Approved creator work name')}</p><small>Publisher attribution will be applied to buyer-facing outputs.</small></section><section><h3>Cover image</h3>{project?.coverImageUrl?<img className="studio-inspector-cover" src={project.coverImageUrl} alt="Product cover"/>:<p>No cover uploaded yet.</p>}<label className="studio-secondary"><ImagePlus size={15}/> Upload cover<input type="file" accept="image/jpeg,image/png,image/webp" onChange={uploadCover} disabled={coverBusy}/></label></section><section><h3>Publisher watermark</h3><p>Preview and save how your publisher name should appear. Final server-side rendering is still being built.</p><label className="studio-watermark-toggle"><input type="checkbox" checked={watermark.enabled} onChange={e=>setWatermark(w=>({...w,enabled:e.target.checked}))}/> Apply publisher watermark</label><label className="studio-watermark-control">Opacity <strong>{watermark.opacity}%</strong><input type="range" min="5" max="50" step="1" value={watermark.opacity} onChange={e=>setWatermark(w=>({...w,opacity:Number(e.target.value)}))}/></label><label className="studio-watermark-control">Placement<select value={watermark.position} onChange={e=>setWatermark(w=>({...w,position:e.target.value}))}><option value="diagonal">Diagonal repeat</option><option value="bottom">Bottom centre</option><option value="top">Top centre</option><option value="corner">Bottom corner</option></select></label><button type="button" className="studio-secondary" onClick={saveWatermark} disabled={watermarkBusy}>{watermarkBusy?'Saving…':'Save watermark preferences'}</button><span className="studio-coming">RENDERING NOT YET CONNECTED</span></section><section><h3>Import existing work</h3><p>PDF and Word conversion will preserve the original and create editable content.</p><span className="studio-coming">IN DEVELOPMENT</span></section></aside>
-    </div>
+    <header className="studio-header"><button type="button" className="studio-back" onClick={()=>{setSelectedId('');setProject(null);setError('');navigate('/studio');}}><ArrowLeft size={17}/> All products</button><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><span className="studio-role">SIMPLE UPLOAD WORKSPACE</span></header>
+    <main className="studio-library studio-simple-editor">
+      <div className="studio-library-intro"><div><span className="studio-eyebrow">{companyAdmin ? 'COMPANY PRODUCT' : 'CREATOR PRODUCT'} · DRAFT</span><h1>{title || project.title}</h1><p>Upload the finished work. You do not need to write or edit the tutorial here.</p></div></div>
+      {error && <div className="studio-feedback error" role="alert">{error}</div>}
+      {notice && <div className="studio-feedback success" role="status">{notice}</div>}
+      <section className="studio-simple-grid">
+        <div className="studio-new-card">
+          <h2>1. Cover photo</h2>
+          {coverUrl ? <img className="studio-simple-cover" src={coverUrl} alt="Product cover preview"/> : <div className="studio-simple-cover-placeholder"><ImagePlus size={30}/><span>No cover photo uploaded</span></div>}
+          <input ref={coverInput} type="file" accept="image/jpeg,image/png,image/webp" hidden onChange={uploadCover}/>
+          <button type="button" className="studio-secondary" disabled={coverBusy} onClick={()=>coverInput.current?.click()}><ImagePlus size={16}/> {coverBusy ? 'Uploading…' : 'Choose cover photo'}</button>
+        </div>
+        <div className="studio-new-card">
+          <h2>2. Product details and price</h2>
+          <label>Product title<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={220}/></label>
+          <label>Short catalogue description<input value={shortDescription} onChange={e=>setShortDescription(e.target.value)} maxLength={500}/></label>
+          <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)} rows={4} maxLength={20000}/></label>
+          {companyAdmin ? <div className="studio-price-row"><label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)}/></label><label>Currency<select value={currency} onChange={e=>setCurrency(e.target.value)}><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label></div> : <p className="studio-feedback">Creator pricing and publishing are currently disabled.</p>}
+          <button type="button" className="studio-secondary" onClick={saveDetails} disabled={busy}><Save size={16}/> {busy ? 'Saving…' : 'Save details'}</button>
+        </div>
+        <div className="studio-new-card">
+          <h2>3. Lesson / section</h2>
+          <label>Lesson title<input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} maxLength={220}/></label>
+          <label>Brief lesson introduction<textarea value={lessonIntroduction} onChange={e=>setLessonIntroduction(e.target.value)} rows={3} maxLength={5000} placeholder="Optional; the finished file is uploaded below."/></label>
+          <p className="studio-helper">This is only the section heading and short introduction. Prepare the actual tutorial outside the platform.</p>
+          <button type="button" className="studio-secondary" onClick={saveDetails} disabled={busy}><Save size={16}/> Save lesson details</button>
+        </div>
+        <div className="studio-new-card studio-upload-card">
+          <h2>4. Upload finished eBook / tutorial</h2>
+          <p>Choose the complete file you prepared outside HOW TO?.</p>
+          <input ref={mediaInput} type="file" accept=".pdf,application/pdf,image/jpeg,image/png,image/webp,video/mp4,video/webm" hidden onChange={uploadMedia}/>
+          <button type="button" className="studio-upload-plus" disabled={uploadBusy} onClick={()=>mediaInput.current?.click()}><Plus size={28}/><span>{uploadBusy ? 'Uploading…' : 'Add file'}</span></button>
+          <small>PDF up to 100 MB · MP4/WebM up to 500 MB · JPEG/PNG/WebP up to 15 MB</small>
+          {uploadBusy && <div className="studio-upload-progress"><span>Secure upload · {uploadProgress}%</span><progress max="100" value={uploadProgress}/><button type="button" onClick={()=>abortRef.current?.abort()}>Cancel upload</button></div>}
+          {assets.length > 0 && <ul className="studio-asset-list">{assets.map((asset,index)=><li key={asset.id || index}><Check size={15}/>{asset.original_filename || 'Uploaded file'} <span>{asset.asset_kind}</span></li>)}</ul>}
+          <p className="studio-helper">Files are stored privately. Buyer delivery is not yet enabled, so do not publish this product for sale until protected delivery is completed.</p>
+        </div>
+        <div className="studio-new-card">
+          <h2>5. Publisher watermark</h2>
+          <label className="studio-watermark-toggle"><input type="checkbox" checked={watermark.enabled} onChange={e=>setWatermark(current=>({...current,enabled:e.target.checked}))}/> Apply publisher watermark</label>
+          <label>Opacity: {watermark.opacity}%<input type="range" min="5" max="50" value={watermark.opacity} onChange={e=>setWatermark(current=>({...current,opacity:Number(e.target.value)}))}/></label>
+          <label>Placement<select value={watermark.position} onChange={e=>setWatermark(current=>({...current,position:e.target.value}))}><option value="diagonal">Diagonal repeat</option><option value="bottom">Bottom centre</option><option value="top">Top centre</option><option value="corner">Bottom corner</option></select></label>
+          <button type="button" className="studio-secondary" onClick={saveWatermark} disabled={busy}><ShieldCheck size={16}/> Save watermark settings</button>
+          <small className="studio-coming">Watermark rendering on buyer files remains a separate delivery task.</small>
+        </div>
+      </section>
+      <div className="studio-publish-row">
+        <p>{companyAdmin ? 'Publishing requires an approved product, cover, description and lesson.' : 'Creator publishing remains unavailable until creator payouts are operational.'}</p>
+        <button type="button" className="studio-primary" onClick={publish} disabled={busy || !companyAdmin}><Check size={17}/> Publish to catalogue</button>
+      </div>
+    </main>
   </div>;
 }
