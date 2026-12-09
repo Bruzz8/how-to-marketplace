@@ -62,16 +62,21 @@ async function uploadProductCover(buffer, contentType, productId) {
 }
 
 
-function createStudioChunkedUploadAuthorization(productId, assetKind) {
-  const { cloudName, apiKey, apiSecret } = cloudinaryConfiguration();
-  const resourceType = assetKind === 'video' ? 'video' : 'image';
+function signStudioChunkedUpload(publicId, resourceType) {
+  const { apiSecret } = cloudinaryConfiguration();
   const timestamp = Math.floor(Date.now() / 1000);
-  const publicId = 'how-to/private-studio/' + productId + '/' + assetKind + '/asset-' + crypto.randomBytes(16).toString('hex');
   const signed = { overwrite: 'false', public_id: publicId, timestamp: String(timestamp), type: 'authenticated' };
   const signatureBase = Object.keys(signed).sort().map(key => key + '=' + signed[key]).join('&');
-  const signature = crypto.createHash('sha1').update(signatureBase + apiSecret).digest('hex');
+  return { timestamp, signature: crypto.createHash('sha1').update(signatureBase + apiSecret).digest('hex') };
+}
+
+function createStudioChunkedUploadAuthorization(productId, assetKind) {
+  const { cloudName, apiKey } = cloudinaryConfiguration();
+  const resourceType = assetKind === 'video' ? 'video' : 'image';
+  const publicId = 'how-to/private-studio/' + productId + '/' + assetKind + '/asset-' + crypto.randomBytes(16).toString('hex');
+  const signed = signStudioChunkedUpload(publicId, resourceType);
   return {
-    cloudName, apiKey, resourceType, timestamp, publicId, signature,
+    cloudName, apiKey, resourceType, timestamp: signed.timestamp, publicId, signature: signed.signature,
     uploadUrl: 'https://api.cloudinary.com/v1_1/' + encodeURIComponent(cloudName) + '/' + resourceType + '/upload',
     assetType: 'authenticated',
   };
@@ -159,4 +164,4 @@ async function deleteAuthenticatedStudioMedia(resourceType, publicId) {
   return true;
 }
 
-module.exports = { uploadProductCover, deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia, createStudioChunkedUploadAuthorization, verifyCloudinaryUploadResponse };
+module.exports = { uploadProductCover, deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia, createStudioChunkedUploadAuthorization, signStudioChunkedUpload, verifyCloudinaryUploadResponse };
