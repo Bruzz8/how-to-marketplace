@@ -43,6 +43,7 @@ router.get('/', async (req, res) => {
          LIMIT 1
        ) pv ON TRUE
        WHERE p.owner_type = 'company' AND p.creator_id IS NULL
+         AND p.publication_status <> 'archived'
        ORDER BY p.updated_at DESC, p.created_at DESC
        LIMIT 200`
     );
