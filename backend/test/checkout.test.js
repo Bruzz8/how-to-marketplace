@@ -83,7 +83,9 @@ function createFakeDatabase(options = {}) {
 async function withCheckout(database, callback) {
   const originalFetch = global.fetch;
   const originalPaymentsEnabled = process.env.PAYMENTS_ENABLED;
+  const originalPaystackKey = process.env.PAYSTACK_SECRET_KEY;
   process.env.PAYMENTS_ENABLED = 'true';
+  process.env.PAYSTACK_SECRET_KEY = 'sk_test_checkout_unit_test';
   global.fetch = async (url, options) => {
     if (!String(url).startsWith('https://api.paystack.co/')) return originalFetch(url, options);
     const body = JSON.parse(options.body);
@@ -102,6 +104,8 @@ async function withCheckout(database, callback) {
   } finally {
     await new Promise((resolve, reject) => server.close(error => error ? reject(error) : resolve()));
     global.fetch = originalFetch;
+    if (originalPaystackKey === undefined) delete process.env.PAYSTACK_SECRET_KEY;
+    else process.env.PAYSTACK_SECRET_KEY = originalPaystackKey;
     if (originalPaymentsEnabled === undefined) delete process.env.PAYMENTS_ENABLED;
     else process.env.PAYMENTS_ENABLED = originalPaymentsEnabled;
   }
