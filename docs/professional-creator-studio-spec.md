@@ -426,9 +426,11 @@ Safety note: no asset URL or signed delivery token is returned from the upload e
 - Cloudinary REST chunk uploads use `Content-Range` and `X-Unique-Upload-Id`; 6 MiB chunks exceed Cloudinary's documented 5 MB minimum for non-final chunks. Cloudinary documents chunked upload as required for API files over 100 MB.
 - Upload authorization signs the exact public ID, timestamp, overwrite=false and type=authenticated parameters. Only the scoped signature and public API key are returned to the browser; the API secret remains server-side.
 - Each session is tied to the creator/admin, product draft version and optional lesson. Completion is accepted only once and only after checking Cloudinary's final response signature, resource type, authenticated type and exact byte count.
-- A signature refresh endpoint supports long uploads without changing the unique chunk-upload ID. Failed sessions expire after the session window; automated cleanup of their database rows and any orphaned Cloudinary partial assets is still required.
+- A signature refresh endpoint supports long uploads without changing the unique chunk-upload ID; failed/cancelled uploads can close their pending session and release reserved hourly quota. Failed sessions expire after the session window; automated cleanup of their database rows and any orphaned Cloudinary partial assets is still required.
 - The 500 MB ceiling is an application ceiling, not a guarantee from the Cloudinary account plan. Cloudinary states that total upload-size limits depend on the plan and account configuration. Verify the account's upload limit in the Cloudinary Console before production launch.
 
 
 - [COMPLETE — AWAITING TESTING] Added an asset-to-upload-session unique reference so completion retries are idempotent.
 - [COMPLETE — AWAITING TESTING] Added Cloudinary response-format verification (JPEG/PNG/WebP for images; MP4/WebM for videos).
+
+- [COMPLETE — AWAITING TESTING] Added an authenticated cancellation endpoint; the frontend releases the pending upload reservation when a chunked upload is cancelled or fails.
