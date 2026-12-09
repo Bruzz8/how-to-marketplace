@@ -29,6 +29,7 @@ export default function StudioPage() {
   const navigate = useNavigate();
   const [identity, setIdentity] = useState(null);
   const [products, setProducts] = useState([]);
+  const [versionHistory, setVersionHistory] = useState([]);
   const [selectedId, setSelectedId] = useState(params.get('product') || '');
   const [project, setProject] = useState(null);
   const [title, setTitle] = useState('');
@@ -104,6 +105,7 @@ export default function StudioPage() {
       const p = result.product || {};
       const item = products.find(entry => entry.id === id) || {};
       setProject(p);
+      setVersionHistory(result.versions || []);
       setTitle(p.title || '');
       setShortDescription(p.shortDescription || '');
       setDescription(p.description || '');
@@ -448,9 +450,10 @@ export default function StudioPage() {
   return <div className="studio-app studio-editor-app">
     <header className="studio-header"><button type="button" className="studio-back" onClick={()=>{setSelectedId('');setProject(null);setError('');navigate('/studio');}}><ArrowLeft size={17}/> All products</button><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><span className="studio-role">SIMPLE UPLOAD WORKSPACE</span></header>
     <main className="studio-library studio-simple-editor">
-      <div className="studio-library-intro"><div><span className="studio-eyebrow">{companyAdmin ? 'COMPANY PRODUCT' : 'CREATOR PRODUCT'} · DRAFT</span><h1>{title || project.title}</h1><p>Upload the finished work. You do not need to write or edit the tutorial here.</p></div></div>
+      <div className="studio-library-intro"><div><span className="studio-eyebrow">{companyAdmin ? 'COMPANY PRODUCT' : 'CREATOR PRODUCT'} · VERSION {project.versionLabel || '1.0.0'} · DRAFT</span><h1>{title || project.title}</h1><p>Upload the finished work. You do not need to write or edit the tutorial here.</p></div></div>
       {error && <div className="studio-feedback error" role="alert">{error}</div>}
       {notice && <div className="studio-feedback success" role="status">{notice}</div>}
+      {versionHistory.length > 0 && <section className="studio-version-history"><div className="studio-section-heading"><h2>Version history</h2><span>Purchased versions stay unchanged</span></div><ol>{versionHistory.map(version=><li key={version.id}><strong>Version {version.version_label || [version.major_version,version.minor_version,version.patch_version].join('.')}</strong><span className={'studio-version-status status-'+version.status}>{version.status}</span><small>{version.published_at ? 'Published ' + new Date(version.published_at).toLocaleDateString() : version.status === 'draft' ? 'Current editable draft' : 'Created ' + new Date(version.created_at).toLocaleDateString()}</small></li>)}</ol><p>Publishing an edited product creates a new version. Buyers keep lifetime access to the exact version they purchased.</p></section>}
       <section className="studio-simple-grid">
         <div className="studio-new-card">
           <h2>1. Cover photo</h2>
