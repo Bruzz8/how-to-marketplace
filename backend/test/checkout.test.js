@@ -85,6 +85,7 @@ async function withCheckout(database, callback) {
   const originalPaymentsEnabled = process.env.PAYMENTS_ENABLED;
   process.env.PAYMENTS_ENABLED = 'true';
   global.fetch = async (url, options) => {
+    if (!String(url).startsWith('https://api.paystack.co/')) return originalFetch(url, options);
     const body = JSON.parse(options.body);
     return { ok: true, async json() { return { status: true, data: {
       authorization_url: 'https://checkout.paystack.com/test-session',
