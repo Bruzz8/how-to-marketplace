@@ -349,6 +349,20 @@ router.post('/products/:productId/assets/authorize', async (req, res) => {
   }
 });
 
+router.post('/products/:productId/assets/:uploadId/cancel', async (req, res) => {
+  const productId = req.params.productId;
+  const uploadId = req.params.uploadId;
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(uploadId)) return res.status(400).json({ success: false, message: 'Valid upload identifiers are required.' });
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'The editable product draft was not found.' });
+    const result = await pool.query("UPDATE studio_upload_sessions SET status = 'expired', updated_at = NOW() WHERE id = $1 AND product_id = $2 AND product_version_id = $3 AND uploaded_by = $4 AND status = 'pending' RETURNING id", [uploadId, productId, product.version_id, req.user.id]);
+    return res.json({ success: true, cancelled: Boolean(result.rowCount) });
+  } catch (error) {
+    console.error('Studio upload cancellation failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The upload session could not be cancelled.' });
+  }
+});
 router.post('/products/:productId/assets/:uploadId/refresh', async (req, res) => {
   const productId = req.params.productId;
   const uploadId = req.params.uploadId;
