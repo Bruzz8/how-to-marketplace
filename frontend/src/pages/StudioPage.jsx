@@ -73,6 +73,11 @@ export default function StudioPage() {
   const [notice, setNotice] = useState('');
   const [library, setLibrary] = useState(!selectedId);
   const [coverBusy, setCoverBusy] = useState(false);
+  const [uploadBusy, setUploadBusy] = useState(false);
+  const [uploadProgress, setUploadProgress] = useState(0);
+  const [uploadedAssetName, setUploadedAssetName] = useState('');
+  const mediaInputRef = useRef(null);
+  const uploadAbortRef = useRef(null);
   const [watermark, setWatermark] = useState({ enabled: true, opacity: 18, position: 'diagonal' });
   const [watermarkBusy, setWatermarkBusy] = useState(false);
   const timer = useRef(null);
@@ -292,6 +297,60 @@ export default function StudioPage() {
     finally { setCoverBusy(false); }
   }
 
+  async function uploadStudioMedia(event) {
+    const file = event.target.files?.[0];
+    event.target.value = '';
+    if (!file || !selectedId || !lessonId) { if (file) setError('Create or select a lesson before uploading media.'); return; }
+    const imageTypes = ['image/jpeg','image/png','image/webp'];
+    const videoTypes = ['video/mp4','video/webm'];
+    const isImage = imageTypes.includes(file.type);
+    const isVideo = videoTypes.includes(file.type);
+    const maxSize = isVideo ? 500 * 1024 * 1024 : 15 * 1024 * 1024;
+    if ((!isImage && !isVideo) || file.size > maxSize) { setError('Images: JPEG, PNG or WebP up to 15 MB. Videos: MP4 or WebM up to 500 MB.'); return; }
+    setUploadBusy(true); setUploadProgress(0); setUploadedAssetName(''); setError('');
+    const controller = new AbortController(); uploadAbortRef.current = controller;
+    try {
+      const auth = await apiRequest('/api/studio/products/' + selectedId + '/assets/authorize', { method: 'POST', body: JSON.stringify({ fileName: file.name, contentType: file.type, size: file.size, lessonId }) });
+      const chunkSize = auth.chunkSize || 6 * 1024 * 1024;
+      let finalResult = null;
+      for (let start = 0; start < file.size; start += chunkSize) {
+        if (controller.signal.aborted) throw new Error('Upload cancelled.');
+        const end = Math.min(start + chunkSize, file.size) - 1;
+        const form = new FormData();
+        form.append('file', file.slice(start, end + 1), file.name);
+        form.append('api_key', auth.apiKey);
+        form.append('timestamp', String(auth.timestamp));
+        form.append('public_id', auth.publicId);
+        form.append('overwrite', 'false');
+        form.append('type', 'authenticated');
+        form.append('signature', auth.signature);
+        const headers = { 'X-Unique-Upload-Id': auth.uniqueUploadId, 'Content-Range': 'bytes ' + start + '-' + end + '/' + file.size };
+        let response, result, lastError;
+        for (let attempt = 0; attempt < 3; attempt += 1) {
+          try {
+            response = await fetch(auth.uploadUrl, { method: 'POST', headers, body: form, signal: controller.signal });
+            result = await response.json().catch(() => ({}));
+            if (response.ok) break;
+            lastError = new Error(result.error?.message || 'Cloudinary rejected an upload chunk (' + response.status + ').');
+            if (response.status < 500 && response.status !== 429) throw lastError;
+          } catch (err) {
+            if (controller.signal.aborted) throw new Error('Upload cancelled.');
+            lastError = err;
+            if (attempt === 2) throw lastError;
+          }
+          if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
+        }
+        if (!response?.ok) throw lastError || new Error('A media chunk could not be uploaded.');
+        if (result.done === true) finalResult = result;
+        setUploadProgress(Math.round(((end + 1) / file.size) * 100));
+      }
+      if (!finalResult) throw new Error('Cloudinary did not confirm that the complete file was received.');
+      await apiRequest('/api/studio/products/' + selectedId + '/assets/complete', { method: 'POST', body: JSON.stringify({ uploadId: auth.uploadId, cloudinaryResult: finalResult }) });
+      setUploadedAssetName(file.name);
+      setNotice('Uploaded ' + file.name + ' securely and attached it to this lesson. Buyer playback/display will activate when protected reader delivery is completed.');
+    } catch (err) { setError(err.message || 'The media upload failed.'); }
+    finally { setUploadBusy(false); uploadAbortRef.current = null; }
+  }
   function insertPlaceholder(label) {
     editor?.chain().focus().insertContent([{ type: 'paragraph', content: [{ type: 'text', text: '[' + label + ' — add your media here]' }] }, { type: 'paragraph' }]).run();
   }
@@ -328,7 +387,7 @@ export default function StudioPage() {
             <Tool label="Bold" active={editor?.isActive('bold')} onClick={()=>editor?.chain().focus().toggleBold().run()}><Bold size={17}/></Tool><Tool label="Italic" active={editor?.isActive('italic')} onClick={()=>editor?.chain().focus().toggleItalic().run()}><Italic size={17}/></Tool><Tool label="Underline" active={editor?.isActive('underline')} onClick={()=>editor?.chain().focus().toggleUnderline().run()}><UnderlineIcon size={17}/></Tool><Tool label="Strikethrough" active={editor?.isActive('strike')} onClick={()=>editor?.chain().focus().toggleStrike().run()}><Strikethrough size={17}/></Tool><label className="studio-colour-tool" title="Text colour">A<input type="color" aria-label="Text colour" defaultValue="#24364b" onChange={e=>editor?.chain().focus().setColor(e.target.value).run()}/></label><Tool label="Highlight" active={editor?.isActive('highlight')} onClick={()=>editor?.chain().focus().toggleHighlight({color:'#fff0a6'}).run()}><Highlighter size={17}/></Tool><i/>
             <Tool label="Bullet list" active={editor?.isActive('bulletList')} onClick={()=>editor?.chain().focus().toggleBulletList().run()}><List size={17}/></Tool><Tool label="Numbered list" active={editor?.isActive('orderedList')} onClick={()=>editor?.chain().focus().toggleOrderedList().run()}><ListOrdered size={17}/></Tool><Tool label="Quote" active={editor?.isActive('blockquote')} onClick={()=>editor?.chain().focus().toggleBlockquote().run()}><Quote size={17}/></Tool><Tool label="Align left" onClick={()=>editor?.chain().focus().setTextAlign('left').run()}><AlignLeft size={17}/></Tool><Tool label="Align centre" onClick={()=>editor?.chain().focus().setTextAlign('center').run()}><AlignCenter size={17}/></Tool><Tool label="Align right" onClick={()=>editor?.chain().focus().setTextAlign('right').run()}><AlignRight size={17}/></Tool><Tool label="Justify" onClick={()=>editor?.chain().focus().setTextAlign('justify').run()}><AlignJustify size={17}/></Tool><Tool label="Insert link" onClick={()=>{const url=window.prompt('Enter a secure https:// link');if(url && /^https:\/\//i.test(url))editor?.chain().focus().setLink({href:url}).run();}}><Link2 size={17}/></Tool><Tool label="Insert table" onClick={()=>editor?.chain().focus().insertTable({rows:3,cols:3,withHeaderRow:true}).run()}><Table2 size={17}/></Tool><Tool label="Divider" onClick={()=>editor?.chain().focus().setHorizontalRule().run()}><Minus size={17}/></Tool>
           </div>
-          <div className="studio-insert-row"><span>ADD CONTENT</span><button type="button" onClick={()=>insertPlaceholder('Image placeholder') }><ImagePlus size={15}/> Image</button><button type="button" onClick={()=>insertPlaceholder('Video placeholder')}><Video size={15}/> Video</button><button type="button" onClick={()=>insertPlaceholder('Table placeholder')}><Table2 size={15}/> Table</button></div>
+          <div className="studio-insert-row"><span>ADD CONTENT</span><input ref={mediaInputRef} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={uploadStudioMedia} hidden/><button type="button" disabled={uploadBusy || !lessonId} onClick={()=>mediaInputRef.current?.click()}><CloudUpload size={15}/> Upload image/video</button><button type="button" onClick={()=>insertPlaceholder('Table placeholder')}><Table2 size={15}/> Table</button></div>{uploadBusy&&<div className="studio-upload-progress" role="status"><div><span>Uploading in secure chunks… {uploadProgress}%</span><button type="button" onClick={()=>uploadAbortRef.current?.abort()}>Cancel</button></div><progress max="100" value={uploadProgress}/></div>}{uploadedAssetName&&<p className="studio-upload-success"><Check size={14}/> Attached privately: {uploadedAssetName}</p>}
           <div className="studio-paper"><EditorContent editor={editor}/></div><div className="studio-bottom-save"><span>{saveState==='saved'?'Saved to your private draft':saveState==='saving'?'Saving your work…':saveState==='error'?'Could not save — retry below':'Unsaved changes'} · {wordCount} words · ~{readingMinutes} min read</span><button type="button" className="studio-primary" onClick={save} disabled={saving}><Save size={16}/> Save now</button></div>
         </>:<div className="studio-empty"><BookOpen size={32}/><h3>Start with your first section</h3><p>Add a chapter or lesson to begin writing.</p><button type="button" className="studio-primary" onClick={addLesson}><Plus size={17}/> Add first section</button></div>}
       </main>
