@@ -89,7 +89,7 @@ function verifyCloudinaryUploadResponse(result, expectedPublicId, expectedResour
       || !allowedFormats.includes(String(result.format || '').toLowerCase())
       || !Number.isInteger(Number(result.version)) || typeof result.signature !== 'string') return false;
   const { apiSecret } = cloudinaryConfiguration();
-  const expected = crypto.createHash('sha1').update(result.public_id + result.version + apiSecret).digest('hex');
+  const expected = crypto.createHash('sha1').update('public_id=' + result.public_id + '&version=' + result.version + apiSecret).digest('hex');
   const actual = result.signature.toLowerCase();
   if (!/^[a-f0-9]{40}$/.test(actual)) return false;
   const a = Buffer.from(expected, 'hex');
