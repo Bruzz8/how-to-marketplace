@@ -417,6 +417,14 @@ Safety note: no asset URL or signed delivery token is returned from the upload e
 ## Upload allowance increase — 2026-12-09
 - [COMPLETE — AWAITING TESTING] Increased per-user rolling-hour quota from 30 to 100 uploaded assets.
 - [COMPLETE — AWAITING TESTING] Increased per-user rolling-hour aggregate storage allowance from 500 MB to 2 GB.
-- [INCOMPLETE] The current Cloudflare Worker-proxied per-file upload ceiling remains 25 MB. Do not claim 500 MB video uploads are supported yet: large uploads require authenticated direct-to-Cloudinary chunked uploads so they bypass Worker request-body and memory limits.
-- [INCOMPLETE] Per-format targets remain: images 15 MB, PDF/DOCX 50 MB, videos 500 MB. These are target limits, not active limits until the corresponding upload/import pipelines enforce them.
+- [COMPLETE — AWAITING TESTING] New Studio uploads use direct browser-to-Cloudinary chunking and bypass Cloudflare Worker request-body/memory limits. New-upload policy: images up to 15 MB and MP4/WebM videos up to 500 MB. The legacy small-file endpoint remains capped at 25 MB.
+- [COMPLETE — AWAITING TESTING] New Studio media authorization enforces 15 MB image and 500 MB MP4/WebM video limits. [INCOMPLETE] PDF/DOCX import and its 50 MB file limit remain unimplemented.
 - [INCOMPLETE] The 2 GB hourly allowance is a per-user upload quota, not a Cloudinary storage plan guarantee; Cloudinary account storage, bandwidth and transformation limits still apply.
+
+
+### Chunked upload engineering notes
+- Cloudinary REST chunk uploads use `Content-Range` and `X-Unique-Upload-Id`; 6 MiB chunks exceed Cloudinary's documented 5 MB minimum for non-final chunks. Cloudinary documents chunked upload as required for API files over 100 MB.
+- Upload authorization signs the exact public ID, timestamp, overwrite=false and type=authenticated parameters. Only the scoped signature and public API key are returned to the browser; the API secret remains server-side.
+- Each session is tied to the creator/admin, product draft version and optional lesson. Completion is accepted only once and only after checking Cloudinary's final response signature, resource type, authenticated type and exact byte count.
+- A signature refresh endpoint supports long uploads without changing the unique chunk-upload ID. Failed sessions expire after the session window; automated cleanup of their database rows and any orphaned Cloudinary partial assets is still required.
+- The 500 MB ceiling is an application ceiling, not a guarantee from the Cloudinary account plan. Cloudinary states that total upload-size limits depend on the plan and account configuration. Verify the account's upload limit in the Cloudinary Console before production launch.
