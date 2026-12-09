@@ -332,6 +332,12 @@ export default function StudioPage() {
             result = await response.json().catch(() => ({}));
             if (response.ok) break;
             lastError = new Error(result.error?.message || 'Cloudinary rejected an upload chunk (' + response.status + ').');
+            if ((response.status === 401 || response.status === 403) && attempt < 2) {
+              const refreshed = await apiRequest('/api/studio/products/' + selectedId + '/assets/' + auth.uploadId + '/refresh', { method: 'POST' });
+              auth.timestamp = refreshed.timestamp; auth.signature = refreshed.signature;
+              form.set('timestamp', String(auth.timestamp)); form.set('signature', auth.signature);
+              continue;
+            }
             if (response.status < 500 && response.status !== 429) throw lastError;
           } catch (err) {
             if (controller.signal.aborted) throw new Error('Upload cancelled.');
