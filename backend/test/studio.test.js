@@ -89,3 +89,34 @@ test('Studio media detector rejects mismatched and untrusted MIME declarations',
   assert.equal(studioRouter.detectStudioMedia(jpeg, 'image/svg+xml'), null);
   assert.equal(studioRouter.detectStudioMedia(Buffer.from('<svg></svg>'), 'image/svg+xml'), null);
 });
+
+test('Cloudinary Studio chunk authorization is scoped to authenticated private assets', () => {
+  const cloudinary = require('../src/lib/cloudinary');
+  const previous = {
+    CLOUDINARY_CLOUD_NAME: process.env.CLOUDINARY_CLOUD_NAME,
+    CLOUDINARY_API_KEY: process.env.CLOUDINARY_API_KEY,
+    CLOUDINARY_API_SECRET: process.env.CLOUDINARY_API_SECRET,
+  };
+  process.env.CLOUDINARY_CLOUD_NAME = 'test-cloud';
+  process.env.CLOUDINARY_API_KEY = 'test-key';
+  process.env.CLOUDINARY_API_SECRET = 'test-secret';
+  try {
+    const auth = cloudinary.createStudioChunkedUploadAuthorization('11111111-1111-4111-8111-111111111111', 'video');
+    assert.equal(auth.resourceType, 'video');
+    assert.equal(auth.assetType, 'authenticated');
+    assert.match(auth.uploadUrl, /\/video\/upload$/);
+    assert.equal(typeof auth.signature, 'string');
+    const result = {
+      public_id: auth.publicId, resource_type: 'video', type: 'authenticated',
+      bytes: 1024, version: 123456, signature: require('node:crypto').createHash('sha1')
+        .update(auth.publicId + '123456' + 'test-secret').digest('hex'),
+    };
+    assert.equal(cloudinary.verifyCloudinaryUploadResponse(result, auth.publicId, 'video', 1024), true);
+    assert.equal(cloudinary.verifyCloudinaryUploadResponse({ ...result, type: 'upload' }, auth.publicId, 'video', 1024), false);
+    assert.equal(cloudinary.verifyCloudinaryUploadResponse({ ...result, bytes: 1023 }, auth.publicId, 'video', 1024), false);
+  } finally {
+    for (const key of Object.keys(previous)) {
+      if (previous[key] == null) delete process.env[key]; else process.env[key] = previous[key];
+    }
+  }
+});
