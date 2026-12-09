@@ -2,12 +2,12 @@ name = "how-to-marketplace"
 main = "src/worker.js"
 compatibility_date = "2026-12-08"
 compatibility_flags = ["nodejs_compat"]
+workers_dev = true
 
 # AWS SDK S3 multipart responses are XML. Force the Node-compatible XML
 # parser because Workers do not provide DOMParser for the browser build.
 [alias]
 "@aws-sdk/xml-builder" = "@aws-sdk/xml-builder/dist-cjs/index.js"
-workers_dev = true
 
 # Neon PostgreSQL connection managed securely by Cloudflare Hyperdrive.
 [[hyperdrive]]
