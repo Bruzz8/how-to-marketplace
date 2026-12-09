@@ -412,3 +412,11 @@ Safety note: no asset URL or signed delivery token is returned from the upload e
 - [COMPLETE — AWAITING TESTING] GitHub Actions Worker validation passed for the private-media upload implementation: backend syntax checks passed; 33 targeted backend tests passed (0 failed), including the new Studio media-signature checks; Cloudflare Worker bundle dry-run succeeded.
 - [INCOMPLETE] This CI run did not apply migration 017 to Neon, execute live Cloudinary uploads, or test signed media delivery. No deployment occurred.
 - [INCOMPLETE] Full repository backend suite and full Studio browser E2E tests remain outstanding.
+
+
+## Upload allowance increase — 2026-12-09
+- [COMPLETE — AWAITING TESTING] Increased per-user rolling-hour quota from 30 to 100 uploaded assets.
+- [COMPLETE — AWAITING TESTING] Increased per-user rolling-hour aggregate storage allowance from 500 MB to 2 GB.
+- [INCOMPLETE] The current Cloudflare Worker-proxied per-file upload ceiling remains 25 MB. Do not claim 500 MB video uploads are supported yet: large uploads require authenticated direct-to-Cloudinary chunked uploads so they bypass Worker request-body and memory limits.
+- [INCOMPLETE] Per-format targets remain: images 15 MB, PDF/DOCX 50 MB, videos 500 MB. These are target limits, not active limits until the corresponding upload/import pipelines enforce them.
+- [INCOMPLETE] The 2 GB hourly allowance is a per-user upload quota, not a Cloudinary storage plan guarantee; Cloudinary account storage, bandwidth and transformation limits still apply.
