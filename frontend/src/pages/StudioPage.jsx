@@ -85,7 +85,8 @@ export default function StudioPage() {
           && user.permissions?.includes('company_products.manage');
         if (!admin && !user.roles?.includes('creator')) throw new Error('Your account does not have Studio permissions.');
         const result = await apiRequest(admin ? '/api/admin/company-products' : '/api/creators/tutorials');
-        if (admin) { const categoryResult = await apiRequest('/api/admin/company-products/categories'); if (active) setCategories(categoryResult.categories || []); }
+        const categoryResult = await apiRequest(admin ? '/api/admin/company-products/categories' : '/api/creators/tutorials/categories');
+        if (active) setCategories(categoryResult.categories || []);
         if (!active) return;
         const list = result.products || [];
         setProducts(list);
@@ -181,7 +182,7 @@ export default function StudioPage() {
     try {
       const payload = companyAdmin
         ? { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), currencyCode: currency, isFree, priceMinor: isFree ? 0 : Math.round(amount * 100), categoryId: categoryId || null, languageCode: language.trim().toLowerCase() }
-        : { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: language.trim().toLowerCase() };
+        : { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), categoryId: categoryId || null, languageCode: language.trim().toLowerCase() };
       const created = await apiRequest(companyAdmin ? '/api/admin/company-products' : '/api/creators/tutorials', {
         method: 'POST', body: JSON.stringify(payload),
       });
@@ -395,7 +396,8 @@ export default function StudioPage() {
         <label>Product title<input value={title} onChange={e=>setTitle(e.target.value)} minLength={4} maxLength={220} required placeholder="e.g. The complete photography guide"/></label>
         <label>Short catalogue description<input value={shortDescription} onChange={e=>setShortDescription(e.target.value)} maxLength={500} required placeholder="A short summary customers see in the catalogue"/></label>
         <label>Product description<textarea value={description} onChange={e=>setDescription(e.target.value)} maxLength={20000} rows={4} required placeholder="Briefly explain what the buyer receives."/></label>
-        {companyAdmin && <><label>Product category<input list="studio-product-categories" value={categorySearch} onChange={e=>{const value=e.target.value;setCategorySearch(value);const match=categories.find(category=>category.name.toLowerCase()===value.trim().toLowerCase());setCategoryId(match?.id || '');}} placeholder="Search categories, e.g. Web development" autoComplete="off"/><datalist id="studio-product-categories">{categories.map(category=><option key={category.id} value={category.name}/>)}</datalist>{!categories.length && <small className="studio-helper">Categories are loading or not yet seeded. Refresh after the category catalogue migration is applied.</small>}</label><label>Content language (ISO language code)<input value={language} onChange={e=>setLanguage(e.target.value.toLowerCase())} minLength={2} maxLength={12} required/></label></>}
+        <label>Product category<input list="studio-product-categories" value={categorySearch} onChange={e=>{const value=e.target.value;setCategorySearch(value);const match=categories.find(category=>category.name.toLowerCase()===value.trim().toLowerCase());setCategoryId(match?.id || '');}} placeholder="Search categories, e.g. Web development" autoComplete="off"/><datalist id="studio-product-categories">{categories.map(category=><option key={category.id} value={category.name}/>)}</datalist>{!categories.length && <small className="studio-helper">Categories are loading or not yet seeded. Refresh after migrations 021 and 022 are applied.</small>}</label>
+        {companyAdmin && <label>Content language (ISO language code)<input value={language} onChange={e=>setLanguage(e.target.value.toLowerCase())} minLength={2} maxLength={12} required/></label>}
         <label>Lesson / section title<input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} maxLength={220} placeholder="Main eBook or tutorial"/></label>
         <label>Lesson introduction<input value={lessonIntroduction} onChange={e=>setLessonIntroduction(e.target.value)} maxLength={5000} placeholder="Optional short introduction"/></label>
         {companyAdmin ? <><label className="studio-free-toggle"><input type="checkbox" checked={isFree} onChange={e=>setIsFree(e.target.checked)}/><span>This product is free</span></label><div className="studio-price-row">{!isFree && <label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)} required placeholder="e.g. 500"/></label>}<label>Price currency<select value={currency} onChange={e=>setCurrency(e.target.value)}>{CURRENCY_OPTIONS.map(item=><option key={item.code} value={item.code}>{item.code} — {item.name}</option>)}</select></label></div></> : <p className="studio-feedback">Creator pricing and publishing will unlock when creator monetization and payouts are enabled.</p>}
