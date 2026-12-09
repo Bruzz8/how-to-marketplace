@@ -354,4 +354,5 @@ router.post('/products/:productId/assets', async (req, res) => {
 });
 
 router.validateDocument = validateDocument;
+router.detectStudioMedia = detectStudioMedia;
 module.exports = router;
