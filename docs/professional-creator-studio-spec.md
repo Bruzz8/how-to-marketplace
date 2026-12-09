@@ -481,8 +481,8 @@ Safety note: no asset URL or signed delivery token is returned from the upload e
 - [COMPLETE — AWAITING TESTING] Worker runtime now maps `B2_APPLICATION_KEY_ID`, `B2_APPLICATION_KEY` and `B2_BUCKET_NAME` from encrypted Worker secrets into the server runtime.
 - [COMPLETE — AWAITING TESTING] Removed the unused Cloudflare R2 bucket binding from the Worker configuration.
 - [COMPLETE — AWAITING TESTING] Added migration 019 to set the default Studio storage provider to `backblaze_b2` and add B2 multipart session metadata.
-- [INCOMPLETE] B2 adapter is not yet connected to the Studio authorization, part-signing, completion, cancellation and cleanup routes. Existing routes still use Cloudinary.
-- [INCOMPLETE] Studio browser uploader still sends Cloudinary multipart requests; replace it with B2 presigned S3 multipart PUTs and record each part ETag.
+- [COMPLETE — AWAITING TESTING] Replaced the Studio chunked-upload authorization, part-signing, completion and cancellation routes with owner-checked Backblaze B2 multipart operations. Upload sessions are bound to the product draft, lesson, creator/admin and expected file size.
+- [COMPLETE — AWAITING TESTING] Replaced the browser's Cloudinary chunk uploader with direct B2 presigned multipart PUTs, per-part ETag capture, retry handling, progress reporting and cancellation.
 - [INCOMPLETE] Add/verify B2 bucket CORS for the production origin and development preview origins, allowing only the required browser methods and exposing ETag.
 - [INCOMPLETE] Regenerate and commit `backend/package-lock.json` for the AWS SDK dependencies before using `npm ci`.
 - [INCOMPLETE] Add automated tests for B2 configuration, multipart authorization, part ordering, integrity checks, abort handling and private delivery.
@@ -492,3 +492,20 @@ Safety note: no asset URL or signed delivery token is returned from the upload e
 - [INCOMPLETE] Existing Cloudinary cover images and assets must remain readable; migration/deletion is a separate operation and is not part of this provider switch.
 
 **Safety:** The presence of Worker secrets does not mean the B2 upload path is active. Do not deploy this branch or advertise B2 uploads until the incomplete route, browser, CORS, lockfile and verification work is complete. The B2 bucket must remain private.
+
+### B2 multipart integration implementation update — 2026-12-09
+- [COMPLETE — AWAITING TESTING] Creator Studio backend now initiates private B2 multipart uploads and persists the B2 object key/upload ID against the authenticated user's editable draft session.
+- [COMPLETE — AWAITING TESTING] Added per-part presigned URL endpoint with server-side draft ownership, session expiry and part-count checks. The browser never receives B2 application credentials.
+- [COMPLETE — AWAITING TESTING] Browser now uploads file slices directly to B2 using presigned PUTs, records ETags, retries transient failures, reports progress and requests server-side multipart completion.
+- [COMPLETE — AWAITING TESTING] Completion verifies the ordered contiguous part receipts, confirms final object size and declared content type, reads the first bytes from the private object and checks the actual media signature before registering the asset.
+- [COMPLETE — AWAITING TESTING] Cancellation aborts the B2 multipart upload and expires the associated session. Existing Cloudinary-backed records and cover images are not deleted or rewritten.
+- [INCOMPLETE] B2 browser CORS is not yet verified for https://ybhowto.bbroot.com; ETag must be exposed to browser JavaScript. Configure only the required origins/methods/headers after confirming B2 CORS support and the correct policy.
+- [INCOMPLETE] Regenerate and commit backend/package-lock.json for the AWS SDK dependencies before running npm ci in CI/production.
+- [INCOMPLETE] Add automated B2 route/adapter tests and run a fresh frontend build, backend tests and Cloudflare Worker bundle dry-run.
+- [INCOMPLETE] Apply migration 019 to Neon in a controlled environment and verify the new session columns/index/default.
+- [INCOMPLETE] Run a real small-file upload, multi-part video upload, cancellation, private object inspection and cleanup against the private B2 bucket.
+- [INCOMPLETE] Upload completion currently registers a private asset but does not yet insert a media block into the lesson document or provide buyer playback/display. Protected buyer delivery must remain disabled until paid-order and exact-version authorization is implemented.
+- [INCOMPLETE] Cover-image upload still uses the existing Cloudinary cover endpoint; preserve current catalogue cover images while a separate compatible B2 cover workflow is implemented and tested.
+- [INCOMPLETE] PDF/DOCX import, full editor image insertion/cropping/annotation, rendered watermark, professional templates and buyer preview/reader remain outstanding.
+
+Safety: this code has not yet passed fresh CI or a live B2 upload test. Keep PR #14 in draft and do not deploy this unfinished work.
