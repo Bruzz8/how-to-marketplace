@@ -83,3 +83,18 @@ test('accepts a valid custom-domain email when DNS advertises mail delivery', as
   assert.equal(result.valid, true);
   assert.equal(result.email, 'person@company.example');
 });
+
+test('rejects common misspellings of major email provider domains before DNS acceptance', async () => {
+  const resolver = {
+    resolveMx: async () => [{ priority: 10, exchange: 'mx.example.com' }],
+  };
+
+  const typo = await validateEmailAddress('person@gmailc.com', { resolver });
+  assert.equal(typo.valid, false);
+  assert.match(typo.reason, /gmail\.com/);
+  assert.equal(typo.suggestedDomain, 'gmail.com');
+
+  assert.equal((await validateEmailAddress('person@outlok.com', { resolver })).valid, false);
+  assert.equal((await validateEmailAddress('person@gmail.com', { resolver })).valid, true);
+  assert.equal((await validateEmailAddress('person@company.example', { resolver })).valid, true);
+});
