@@ -309,8 +309,10 @@ export default function StudioPage() {
     if ((!isImage && !isVideo) || file.size > maxSize) { setError('Images: JPEG, PNG or WebP up to 15 MB. Videos: MP4 or WebM up to 500 MB.'); return; }
     setUploadBusy(true); setUploadProgress(0); setUploadedAssetName(''); setError('');
     const controller = new AbortController(); uploadAbortRef.current = controller;
+    let activeUploadId = null;
     try {
       const auth = await apiRequest('/api/studio/products/' + selectedId + '/assets/authorize', { method: 'POST', body: JSON.stringify({ fileName: file.name, contentType: file.type, size: file.size, lessonId }) });
+      activeUploadId = auth.uploadId;
       const chunkSize = auth.chunkSize || 6 * 1024 * 1024;
       let finalResult = null;
       for (let start = 0; start < file.size; start += chunkSize) {
@@ -354,7 +356,10 @@ export default function StudioPage() {
       await apiRequest('/api/studio/products/' + selectedId + '/assets/complete', { method: 'POST', body: JSON.stringify({ uploadId: auth.uploadId, cloudinaryResult: finalResult }) });
       setUploadedAssetName(file.name);
       setNotice('Uploaded ' + file.name + ' securely and attached it to this lesson. Buyer playback/display will activate when protected reader delivery is completed.');
-    } catch (err) { setError(err.message || 'The media upload failed.'); }
+    } catch (err) {
+      if (activeUploadId) await apiRequest('/api/studio/products/' + selectedId + '/assets/' + activeUploadId + '/cancel', { method: 'POST' }).catch(() => {});
+      setError(err.message || 'The media upload failed.');
+    }
     finally { setUploadBusy(false); uploadAbortRef.current = null; }
   }
   function insertPlaceholder(label) {
