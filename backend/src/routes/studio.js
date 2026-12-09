@@ -1,7 +1,7 @@
 const express = require('express');
 const { pool } = require('../config/database');
 const { authenticate } = require('../middleware/authenticate');
-const { deliveryUrl } = require('../lib/cloudinary');
+const { deliveryUrl, uploadAuthenticatedStudioMedia } = require('../lib/cloudinary');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -293,6 +293,63 @@ router.patch('/products/:productId/settings', async (req, res) => {
   } catch (error) {
     console.error('Studio settings save failed:', error.message);
     return res.status(503).json({ success: false, message: 'Studio settings could not be saved.' });
+  }
+});
+
+
+function detectStudioMedia(buffer, declaredType) {
+  if (!Buffer.isBuffer(buffer) || buffer.length < 12) return null;
+  const signatures = [
+    { type: 'image/jpeg', kind: 'image', ok: b => b[0] === 0xff && b[1] === 0xd8 && b[2] === 0xff },
+    { type: 'image/png', kind: 'image', ok: b => b.subarray(0, 8).equals(Buffer.from([0x89,0x50,0x4e,0x47,0x0d,0x0a,0x1a,0x0a])) },
+    { type: 'image/webp', kind: 'image', ok: b => b.toString('ascii',0,4) === 'RIFF' && b.toString('ascii',8,12) === 'WEBP' },
+    { type: 'video/mp4', kind: 'video', ok: b => b.toString('ascii',4,8) === 'ftyp' },
+    { type: 'video/webm', kind: 'video', ok: b => b.subarray(0,4).equals(Buffer.from([0x1a,0x45,0xdf,0xa3])) },
+  ];
+  return signatures.find(item => item.type === declaredType && item.ok(buffer)) || null;
+}
+
+router.post('/products/:productId/assets', async (req, res) => {
+  const { productId } = req.params;
+  const buffer = req.body;
+  const declaredType = String(req.headers['content-type'] || '').split(';')[0].trim().toLowerCase();
+  const filename = String(req.headers['x-file-name'] || 'upload').replace(/[\\/\\r\\n\\0]/g, '').slice(0, 180);
+  if (!UUID_PATTERN.test(productId)) return res.status(400).json({ success: false, message: 'A valid product ID is required.' });
+  if (!Buffer.isBuffer(buffer) || buffer.length === 0 || buffer.length > 25 * 1024 * 1024) {
+    return res.status(413).json({ success: false, message: 'Choose a non-empty image or video up to 25 MB.' });
+  }
+  const detected = detectStudioMedia(buffer, declaredType);
+  if (!detected) return res.status(415).json({ success: false, message: 'Only verified JPEG, PNG, WebP, MP4 and WebM media files are accepted.' });
+  let uploaded;
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
+    uploaded = await uploadAuthenticatedStudioMedia(buffer, detected.type, productId, detected.kind);
+    const checksum = require('crypto').createHash('sha256').update(buffer).digest('hex');
+    const result = await pool.query(
+      `INSERT INTO studio_assets
+         (product_id, product_version_id, uploaded_by, asset_kind, storage_provider,
+          storage_key, original_filename, detected_content_type, size_bytes,
+          checksum_sha256, processing_status, is_source_original, metadata)
+       VALUES ($1,$2,$3,$4,'cloudinary',$5,$6,$7,$8,$9,'ready',TRUE,$10::jsonb)
+       RETURNING id, asset_kind, original_filename, detected_content_type, size_bytes, processing_status, created_at`,
+      [productId, product.version_id, req.user.id, detected.kind,
+       `${uploaded.resourceType}/authenticated/${uploaded.publicId}`,
+       filename || 'upload', detected.type, uploaded.bytes, checksum,
+       JSON.stringify({ resourceType: uploaded.resourceType, format: uploaded.format,
+         width: uploaded.width, height: uploaded.height, duration: uploaded.duration })]
+    );
+    return res.status(201).json({
+      success: true,
+      asset: result.rows[0],
+      delivery: 'protected_delivery_pending',
+      message: 'Media stored as a private authenticated asset. Buyer delivery will remain unavailable until purchase-authorized reader delivery is completed.',
+    });
+  } catch (error) {
+    console.error('Studio private media upload failed:', error.message);
+    const status = error.code === 'STORAGE_NOT_CONFIGURED' ? 503
+      : error.code === 'STORAGE_UPLOAD_FAILED' ? 502 : 503;
+    return res.status(status).json({ success: false, message: 'The private media upload could not be completed.' });
   }
 });
 
