@@ -471,3 +471,24 @@ Safety note: no asset URL or signed delivery token is returned from the upload e
 ### Cloudinary transition rule
 - Cloudinary Studio upload code remains in the branch only until the R2 replacement is implemented and tested. New Studio uploads must not be switched to R2 until the bucket binding, multipart endpoints, browser flow, integrity checks and protected delivery are verified together.
 - Existing Cloudinary assets must not be deleted or made inaccessible as part of this change. Migration of existing cover images and Studio assets is a separate, tested operation.
+
+
+## Backblaze B2 storage migration — 2026-12-09
+
+**Provider decision:** Backblaze B2 replaces the earlier planned Cloudflare R2 destination for new Creator Studio source media. The production bucket is private: `how-to-private-media`, region `us-east-005`, S3-compatible endpoint `https://s3.us-east-005.backblazeb2.com`. Credentials are configured as Cloudflare Worker secrets and must never be placed in source control or sent to the browser.
+
+- [COMPLETE — AWAITING TESTING] Added a server-side B2 S3 client adapter with multipart initiation, presigned part URLs, multipart completion/abort, object metadata inspection, short-lived private read URL and object deletion helpers.
+- [COMPLETE — AWAITING TESTING] Worker runtime now maps `B2_APPLICATION_KEY_ID`, `B2_APPLICATION_KEY` and `B2_BUCKET_NAME` from encrypted Worker secrets into the server runtime.
+- [COMPLETE — AWAITING TESTING] Removed the unused Cloudflare R2 bucket binding from the Worker configuration.
+- [COMPLETE — AWAITING TESTING] Added migration 019 to set the default Studio storage provider to `backblaze_b2` and add B2 multipart session metadata.
+- [INCOMPLETE] B2 adapter is not yet connected to the Studio authorization, part-signing, completion, cancellation and cleanup routes. Existing routes still use Cloudinary.
+- [INCOMPLETE] Studio browser uploader still sends Cloudinary multipart requests; replace it with B2 presigned S3 multipart PUTs and record each part ETag.
+- [INCOMPLETE] Add/verify B2 bucket CORS for the production origin and development preview origins, allowing only the required browser methods and exposing ETag.
+- [INCOMPLETE] Regenerate and commit `backend/package-lock.json` for the AWS SDK dependencies before using `npm ci`.
+- [INCOMPLETE] Add automated tests for B2 configuration, multipart authorization, part ordering, integrity checks, abort handling and private delivery.
+- [INCOMPLETE] Apply migration 019 to Neon in a controlled environment and verify schema.
+- [INCOMPLETE] Run frontend build, backend tests and Cloudflare Worker dry-run with the AWS SDK; then perform a small live private upload/head/download/cleanup test against B2.
+- [INCOMPLETE] Implement buyer delivery authorization against paid order and exact purchased version before any B2 object is served to customers. Do not expose public bucket URLs or long-lived signed URLs.
+- [INCOMPLETE] Existing Cloudinary cover images and assets must remain readable; migration/deletion is a separate operation and is not part of this provider switch.
+
+**Safety:** The presence of Worker secrets does not mean the B2 upload path is active. Do not deploy this branch or advertise B2 uploads until the incomplete route, browser, CORS, lockfile and verification work is complete. The B2 bucket must remain private.
