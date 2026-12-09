@@ -83,6 +83,12 @@ test('Studio media detector accepts JPEG, PNG, WebP, MP4 and WebM signatures', (
   }
 });
 
+test('Studio media detector accepts genuine PDF eBook signatures', () => {
+  const pdf = Buffer.from('%PDF-1.7\\n1 0 obj\\n', 'ascii');
+  assert.equal(studioRouter.detectStudioMedia(pdf, 'application/pdf')?.kind, 'document');
+  assert.equal(studioRouter.detectStudioMedia(Buffer.from('not-a-pdf-file'), 'application/pdf'), null);
+});
+
 test('Studio media detector rejects mismatched and untrusted MIME declarations', () => {
   const jpeg = Buffer.from([0xff,0xd8,0xff,0,0,0,0,0,0,0,0,0]);
   assert.equal(studioRouter.detectStudioMedia(jpeg, 'image/png'), null);
