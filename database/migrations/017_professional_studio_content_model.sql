@@ -64,4 +64,32 @@ CREATE INDEX IF NOT EXISTS studio_assets_processing_idx
   ON studio_assets(processing_status)
   WHERE processing_status <> 'ready';
 
+-- Short-lived server-authorized sessions for direct-to-Cloudinary chunked uploads.
+-- The API secret stays on the backend; the browser only receives a scoped signature.
+CREATE TABLE IF NOT EXISTS studio_upload_sessions (
+  id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
+  product_id UUID NOT NULL REFERENCES products(id) ON DELETE RESTRICT,
+  product_version_id UUID NOT NULL REFERENCES product_versions(id) ON DELETE RESTRICT,
+  lesson_id UUID REFERENCES lessons(id) ON DELETE RESTRICT,
+  uploaded_by UUID NOT NULL REFERENCES app_users(id) ON DELETE RESTRICT,
+  public_id TEXT NOT NULL UNIQUE,
+  resource_type VARCHAR(16) NOT NULL CHECK (resource_type IN ('image','video')),
+  detected_content_type VARCHAR(160) NOT NULL,
+  original_filename VARCHAR(180) NOT NULL,
+  expected_size BIGINT NOT NULL CHECK (expected_size > 0),
+  upload_timestamp BIGINT NOT NULL,
+  status VARCHAR(16) NOT NULL DEFAULT 'pending'
+    CHECK (status IN ('pending','completed','rejected','expired')),
+  expires_at TIMESTAMPTZ NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  CONSTRAINT studio_upload_session_version_product_fk
+    FOREIGN KEY (product_id, product_version_id)
+    REFERENCES product_versions(product_id, id) ON DELETE RESTRICT
+);
+CREATE INDEX IF NOT EXISTS studio_upload_sessions_user_idx
+  ON studio_upload_sessions(uploaded_by, created_at DESC);
+CREATE INDEX IF NOT EXISTS studio_upload_sessions_expiry_idx
+  ON studio_upload_sessions(expires_at) WHERE status = 'pending';
+
 COMMIT;
