@@ -114,8 +114,8 @@ export default function StudioPage() {
       setCurrency(item.currency_code || 'KES');
       setPrice(item.is_free ? '0' : item.price_minor != null ? String(Number(item.price_minor) / 100) : '');
       setIsFree(Boolean(item.is_free));
-      setCategoryId(item.category_id || '');
-      setCategorySearch(categories.find(category => category.id === item.category_id)?.name || '');
+      setCategoryId(p.categoryId || item.category_id || '');
+      setCategorySearch(categories.find(category => category.id === (p.categoryId || item.category_id))?.name || '');
       setLanguage(p.languageCode || item.language_code || 'en');
       const lesson = result.lessons?.[0];
       setLessonList(result.lessons || []);
@@ -207,7 +207,7 @@ export default function StudioPage() {
     try {
       await apiRequest('/api/studio/products/' + selectedId + '/metadata', {
         method: 'PATCH',
-        body: JSON.stringify({ title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: language.trim().toLowerCase() }),
+        body: JSON.stringify({ title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: language.trim().toLowerCase(), categoryId }),
       });
       if (companyAdmin) {
         const amount = Number(price);
@@ -468,6 +468,7 @@ export default function StudioPage() {
           <label>Product title<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={220}/></label>
           <label>Short catalogue description<input value={shortDescription} onChange={e=>setShortDescription(e.target.value)} maxLength={500}/></label>
           <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)} rows={4} maxLength={20000}/></label>
+          <label>Product category<input list="studio-product-categories" value={categorySearch} onChange={e=>{const value=e.target.value;setCategorySearch(value);const match=categories.find(category=>category.name.toLowerCase()===value.trim().toLowerCase());setCategoryId(match?.id || '');}} placeholder="Search categories, e.g. Web development" autoComplete="off"/><datalist id="studio-product-categories">{categories.map(category=><option key={category.id} value={category.name}/>)}</datalist></label>
           {companyAdmin ? <><label className="studio-watermark-toggle"><input type="checkbox" checked={isFree} onChange={e=>setIsFree(e.target.checked)}/> This product is free</label><div className="studio-price-row">{!isFree && <label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)}/></label>}<label>Price currency<select value={currency} onChange={e=>setCurrency(e.target.value)}><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label></div></> : <p className="studio-feedback">Creator pricing and publishing are currently disabled.</p>}
           <button type="button" className="studio-secondary" onClick={saveDetails} disabled={busy}><Save size={16}/> {busy ? 'Saving…' : 'Save details'}</button>
         </div>
