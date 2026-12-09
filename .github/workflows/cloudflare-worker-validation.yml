@@ -4,6 +4,7 @@ on:
   push:
     paths:
       - "backend/**"
+      - "frontend/**"
       - ".github/workflows/cloudflare-worker-validation.yml"
   workflow_dispatch:
 
@@ -27,6 +28,14 @@ jobs:
       - name: Install backend dependencies
         working-directory: backend
         run: npm ci
+
+      - name: Install frontend dependencies
+        working-directory: frontend
+        run: npm install --no-audit --no-fund
+
+      - name: Build frontend
+        working-directory: frontend
+        run: npm run build
 
       - name: Check backend JavaScript syntax
         working-directory: backend
