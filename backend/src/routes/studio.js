@@ -396,7 +396,7 @@ router.patch('/products/:productId/metadata', async (req, res) => {
     const result = await pool.query(
       `UPDATE products SET title = $1, short_description = NULLIF($2, ''),
          description = NULLIF($3, ''), language_code = $4, updated_at = NOW()
-       WHERE id = $5 AND publication_status = 'draft'
+       WHERE id = $5 AND publication_status <> 'archived'
          AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.product_id = products.id AND pv.status = 'draft')
        RETURNING id, title, short_description, description, language_code`,
       [title, shortDescription, description, languageCode, productId]
