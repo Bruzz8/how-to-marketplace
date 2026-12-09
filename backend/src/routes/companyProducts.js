@@ -151,7 +151,7 @@ router.patch('/:productId/pricing', async (req, res) => {
          ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
        ) pv ON TRUE
        WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
-         AND p.publication_status = 'draft' AND pv.status = 'draft'
+         AND p.publication_status <> 'archived' AND pv.status = 'draft'
        FOR UPDATE OF p`,
       [productId]
     );
