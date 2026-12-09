@@ -313,7 +313,7 @@ function detectStudioMedia(buffer, declaredType) {
 router.post('/products/:productId/assets/authorize', async (req, res) => {
   const productId = req.params.productId;
   const body = req.body || {};
-  const fileName = typeof body.fileName === 'string' ? body.fileName.replace(/[\\\\/\\r\\n\\0]/g, '').slice(0, 180) : '';
+  const fileName = typeof body.fileName === 'string' ? body.fileName.replace(/[\\/\r\n\0]/g, '').slice(0, 180) : '';
   const contentType = String(body.contentType || '').toLowerCase();
   const size = Number(body.size);
   const lessonId = body.lessonId || null;
