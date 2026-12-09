@@ -21,7 +21,9 @@ export default function StudioPage() {
   const [currency, setCurrency] = useState('KES');
   const [lessonTitle, setLessonTitle] = useState('Main content');
   const [lessonIntroduction, setLessonIntroduction] = useState('');
+  const [lessonContent, setLessonContent] = useState('');
   const [lessonId, setLessonId] = useState('');
+  const [lessonList, setLessonList] = useState([]);
   const [assets, setAssets] = useState([]);
   const [coverUrl, setCoverUrl] = useState('');
   const [watermark, setWatermark] = useState({ enabled: true, opacity: 18, position: 'diagonal' });
@@ -84,9 +86,12 @@ export default function StudioPage() {
       setCurrency(item.currency_code || 'KES');
       setPrice(item.is_free ? '0' : item.price_minor != null ? String(Number(item.price_minor) / 100) : '');
       const lesson = result.lessons?.[0];
+      setLessonList(result.lessons || []);
       setLessonId(lesson?.id || '');
       setLessonTitle(lesson?.title || 'Main content');
       setLessonIntroduction(lesson?.introduction || '');
+      const readText = node => !node || typeof node !== 'object' ? '' : (node.type === 'text' ? (node.text || '') : (Array.isArray(node.content) ? node.content.map(readText).join(node.type === 'paragraph' || node.type === 'heading' ? '\\n' : '') : ''));
+      setLessonContent(lesson?.content || readText(lesson?.content_document) || '');
       setAssets([]);
       const savedWatermark = p.studioSettings?.watermark;
       if (savedWatermark) setWatermark({ enabled: savedWatermark.enabled !== false, opacity: Number(savedWatermark.opacity ?? 18), position: savedWatermark.position || 'diagonal' });
@@ -147,25 +152,65 @@ export default function StudioPage() {
         });
       }
       if (!lessonId) {
-        const lessonResult = await apiRequest(companyAdmin ? '/api/admin/company-products/' + selectedId + '/lessons' : '/api/creators/tutorials/' + selectedId + '/lessons', {
+        const lessonResult = await apiRequest('/api/studio/products/' + selectedId + '/lessons', {
           method: 'POST',
-          body: JSON.stringify({ title: lessonTitle.trim() || 'Main content', introduction: (lessonIntroduction || shortDescription).trim() || 'Main product content', content: '' }),
+          body: JSON.stringify({ title: lessonTitle.trim() || 'Main content', introduction: lessonIntroduction.trim(), contentFormat: 'ebook_page' }),
         });
         setLessonId(lessonResult.lesson.id);
-      } else {
-        await apiRequest('/api/studio/products/' + selectedId + '/lessons/' + lessonId + '/document', {
+        setLessonList(current => [...current, lessonResult.lesson]);
+      }
+      const activeLessonId = lessonId || lessonList[0]?.id;
+      if (activeLessonId) {
+        const paragraphs = lessonContent.split(/\\r?\\n/).map(line => ({
+          type: 'paragraph',
+          content: line ? [{ type: 'text', text: line }] : [],
+        }));
+        await apiRequest('/api/studio/products/' + selectedId + '/lessons/' + activeLessonId + '/document', {
           method: 'PUT',
-          body: JSON.stringify({ title: lessonTitle.trim() || 'Main content', introduction: (lessonIntroduction || shortDescription).trim() || 'Main product content', document: { type: 'doc', content: [{ type: 'paragraph' }] }, contentFormat: 'rich_text' }),
-        }).catch(async () => {
-          await apiRequest('/api/creators/tutorials/' + selectedId + '/lessons/' + lessonId, {
-            method: 'PATCH', body: JSON.stringify({ title: lessonTitle.trim() || 'Main content', introduction: (lessonIntroduction || shortDescription).trim() || 'Main product content', content: '' }),
-          });
+          body: JSON.stringify({
+            title: lessonTitle.trim() || 'Main content',
+            introduction: lessonIntroduction.trim(),
+            document: { type: 'doc', content: paragraphs.length ? paragraphs : [{ type: 'paragraph' }] },
+            contentFormat: 'ebook_page',
+          }),
         });
+        setLessonList(current => current.map(item => item.id === activeLessonId
+          ? { ...item, title: lessonTitle.trim() || 'Main content', introduction: lessonIntroduction.trim(), content: lessonContent }
+          : item));
       }
       setNotice('Product details saved.');
       await refreshProducts(companyAdmin);
     } catch (err) { setError(err.message || 'Product details could not be saved.'); }
     finally { setBusy(false); }
+  }
+
+  async function addLesson() {
+    if (!selectedId) return;
+    setBusy(true); setError('');
+    try {
+      const result = await apiRequest('/api/studio/products/' + selectedId + '/lessons', {
+        method: 'POST',
+        body: JSON.stringify({ title: 'New lesson', introduction: '', contentFormat: 'ebook_page' }),
+      });
+      const lesson = result.lesson;
+      setLessonList(current => [...current, lesson]);
+      setLessonId(lesson.id);
+      setLessonTitle(lesson.title);
+      setLessonIntroduction('');
+      setLessonContent('');
+      setNotice('New lesson page added. Add its title and content, then save.');
+    } catch (err) { setError(err.message || 'A new lesson could not be added.'); }
+    finally { setBusy(false); }
+  }
+
+  function selectLesson(id) {
+    const lesson = lessonList.find(item => item.id === id);
+    if (!lesson) return;
+    const readText = node => !node || typeof node !== 'object' ? '' : (node.type === 'text' ? (node.text || '') : (Array.isArray(node.content) ? node.content.map(readText).join(node.type === 'paragraph' || node.type === 'heading' ? '\\n' : '') : ''));
+    setLessonId(lesson.id);
+    setLessonTitle(lesson.title || '');
+    setLessonIntroduction(lesson.introduction || '');
+    setLessonContent(lesson.content || readText(lesson.content_document) || '');
   }
 
   async function uploadCover(event) {
@@ -317,11 +362,14 @@ export default function StudioPage() {
           <button type="button" className="studio-secondary" onClick={saveDetails} disabled={busy}><Save size={16}/> {busy ? 'Saving…' : 'Save details'}</button>
         </div>
         <div className="studio-new-card">
-          <h2>3. Lesson / section</h2>
-          <label>Lesson title<input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} maxLength={220}/></label>
-          <label>Brief lesson introduction<textarea value={lessonIntroduction} onChange={e=>setLessonIntroduction(e.target.value)} rows={3} maxLength={5000} placeholder="Optional; the finished file is uploaded below."/></label>
-          <p className="studio-helper">This is only the section heading and short introduction. Prepare the actual tutorial outside the platform.</p>
-          <button type="button" className="studio-secondary" onClick={saveDetails} disabled={busy}><Save size={16}/> Save lesson details</button>
+          <h2>3. Free lesson preview pages</h2>
+          <p className="studio-helper">Add as many lesson sections as your tutorial needs. These pages are visible to everyone for free, before purchase. Use line breaks to separate paragraphs. The finished eBook or tutorial file is uploaded separately below.</p>
+          {lessonList.length > 0 && <label>Choose a lesson page<select value={lessonId} onChange={e=>selectLesson(e.target.value)}>{lessonList.map((lesson,index)=><option key={lesson.id} value={lesson.id}>{index+1}. {lesson.title}</option>)}</select></label>}
+          <label>Lesson title<input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} maxLength={220} placeholder="e.g. Introduction"/></label>
+          <label>Brief lesson introduction<textarea value={lessonIntroduction} onChange={e=>setLessonIntroduction(e.target.value)} rows={2} placeholder="What this lesson section covers"/></label>
+          <label>Lesson page content<textarea value={lessonContent} onChange={e=>setLessonContent(e.target.value)} rows={9} placeholder="Write the lesson preview here. Add as many paragraphs and pages as needed."/></label>
+          <div className="studio-lesson-actions"><button type="button" className="studio-secondary" onClick={addLesson} disabled={busy}><Plus size={16}/> Add another lesson</button><button type="button" className="studio-secondary" onClick={saveDetails} disabled={busy}><Save size={16}/> Save lesson page</button></div>
+          <small className="studio-helper">There is no fixed lesson-page count. Lesson pages are public and free to read.</small>
         </div>
         <div className="studio-new-card studio-upload-card">
           <h2>4. Upload finished eBook / tutorial</h2>
