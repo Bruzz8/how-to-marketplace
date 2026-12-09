@@ -26,6 +26,7 @@ async function accessibleDraft(productId, user) {
     `SELECT p.id AS product_id, p.owner_type, p.creator_id, p.title,
             p.short_description, p.description, p.cover_image_key, cp.public_name AS publisher_name,
             pv.id AS version_id, pv.status AS version_status,
+            pv.major_version, pv.minor_version, pv.patch_version, pv.version_label,
             pv.studio_settings, pv.document_schema_version
      FROM products p
      JOIN LATERAL (
@@ -253,6 +254,13 @@ router.get('/products/:productId', async (req, res) => {
        FROM lessons WHERE product_version_id = $1 ORDER BY display_order`,
       [product.version_id]
     );
+    const versionsResult = await pool.query(
+      `SELECT id, major_version, minor_version, patch_version, version_label,
+              status, price_minor, currency_code, is_free, published_at, created_at
+       FROM product_versions WHERE product_id = $1
+       ORDER BY major_version DESC, minor_version DESC, patch_version DESC, created_at DESC`,
+      [productId]
+    );
     let coverImageUrl = null;
     if (product.cover_image_key) { try { coverImageUrl = deliveryUrl(product.cover_image_key); } catch { /* cover remains unavailable until storage is configured */ } }
     const lessonRows = lessons.rows.map(lesson => {
@@ -262,11 +270,12 @@ router.get('/products/:productId', async (req, res) => {
         && (!doc.content[0].content || doc.content[0].content.length === 0));
       return { ...lesson, content_document: isEmptyDefault && lesson.content ? legacyTextDocument(lesson.content) : (doc || EMPTY_DOCUMENT) };
     });
-    return res.json({ success: true, product: {
+    return res.json({ success: true, versions: versionsResult.rows, product: {
       id: product.product_id, title: product.title, shortDescription: product.short_description,
       description: product.description, coverImageKey: product.cover_image_key,
       coverImageUrl,
       ownerType: product.owner_type, publisherName: product.owner_type === 'company' ? 'YB TECH COMPANY' : product.publisher_name, versionId: product.version_id,
+      versionLabel: product.version_label, majorVersion: product.major_version, minorVersion: product.minor_version, patchVersion: product.patch_version, versionStatus: product.version_status,
       studioSettings: product.studio_settings || {}, documentSchemaVersion: product.document_schema_version,
     }, lessons: lessonRows });
   } catch (error) {
