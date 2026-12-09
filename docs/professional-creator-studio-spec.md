@@ -440,3 +440,34 @@ Safety note: no asset URL or signed delivery token is returned from the upload e
 - [COMPLETE — TESTED] GitHub Actions run 48255968296 (commit 3b43b0ff37f9266dbde5d41608f3006d1a29bb58): frontend production build passed; backend syntax checks passed; targeted API unit tests passed; Cloudflare Worker dry-run bundle passed. No deployment was performed.
 - [INCOMPLETE] The broader pull-request backend contract suite still fails on repository files/modules missing independently of this Studio work: `creatorPayouts`, `creatorPaystackPayouts`, `paystackTransferWebhookProcessor`, `weeklyPayouts`, and `database/migrations/039_platform_settings.sql`. These need separate repository repair before the entire PR suite can be green.
 - [INCOMPLETE] No live Cloudinary upload test has yet verified a 500 MB asset, browser CORS from the production domain, or the Cloudinary account's current upload-size entitlement.
+
+
+## Storage architecture decision — 2026-12-09
+
+**Decision:** Cloudflare R2 is the permanent primary object-storage provider for new Creator Studio source media. Cloudinary is deferred for Studio media storage and transformation; existing Cloudinary-backed assets must remain readable during any later migration and must not be deleted automatically.
+
+### R2 implementation plan
+- [COMPLETE — AWAITING TESTING] Added the private `STUDIO_MEDIA` R2 bucket binding declaration to `backend/wrangler.toml`, targeting bucket `how-to-private-media`.
+- [COMPLETE — AWAITING TESTING] Exposed the Worker R2 binding to server-side application code without serializing it into environment variables or exposing credentials to the browser.
+- [COMPLETE — AWAITING TESTING] Added migration 018 to make R2 the default provider for newly registered Studio assets and add R2 multipart upload session fields.
+- [INCOMPLETE] User must create the R2 bucket `how-to-private-media` in the existing Cloudflare account before a Worker deployment can resolve the binding.
+- [INCOMPLETE] Replace the Studio Cloudinary authorization/refresh/cancel/completion flow with authenticated R2 multipart create/upload-part/complete/abort operations using the private Worker binding.
+- [INCOMPLETE] Change the Studio browser uploader to send resumable 6–8 MiB parts to the authenticated backend; each request remains comfortably below the Worker request-body limit. The Worker must validate session ownership, part number, expected file size, content type and draft version on every request.
+- [INCOMPLETE] Verify final R2 object size, metadata and checksum before marking an asset ready; never trust browser-reported size or MIME type alone.
+- [INCOMPLETE] Implement private buyer delivery only after a paid order is verified against the exact purchased product version. Do not expose public bucket URLs or return long-lived object access.
+- [INCOMPLETE] Add R2 lifecycle cleanup for abandoned multipart sessions, rejected uploads, deleted drafts and orphaned objects; retain auditability and do not delete source originals without an explicit retention rule.
+- [INCOMPLETE] Add upload quotas, file-type allowlists, content-signature inspection, malware scanning/quarantine strategy, and storage-usage monitoring.
+- [INCOMPLETE] Decide whether existing product cover images stay on Cloudinary temporarily or migrate to R2; do not break catalogue images during the transition.
+- [INCOMPLETE] Run migration 018 against Neon only after the R2 API code and migration preflight are ready.
+- [INCOMPLETE] Validate R2 bucket binding in the Worker preview, run frontend/backend tests, then perform a small live upload and download test before merging or production deployment.
+
+### Initial R2 media policy
+- Storage is for original files and protected delivery only. Image/video transformations, compression, transcoding, OCR, document conversion and watermark rendering are separate processing features and are not implied by R2 storage.
+- Do not adopt Cloudinary's 10 MB image / 100 MB video transformation limits as R2 object-storage limits. R2 supports single objects up to 5 TiB and multipart uploads up to 5 TiB, subject to Cloudflare account, application quota, Worker, browser and product safety controls.
+- Initial application caps will be selected and enforced by the HOW TO? backend after the R2 upload pipeline is complete. Do not advertise unlimited uploads.
+- R2 Standard currently includes 10 GB-month storage, 1 million Class A operations and 10 million Class B operations monthly; storage and operations above the free allowance are billable. Egress is free. Pricing may change; verify the current Cloudflare pricing page before launch.
+- Private access must use backend authorization and short-lived delivery mechanisms. A presigned URL is a bearer credential for its validity window; use short expiry and do not store or log it.
+
+### Cloudinary transition rule
+- Cloudinary Studio upload code remains in the branch only until the R2 replacement is implemented and tested. New Studio uploads must not be switched to R2 until the bucket binding, multipart endpoints, browser flow, integrity checks and protected delivery are verified together.
+- Existing Cloudinary assets must not be deleted or made inaccessible as part of this change. Migration of existing cover images and Studio assets is a separate, tested operation.
