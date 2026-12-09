@@ -434,3 +434,9 @@ Safety note: no asset URL or signed delivery token is returned from the upload e
 - [COMPLETE — AWAITING TESTING] Added Cloudinary response-format verification (JPEG/PNG/WebP for images; MP4/WebM for videos).
 
 - [COMPLETE — AWAITING TESTING] Added an authenticated cancellation endpoint; the frontend releases the pending upload reservation when a chunked upload is cancelled or fails.
+
+
+### CI evidence — direct chunked upload implementation
+- [COMPLETE — TESTED] GitHub Actions run 48255968296 (commit 3b43b0ff37f9266dbde5d41608f3006d1a29bb58): frontend production build passed; backend syntax checks passed; targeted API unit tests passed; Cloudflare Worker dry-run bundle passed. No deployment was performed.
+- [INCOMPLETE] The broader pull-request backend contract suite still fails on repository files/modules missing independently of this Studio work: `creatorPayouts`, `creatorPaystackPayouts`, `paystackTransferWebhookProcessor`, `weeklyPayouts`, and `database/migrations/039_platform_settings.sql`. These need separate repository repair before the entire PR suite can be green.
+- [INCOMPLETE] No live Cloudinary upload test has yet verified a 500 MB asset, browser CORS from the production domain, or the Cloudinary account's current upload-size entitlement.
