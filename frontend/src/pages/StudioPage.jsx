@@ -131,6 +131,39 @@ export default function StudioPage() {
 
   useEffect(() => { if (selectedId && identity) openProject(selectedId); }, [selectedId, identity, openProject]);
 
+  async function openExistingProduct(item) {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      if (item.version_status === 'published') {
+        const next = await apiRequest('/api/studio/products/' + item.id + '/versions', { method: 'POST', body: JSON.stringify({}) });
+        setNotice(next.created ? 'Version ' + next.versionLabel + ' draft created. Your earlier published version remains unchanged.' : 'Your existing draft is ready to edit.');
+        await refreshProducts(companyAdmin);
+      }
+      setProject(null);
+      setSelectedId(item.id);
+      navigate('/studio?product=' + item.id, { replace: true });
+    } catch (err) {
+      setError(err.message || 'This product could not be opened for editing.');
+    } finally { setBusy(false); }
+  }
+
+  async function archiveProduct(item) {
+    const confirmed = window.confirm('Remove "' + item.title + '" from the public catalogue? Existing buyers will keep access to the version they purchased.');
+    if (!confirmed) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest('/api/studio/products/' + item.id, { method: 'DELETE' });
+      setProducts(current => current.filter(product => product.id !== item.id));
+      if (selectedId === item.id) {
+        setSelectedId('');
+        setProject(null);
+        navigate('/studio', { replace: true });
+      }
+      setNotice('Product removed from the public catalogue. Historical purchases and purchased versions are preserved.');
+    } catch (err) { setError(err.message || 'The product could not be removed.'); }
+    finally { setBusy(false); }
+  }
+
   async function createProject(event) {
     event.preventDefault();
     if (title.trim().length < 4 || !shortDescription.trim() || !description.trim()) {
@@ -367,7 +400,7 @@ export default function StudioPage() {
         <button className="studio-primary" disabled={busy}><Plus size={17}/> {busy ? 'Creating…' : 'Create product draft'}</button>
       </form>
       <section className="studio-project-section"><div className="studio-section-heading"><h2>Existing products</h2></div>
-        {products.length ? <div className="studio-project-grid">{products.map(item=><button type="button" className="studio-project-card" key={item.id} onClick={()=>{setSelectedId(item.id);setProject(null);}}><div className="studio-project-cover">{item.cover_image_url?<img src={item.cover_image_url} alt=""/>:<BookOpen size={28}/>}</div><div className="studio-project-info"><strong>{item.title}</strong><span>{item.version_status || item.publication_status || 'draft'}</span><small>Open product</small></div></button>)}</div> : <div className="studio-empty"><BookOpen size={32}/><h3>No products yet</h3><p>Create your first product above.</p></div>}
+        {products.length ? <div className="studio-project-grid">{products.map(item=><article className="studio-project-card" key={item.id}><div className="studio-project-cover">{item.cover_image_url?<img src={item.cover_image_url} alt=""/>:<BookOpen size={28}/>}</div><div className="studio-project-info"><strong>{item.title}</strong><span>{item.version_label ? 'Version ' + item.version_label : item.version_status || item.publication_status || 'Draft'}</span><small>{item.publication_status === 'published' ? 'Live in public catalogue' : 'Not currently published'}</small><div className="studio-project-actions"><button type="button" className="studio-secondary" disabled={busy} onClick={()=>openExistingProduct(item)}>{item.version_status === 'published' ? 'Edit / create new version' : 'Edit draft'}</button><button type="button" className="studio-danger" disabled={busy} onClick={()=>archiveProduct(item)}>Delete</button></div></div></article>)}</div> : <div className="studio-empty"><BookOpen size={32}/><h3>No products yet</h3><p>Create your first product above.</p></div>}
       </section>
     </main>
   </div>;
