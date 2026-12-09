@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { formatMinorAmount } from '../lib/money';
 import SupportRequestWidget from '../components/SupportRequestWidget';
@@ -115,9 +115,9 @@ function CataloguePage() {
     {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>No matching products found</h3><p style={mutedStyle}>Try changing or clearing one or more filters. New tutorials and guides will appear here when they are published.</p><button type="button" onClick={clearFilters} style={buttonStyle}>Clear filters</button></div>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 18 }}>
       {products.map(product => <article key={product.id} className="catalogue-product-card" style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h3 className="catalogue-product-title">{product.title}</h3>
         {product.cover_image_url ? <img className="catalogue-product-cover" src={product.cover_image_url} alt={`Cover for ${product.title}`} loading="lazy" decoding="async"/> : <div className="catalogue-product-cover catalogue-cover-placeholder"><BookOpen size={34}/><span>HOW TO?</span></div>}
         <div className="catalogue-product-tags">{(product.categories || []).map(item => <span key={item.id}>{item.name}</span>)}{Number(product.paid_sales) > 0 && <span className="catalogue-popular-tag">Popular with learners</span>}</div>
-        <h3 className="catalogue-product-title">{product.title}</h3>
         <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
         <div className="catalogue-publisher"><span>PUBLISHED BY</span><strong>{product.publisher_name || (product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></div>
         <div className="catalogue-buy-row"><strong className="catalogue-price">{money(product)}</strong><Link className="catalogue-buy-link" to={`/products/${encodeURIComponent(product.slug)}`}>Buy <ArrowRight size={16}/></Link></div>
@@ -125,6 +125,22 @@ function CataloguePage() {
     </div>
     {pagination.pages > 1 && <nav aria-label="Catalogue pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 28 }}><button style={{ ...buttonStyle, opacity: page <= 1 ? .5 : 1 }} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span aria-live="polite">Page {page} of {pagination.pages}</span><button style={buttonStyle} disabled={page >= pagination.pages} onClick={() => setPage(value => value + 1)}>Next</button></nav>}
   </main><SupportRequestWidget/></>;
+}
+
+function lessonPreviewText(lesson) {
+  if (typeof lesson.content === 'string' && lesson.content.trim()) return lesson.content;
+  const chunks = [];
+  const walk = node => {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'text' && typeof node.text === 'string') chunks.push(node.text);
+    if (node.type === 'hardBreak') chunks.push('\n');
+    if (Array.isArray(node.content)) {
+      for (const child of node.content) walk(child);
+      if (['paragraph','heading','listItem','blockquote'].includes(node.type)) chunks.push('\n\n');
+    }
+  };
+  walk(lesson.content_document);
+  return chunks.join('').trim();
 }
 
 function ProductPresentation({ data }) {
@@ -194,12 +210,44 @@ function ProductPresentation({ data }) {
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
     </section>
     <section style={{ ...panelStyle, marginTop: 20 }}>
-      <h2 style={{ color: '#10243e' }}>What you’ll learn in version {versionName(selectedVersion)}</h2>
-      <p style={mutedStyle}>This version contains {lessons.length} structured lesson(s).</p>
-      {lessons.length ? <ol style={{ paddingLeft: 22, lineHeight: 2 }}>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}{lesson.estimated_minutes != null && <small style={mutedStyle}> · {lesson.estimated_minutes} min</small>}</li>)}</ol> : <p style={mutedStyle}>The lesson outline for this version has not been added yet.</p>}
-      <p style={mutedStyle}>Full lesson content is available after purchase and entitlement verification.</p>
+      <Link to={`/products/${encodeURIComponent(data.product.slug)}/lessons`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, color: '#10243e', textDecoration: 'none', fontWeight: 800 }}>
+        <span>Lessons <small style={{ color: '#16845b', fontWeight: 700 }}>· Free access</small></span><span style={{ color: '#2458ae', display: 'inline-flex', alignItems: 'center', gap: 6 }}>View lessons <ArrowRight size={17}/></span>
+      </Link>
+      <p style={{ ...mutedStyle, marginBottom: 0 }}>Explore the lesson pages before buying. The lesson previews are free; payment is only for the finished product file.</p>
     </section>
   </>;
+}
+
+function ProductLessonsPage() {
+  const { slug } = useParams();
+  const [data, setData] = useState(null);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    publicRequest(`/${encodeURIComponent(slug)}`)
+      .then(result => { if (active) { setData(result); setStatus('ready'); } })
+      .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
+    return () => { active = false; };
+  }, [slug]);
+  const lessons = data?.lessons || [];
+  return <><StoreHeader/><main style={pageStyle}>
+    <Link to={`/products/${encodeURIComponent(slug)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> Back to product</Link>
+    {status === 'loading' && <p role="status">Loading free lessons…</p>}
+    {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
+    {status === 'ready' && data && <section style={panelStyle}>
+      <h1 style={{ color: '#10243e', marginTop: 0 }}>{data.product.title} · Lessons</h1>
+      <p style={mutedStyle}>These lesson pages are free for everyone to read. They show what the finished eBook or tutorial covers. Purchase is only required for the main product file.</p>
+      {lessons.length ? <div style={{ display: 'grid', gap: 18 }}>{lessons.map((lesson,index) => {
+        const preview = lessonPreviewText(lesson);
+        return <article key={lesson.id} style={{ borderTop: '1px solid #e5eaf1', paddingTop: 18 }}>
+          <h2 style={{ color: '#10243e', fontSize: 21 }}>{index + 1}. {lesson.title}</h2>
+          {lesson.introduction && <p style={mutedStyle}>{lesson.introduction}</p>}
+          {preview ? <div style={{ color: '#35445a', lineHeight: 1.8, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{preview}</div> : <p style={mutedStyle}>This lesson preview has not been added yet.</p>}
+        </article>;
+      })}</div> : <p style={mutedStyle}>The creator has not added lesson pages yet.</p>}
+    </section>}
+  </main><SupportRequestWidget/></>;
 }
 
 function ProductDetailPage() {
@@ -224,5 +272,7 @@ function ProductDetailPage() {
 
 export default function StorefrontPage() {
   const { slug } = useParams();
+  const location = useLocation();
+  if (location.pathname.endsWith('/lessons')) return <ProductLessonsPage/>;
   return slug ? <ProductDetailPage/> : <CataloguePage/>;
 }

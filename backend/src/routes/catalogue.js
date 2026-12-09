@@ -260,8 +260,8 @@ router.get('/:slug', async (req, res) => {
 
     const versionIds = versionsResult.rows.map(version => version.id);
     const lessonsResult = await pool.query(
-      `SELECT product_version_id, id, title, introduction, lesson_type,
-              display_order, estimated_minutes, is_preview
+      `SELECT product_version_id, id, title, introduction, lesson_type, content,
+              content_document, content_format, display_order, estimated_minutes, is_preview
        FROM lessons
        WHERE product_version_id = ANY($1::uuid[])
        ORDER BY product_version_id, display_order, created_at`,
