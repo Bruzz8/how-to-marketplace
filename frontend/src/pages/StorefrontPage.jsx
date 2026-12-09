@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { formatMinorAmount } from '../lib/money';
 import SupportRequestWidget from '../components/SupportRequestWidget';
@@ -210,18 +210,44 @@ function ProductPresentation({ data }) {
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
     </section>
     <section style={{ ...panelStyle, marginTop: 20 }}>
-      <h2 style={{ color: '#10243e' }}>Lessons <span style={{ color: '#16845b', fontSize: 13, fontWeight: 700 }}>· Free preview</span></h2>
-      <p style={mutedStyle}>Read the lesson pages below at no cost to understand what this eBook or tutorial covers. Purchasing is only for the finished product file.</p>
-      {lessons.length ? <div style={{ display: 'grid', gap: 12 }}>{lessons.map((lesson, index) => {
-        const preview = lessonPreviewText(lesson);
-        return <details key={lesson.id} style={{ border: '1px solid #e3e9f0', borderRadius: 12, padding: 16, background: '#fff' }}>
-          <summary style={{ cursor: 'pointer', color: '#10243e', fontWeight: 750 }}>{index + 1}. {lesson.title}</summary>
-          {lesson.introduction && <p style={{ ...mutedStyle, marginBottom: 8 }}>{lesson.introduction}</p>}
-          {preview ? <div style={{ color: '#35445a', lineHeight: 1.75, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{preview}</div> : <p style={mutedStyle}>This lesson overview will be added by the creator.</p>}
-        </details>;
-      })}</div> : <p style={mutedStyle}>The creator has not added lesson pages yet.</p>}
+      <Link to={`/products/${encodeURIComponent(data.product.slug)}/lessons`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, color: '#10243e', textDecoration: 'none', fontWeight: 800 }}>
+        <span>Lessons <small style={{ color: '#16845b', fontWeight: 700 }}>· Free access</small></span><span style={{ color: '#2458ae', display: 'inline-flex', alignItems: 'center', gap: 6 }}>View lessons <ArrowRight size={17}/></span>
+      </Link>
+      <p style={{ ...mutedStyle, marginBottom: 0 }}>Explore the lesson pages before buying. The lesson previews are free; payment is only for the finished product file.</p>
     </section>
   </>;
+}
+
+function ProductLessonsPage() {
+  const { slug } = useParams();
+  const [data, setData] = useState(null);
+  const [status, setStatus] = useState('loading');
+  const [error, setError] = useState('');
+  useEffect(() => {
+    let active = true;
+    publicRequest(`/${encodeURIComponent(slug)}`)
+      .then(result => { if (active) { setData(result); setStatus('ready'); } })
+      .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
+    return () => { active = false; };
+  }, [slug]);
+  const lessons = data?.lessons || [];
+  return <><StoreHeader/><main style={pageStyle}>
+    <Link to={`/products/${encodeURIComponent(slug)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> Back to product</Link>
+    {status === 'loading' && <p role="status">Loading free lessons…</p>}
+    {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
+    {status === 'ready' && data && <section style={panelStyle}>
+      <h1 style={{ color: '#10243e', marginTop: 0 }}>{data.product.title} · Lessons</h1>
+      <p style={mutedStyle}>These lesson pages are free for everyone to read. They show what the finished eBook or tutorial covers. Purchase is only required for the main product file.</p>
+      {lessons.length ? <div style={{ display: 'grid', gap: 18 }}>{lessons.map((lesson,index) => {
+        const preview = lessonPreviewText(lesson);
+        return <article key={lesson.id} style={{ borderTop: '1px solid #e5eaf1', paddingTop: 18 }}>
+          <h2 style={{ color: '#10243e', fontSize: 21 }}>{index + 1}. {lesson.title}</h2>
+          {lesson.introduction && <p style={mutedStyle}>{lesson.introduction}</p>}
+          {preview ? <div style={{ color: '#35445a', lineHeight: 1.8, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{preview}</div> : <p style={mutedStyle}>This lesson preview has not been added yet.</p>}
+        </article>;
+      })}</div> : <p style={mutedStyle}>The creator has not added lesson pages yet.</p>}
+    </section>}
+  </main><SupportRequestWidget/></>;
 }
 
 function ProductDetailPage() {
@@ -246,5 +272,7 @@ function ProductDetailPage() {
 
 export default function StorefrontPage() {
   const { slug } = useParams();
+  const location = useLocation();
+  if (location.pathname.endsWith('/lessons')) return <ProductLessonsPage/>;
   return slug ? <ProductDetailPage/> : <CataloguePage/>;
 }
