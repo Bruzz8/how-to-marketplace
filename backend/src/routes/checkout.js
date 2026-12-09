@@ -107,7 +107,7 @@ function createCheckoutRouter(database = pool) {
           amount: Number(order.total_minor),
           currency: order.currency_code,
           reference: order.provider_reference,
-          callbackUrl: process.env.FRONTEND_URL ? `${process.env.FRONTEND_URL.replace(/\\/$/, '')}/checkout/return` : undefined,
+          callbackUrl: process.env.FRONTEND_URL ? `${process.env.FRONTEND_URL.replace(/\/$/, '')}/checkout/return` : undefined,
           metadata: { order_reference: order.order_reference, product_id: productId, product_version_id: productVersionId },
         });
         return res.status(200).json({
@@ -211,7 +211,7 @@ function createCheckoutRouter(database = pool) {
         amount: totalMinor,
         currency: product.currency_code,
         reference,
-        callbackUrl: process.env.FRONTEND_URL ? `${process.env.FRONTEND_URL.replace(/\\/$/, '')}/checkout/return` : undefined,
+        callbackUrl: process.env.FRONTEND_URL ? `${process.env.FRONTEND_URL.replace(/\/$/, '')}/checkout/return` : undefined,
         metadata: { order_reference: order.order_reference, product_id: productId, product_version_id: productVersionId },
       });
       return res.status(201).json({
