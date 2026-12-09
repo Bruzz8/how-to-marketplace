@@ -92,4 +92,9 @@ CREATE INDEX IF NOT EXISTS studio_upload_sessions_user_idx
 CREATE INDEX IF NOT EXISTS studio_upload_sessions_expiry_idx
   ON studio_upload_sessions(expires_at) WHERE status = 'pending';
 
+-- Make completion retries safe if the browser loses the API response after commit.
+ALTER TABLE studio_assets
+  ADD COLUMN IF NOT EXISTS upload_session_id UUID UNIQUE
+  REFERENCES studio_upload_sessions(id) ON DELETE SET NULL;
+
 COMMIT;
