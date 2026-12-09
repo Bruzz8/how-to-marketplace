@@ -35,3 +35,6 @@
 .studio-publish-row{display:flex;align-items:center;justify-content:space-between;gap:18px;margin:22px 0 50px;padding:18px 20px;background:#fff;border:1px solid #e2e7ed;border-radius:14px}
 .studio-publish-row p{margin:0;color:#6b7889;font-size:13px;line-height:1.5}
 @media(max-width:760px){.studio-simple-grid{grid-template-columns:1fr}.studio-publish-row{align-items:stretch;flex-direction:column}.studio-publish-row .studio-primary{width:100%;justify-content:center}.studio-simple-editor{padding:24px 16px 60px}.studio-price-row{grid-template-columns:1fr 1fr}}
+
+.studio-lesson-actions{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.studio-lesson-actions .studio-secondary{flex:1 1 170px;justify-content:center}
