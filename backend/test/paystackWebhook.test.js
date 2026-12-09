@@ -7,7 +7,7 @@ function fakeDatabase(options = {}) {
   const client = {
     async query(sql, values = []) {
       state.queries.push({ sql, values });
-      if (/^\\s*(BEGIN|COMMIT|ROLLBACK)/i.test(sql)) return { rowCount: 0, rows: [] };
+      if (['BEGIN', 'COMMIT', 'ROLLBACK'].includes(sql.trim().toUpperCase())) return { rowCount: 0, rows: [] };
       if (sql.includes('INSERT INTO payment_webhook_events')) {
         return options.duplicate ? { rowCount: 0, rows: [] } : { rowCount: 1, rows: [{ id: 'event-1' }] };
       }
