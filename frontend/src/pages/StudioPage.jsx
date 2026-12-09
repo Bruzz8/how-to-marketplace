@@ -306,61 +306,61 @@ export default function StudioPage() {
     const isImage = imageTypes.includes(file.type);
     const isVideo = videoTypes.includes(file.type);
     const maxSize = isVideo ? 500 * 1024 * 1024 : 15 * 1024 * 1024;
-    if ((!isImage && !isVideo) || file.size > maxSize) { setError('Images: JPEG, PNG or WebP up to 15 MB. Videos: MP4 or WebM up to 500 MB.'); return; }
+    if ((!isImage && !isVideo) || file.size < 12 || file.size > maxSize) { setError('Images: JPEG, PNG or WebP up to 15 MB. Videos: MP4 or WebM up to 500 MB.'); return; }
     setUploadBusy(true); setUploadProgress(0); setUploadedAssetName(''); setError('');
     const controller = new AbortController(); uploadAbortRef.current = controller;
     let activeUploadId = null;
     try {
-      const auth = await apiRequest('/api/studio/products/' + selectedId + '/assets/authorize', { method: 'POST', body: JSON.stringify({ fileName: file.name, contentType: file.type, size: file.size, lessonId }) });
+      const auth = await apiRequest('/api/studio/products/' + selectedId + '/assets/authorize', {
+        method: 'POST',
+        body: JSON.stringify({ fileName: file.name, contentType: file.type, size: file.size, lessonId }),
+      });
       activeUploadId = auth.uploadId;
-      const chunkSize = auth.chunkSize || 6 * 1024 * 1024;
-      let finalResult = null;
-      for (let start = 0; start < file.size; start += chunkSize) {
+      const chunkSize = auth.chunkSize || 8 * 1024 * 1024;
+      const partCount = Math.ceil(file.size / chunkSize);
+      const completedParts = [];
+      for (let index = 0; index < partCount; index += 1) {
         if (controller.signal.aborted) throw new Error('Upload cancelled.');
-        const end = Math.min(start + chunkSize, file.size) - 1;
-        const form = new FormData();
-        form.append('file', file.slice(start, end + 1), file.name);
-        form.append('api_key', auth.apiKey);
-        form.append('timestamp', String(auth.timestamp));
-        form.append('public_id', auth.publicId);
-        form.append('overwrite', 'false');
-        form.append('type', 'authenticated');
-        form.append('signature', auth.signature);
-        const headers = { 'X-Unique-Upload-Id': auth.uniqueUploadId, 'Content-Range': 'bytes ' + start + '-' + end + '/' + file.size };
-        let response, result, lastError;
+        const partNumber = index + 1;
+        const start = index * chunkSize;
+        const end = Math.min(start + chunkSize, file.size);
+        let lastError;
+        let etag = '';
         for (let attempt = 0; attempt < 3; attempt += 1) {
           try {
-            response = await fetch(auth.uploadUrl, { method: 'POST', headers, body: form, signal: controller.signal });
-            result = await response.json().catch(() => ({}));
-            if (response.ok) break;
-            lastError = new Error(result.error?.message || 'Cloudinary rejected an upload chunk (' + response.status + ').');
-            if ((response.status === 401 || response.status === 403) && attempt < 2) {
-              const refreshed = await apiRequest('/api/studio/products/' + selectedId + '/assets/' + auth.uploadId + '/refresh', { method: 'POST' });
-              auth.timestamp = refreshed.timestamp; auth.signature = refreshed.signature;
-              form.set('timestamp', String(auth.timestamp)); form.set('signature', auth.signature);
-              continue;
-            }
-            if (response.status < 500 && response.status !== 429) throw lastError;
+            const signed = await apiRequest('/api/studio/products/' + selectedId + '/assets/' + auth.uploadId + '/parts/' + partNumber + '/sign', { method: 'POST' });
+            const response = await fetch(signed.url, {
+              method: 'PUT',
+              body: file.slice(start, end),
+              signal: controller.signal,
+            });
+            if (!response.ok) throw new Error('Backblaze rejected upload part ' + partNumber + ' (' + response.status + ').');
+            etag = response.headers.get('ETag') || response.headers.get('etag') || '';
+            if (!etag) throw new Error('The storage service did not expose the part receipt (ETag). Check the bucket CORS configuration.');
+            break;
           } catch (err) {
             if (controller.signal.aborted) throw new Error('Upload cancelled.');
             lastError = err;
             if (attempt === 2) throw lastError;
+            await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
           }
-          if (attempt < 2) await new Promise(resolve => setTimeout(resolve, 700 * (attempt + 1)));
         }
-        if (!response?.ok) throw lastError || new Error('A media chunk could not be uploaded.');
-        if (result.done === true) finalResult = result;
-        setUploadProgress(Math.round(((end + 1) / file.size) * 100));
+        completedParts.push({ PartNumber: partNumber, ETag: etag });
+        setUploadProgress(Math.round((end / file.size) * 100));
       }
-      if (!finalResult) throw new Error('Cloudinary did not confirm that the complete file was received.');
-      await apiRequest('/api/studio/products/' + selectedId + '/assets/complete', { method: 'POST', body: JSON.stringify({ uploadId: auth.uploadId, cloudinaryResult: finalResult }) });
+      await apiRequest('/api/studio/products/' + selectedId + '/assets/complete', {
+        method: 'POST',
+        body: JSON.stringify({ uploadId: auth.uploadId, parts: completedParts }),
+      });
       setUploadedAssetName(file.name);
-      setNotice('Uploaded ' + file.name + ' securely and attached it to this lesson. Buyer playback/display will activate when protected reader delivery is completed.');
+      setNotice('Uploaded ' + file.name + ' to private Backblaze storage and attached it to this lesson. Buyer playback/display remains disabled until protected reader delivery is completed.');
     } catch (err) {
       if (activeUploadId) await apiRequest('/api/studio/products/' + selectedId + '/assets/' + activeUploadId + '/cancel', { method: 'POST' }).catch(() => {});
       setError(err.message || 'The media upload failed.');
+    } finally {
+      setUploadBusy(false);
+      uploadAbortRef.current = null;
     }
-    finally { setUploadBusy(false); uploadAbortRef.current = null; }
   }
   function insertPlaceholder(label) {
     editor?.chain().focus().insertContent([{ type: 'paragraph', content: [{ type: 'text', text: '[' + label + ' — add your media here]' }] }, { type: 'paragraph' }]).run();
