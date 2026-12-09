@@ -403,3 +403,6 @@ No account creation, API key, DNS, payment-provider, Cloudinary or Brevo configu
 - [INCOMPLETE] PDF/DOCX import, malware scanning, crop/annotation, and actual watermark rendering remain outstanding.
 
 Safety note: no asset URL or signed delivery token is returned from the upload endpoint. Do not enable public delivery or expose Cloudinary credentials in frontend code.
+
+- [COMPLETE — AWAITING TESTING] Added a per-user upload guardrail (maximum 30 assets and 500 MB per rolling hour) and best-effort Cloudinary cleanup if database persistence fails.
+- [INCOMPLETE] Quota values need product-owner review before launch; no global storage billing/retention dashboard is connected yet.
