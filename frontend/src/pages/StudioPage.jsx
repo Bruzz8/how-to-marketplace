@@ -60,6 +60,7 @@ export default function StudioPage() {
   const [introduction, setIntroduction] = useState('');
   const [document, setDocument] = useState(EMPTY_DOC);
   const [newTitle, setNewTitle] = useState('');
+  const [projectTitle, setProjectTitle] = useState('');
   const [projectFormat, setProjectFormat] = useState('mixed');
   const [shortDescription, setShortDescription] = useState('');
   const [description, setDescription] = useState('');
