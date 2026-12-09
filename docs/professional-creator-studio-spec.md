@@ -406,3 +406,9 @@ Safety note: no asset URL or signed delivery token is returned from the upload e
 
 - [COMPLETE — AWAITING TESTING] Added a per-user upload guardrail (maximum 30 assets and 500 MB per rolling hour) and best-effort Cloudinary cleanup if database persistence fails.
 - [INCOMPLETE] Quota values need product-owner review before launch; no global storage billing/retention dashboard is connected yet.
+
+
+### Verification update — 2026-12-09
+- [COMPLETE — AWAITING TESTING] GitHub Actions Worker validation passed for the private-media upload implementation: backend syntax checks passed; 33 targeted backend tests passed (0 failed), including the new Studio media-signature checks; Cloudflare Worker bundle dry-run succeeded.
+- [INCOMPLETE] This CI run did not apply migration 017 to Neon, execute live Cloudinary uploads, or test signed media delivery. No deployment occurred.
+- [INCOMPLETE] Full repository backend suite and full Studio browser E2E tests remain outstanding.
