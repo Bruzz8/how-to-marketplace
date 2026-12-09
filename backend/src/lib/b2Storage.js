@@ -95,6 +95,20 @@ async function headObject(key) {
   return client().send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
 }
 
+async function readObjectPrefix(key, bytes = 16) {
+  const { bucket } = configuration();
+  const result = await client().send(new GetObjectCommand({
+    Bucket: bucket, Key: key, Range: 'bytes=0-' + (Math.max(12, Math.min(Number(bytes) || 16, 64)) - 1),
+  }));
+  if (!result.Body) throw new Error('B2 returned an empty object body.');
+  if (typeof result.Body.transformToByteArray === 'function') {
+    return Buffer.from(await result.Body.transformToByteArray());
+  }
+  const chunks = [];
+  for await (const chunk of result.Body) chunks.push(Buffer.from(chunk));
+  return Buffer.concat(chunks);
+}
+
 async function createPrivateReadUrl(key, expiresIn = 300) {
   const { bucket } = configuration();
   return getSignedUrl(client(), new GetObjectCommand({ Bucket: bucket, Key: key }), {
