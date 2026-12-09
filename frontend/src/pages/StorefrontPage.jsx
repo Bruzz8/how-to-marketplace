@@ -115,9 +115,9 @@ function CataloguePage() {
     {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>No matching products found</h3><p style={mutedStyle}>Try changing or clearing one or more filters. New tutorials and guides will appear here when they are published.</p><button type="button" onClick={clearFilters} style={buttonStyle}>Clear filters</button></div>}
     <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 18 }}>
       {products.map(product => <article key={product.id} className="catalogue-product-card" style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 12 }}>
+        <h3 className="catalogue-product-title">{product.title}</h3>
         {product.cover_image_url ? <img className="catalogue-product-cover" src={product.cover_image_url} alt={`Cover for ${product.title}`} loading="lazy" decoding="async"/> : <div className="catalogue-product-cover catalogue-cover-placeholder"><BookOpen size={34}/><span>HOW TO?</span></div>}
         <div className="catalogue-product-tags">{(product.categories || []).map(item => <span key={item.id}>{item.name}</span>)}{Number(product.paid_sales) > 0 && <span className="catalogue-popular-tag">Popular with learners</span>}</div>
-        <h3 className="catalogue-product-title">{product.title}</h3>
         <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
         <div className="catalogue-publisher"><span>PUBLISHED BY</span><strong>{product.publisher_name || (product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></div>
         <div className="catalogue-buy-row"><strong className="catalogue-price">{money(product)}</strong><Link className="catalogue-buy-link" to={`/products/${encodeURIComponent(product.slug)}`}>Buy <ArrowRight size={16}/></Link></div>
@@ -125,6 +125,22 @@ function CataloguePage() {
     </div>
     {pagination.pages > 1 && <nav aria-label="Catalogue pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 28 }}><button style={{ ...buttonStyle, opacity: page <= 1 ? .5 : 1 }} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span aria-live="polite">Page {page} of {pagination.pages}</span><button style={buttonStyle} disabled={page >= pagination.pages} onClick={() => setPage(value => value + 1)}>Next</button></nav>}
   </main><SupportRequestWidget/></>;
+}
+
+function lessonPreviewText(lesson) {
+  if (typeof lesson.content === 'string' && lesson.content.trim()) return lesson.content;
+  const chunks = [];
+  const walk = node => {
+    if (!node || typeof node !== 'object') return;
+    if (node.type === 'text' && typeof node.text === 'string') chunks.push(node.text);
+    if (node.type === 'hardBreak') chunks.push('\n');
+    if (Array.isArray(node.content)) {
+      for (const child of node.content) walk(child);
+      if (['paragraph','heading','listItem','blockquote'].includes(node.type)) chunks.push('\n\n');
+    }
+  };
+  walk(lesson.content_document);
+  return chunks.join('').trim();
 }
 
 function ProductPresentation({ data }) {
@@ -194,10 +210,16 @@ function ProductPresentation({ data }) {
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
     </section>
     <section style={{ ...panelStyle, marginTop: 20 }}>
-      <h2 style={{ color: '#10243e' }}>What you’ll learn in version {versionName(selectedVersion)}</h2>
-      <p style={mutedStyle}>This version contains {lessons.length} structured lesson(s).</p>
-      {lessons.length ? <ol style={{ paddingLeft: 22, lineHeight: 2 }}>{lessons.map(lesson => <li key={lesson.id}><strong>{lesson.title}</strong>{lesson.introduction && <div style={mutedStyle}>{lesson.introduction}</div>}{lesson.estimated_minutes != null && <small style={mutedStyle}> · {lesson.estimated_minutes} min</small>}</li>)}</ol> : <p style={mutedStyle}>The lesson outline for this version has not been added yet.</p>}
-      <p style={mutedStyle}>Full lesson content is available after purchase and entitlement verification.</p>
+      <h2 style={{ color: '#10243e' }}>Lessons <span style={{ color: '#16845b', fontSize: 13, fontWeight: 700 }}>· Free preview</span></h2>
+      <p style={mutedStyle}>Read the lesson pages below at no cost to understand what this eBook or tutorial covers. Purchasing is only for the finished product file.</p>
+      {lessons.length ? <div style={{ display: 'grid', gap: 12 }}>{lessons.map((lesson, index) => {
+        const preview = lessonPreviewText(lesson);
+        return <details key={lesson.id} style={{ border: '1px solid #e3e9f0', borderRadius: 12, padding: 16, background: '#fff' }}>
+          <summary style={{ cursor: 'pointer', color: '#10243e', fontWeight: 750 }}>{index + 1}. {lesson.title}</summary>
+          {lesson.introduction && <p style={{ ...mutedStyle, marginBottom: 8 }}>{lesson.introduction}</p>}
+          {preview ? <div style={{ color: '#35445a', lineHeight: 1.75, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{preview}</div> : <p style={mutedStyle}>This lesson overview will be added by the creator.</p>}
+        </details>;
+      })}</div> : <p style={mutedStyle}>The creator has not added lesson pages yet.</p>}
     </section>
   </>;
 }
