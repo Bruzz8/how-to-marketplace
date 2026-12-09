@@ -15,6 +15,7 @@ const { startPurchaseEmailWorker, stopPurchaseEmailWorker } = require('./lib/pur
 const companyProductRoutes = require('./routes/companyProducts');
 const catalogueRoutes = require('./routes/catalogue');
 const { createCheckoutRouter } = require('./routes/checkout');
+const { createPaystackWebhookRouter } = require('./lib/paystackWebhook');
 const supportRoutes = require('./routes/support');
 const studioRoutes = require('./routes/studio');
 
@@ -28,7 +29,7 @@ app.use(cors({
   origin: process.env.FRONTEND_URL || 'http://localhost:5173',
 }));
 
-// Product cover uploads are raw image bytes, isolated from the JSON API parser.
+// Paystack must receive the exact raw bytes for HMAC signature verification.\napp.use('/api/webhooks/paystack', createPaystackWebhookRouter(pool));\n\n// Product cover uploads are raw image bytes, isolated from the JSON API parser.
 app.use('/api/admin/company-products', express.raw({ type: 'image/*', limit: '5mb' }));
 app.use('/api/creators/tutorials', express.raw({ type: 'image/*', limit: '5mb' }));
 // Studio chunked uploads use small JSON authorization/completion requests; media chunks
