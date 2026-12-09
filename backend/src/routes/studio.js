@@ -2,7 +2,8 @@ const express = require('express');
 const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate } = require('../middleware/authenticate');
-const { deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia, createStudioChunkedUploadAuthorization, signStudioChunkedUpload, verifyCloudinaryUploadResponse } = require('../lib/cloudinary');
+const { deliveryUrl } = require('../lib/cloudinary');
+const b2 = require('../lib/b2Storage');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -337,86 +338,125 @@ router.post('/products/:productId/assets/authorize', async (req, res) => {
     if (Number(recent.rows[0]?.uploads || 0) >= 100 || Number(recent.rows[0]?.bytes || 0) + size > 2 * 1024 * 1024 * 1024) {
       return res.status(429).json({ success: false, message: 'Your Studio allowance is 100 files or 2 GB per rolling hour.' });
     }
-    const auth = createStudioChunkedUploadAuthorization(productId, kind);
-    const session = await pool.query(
-      "INSERT INTO studio_upload_sessions (product_id, product_version_id, lesson_id, uploaded_by, public_id, resource_type, detected_content_type, original_filename, expected_size, upload_timestamp, status, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',NOW() + INTERVAL '2 hours') RETURNING id",
-      [productId, product.version_id, lessonId, req.user.id, auth.publicId, auth.resourceType, contentType, fileName || 'studio-upload', size, auth.timestamp]
-    );
-    return res.status(201).json({ success: true, uploadId: session.rows[0].id, uniqueUploadId: session.rows[0].id, cloudName: auth.cloudName, apiKey: auth.apiKey, timestamp: auth.timestamp, signature: auth.signature, publicId: auth.publicId, resourceType: auth.resourceType, assetType: auth.assetType, uploadUrl: auth.uploadUrl, chunkSize: 6 * 1024 * 1024, expectedSize: size });
+    const uploadId = crypto.randomUUID();
+    const key = b2.createObjectKey(productId, uploadId, fileName || 'studio-upload');
+    const multipartId = await b2.beginMultipartUpload({
+      key, contentType,
+      metadata: { productid: productId, uploadsessionid: uploadId, uploadedby: req.user.id, expectedsize: String(size) },
+    });
+    try {
+      const session = await pool.query(
+        "INSERT INTO studio_upload_sessions (id, product_id, product_version_id, lesson_id, uploaded_by, public_id, resource_type, detected_content_type, original_filename, expected_size, upload_timestamp, status, expires_at, b2_multipart_upload_id, b2_object_key) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,'pending',NOW() + INTERVAL '2 hours',$12,$13) RETURNING id",
+        [uploadId, productId, product.version_id, lessonId, req.user.id, uploadId, kind, contentType, fileName || 'studio-upload', size, Math.floor(Date.now()/1000), multipartId, key]
+      );
+      const chunkSize = Math.max(b2.PART_SIZE, Math.ceil(size / b2.MAX_PARTS));
+      return res.status(201).json({ success: true, uploadId: session.rows[0].id, chunkSize, expectedSize: size, provider: 'backblaze_b2' });
+    } catch (dbError) {
+      await b2.abortMultipartUpload({ key, uploadId: multipartId }).catch(() => {});
+      throw dbError;
+    }
   } catch (error) {
-    console.error('Studio chunked upload authorization failed:', error.message);
-    return res.status(error.code === 'STORAGE_NOT_CONFIGURED' ? 503 : 503).json({ success: false, message: 'A secure upload could not be authorized.' });
+    console.error('Studio B2 multipart authorization failed:', error.message);
+    return res.status(503).json({ success: false, message: error.code === 'STORAGE_NOT_CONFIGURED' ? 'Private media storage is not configured.' : 'A secure upload could not be authorized.' });
+  }
+});
+
+router.post('/products/:productId/assets/:uploadId/parts/:partNumber/sign', async (req, res) => {
+  const { productId, uploadId } = req.params;
+  const partNumber = Number(req.params.partNumber);
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(uploadId) || !Number.isInteger(partNumber) || partNumber < 1 || partNumber > b2.MAX_PARTS) {
+    return res.status(400).json({ success: false, message: 'Valid upload and part identifiers are required.' });
+  }
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'The editable product draft was not found.' });
+    const found = await pool.query(
+      "SELECT b2_object_key, b2_multipart_upload_id, expected_size FROM studio_upload_sessions WHERE id=$1 AND product_id=$2 AND product_version_id=$3 AND uploaded_by=$4 AND status='pending' AND expires_at>NOW()",
+      [uploadId, productId, product.version_id, req.user.id]
+    );
+    if (!found.rowCount) return res.status(404).json({ success: false, message: 'This upload session has expired or is unavailable.' });
+    const chunkSize = Math.max(b2.PART_SIZE, Math.ceil(Number(found.rows[0].expected_size) / b2.MAX_PARTS));
+    const partCount = Math.ceil(Number(found.rows[0].expected_size) / chunkSize);
+    if (partNumber > partCount) return res.status(400).json({ success: false, message: 'This part number is outside the upload size.' });
+    const url = await b2.presignUploadPart({ key: found.rows[0].b2_object_key, uploadId: found.rows[0].b2_multipart_upload_id, partNumber });
+    return res.json({ success: true, url, partNumber, expiresIn: 900 });
+  } catch (error) {
+    console.error('Studio B2 part signing failed:', error.message);
+    return res.status(503).json({ success: false, message: 'A secure upload part URL could not be created.' });
   }
 });
 
 router.post('/products/:productId/assets/:uploadId/cancel', async (req, res) => {
-  const productId = req.params.productId;
-  const uploadId = req.params.uploadId;
+  const { productId, uploadId } = req.params;
   if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(uploadId)) return res.status(400).json({ success: false, message: 'Valid upload identifiers are required.' });
   try {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'The editable product draft was not found.' });
-    const result = await pool.query("UPDATE studio_upload_sessions SET status = 'expired', updated_at = NOW() WHERE id = $1 AND product_id = $2 AND product_version_id = $3 AND uploaded_by = $4 AND status = 'pending' RETURNING id", [uploadId, productId, product.version_id, req.user.id]);
-    return res.json({ success: true, cancelled: Boolean(result.rowCount) });
+    const found = await pool.query(
+      "SELECT b2_object_key,b2_multipart_upload_id FROM studio_upload_sessions WHERE id=$1 AND product_id=$2 AND product_version_id=$3 AND uploaded_by=$4 AND status='pending'",
+      [uploadId, productId, product.version_id, req.user.id]
+    );
+    if (!found.rowCount) return res.json({ success: true, cancelled: false });
+    await b2.abortMultipartUpload({ key: found.rows[0].b2_object_key, uploadId: found.rows[0].b2_multipart_upload_id }).catch(error => {
+      if (error.name !== 'NoSuchUpload') throw error;
+    });
+    await pool.query("UPDATE studio_upload_sessions SET status='expired',updated_at=NOW() WHERE id=$1", [uploadId]);
+    return res.json({ success: true, cancelled: true });
   } catch (error) {
-    console.error('Studio upload cancellation failed:', error.message);
+    console.error('Studio B2 upload cancellation failed:', error.message);
     return res.status(503).json({ success: false, message: 'The upload session could not be cancelled.' });
   }
 });
-router.post('/products/:productId/assets/:uploadId/refresh', async (req, res) => {
-  const productId = req.params.productId;
-  const uploadId = req.params.uploadId;
-  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(uploadId)) return res.status(400).json({ success: false, message: 'Valid upload identifiers are required.' });
-  try {
-    const product = await accessibleDraft(productId, req.user);
-    if (!product) return res.status(404).json({ success: false, message: 'The editable product draft was not found.' });
-    const found = await pool.query("SELECT public_id, resource_type FROM studio_upload_sessions WHERE id = $1 AND product_id = $2 AND product_version_id = $3 AND uploaded_by = $4 AND status = 'pending' AND expires_at > NOW()", [uploadId, productId, product.version_id, req.user.id]);
-    if (!found.rowCount) return res.status(404).json({ success: false, message: 'This upload session has expired or is unavailable.' });
-    const signed = signStudioChunkedUpload(found.rows[0].public_id, found.rows[0].resource_type);
-    await pool.query('UPDATE studio_upload_sessions SET upload_timestamp = $1, expires_at = NOW() + INTERVAL \'2 hours\', updated_at = NOW() WHERE id = $2', [signed.timestamp, uploadId]);
-    return res.json({ success: true, timestamp: signed.timestamp, signature: signed.signature });
-  } catch (error) {
-    console.error('Studio upload signature refresh failed:', error.message);
-    return res.status(503).json({ success: false, message: 'The upload signature could not be refreshed.' });
-  }
-});
+
 router.post('/products/:productId/assets/complete', async (req, res) => {
   const productId = req.params.productId;
-  const body = req.body || {};
-  const uploadId = body.uploadId;
-  const cloudinaryResult = body.cloudinaryResult;
-  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(uploadId || '') || !cloudinaryResult || typeof cloudinaryResult !== 'object') return res.status(400).json({ success: false, message: 'A valid upload completion receipt is required.' });
+  const { uploadId, parts } = req.body || {};
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(uploadId || '') || !Array.isArray(parts) || !parts.length) {
+    return res.status(400).json({ success: false, message: 'A valid B2 multipart completion receipt is required.' });
+  }
   let client;
   try {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'The editable product draft was not found.' });
     client = await pool.connect();
     await client.query('BEGIN');
-    const found = await client.query("SELECT * FROM studio_upload_sessions WHERE id = $1 AND product_id = $2 AND product_version_id = $3 AND uploaded_by = $4 FOR UPDATE", [uploadId, productId, product.version_id, req.user.id]);
+    const found = await client.query("SELECT * FROM studio_upload_sessions WHERE id=$1 AND product_id=$2 AND product_version_id=$3 AND uploaded_by=$4 FOR UPDATE", [uploadId, productId, product.version_id, req.user.id]);
     const session = found.rows[0];
     if (!session) { await client.query('ROLLBACK'); return res.status(404).json({ success: false, message: 'This upload session is unavailable.' }); }
     if (session.status === 'completed') {
-      const existing = await client.query('SELECT id, lesson_id, asset_kind, original_filename, detected_content_type, size_bytes, processing_status, created_at FROM studio_assets WHERE upload_session_id = $1', [uploadId]);
+      const existing = await client.query('SELECT id,lesson_id,asset_kind,original_filename,detected_content_type,size_bytes,processing_status,created_at FROM studio_assets WHERE upload_session_id=$1', [uploadId]);
       await client.query('COMMIT');
       if (!existing.rowCount) return res.status(409).json({ success: false, message: 'The completed upload record needs reconciliation.' });
-      return res.status(200).json({ success: true, asset: existing.rows[0], delivery: 'protected_delivery_pending', idempotent: true });
+      return res.json({ success: true, asset: existing.rows[0], idempotent: true, delivery: 'protected_delivery_pending' });
     }
-    if (session.status !== 'pending' || new Date(session.expires_at).getTime() <= Date.now()) {
+    if (session.status !== 'pending' || new Date(session.expires_at).getTime() <= Date.now() || !session.b2_object_key || !session.b2_multipart_upload_id) {
       await client.query('ROLLBACK');
-      return res.status(404).json({ success: false, message: 'This upload session expired or is no longer active.' });
+      return res.status(409).json({ success: false, message: 'This upload session expired or is no longer active.' });
     }
-    const valid = cloudinaryResult.done === true && verifyCloudinaryUploadResponse(cloudinaryResult, session.public_id, session.resource_type, session.expected_size);
-    if (!valid) { await client.query("UPDATE studio_upload_sessions SET status = 'rejected', updated_at = NOW() WHERE id = $1", [uploadId]); await client.query('COMMIT'); return res.status(400).json({ success: false, message: 'Cloudinary did not return a valid signed completion receipt.' }); }
+    const chunkSize = Math.max(b2.PART_SIZE, Math.ceil(Number(session.expected_size) / b2.MAX_PARTS));
+    const expectedParts = Math.ceil(Number(session.expected_size) / chunkSize);
+    if (parts.length !== expectedParts || parts.some((part, index) => Number(part?.PartNumber) !== index + 1 || typeof part?.ETag !== 'string' || !/^"?[a-f0-9-]{16,80}"?$/i.test(part.ETag))) {
+      await client.query('ROLLBACK');
+      return res.status(400).json({ success: false, message: 'The uploaded parts are incomplete or have invalid ETags.' });
+    }
+    await b2.completeMultipartUpload({ key: session.b2_object_key, uploadId: session.b2_multipart_upload_id, parts });
+    const head = await b2.headObject(session.b2_object_key);
+    if (Number(head.ContentLength) !== Number(session.expected_size) || String(head.ContentType || '').toLowerCase() !== String(session.detected_content_type).toLowerCase()) {
+      await b2.deleteObject(session.b2_object_key).catch(() => {});
+      await client.query("UPDATE studio_upload_sessions SET status='rejected',updated_at=NOW() WHERE id=$1", [uploadId]);
+      await client.query('COMMIT');
+      return res.status(400).json({ success: false, message: 'The stored file size or media type did not match the authorized upload.' });
+    }
     const inserted = await client.query(
-      "INSERT INTO studio_assets (product_id, product_version_id, lesson_id, uploaded_by, upload_session_id, asset_kind, storage_provider, storage_key, original_filename, detected_content_type, size_bytes, processing_status, is_source_original, metadata) VALUES ($1,$2,$3,$4,$5,$6,'cloudinary',$7,$8,$9,$10,'ready',TRUE,$11::jsonb) RETURNING id, lesson_id, asset_kind, original_filename, detected_content_type, size_bytes, processing_status, created_at",
-      [productId, product.version_id, session.lesson_id, req.user.id, uploadId, session.resource_type === 'video' ? 'video' : 'image', session.resource_type + '/authenticated/' + session.public_id, session.original_filename, session.detected_content_type, session.expected_size, JSON.stringify({ resourceType: session.resource_type, format: cloudinaryResult.format || null, width: cloudinaryResult.width || null, height: cloudinaryResult.height || null, duration: cloudinaryResult.duration || null, cloudinaryVersion: cloudinaryResult.version })]
+      "INSERT INTO studio_assets (product_id,product_version_id,lesson_id,uploaded_by,upload_session_id,asset_kind,storage_provider,storage_key,original_filename,detected_content_type,size_bytes,processing_status,is_source_original,metadata) VALUES ($1,$2,$3,$4,$5,$6,'backblaze_b2',$7,$8,$9,$10,'ready',TRUE,$11::jsonb) RETURNING id,lesson_id,asset_kind,original_filename,detected_content_type,size_bytes,processing_status,created_at",
+      [productId,product.version_id,session.lesson_id,req.user.id,uploadId,session.resource_type,session.b2_object_key,session.original_filename,session.detected_content_type,session.expected_size,JSON.stringify({ provider:'backblaze_b2', etag:head.ETag || null, versionId:head.VersionId || null })]
     );
-    await client.query("UPDATE studio_upload_sessions SET status = 'completed', updated_at = NOW() WHERE id = $1", [uploadId]);
+    await client.query("UPDATE studio_upload_sessions SET status='completed',updated_at=NOW() WHERE id=$1", [uploadId]);
     await client.query('COMMIT');
-    return res.status(201).json({ success: true, asset: inserted.rows[0], delivery: 'protected_delivery_pending', message: 'Upload verified and saved privately. Buyer delivery remains protected until the purchase-authorized reader is completed.' });
+    return res.status(201).json({ success: true, asset: inserted.rows[0], delivery: 'protected_delivery_pending', message: 'Media stored in the private B2 bucket. Buyer delivery remains disabled until purchase-authorized reader delivery is completed.' });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
-    console.error('Studio chunked upload completion failed:', error.message);
+    console.error('Studio B2 multipart completion failed:', error.message);
     return res.status(503).json({ success: false, message: 'The uploaded media could not be registered safely.' });
   } finally { if (client) client.release(); }
 });
