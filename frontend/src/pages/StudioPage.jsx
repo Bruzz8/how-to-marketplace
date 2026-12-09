@@ -1,5 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
+import { EditorContent, useEditor } from '@tiptap/react';
+import StarterKit from '@tiptap/starter-kit';
+import Underline from '@tiptap/extension-underline';
 import { ArrowLeft, BookOpen, Check, CloudUpload, ImagePlus, LoaderCircle, Plus, Save, ShieldCheck, Upload, X } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import './studio.css';
@@ -7,11 +10,26 @@ import './studio.css';
 const IMAGE_TYPES = ['image/jpeg', 'image/png', 'image/webp'];
 const MEDIA_TYPES = [...IMAGE_TYPES, 'video/mp4', 'video/webm', 'application/pdf'];
 
+function getCurrencyOptions() {
+  try {
+    const codes = Intl.supportedValuesOf('currency');
+    const names = new Intl.DisplayNames(['en'], { type: 'currency' });
+    const all = new Set([...codes, 'KES', 'USD', 'EUR', 'GBP']);
+    return [...all].sort().map(code => ({ code, name: names.of(code) || code }));
+  } catch {
+    const codes = 'AED AFN ALL AMD ANG AOA ARS AUD AWG AZN BAM BBD BDT BGN BHD BIF BMD BND BOB BRL BSD BTN BWP BYN BZD CAD CDF CHF CLP CNY COP CRC CUP CVE CZK DJF DKK DOP DZD EGP ERN ETB FJD FKP GEL GHS GIP GMD GNF GTQ HKD HNL HTG HUF IDR ILS INR IQD IRR ISK JMD JOD JPY KES KGS KHR KMF KRW KWD KYD KZT LAK LBP LKR LRD LSL LYD MAD MDL MGA MKD MMK MNT MOP MRU MUR MVR MWK MXN MYR MZN NAD NGN NIO NOK NPR NZD OMR PAB PEN PGK PHP PKR PLN PYG QAR RON RSD RUB RWF SAR SBD SCR SDG SEK SGD SHP SLE SOS SRD SSP STN SYP SZL THB TJS TMT TND TOP TRY TTD TWD TZS UAH UGX USD UYU UZS VES VND VUV WST XAF XCD XOF XPF YER ZAR ZMW ZWL'.split(' ');
+    return codes.map(code => ({ code, name: code }));
+  }
+}
+
+const CURRENCY_OPTIONS = getCurrencyOptions();
+
 export default function StudioPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
   const [identity, setIdentity] = useState(null);
   const [products, setProducts] = useState([]);
+  const [versionHistory, setVersionHistory] = useState([]);
   const [selectedId, setSelectedId] = useState(params.get('product') || '');
   const [project, setProject] = useState(null);
   const [title, setTitle] = useState('');
@@ -22,6 +40,8 @@ export default function StudioPage() {
   const [language, setLanguage] = useState('en');
   const [categories, setCategories] = useState([]);
   const [categoryId, setCategoryId] = useState('');
+  const [categorySearch, setCategorySearch] = useState('');
+  const [lessonEditorOpen, setLessonEditorOpen] = useState(false);
   const [isFree, setIsFree] = useState(false);
   const [lessonTitle, setLessonTitle] = useState('Main content');
   const [lessonIntroduction, setLessonIntroduction] = useState('');
@@ -41,6 +61,7 @@ export default function StudioPage() {
   const coverInput = useRef(null);
   const mediaInput = useRef(null);
   const abortRef = useRef(null);
+  const lessonEditor = useEditor({ extensions: [StarterKit, Underline], content: { type: 'doc', content: [{ type: 'paragraph' }] }, immediatelyRender: false });
 
   const roles = identity?.roles || [];
   const companyAdmin = roles.some(role => ['super_admin', 'platform_admin'].includes(role))
@@ -64,7 +85,8 @@ export default function StudioPage() {
           && user.permissions?.includes('company_products.manage');
         if (!admin && !user.roles?.includes('creator')) throw new Error('Your account does not have Studio permissions.');
         const result = await apiRequest(admin ? '/api/admin/company-products' : '/api/creators/tutorials');
-        if (admin) { const categoryResult = await apiRequest('/api/admin/company-products/categories'); if (active) setCategories(categoryResult.categories || []); }
+        const categoryResult = await apiRequest(admin ? '/api/admin/company-products/categories' : '/api/creators/tutorials/categories');
+        if (active) setCategories(categoryResult.categories || []);
         if (!active) return;
         const list = result.products || [];
         setProducts(list);
@@ -84,6 +106,7 @@ export default function StudioPage() {
       const p = result.product || {};
       const item = products.find(entry => entry.id === id) || {};
       setProject(p);
+      setVersionHistory(result.versions || []);
       setTitle(p.title || '');
       setShortDescription(p.shortDescription || '');
       setDescription(p.description || '');
@@ -91,7 +114,8 @@ export default function StudioPage() {
       setCurrency(item.currency_code || 'KES');
       setPrice(item.is_free ? '0' : item.price_minor != null ? String(Number(item.price_minor) / 100) : '');
       setIsFree(Boolean(item.is_free));
-      setCategoryId(item.category_id || '');
+      setCategoryId(p.categoryId || item.category_id || '');
+      setCategorySearch(categories.find(category => category.id === (p.categoryId || item.category_id))?.name || '');
       setLanguage(p.languageCode || item.language_code || 'en');
       const lesson = result.lessons?.[0];
       setLessonList(result.lessons || []);
@@ -106,9 +130,42 @@ export default function StudioPage() {
       navigate('/studio?product=' + id, { replace: true });
     } catch (err) { setError(err.message || 'This product could not be loaded.'); }
     finally { setBusy(false); }
-  }, [navigate, products]);
+  }, [navigate, products, categories]);
 
   useEffect(() => { if (selectedId && identity) openProject(selectedId); }, [selectedId, identity, openProject]);
+
+  async function openExistingProduct(item) {
+    setBusy(true); setError(''); setNotice('');
+    try {
+      if (item.version_status === 'published') {
+        const next = await apiRequest('/api/studio/products/' + item.id + '/versions', { method: 'POST', body: JSON.stringify({}) });
+        setNotice(next.created ? 'Version ' + next.versionLabel + ' draft created. Your earlier published version remains unchanged.' : 'Your existing draft is ready to edit.');
+        await refreshProducts(companyAdmin);
+      }
+      setProject(null);
+      setSelectedId(item.id);
+      navigate('/studio?product=' + item.id, { replace: true });
+    } catch (err) {
+      setError(err.message || 'This product could not be opened for editing.');
+    } finally { setBusy(false); }
+  }
+
+  async function archiveProduct(item) {
+    const confirmed = window.confirm('Remove "' + item.title + '" from the public catalogue? Existing buyers will keep access to the version they purchased.');
+    if (!confirmed) return;
+    setBusy(true); setError(''); setNotice('');
+    try {
+      await apiRequest('/api/studio/products/' + item.id, { method: 'DELETE' });
+      setProducts(current => current.filter(product => product.id !== item.id));
+      if (selectedId === item.id) {
+        setSelectedId('');
+        setProject(null);
+        navigate('/studio', { replace: true });
+      }
+      setNotice('Product removed from the public catalogue. Historical purchases and purchased versions are preserved.');
+    } catch (err) { setError(err.message || 'The product could not be removed.'); }
+    finally { setBusy(false); }
+  }
 
   async function createProject(event) {
     event.preventDefault();
@@ -125,7 +182,7 @@ export default function StudioPage() {
     try {
       const payload = companyAdmin
         ? { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), currencyCode: currency, isFree, priceMinor: isFree ? 0 : Math.round(amount * 100), categoryId: categoryId || null, languageCode: language.trim().toLowerCase() }
-        : { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: language.trim().toLowerCase() };
+        : { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), categoryId: categoryId || null, languageCode: language.trim().toLowerCase() };
       const created = await apiRequest(companyAdmin ? '/api/admin/company-products' : '/api/creators/tutorials', {
         method: 'POST', body: JSON.stringify(payload),
       });
@@ -150,13 +207,13 @@ export default function StudioPage() {
     try {
       await apiRequest('/api/studio/products/' + selectedId + '/metadata', {
         method: 'PATCH',
-        body: JSON.stringify({ title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: language.trim().toLowerCase() }),
+        body: JSON.stringify({ title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), languageCode: language.trim().toLowerCase(), categoryId }),
       });
       if (companyAdmin) {
         const amount = Number(price);
         if (!isFree && (!Number.isFinite(amount) || amount <= 0)) throw new Error('Enter a price greater than zero.');
-        if (!isFree) await apiRequest('/api/admin/company-products/' + selectedId + '/pricing', {
-          method: 'PATCH', body: JSON.stringify({ priceMinor: Math.round(amount * 100), currencyCode: currency, isFree: false }),
+        await apiRequest('/api/admin/company-products/' + selectedId + '/pricing', {
+          method: 'PATCH', body: JSON.stringify({ priceMinor: isFree ? 0 : Math.round(amount * 100), currencyCode: currency, isFree }),
         });
       }
       let savedLessonId = lessonId;
@@ -339,24 +396,66 @@ export default function StudioPage() {
         <label>Product title<input value={title} onChange={e=>setTitle(e.target.value)} minLength={4} maxLength={220} required placeholder="e.g. The complete photography guide"/></label>
         <label>Short catalogue description<input value={shortDescription} onChange={e=>setShortDescription(e.target.value)} maxLength={500} required placeholder="A short summary customers see in the catalogue"/></label>
         <label>Product description<textarea value={description} onChange={e=>setDescription(e.target.value)} maxLength={20000} rows={4} required placeholder="Briefly explain what the buyer receives."/></label>
-        {companyAdmin && <><label>Product category<select value={categoryId} onChange={e=>setCategoryId(e.target.value)}><option value="">Choose a category</option>{categories.map(category=><option key={category.id} value={category.id}>{category.name}</option>)}</select></label><label>Content language (ISO language code)<input value={language} onChange={e=>setLanguage(e.target.value.toLowerCase())} minLength={2} maxLength={12} required/></label></>}
+        <label>Product category<input list="studio-product-categories" value={categorySearch} onChange={e=>{const value=e.target.value;setCategorySearch(value);const match=categories.find(category=>category.name.toLowerCase()===value.trim().toLowerCase());setCategoryId(match?.id || '');}} placeholder="Search categories, e.g. Web development" autoComplete="off"/><datalist id="studio-product-categories">{categories.map(category=><option key={category.id} value={category.name}/>)}</datalist>{!categories.length && <small className="studio-helper">Categories are loading or not yet seeded. Refresh after migrations 021 and 022 are applied.</small>}</label>
+        {companyAdmin && <label>Content language (ISO language code)<input value={language} onChange={e=>setLanguage(e.target.value.toLowerCase())} minLength={2} maxLength={12} required/></label>}
         <label>Lesson / section title<input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} maxLength={220} placeholder="Main eBook or tutorial"/></label>
         <label>Lesson introduction<input value={lessonIntroduction} onChange={e=>setLessonIntroduction(e.target.value)} maxLength={5000} placeholder="Optional short introduction"/></label>
-        {companyAdmin ? <><label className="studio-watermark-toggle"><input type="checkbox" checked={isFree} onChange={e=>setIsFree(e.target.checked)}/> This product is free</label><div className="studio-price-row">{!isFree && <label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)} required placeholder="e.g. 500"/></label>}<label>Price currency<select value={currency} onChange={e=>setCurrency(e.target.value)}><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label></div></> : <p className="studio-feedback">Creator pricing and publishing will unlock when creator monetization and payouts are enabled.</p>}
+        {companyAdmin ? <><label className="studio-free-toggle"><input type="checkbox" checked={isFree} onChange={e=>setIsFree(e.target.checked)}/><span>This product is free</span></label><div className="studio-price-row">{!isFree && <label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)} required placeholder="e.g. 500"/></label>}<label>Price currency<select value={currency} onChange={e=>setCurrency(e.target.value)}>{CURRENCY_OPTIONS.map(item=><option key={item.code} value={item.code}>{item.code} — {item.name}</option>)}</select></label></div></> : <p className="studio-feedback">Creator pricing and publishing will unlock when creator monetization and payouts are enabled.</p>}
         <button className="studio-primary" disabled={busy}><Plus size={17}/> {busy ? 'Creating…' : 'Create product draft'}</button>
       </form>
       <section className="studio-project-section"><div className="studio-section-heading"><h2>Existing products</h2></div>
-        {products.length ? <div className="studio-project-grid">{products.map(item=><button type="button" className="studio-project-card" key={item.id} onClick={()=>{setSelectedId(item.id);setProject(null);}}><div className="studio-project-cover">{item.cover_image_url?<img src={item.cover_image_url} alt=""/>:<BookOpen size={28}/>}</div><div className="studio-project-info"><strong>{item.title}</strong><span>{item.version_status || item.publication_status || 'draft'}</span><small>Open product</small></div></button>)}</div> : <div className="studio-empty"><BookOpen size={32}/><h3>No products yet</h3><p>Create your first product above.</p></div>}
+        {products.length ? <div className="studio-project-grid">{products.map(item=><article className="studio-project-card" key={item.id}><div className="studio-project-cover">{item.cover_image_url?<img src={item.cover_image_url} alt=""/>:<BookOpen size={28}/>}</div><div className="studio-project-info"><strong>{item.title}</strong><span>{item.version_label ? 'Version ' + item.version_label : item.version_status || item.publication_status || 'Draft'}</span><small>{item.publication_status === 'published' ? 'Live in public catalogue' : 'Not currently published'}</small><div className="studio-project-actions"><button type="button" className="studio-secondary" disabled={busy} onClick={()=>openExistingProduct(item)}>{item.version_status === 'published' ? 'Edit / create new version' : 'Edit draft'}</button><button type="button" className="studio-danger" disabled={busy} onClick={()=>archiveProduct(item)}>Delete</button></div></div></article>)}</div> : <div className="studio-empty"><BookOpen size={32}/><h3>No products yet</h3><p>Create your first product above.</p></div>}
       </section>
+    </main>
+  </div>;
+
+  if (lessonEditorOpen) return <div className="studio-app studio-lesson-editor-app">
+    <header className="studio-header"><button type="button" className="studio-back" onClick={()=>setLessonEditorOpen(false)}><ArrowLeft size={17}/> Back to product</button><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>LESSON EDITOR</small></Link><span className="studio-role">FREE PREVIEW CONTENT</span></header>
+    <main className="studio-library studio-lesson-editor">
+      <div className="studio-library-intro"><div><span className="studio-eyebrow">LESSON CONTENT EDITOR</span><h1>{lessonTitle || 'Untitled lesson'}</h1><p>Write and format the lesson preview. These pages remain free for everyone to read.</p></div></div>
+      {error && <div className="studio-feedback error" role="alert">{error}</div>}
+      <div className="studio-new-card studio-rich-editor-card">
+        <label>Lesson title<input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} maxLength={220}/></label>
+        <label>Brief introduction<textarea rows={2} value={lessonIntroduction} onChange={e=>setLessonIntroduction(e.target.value)} maxLength={5000}/></label>
+        <div className="studio-rich-toolbar" role="toolbar" aria-label="Lesson formatting">
+          <button type="button" onClick={()=>lessonEditor?.chain().focus().toggleBold().run()} aria-label="Bold"><strong>B</strong></button>
+          <button type="button" onClick={()=>lessonEditor?.chain().focus().toggleItalic().run()} aria-label="Italic"><em>I</em></button>
+          <button type="button" onClick={()=>lessonEditor?.chain().focus().toggleUnderline().run()} aria-label="Underline"><u>U</u></button>
+          <button type="button" onClick={()=>lessonEditor?.chain().focus().toggleHeading({level:2}).run()}>Heading</button>
+          <button type="button" onClick={()=>lessonEditor?.chain().focus().toggleBulletList().run()}>• List</button>
+          <button type="button" onClick={()=>lessonEditor?.chain().focus().toggleOrderedList().run()}>1. List</button>
+          <button type="button" onClick={()=>lessonEditor?.chain().focus().undo().run()}>Undo</button>
+          <button type="button" onClick={()=>lessonEditor?.chain().focus().redo().run()}>Redo</button>
+        </div>
+        <EditorContent editor={lessonEditor} className="studio-rich-editor-content"/>
+        <div className="studio-lesson-actions">
+          <button type="button" className="studio-secondary" onClick={()=>setLessonEditorOpen(false)}>Cancel</button>
+          <button type="button" className="studio-primary" disabled={busy || !lessonEditor} onClick={async()=>{
+            if(!selectedId || !lessonEditor) return;
+            setBusy(true);setError('');
+            try {
+              let activeLessonId=lessonId;
+              if(!activeLessonId){const created=await apiRequest('/api/studio/products/'+selectedId+'/lessons',{method:'POST',body:JSON.stringify({title:lessonTitle.trim()||'New lesson',introduction:lessonIntroduction.trim(),contentFormat:'ebook_page'})});activeLessonId=created.lesson.id;setLessonId(activeLessonId);}
+              await apiRequest('/api/studio/products/'+selectedId+'/lessons/'+activeLessonId+'/document',{method:'PUT',body:JSON.stringify({title:lessonTitle.trim()||'Untitled lesson',introduction:lessonIntroduction.trim(),document:lessonEditor.getJSON(),contentFormat:'ebook_page'})});
+              setLessonContent(lessonEditor.getText({blockSeparator:'\\n'}));
+              setLessonList(current=>current.map(item=>item.id===activeLessonId?{...item,title:lessonTitle,introduction:lessonIntroduction,content_document:lessonEditor.getJSON()}:item));
+              setNotice('Lesson content and formatting saved.');
+              setLessonEditorOpen(false);
+            } catch(err){setError(err.message||'Lesson could not be saved.');}
+            finally{setBusy(false);}
+          }}><Save size={16}/> {busy?'Saving…':'Save lesson'}</button>
+        </div>
+      </div>
     </main>
   </div>;
 
   return <div className="studio-app studio-editor-app">
     <header className="studio-header"><button type="button" className="studio-back" onClick={()=>{setSelectedId('');setProject(null);setError('');navigate('/studio');}}><ArrowLeft size={17}/> All products</button><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><span className="studio-role">SIMPLE UPLOAD WORKSPACE</span></header>
     <main className="studio-library studio-simple-editor">
-      <div className="studio-library-intro"><div><span className="studio-eyebrow">{companyAdmin ? 'COMPANY PRODUCT' : 'CREATOR PRODUCT'} · DRAFT</span><h1>{title || project.title}</h1><p>Upload the finished work. You do not need to write or edit the tutorial here.</p></div></div>
+      <div className="studio-library-intro"><div><span className="studio-eyebrow">{companyAdmin ? 'COMPANY PRODUCT' : 'CREATOR PRODUCT'} · VERSION {project.versionLabel || '1.0.0'} · DRAFT</span><h1>{title || project.title}</h1><p>Upload the finished work. You do not need to write or edit the tutorial here.</p></div></div>
       {error && <div className="studio-feedback error" role="alert">{error}</div>}
       {notice && <div className="studio-feedback success" role="status">{notice}</div>}
+      {versionHistory.length > 0 && <section className="studio-version-history"><div className="studio-section-heading"><h2>Version history</h2><span>Purchased versions stay unchanged</span></div><ol>{versionHistory.map(version=><li key={version.id}><strong>Version {version.version_label || [version.major_version,version.minor_version,version.patch_version].join('.')}</strong><span className={'studio-version-status status-'+version.status}>{version.status}</span><small>{version.published_at ? 'Published ' + new Date(version.published_at).toLocaleDateString() : version.status === 'draft' ? 'Current editable draft' : 'Created ' + new Date(version.created_at).toLocaleDateString()}</small></li>)}</ol><p>Publishing an edited product creates a new version. Buyers keep lifetime access to the exact version they purchased.</p></section>}
       <section className="studio-simple-grid">
         <div className="studio-new-card">
           <h2>1. Cover photo</h2>
@@ -369,6 +468,7 @@ export default function StudioPage() {
           <label>Product title<input value={title} onChange={e=>setTitle(e.target.value)} maxLength={220}/></label>
           <label>Short catalogue description<input value={shortDescription} onChange={e=>setShortDescription(e.target.value)} maxLength={500}/></label>
           <label>Description<textarea value={description} onChange={e=>setDescription(e.target.value)} rows={4} maxLength={20000}/></label>
+          <label>Product category<input list="studio-product-categories" value={categorySearch} onChange={e=>{const value=e.target.value;setCategorySearch(value);const match=categories.find(category=>category.name.toLowerCase()===value.trim().toLowerCase());setCategoryId(match?.id || '');}} placeholder="Search categories, e.g. Web development" autoComplete="off"/><datalist id="studio-product-categories">{categories.map(category=><option key={category.id} value={category.name}/>)}</datalist></label>
           {companyAdmin ? <><label className="studio-watermark-toggle"><input type="checkbox" checked={isFree} onChange={e=>setIsFree(e.target.checked)}/> This product is free</label><div className="studio-price-row">{!isFree && <label>Price<input type="number" min="0.01" step="0.01" value={price} onChange={e=>setPrice(e.target.value)}/></label>}<label>Price currency<select value={currency} onChange={e=>setCurrency(e.target.value)}><option value="KES">KES</option><option value="USD">USD</option><option value="EUR">EUR</option><option value="GBP">GBP</option></select></label></div></> : <p className="studio-feedback">Creator pricing and publishing are currently disabled.</p>}
           <button type="button" className="studio-secondary" onClick={saveDetails} disabled={busy}><Save size={16}/> {busy ? 'Saving…' : 'Save details'}</button>
         </div>
@@ -378,8 +478,8 @@ export default function StudioPage() {
           {lessonList.length > 0 && <label>Choose a lesson page<select value={lessonId} onChange={e=>selectLesson(e.target.value)}>{lessonList.map((lesson,index)=><option key={lesson.id} value={lesson.id}>{index+1}. {lesson.title}</option>)}</select></label>}
           <label>Lesson title<input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} maxLength={220} placeholder="e.g. Introduction"/></label>
           <label>Brief lesson introduction<textarea value={lessonIntroduction} onChange={e=>setLessonIntroduction(e.target.value)} rows={2} placeholder="What this lesson section covers"/></label>
-          <label>Lesson page content<textarea value={lessonContent} onChange={e=>setLessonContent(e.target.value)} rows={9} placeholder="Write the lesson preview here. Add as many paragraphs and pages as needed."/></label>
-          <div className="studio-lesson-actions"><button type="button" className="studio-secondary" onClick={addLesson} disabled={busy}><Plus size={16}/> Add another lesson</button><button type="button" className="studio-secondary" onClick={saveDetails} disabled={busy}><Save size={16}/> Save lesson page</button></div>
+          <p className="studio-helper">Open the dedicated lesson editor to write and format the free preview with headings, bold, italic, underline, lists, and paragraphs.</p>
+          <div className="studio-lesson-actions"><button type="button" className="studio-secondary" onClick={()=>{const active=lessonList.find(item=>item.id===lessonId);const savedDocument=active?.content_document;lessonEditor?.commands.setContent(savedDocument?.type==='doc'?savedDocument:{type:'doc',content:lessonContent.split(/\\r?\\n/).map(line=>({type:'paragraph',content:line?[{type:'text',text:line}]:[]}))});setLessonEditorOpen(true);}} disabled={busy}><BookOpen size={16}/> Open lesson editor</button><button type="button" className="studio-secondary" onClick={addLesson} disabled={busy}><Plus size={16}/> Add another lesson</button></div>
           <small className="studio-helper">There is no fixed lesson-page count. Lesson pages are public and free to read.</small>
         </div>
         <div className="studio-new-card studio-upload-card">

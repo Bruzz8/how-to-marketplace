@@ -64,7 +64,7 @@ router.get('/', async (req, res) => {
     const result = await pool.query(
       `SELECT p.id, p.title, p.slug, p.short_description, p.moderation_status,
               p.moderation_notes, p.publication_status, p.cover_image_key, p.created_at, pv.id AS version_id,
-              pv.major_version, pv.minor_version, pv.patch_version, pv.status AS version_status,
+              pv.version_label, pv.major_version, pv.minor_version, pv.patch_version, pv.status AS version_status,
               (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
        FROM products p
        LEFT JOIN LATERAL (
@@ -73,6 +73,7 @@ router.get('/', async (req, res) => {
          ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
        ) pv ON TRUE
        WHERE p.creator_id = $1 AND p.owner_type = 'creator'
+         AND p.publication_status <> 'archived'
        ORDER BY p.updated_at DESC, p.created_at DESC`,
       [creator.creator.id]
     );

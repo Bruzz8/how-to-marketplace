@@ -43,6 +43,7 @@ router.get('/', async (req, res) => {
          LIMIT 1
        ) pv ON TRUE
        WHERE p.owner_type = 'company' AND p.creator_id IS NULL
+         AND p.publication_status <> 'archived'
        ORDER BY p.updated_at DESC, p.created_at DESC
        LIMIT 200`
     );
@@ -132,12 +133,13 @@ router.post('/', async (req, res) => {
 
 router.patch('/:productId/pricing', async (req, res) => {
   const { productId } = req.params;
-  const priceMinor = Number(req.body.priceMinor);
+  const isFree = req.body.isFree === true;
+  const priceMinor = isFree ? 0 : Number(req.body.priceMinor);
   const currencyCode = typeof req.body.currencyCode === 'string' ? req.body.currencyCode.trim().toUpperCase() : '';
-  if (!UUID_PATTERN.test(productId) || req.body.isFree !== false
-      || !Number.isSafeInteger(priceMinor) || priceMinor < 1
+  if (!UUID_PATTERN.test(productId)
+      || !Number.isSafeInteger(priceMinor) || (isFree ? priceMinor !== 0 : priceMinor < 1)
       || !/^[A-Z]{3}$/.test(currencyCode)) {
-    return res.status(400).json({ success: false, message: 'Enter a positive price in minor units and a valid ISO currency code.' });
+    return res.status(400).json({ success: false, message: 'Enter a valid currency and either mark the product free or provide a positive price.' });
   }
   const client = await pool.connect();
   try {
@@ -151,7 +153,7 @@ router.patch('/:productId/pricing', async (req, res) => {
          ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
        ) pv ON TRUE
        WHERE p.id = $1 AND p.owner_type = 'company' AND p.creator_id IS NULL
-         AND p.publication_status = 'draft' AND pv.status = 'draft'
+         AND p.publication_status <> 'archived' AND pv.status = 'draft'
        FOR UPDATE OF p`,
       [productId]
     );
@@ -160,10 +162,10 @@ router.patch('/:productId/pricing', async (req, res) => {
       return res.status(404).json({ success: false, message: 'An editable company product draft was not found.' });
     }
     const updated = await client.query(
-      `UPDATE product_versions SET price_minor = $1, currency_code = $2, is_free = FALSE, updated_at = NOW()
-       WHERE id = $3 AND status = 'draft'
+      `UPDATE product_versions SET price_minor = $1, currency_code = $2, is_free = $3, updated_at = NOW()
+       WHERE id = $4 AND status = 'draft'
        RETURNING price_minor, currency_code, is_free`,
-      [priceMinor, currencyCode, product.rows[0].version_id]
+      [priceMinor, currencyCode, isFree, product.rows[0].version_id]
     );
     if (!updated.rowCount) {
       await client.query('ROLLBACK');
