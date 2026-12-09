@@ -18,7 +18,7 @@ async function processPaystackWebhook(event, database = pool, verify = verifyTra
   // changing any order, payment, or purchase entitlement.
   const verified = event.event === 'charge.success' ? await verify(reference) : null;
   const client = await database.connect();
-  const eventId = String(event.data.id || reference + ':' + event.event).slice(0, 220);
+  const eventId = String(event.event + ':' + (event.data.id || reference)).slice(0, 220);
   try {
     await client.query('BEGIN');
     const inserted = await client.query(
@@ -87,7 +87,7 @@ async function processPaystackWebhook(event, database = pool, verify = verifyTra
       }
       await client.query(
         `UPDATE orders SET status = 'paid', updated_at = NOW()
-         WHERE id = $1 AND status = 'pending'`,
+         WHERE id = $1 AND status IN ('pending', 'failed')`,
         [payment.order_id]
       );
       await client.query(
