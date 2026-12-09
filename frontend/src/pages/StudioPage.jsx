@@ -306,15 +306,17 @@ export default function StudioPage() {
     const videoTypes = ['video/mp4','video/webm'];
     const isImage = imageTypes.includes(file.type);
     const isVideo = videoTypes.includes(file.type);
-    const maxSize = isVideo ? 500 * 1024 * 1024 : 15 * 1024 * 1024;
-    if ((!isImage && !isVideo) || file.size < 12 || file.size > maxSize) { setError('Images: JPEG, PNG or WebP up to 15 MB. Videos: MP4 or WebM up to 500 MB.'); return; }
+    const isPdf = file.type === 'application/pdf' || file.name.toLowerCase().endsWith('.pdf');
+    const contentType = isPdf ? 'application/pdf' : file.type;
+    const maxSize = isVideo ? 500 * 1024 * 1024 : isPdf ? 100 * 1024 * 1024 : 15 * 1024 * 1024;
+    if ((!isImage && !isVideo && !isPdf) || file.size < 12 || file.size > maxSize) { setError('Images: JPEG, PNG or WebP up to 15 MB. Videos: MP4 or WebM up to 500 MB. PDF eBooks: up to 100 MB.'); return; }
     setUploadBusy(true); setUploadProgress(0); setUploadedAssetName(''); setError('');
     const controller = new AbortController(); uploadAbortRef.current = controller;
     let activeUploadId = null;
     try {
       const auth = await apiRequest('/api/studio/products/' + selectedId + '/assets/authorize', {
         method: 'POST',
-        body: JSON.stringify({ fileName: file.name, contentType: file.type, size: file.size, lessonId }),
+        body: JSON.stringify({ fileName: file.name, contentType, size: file.size, lessonId }),
       });
       activeUploadId = auth.uploadId;
       const chunkSize = auth.chunkSize || 8 * 1024 * 1024;
@@ -354,7 +356,7 @@ export default function StudioPage() {
         body: JSON.stringify({ uploadId: auth.uploadId, parts: completedParts }),
       });
       setUploadedAssetName(file.name);
-      setNotice('Uploaded ' + file.name + ' to private Backblaze storage and attached it to this lesson. Buyer playback/display remains disabled until protected reader delivery is completed.');
+      setNotice((isPdf ? 'PDF eBook ' : 'Uploaded ') + file.name + ' to private Backblaze storage and attached it to this lesson. The source file is stored securely; buyer PDF reader access is still being completed and is not yet enabled.');
     } catch (err) {
       if (activeUploadId) await apiRequest('/api/studio/products/' + selectedId + '/assets/' + activeUploadId + '/cancel', { method: 'POST' }).catch(() => {});
       setError(err.message || 'The media upload failed.');
@@ -399,7 +401,7 @@ export default function StudioPage() {
             <Tool label="Bold" active={editor?.isActive('bold')} onClick={()=>editor?.chain().focus().toggleBold().run()}><Bold size={17}/></Tool><Tool label="Italic" active={editor?.isActive('italic')} onClick={()=>editor?.chain().focus().toggleItalic().run()}><Italic size={17}/></Tool><Tool label="Underline" active={editor?.isActive('underline')} onClick={()=>editor?.chain().focus().toggleUnderline().run()}><UnderlineIcon size={17}/></Tool><Tool label="Strikethrough" active={editor?.isActive('strike')} onClick={()=>editor?.chain().focus().toggleStrike().run()}><Strikethrough size={17}/></Tool><label className="studio-colour-tool" title="Text colour">A<input type="color" aria-label="Text colour" defaultValue="#24364b" onChange={e=>editor?.chain().focus().setColor(e.target.value).run()}/></label><Tool label="Highlight" active={editor?.isActive('highlight')} onClick={()=>editor?.chain().focus().toggleHighlight({color:'#fff0a6'}).run()}><Highlighter size={17}/></Tool><i/>
             <Tool label="Bullet list" active={editor?.isActive('bulletList')} onClick={()=>editor?.chain().focus().toggleBulletList().run()}><List size={17}/></Tool><Tool label="Numbered list" active={editor?.isActive('orderedList')} onClick={()=>editor?.chain().focus().toggleOrderedList().run()}><ListOrdered size={17}/></Tool><Tool label="Quote" active={editor?.isActive('blockquote')} onClick={()=>editor?.chain().focus().toggleBlockquote().run()}><Quote size={17}/></Tool><Tool label="Align left" onClick={()=>editor?.chain().focus().setTextAlign('left').run()}><AlignLeft size={17}/></Tool><Tool label="Align centre" onClick={()=>editor?.chain().focus().setTextAlign('center').run()}><AlignCenter size={17}/></Tool><Tool label="Align right" onClick={()=>editor?.chain().focus().setTextAlign('right').run()}><AlignRight size={17}/></Tool><Tool label="Justify" onClick={()=>editor?.chain().focus().setTextAlign('justify').run()}><AlignJustify size={17}/></Tool><Tool label="Insert link" onClick={()=>{const url=window.prompt('Enter a secure https:// link');if(url && /^https:\/\//i.test(url))editor?.chain().focus().setLink({href:url}).run();}}><Link2 size={17}/></Tool><Tool label="Insert table" onClick={()=>editor?.chain().focus().insertTable({rows:3,cols:3,withHeaderRow:true}).run()}><Table2 size={17}/></Tool><Tool label="Divider" onClick={()=>editor?.chain().focus().setHorizontalRule().run()}><Minus size={17}/></Tool>
           </div>
-          <div className="studio-insert-row"><span>ADD CONTENT</span><input ref={mediaInputRef} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm" onChange={uploadStudioMedia} hidden/><button type="button" disabled={uploadBusy || !lessonId} onClick={()=>mediaInputRef.current?.click()}><CloudUpload size={15}/> Upload image/video</button><button type="button" onClick={()=>insertPlaceholder('Table placeholder')}><Table2 size={15}/> Table</button><small className="studio-upload-hint">Images up to 15 MB · videos up to 500 MB</small></div>{uploadBusy&&<div className="studio-upload-progress" role="status"><div><span>Uploading in secure chunks… {uploadProgress}%</span><button type="button" onClick={()=>uploadAbortRef.current?.abort()}>Cancel</button></div><progress max="100" value={uploadProgress}/></div>}{uploadedAssetName&&<p className="studio-upload-success"><Check size={14}/> Attached privately: {uploadedAssetName}</p>}
+          <div className="studio-insert-row"><span>ADD CONTENT</span><input ref={mediaInputRef} type="file" accept="image/jpeg,image/png,image/webp,video/mp4,video/webm,application/pdf,.pdf" onChange={uploadStudioMedia} hidden/><button type="button" disabled={uploadBusy || !lessonId} onClick={()=>mediaInputRef.current?.click()}><CloudUpload size={15}/> Upload image/video</button><button type="button" onClick={()=>insertPlaceholder('Table placeholder')}><Table2 size={15}/> Table</button><small className="studio-upload-hint">Images up to 15 MB · videos up to 500 MB</small></div>{uploadBusy&&<div className="studio-upload-progress" role="status"><div><span>Uploading in secure chunks… {uploadProgress}%</span><button type="button" onClick={()=>uploadAbortRef.current?.abort()}>Cancel</button></div><progress max="100" value={uploadProgress}/></div>}{uploadedAssetName&&<p className="studio-upload-success"><Check size={14}/> Attached privately: {uploadedAssetName}</p>}
           <div className="studio-paper"><EditorContent editor={editor}/></div><div className="studio-bottom-save"><span>{saveState==='saved'?'Saved to your private draft':saveState==='saving'?'Saving your work…':saveState==='error'?'Could not save — retry below':'Unsaved changes'} · {wordCount} words · ~{readingMinutes} min read</span><button type="button" className="studio-primary" onClick={save} disabled={saving}><Save size={16}/> Save now</button></div>
         </>:<div className="studio-empty"><BookOpen size={32}/><h3>Start with your first section</h3><p>Add a chapter or lesson to begin writing.</p><button type="button" className="studio-primary" onClick={addLesson}><Plus size={17}/> Add first section</button></div>}
       </main>
