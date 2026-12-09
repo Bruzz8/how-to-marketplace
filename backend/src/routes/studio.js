@@ -2,7 +2,7 @@ const express = require('express');
 const crypto = require('crypto');
 const { pool } = require('../config/database');
 const { authenticate } = require('../middleware/authenticate');
-const { deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia } = require('../lib/cloudinary');
+const { deliveryUrl, uploadAuthenticatedStudioMedia, deleteAuthenticatedStudioMedia, createStudioChunkedUploadAuthorization, verifyCloudinaryUploadResponse } = require('../lib/cloudinary');
 
 const router = express.Router();
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -310,6 +310,75 @@ function detectStudioMedia(buffer, declaredType) {
   return signatures.find(item => item.type === declaredType && item.ok(buffer)) || null;
 }
 
+router.post('/products/:productId/assets/authorize', async (req, res) => {
+  const productId = req.params.productId;
+  const body = req.body || {};
+  const fileName = typeof body.fileName === 'string' ? body.fileName.replace(/[\\\\/\\r\\n\\0]/g, '').slice(0, 180) : '';
+  const contentType = String(body.contentType || '').toLowerCase();
+  const size = Number(body.size);
+  const lessonId = body.lessonId || null;
+  const kind = contentType.startsWith('video/') ? 'video' : contentType.startsWith('image/') ? 'image' : null;
+  const allowed = kind === 'video' ? ['video/mp4','video/webm'] : ['image/jpeg','image/png','image/webp'];
+  const maximum = kind === 'video' ? 500 * 1024 * 1024 : 15 * 1024 * 1024;
+  if (!UUID_PATTERN.test(productId) || !kind || !allowed.includes(contentType) || !Number.isSafeInteger(size) || size < 12 || size > maximum || (lessonId && !UUID_PATTERN.test(lessonId))) {
+    return res.status(400).json({ success: false, message: 'Choose a supported image up to 15 MB or MP4/WebM video up to 500 MB.' });
+  }
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'An editable product draft was not found.' });
+    if (lessonId) {
+      const lesson = await pool.query('SELECT id FROM lessons WHERE id = $1 AND product_version_id = $2', [lessonId, product.version_id]);
+      if (!lesson.rowCount) return res.status(404).json({ success: false, message: 'The selected lesson was not found in this draft.' });
+    }
+    const recent = await pool.query(
+      "SELECT (SELECT COUNT(*) FROM studio_assets WHERE uploaded_by = $1 AND created_at > NOW() - INTERVAL '1 hour') + (SELECT COUNT(*) FROM studio_upload_sessions WHERE uploaded_by = $1 AND status = 'pending' AND created_at > NOW() - INTERVAL '1 hour') AS uploads, (SELECT COALESCE(SUM(size_bytes),0) FROM studio_assets WHERE uploaded_by = $1 AND created_at > NOW() - INTERVAL '1 hour') + (SELECT COALESCE(SUM(expected_size),0) FROM studio_upload_sessions WHERE uploaded_by = $1 AND status = 'pending' AND created_at > NOW() - INTERVAL '1 hour') AS bytes",
+      [req.user.id]
+    );
+    if (Number(recent.rows[0]?.uploads || 0) >= 100 || Number(recent.rows[0]?.bytes || 0) + size > 2 * 1024 * 1024 * 1024) {
+      return res.status(429).json({ success: false, message: 'Your Studio allowance is 100 files or 2 GB per rolling hour.' });
+    }
+    const auth = createStudioChunkedUploadAuthorization(productId, kind);
+    const session = await pool.query(
+      "INSERT INTO studio_upload_sessions (product_id, product_version_id, lesson_id, uploaded_by, public_id, resource_type, detected_content_type, original_filename, expected_size, upload_timestamp, status, expires_at) VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,'pending',NOW() + INTERVAL '2 hours') RETURNING id",
+      [productId, product.version_id, lessonId, req.user.id, auth.publicId, auth.resourceType, contentType, fileName || 'studio-upload', size, auth.timestamp]
+    );
+    return res.status(201).json({ success: true, uploadId: session.rows[0].id, uniqueUploadId: session.rows[0].id, cloudName: auth.cloudName, apiKey: auth.apiKey, timestamp: auth.timestamp, signature: auth.signature, publicId: auth.publicId, resourceType: auth.resourceType, assetType: auth.assetType, uploadUrl: auth.uploadUrl, chunkSize: 6 * 1024 * 1024, expectedSize: size });
+  } catch (error) {
+    console.error('Studio chunked upload authorization failed:', error.message);
+    return res.status(error.code === 'STORAGE_NOT_CONFIGURED' ? 503 : 503).json({ success: false, message: 'A secure upload could not be authorized.' });
+  }
+});
+
+router.post('/products/:productId/assets/complete', async (req, res) => {
+  const productId = req.params.productId;
+  const body = req.body || {};
+  const uploadId = body.uploadId;
+  const cloudinaryResult = body.cloudinaryResult;
+  if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(uploadId || '') || !cloudinaryResult || typeof cloudinaryResult !== 'object') return res.status(400).json({ success: false, message: 'A valid upload completion receipt is required.' });
+  let client;
+  try {
+    const product = await accessibleDraft(productId, req.user);
+    if (!product) return res.status(404).json({ success: false, message: 'The editable product draft was not found.' });
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const found = await client.query("SELECT * FROM studio_upload_sessions WHERE id = $1 AND product_id = $2 AND product_version_id = $3 AND uploaded_by = $4 AND status = 'pending' AND expires_at > NOW() FOR UPDATE", [uploadId, productId, product.version_id, req.user.id]);
+    const session = found.rows[0];
+    if (!session) { await client.query('ROLLBACK'); return res.status(404).json({ success: false, message: 'This upload session expired or was already completed.' }); }
+    const valid = cloudinaryResult.done === true && verifyCloudinaryUploadResponse(cloudinaryResult, session.public_id, session.resource_type, session.expected_size);
+    if (!valid) { await client.query("UPDATE studio_upload_sessions SET status = 'rejected', updated_at = NOW() WHERE id = $1", [uploadId]); await client.query('COMMIT'); return res.status(400).json({ success: false, message: 'Cloudinary did not return a valid signed completion receipt.' }); }
+    const inserted = await client.query(
+      "INSERT INTO studio_assets (product_id, product_version_id, lesson_id, uploaded_by, asset_kind, storage_provider, storage_key, original_filename, detected_content_type, size_bytes, processing_status, is_source_original, metadata) VALUES ($1,$2,$3,$4,$5,'cloudinary',$6,$7,$8,$9,'ready',TRUE,$10::jsonb) RETURNING id, lesson_id, asset_kind, original_filename, detected_content_type, size_bytes, processing_status, created_at",
+      [productId, product.version_id, session.lesson_id, req.user.id, session.resource_type === 'video' ? 'video' : 'image', session.resource_type + '/authenticated/' + session.public_id, session.original_filename, session.detected_content_type, session.expected_size, JSON.stringify({ resourceType: session.resource_type, format: cloudinaryResult.format || null, width: cloudinaryResult.width || null, height: cloudinaryResult.height || null, duration: cloudinaryResult.duration || null, cloudinaryVersion: cloudinaryResult.version })]
+    );
+    await client.query("UPDATE studio_upload_sessions SET status = 'completed', updated_at = NOW() WHERE id = $1", [uploadId]);
+    await client.query('COMMIT');
+    return res.status(201).json({ success: true, asset: inserted.rows[0], delivery: 'protected_delivery_pending', message: 'Upload verified and saved privately. Buyer delivery remains protected until the purchase-authorized reader is completed.' });
+  } catch (error) {
+    if (client) await client.query('ROLLBACK').catch(() => {});
+    console.error('Studio chunked upload completion failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The uploaded media could not be registered safely.' });
+  } finally { if (client) client.release(); }
+});
 router.post('/products/:productId/assets', async (req, res) => {
   const { productId } = req.params;
   const buffer = req.body;
