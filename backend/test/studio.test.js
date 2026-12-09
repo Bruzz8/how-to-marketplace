@@ -109,7 +109,7 @@ test('Cloudinary Studio chunk authorization is scoped to authenticated private a
     const result = {
       public_id: auth.publicId, resource_type: 'video', type: 'authenticated',
       bytes: 1024, format: 'mp4', version: 123456, signature: require('node:crypto').createHash('sha1')
-        .update(auth.publicId + '123456' + 'test-secret').digest('hex'),
+        .update('public_id=' + auth.publicId + '&version=123456' + 'test-secret').digest('hex'),
     };
     assert.equal(cloudinary.verifyCloudinaryUploadResponse(result, auth.publicId, 'video', 1024), true);
     assert.equal(cloudinary.verifyCloudinaryUploadResponse({ ...result, type: 'upload' }, auth.publicId, 'video', 1024), false);
