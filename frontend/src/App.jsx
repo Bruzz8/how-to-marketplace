@@ -530,6 +530,7 @@ export default function App() {
     <Route path="/catalogue" element={<StorefrontPage />} />
     <Route path="/checkout/return" element={<CheckoutReturnPage />} />
     <Route path="/products/:slug" element={<StorefrontPage />} />
+    <Route path="/products/:slug/lessons" element={<StorefrontPage />} />
     <Route path="/sign-in" element={<SignInPage />} />
     <Route path="/sign-up" element={<SignUpPage />} />
     <Route path="/verify-email" element={<VerifyEmailPage />} />
