@@ -9,3 +9,5 @@
 .studio-upload-progress button{border:0;background:transparent;color:#9a493e;font-weight:700;cursor:pointer}
 .studio-upload-progress progress{display:block;width:100%;height:8px;accent-color:#315b91}
 .studio-upload-success{display:flex;align-items:center;gap:7px;margin:8px 0;color:#32734d;font-size:11px;overflow-wrap:anywhere}
+
+.studio-upload-hint{color:#7b8999;font-size:10px;margin-left:6px}
