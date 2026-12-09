@@ -330,9 +330,11 @@ router.post('/products/:productId/assets', async (req, res) => {
        FROM studio_assets WHERE uploaded_by = $1 AND created_at > NOW() - INTERVAL '1 hour'`,
       [req.user.id]
     );
-    if (Number(recent.rows[0]?.uploads || 0) >= 30
-        || Number(recent.rows[0]?.bytes || 0) + buffer.length > 500 * 1024 * 1024) {
-      return res.status(429).json({ success: false, message: 'Studio upload limit reached. Please try again later.' });
+    // Higher per-user allowance; per-file request size remains bounded by the
+    // Cloudflare Worker proxy until direct chunked uploads are enabled.
+    if (Number(recent.rows[0]?.uploads || 0) >= 100
+        || Number(recent.rows[0]?.bytes || 0) + buffer.length > 2 * 1024 * 1024 * 1024) {
+      return res.status(429).json({ success: false, message: 'Your Studio allowance is 100 files or 2 GB per rolling hour. Please try again later.' });
     }
     uploaded = await uploadAuthenticatedStudioMedia(buffer, detected.type, productId, detected.kind);
     const checksum = crypto.createHash('sha256').update(buffer).digest('hex');
