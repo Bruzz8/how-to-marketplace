@@ -390,3 +390,16 @@ No account creation, API key, DNS, payment-provider, Cloudinary or Brevo configu
 
 - Cloudflare Worker validation on commit 1a91a25: PASSED, including backend JavaScript syntax, Worker bundle dry-run and the workflow's backend unit-test step.
 - Pull-request quality workflow on commit 6db30d7: frontend production build PASSED; backend full-suite job FAILED only on existing unrelated missing modules/test dependencies. Studio-specific tests and migration preflight passed within that job.
+
+
+## Private lesson-media upload milestone — 2026-12-09
+
+- [COMPLETE — AWAITING TESTING] Added authenticated Cloudinary storage for creator/admin Studio lesson images and videos (JPEG, PNG, WebP, MP4, WebM); uploaded assets use Cloudinary `authenticated` asset type rather than public delivery.
+- [COMPLETE — AWAITING TESTING] Added server-side file-signature checks, 25 MB request limit, filename sanitization, SHA-256 checksum, product-draft ownership/role checks, and asset metadata persistence in `studio_assets`.
+- [COMPLETE — AWAITING TESTING] API deliberately returns no public media URL. The response explicitly indicates that buyer delivery is pending until the purchase-authorized reader is implemented.
+- [INCOMPLETE] Studio UI upload controls and insertion into lesson content are not yet connected.
+- [INCOMPLETE] Authenticated media deletion/cleanup on failed database persistence is not yet implemented; orphaned private Cloudinary assets require a cleanup workflow.
+- [INCOMPLETE] Buyer purchase/version authorization and signed/private delivery endpoint remain required before any uploaded asset can be served to customers.
+- [INCOMPLETE] PDF/DOCX import, malware scanning, crop/annotation, and actual watermark rendering remain outstanding.
+
+Safety note: no asset URL or signed delivery token is returned from the upload endpoint. Do not enable public delivery or expose Cloudinary credentials in frontend code.
