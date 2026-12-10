@@ -21,7 +21,7 @@ router.get('/config', async (req, res) => {
     );
     const social = Object.fromEntries(result.rows.map(row => [
       row.setting_key,
-      typeof row.setting_value === 'string' ? JSON.parse(row.setting_value) : row.setting_value,
+      row.setting_value,
     ]));
     return res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300')
       .json({ success: true, social });
