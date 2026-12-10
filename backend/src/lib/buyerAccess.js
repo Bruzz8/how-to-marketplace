@@ -39,6 +39,10 @@ async function issuePurchaseTokens(database, orderReference) {
     );
     const issued = [];
     for (const purchase of purchases.rows) {
+      await client.query(
+        'UPDATE access_tokens SET revoked_at = NOW() WHERE purchase_id = $1 AND revoked_at IS NULL',
+        [purchase.purchase_id]
+      );
       const credential = createBuyerToken();
       await client.query(
         `INSERT INTO access_tokens (purchase_id, token_hash)
