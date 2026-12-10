@@ -3,6 +3,7 @@ const crypto = require('node:crypto');
 const { pool } = require('../config/database');
 const { initializeTransaction, verifyTransaction } = require('../lib/paystack');
 const { processPaystackWebhook } = require('../lib/paystackWebhook');
+const { issuePurchaseTokens } = require('../lib/buyerAccess');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -35,11 +36,15 @@ function createCheckoutRouter(database = pool) {
       );
       if (!result.rowCount) return res.status(404).json({ success: false, message: 'We could not find this order.' });
       const order = result.rows[0];
+      const buyerAccess = order.status === 'paid'
+        ? await issuePurchaseTokens(database, order.order_reference)
+        : [];
       return res.status(200).json({
         success: true,
         paid: order.status === 'paid',
         status: order.status,
         orderReference: order.order_reference,
+        buyerAccess,
       });
     } catch (error) {
       console.error('Paystack return verification failed:', error.message);
