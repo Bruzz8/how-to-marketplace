@@ -22,7 +22,7 @@ function readBearerToken(header) {
   return match ? match[1] : null;
 }
 
-async function issuePurchaseTokens(database, orderReference) {
+async function issuePurchaseTokens(database, orderReference, email = null) {
   const client = await database.connect();
   try {
     await client.query('BEGIN');
@@ -32,10 +32,11 @@ async function issuePurchaseTokens(database, orderReference) {
        JOIN order_items oi ON oi.id = pu.order_item_id
        JOIN orders o ON o.id = oi.order_id
        WHERE o.order_reference = $1
+         AND ($2::text IS NULL OR LOWER(o.customer_email) = LOWER($2))
          AND o.status = 'paid'
          AND pu.entitlement_status = 'active'
        FOR UPDATE OF pu`,
-      [orderReference]
+      [orderReference, email || null]
     );
     const issued = [];
     for (const purchase of purchases.rows) {
