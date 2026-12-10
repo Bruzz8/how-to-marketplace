@@ -28,7 +28,7 @@ jobs:
       - name: Install backend dependencies
         run: npm install --no-audit --no-fund
       - name: Run backend checks, migration preflight and API tests
-        run: npm test
+        run: npm run test:release
 
   frontend:
     name: Frontend production build
