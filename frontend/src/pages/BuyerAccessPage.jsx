@@ -31,6 +31,11 @@ export default function BuyerAccessPage() {
   const [downloading, setDownloading] = useState('');
   const [previewing, setPreviewing] = useState('');
   const [preview, setPreview] = useState(null);
+  const [reviewRating, setReviewRating] = useState(0);
+  const [reviewText, setReviewText] = useState('');
+  const [reviewTitle, setReviewTitle] = useState('');
+  const [reviewBusy, setReviewBusy] = useState(false);
+  const [reviewMessage, setReviewMessage] = useState('');
 
   const token = window.sessionStorage?.getItem('hto_buyer_access') || '';
 
@@ -90,6 +95,38 @@ export default function BuyerAccessPage() {
       if (current?.url) URL.revokeObjectURL(current.url);
       return null;
     });
+  }
+
+  async function submitPurchaseReview(event) {
+    event.preventDefault();
+    if (!reviewRating || !reviewText.trim()) {
+      setReviewMessage('Please select your star rating and write a short review.');
+      return;
+    }
+    setReviewBusy(true);
+    setReviewMessage('');
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/access/review`, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${token}`,
+          'Content-Type': 'application/json',
+          Accept: 'application/json',
+        },
+        body: JSON.stringify({ rating: reviewRating, title: reviewTitle.trim(), reviewText: reviewText.trim() }),
+        cache: 'no-store',
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || 'Your review could not be submitted.');
+      setContent(current => current ? { ...current, purchase: { ...current.purchase, review: payload.review } } : current);
+      setReviewMessage(payload.message || 'Thank you for reviewing your purchase.');
+      setReviewText('');
+      setReviewTitle('');
+    } catch (err) {
+      setReviewMessage(err.message || 'Your review could not be submitted. Please try again.');
+    } finally {
+      setReviewBusy(false);
+    }
   }
 
   async function downloadProduct(product) {
@@ -165,6 +202,41 @@ export default function BuyerAccessPage() {
               <button type="button" disabled={Boolean(downloading)} onClick={() => downloadProduct(product)} style={{ padding: '11px 15px', border: 0, borderRadius: 8, background: '#246bfd', color: '#fff', fontWeight: 800 }}>{downloading === product.id ? 'Preparing download…' : 'Download Product'}</button>
             </div>
           </article>)}
+        </section>}
+        {content.purchase && <section aria-labelledby="purchase-review-heading" style={{ margin: '0 0 28px', padding: 'clamp(18px,4vw,28px)', border: '1px solid #dce6f2', borderRadius: 16, background: '#f8fbff' }}>
+          <div style={{ color: '#246bfd', fontSize: 11, fontWeight: 900, letterSpacing: 1.1 }}>YOUR VERIFIED PURCHASE</div>
+          <h2 id="purchase-review-heading" style={{ margin: '7px 0 5px', color: '#10243e' }}>How was your purchase?</h2>
+          <p style={{ color: '#65748b', lineHeight: 1.6, marginTop: 0 }}>Share your experience with other customers. Your purchase details are already attached securely.</p>
+          <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 10, margin: '14px 0 18px' }}>
+            <label style={{ display: 'grid', gap: 5, color: '#65748b', fontSize: 12, fontWeight: 700 }}>Purchase email
+              <input aria-label="Purchase email automatically attached" readOnly value={content.purchase.customerEmail || ''} style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: 11, border: '1px solid #d8e1ed', borderRadius: 9, background: '#eef3f9', color: '#34445d' }}/>
+            </label>
+            <label style={{ display: 'grid', gap: 5, color: '#65748b', fontSize: 12, fontWeight: 700 }}>Order reference
+              <input aria-label="Order reference automatically attached" readOnly value={content.purchase.orderReference || ''} style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: 11, border: '1px solid #d8e1ed', borderRadius: 9, background: '#eef3f9', color: '#34445d' }}/>
+            </label>
+          </div>
+          {content.purchase.review ? <div role="status" style={{ padding: 16, borderRadius: 12, background: '#eaf7ef', border: '1px solid #b8e2c7' }}>
+            <strong style={{ color: '#17643b' }}>Thank you. Your review has been submitted.</strong>
+            <div aria-label={`${content.purchase.review.rating} out of 5 stars`} style={{ color: '#ed8b16', fontSize: 24, letterSpacing: 2, margin: '6px 0' }}>{'★'.repeat(content.purchase.review.rating)}{'☆'.repeat(5-content.purchase.review.rating)}</div>
+            {content.purchase.review.title && <strong>{content.purchase.review.title}</strong>}
+            <p style={{ margin: '6px 0 0', color: '#34445d', lineHeight: 1.6 }}>{content.purchase.review.reviewText}</p>
+          </div> : <form onSubmit={submitPurchaseReview} style={{ display: 'grid', gap: 13 }}>
+            <fieldset style={{ border: 0, padding: 0, margin: 0 }}>
+              <legend style={{ color: '#34445d', fontWeight: 800, fontSize: 13, marginBottom: 8 }}>Your rating</legend>
+              <div style={{ display: 'flex', alignItems: 'center', gap: 5 }} role="group" aria-label="Choose a rating from one to five stars">
+                {[1,2,3,4,5].map(value => <button key={value} type="button" onClick={() => setReviewRating(value)} aria-label={`${value} out of 5 stars`} aria-pressed={reviewRating === value} style={{ border: 0, background: 'transparent', padding: '2px 3px', color: value <= reviewRating ? '#ed8b16' : '#cbd2dc', fontSize: 34, lineHeight: 1, cursor: 'pointer' }}>★</button>)}
+              </div>
+            </fieldset>
+            <label style={{ display: 'grid', gap: 6, color: '#34445d', fontSize: 12, fontWeight: 750 }}>Review title (optional)
+              <input maxLength={180} value={reviewTitle} onChange={event => setReviewTitle(event.target.value)} placeholder="Summarise your experience" style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: 11, border: '1px solid #d8e1ed', borderRadius: 9, font: 'inherit' }}/>
+            </label>
+            <label style={{ display: 'grid', gap: 6, color: '#34445d', fontSize: 12, fontWeight: 750 }}>Your review
+              <textarea required rows={4} maxLength={3000} value={reviewText} onChange={event => setReviewText(event.target.value)} placeholder="Tell other customers what you thought about this product…" style={{ width: '100%', minWidth: 0, boxSizing: 'border-box', padding: 11, border: '1px solid #d8e1ed', borderRadius: 9, font: 'inherit', resize: 'vertical' }}/>
+            </label>
+            {reviewMessage && <p role="status" style={{ margin: 0, color: '#2458ae', fontSize: 13 }}>{reviewMessage}</p>}
+            <button type="submit" disabled={reviewBusy || !reviewRating || !reviewText.trim()} style={{ minHeight: 46, padding: '0 18px', border: 0, borderRadius: 9, background: '#16834a', color: '#fff', fontWeight: 800, cursor: 'pointer', opacity: reviewBusy || !reviewRating || !reviewText.trim() ? .6 : 1 }}>{reviewBusy ? 'Submitting your review…' : 'Submit review'}</button>
+            <small style={{ color: '#65748b' }}>One verified review is allowed per purchase. Your order details are verified automatically and are not editable here.</small>
+          </form>}
         </section>}
         {content.videos?.length > 0 && <section style={{ marginBottom: 28 }}>
           <h2>Watch tutorials online</h2>

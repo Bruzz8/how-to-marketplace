@@ -49,6 +49,7 @@ test('buyer content requires a valid purchase token and returns only that purcha
         assert.equal(params[0], 'version-2');
         return { rowCount: 1, rows: [{ id: 'video-1', lesson_id: 'lesson-1', asset_kind: 'video', original_filename: 'lesson.mp4', detected_content_type: 'video/mp4', size_bytes: 1024, processing_status: 'ready' }] };
       }
+      if (sql.includes('FROM product_reviews WHERE purchase_id')) return { rowCount: 0, rows: [] };
       if (sql.includes('SELECT storage_key')) {
         assert.equal(params[0], 'video-1');
         assert.equal(params[1], 'version-2');
@@ -78,6 +79,49 @@ test('buyer content requires a valid purchase token and returns only that purcha
     assert.equal(payload.lessons[0].id, 'lesson-1');
     assert.equal(payload.videos[0].playbackUrl, 'https://private.example/signed-video');
     assert.equal(payload.videos[0].expiresInSeconds, 300);
+  });
+});
+
+
+test('buyer can submit one verified review using only the purchase access token', async () => {
+  const credential = createBuyerToken();
+  const purchase = {
+    purchase_id: 'purchase-review', customer_email: 'buyer@example.com',
+    product_id: 'product-review', product_version_id: 'version-review',
+    version_label: '1.0.0', product_title: 'Useful Guide',
+    product_slug: 'useful-guide', order_reference: 'HTO-0123456789ABCDEF0123456789ABCDEF',
+  };
+  const calls = [];
+  const database = {
+    async query(sql, params = []) {
+      calls.push({ sql, params });
+      if (sql.includes('FROM access_tokens at')) return { rowCount: 1, rows: [purchase] };
+      if (sql.includes('UPDATE access_tokens')) return { rowCount: 1, rows: [] };
+      if (sql.includes('INSERT INTO product_reviews')) {
+        assert.deepEqual(params, ['purchase-review', 'product-review', 'version-review', 5, 'Excellent', 'Very useful guide.']);
+        return { rowCount: 1, rows: [{ id: 'review-1', rating: 5, title: 'Excellent', reviewText: 'Very useful guide.' }] };
+      }
+      throw new Error(`Unexpected database query: ${sql}`);
+    },
+  };
+
+  await withServer(database, {}, async base => {
+    const denied = await fetch(`${base}/api/access/review`, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rating: 5, reviewText: 'Very useful guide.' }),
+    });
+    assert.equal(denied.status, 401);
+
+    const response = await fetch(`${base}/api/access/review`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${credential.token}`, 'Content-Type': 'application/json' },
+      body: JSON.stringify({ rating: 5, title: 'Excellent', reviewText: 'Very useful guide.', email: 'attacker@example.com', orderReference: 'FAKE-ORDER' }),
+    });
+    assert.equal(response.status, 201);
+    const payload = await response.json();
+    assert.equal(payload.success, true);
+    assert.equal(payload.review.id, 'review-1');
+    assert.equal(calls.filter(call => call.sql.includes('INSERT INTO product_reviews')).length, 1);
   });
 });
 
