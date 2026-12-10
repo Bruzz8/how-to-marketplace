@@ -2,7 +2,7 @@ const express = require('express');
 const { pool } = require('../config/database');
 
 const router = express.Router();
-const EMAIL_PATTERN = /^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/;
+const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const ORDER_PATTERN = /^[A-Z0-9-]{8,80}$/;
 
 function clean(value, max) {
