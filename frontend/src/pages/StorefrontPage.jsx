@@ -125,12 +125,12 @@ function CataloguePage() {
           <div className="catalogue-product-card-body">
             <h3 className="catalogue-product-title">{product.title}</h3>
             <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
-            <div className="catalogue-product-price-row"><strong className="catalogue-price">{money(product)}</strong><Link className="catalogue-buy-link" to={`/products/${encodeURIComponent(product.slug)}`}>Buy <ArrowRight size={15}/></Link></div>
-            <div className="catalogue-rating" aria-label={ratingLabel} title={ratingLabel}>
+            <Link className="catalogue-buy-link catalogue-buy-combined" to={`/products/${encodeURIComponent(product.slug)}`} aria-label={`Buy ${product.title} for ${money(product)}`}><strong>{money(product)}</strong><span>Buy</span><ArrowRight size={15}/></Link>
+            <Link className="catalogue-rating" to={`/products/${encodeURIComponent(product.slug)}#reviews`} aria-label={`${ratingLabel}. View or write a review`} title="View or write a review">
               <span className="catalogue-rating-stars" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => <span key={index} className={index < Math.round(rating) ? 'is-filled' : ''}>★</span>)}</span>
               <span className="catalogue-rating-count">{reviewCount > 0 ? `(${reviewCount.toLocaleString()})` : '(0)'}</span>
               {reviewCount > 0 && <span className="catalogue-rating-average">{rating.toFixed(1)}</span>}
-            </div>
+            </Link>
             <div className="catalogue-publisher"><span>PUBLISHED BY</span><strong>{product.publisher_name || (product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></div>
           </div>
         </article>;
