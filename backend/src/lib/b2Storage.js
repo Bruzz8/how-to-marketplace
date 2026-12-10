@@ -1,7 +1,7 @@
 const { AwsClient } = require('aws4fetch');
 
 const DEFAULT_ENDPOINT = 'https://s3.filebase.io';
-const REGION = 'auto';
+const DEFAULT_REGION = 'auto';
 const PART_SIZE = 8 * 1024 * 1024;
 const MAX_PARTS = 10000;
 
@@ -20,12 +20,12 @@ function configuration() {
   if (parsed.protocol !== 'https:' || parsed.username || parsed.password || parsed.search || parsed.hash) {
     throw new Error('FILEBASE_ENDPOINT must be a clean HTTPS endpoint.');
   }
-  return { accessKeyId, secretAccessKey, bucket, endpoint: parsed.origin };
+  return { accessKeyId, secretAccessKey, bucket, endpoint: parsed.origin, region: process.env.FILEBASE_REGION || DEFAULT_REGION };
 }
 
 function client() {
-  const { accessKeyId, secretAccessKey } = configuration();
-  return new AwsClient({ accessKeyId, secretAccessKey, service: 's3', region: REGION, retries: 2 });
+  const { accessKeyId, secretAccessKey, region } = configuration();
+  return new AwsClient({ accessKeyId, secretAccessKey, service: 's3', region, retries: 2 });
 }
 
 function encodeKey(key) {
