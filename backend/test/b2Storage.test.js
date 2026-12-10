@@ -14,12 +14,12 @@ test('Filebase XML parser extracts and decodes values', () => {
 
 test('Filebase storage reports missing credentials clearly', () => {
   const previous = {
-    FILEBASE_APPLICATION_KEY_ID: process.env.FILEBASE_APPLICATION_KEY_ID,
-    FILEBASE_APPLICATION_KEY: process.env.FILEBASE_APPLICATION_KEY,
+    FILEBASE_ACCESS_KEY_ID: process.env.FILEBASE_ACCESS_KEY_ID,
+    FILEBASE_SECRET_ACCESS_KEY: process.env.FILEBASE_SECRET_ACCESS_KEY,
     FILEBASE_BUCKET_NAME: process.env.FILEBASE_BUCKET_NAME,
   };
-  delete process.env.FILEBASE_APPLICATION_KEY_ID;
-  delete process.env.FILEBASE_APPLICATION_KEY;
+  delete process.env.FILEBASE_ACCESS_KEY_ID;
+  delete process.env.FILEBASE_SECRET_ACCESS_KEY;
   delete process.env.FILEBASE_BUCKET_NAME;
   try {
     assert.throws(() => b2.configuration(), error => error.code === 'STORAGE_NOT_CONFIGURED');
@@ -40,12 +40,12 @@ test('Filebase part signing rejects invalid multipart part numbers', async () =>
 
 test('Filebase creates a signed multipart part URL without contacting the storage service', async () => {
   const previous = {
-    FILEBASE_APPLICATION_KEY_ID: process.env.FILEBASE_APPLICATION_KEY_ID,
-    FILEBASE_APPLICATION_KEY: process.env.FILEBASE_APPLICATION_KEY,
+    FILEBASE_ACCESS_KEY_ID: process.env.FILEBASE_ACCESS_KEY_ID,
+    FILEBASE_SECRET_ACCESS_KEY: process.env.FILEBASE_SECRET_ACCESS_KEY,
     FILEBASE_BUCKET_NAME: process.env.FILEBASE_BUCKET_NAME,
   };
-  process.env.FILEBASE_APPLICATION_KEY_ID = 'test-access-key';
-  process.env.FILEBASE_APPLICATION_KEY = 'test-secret-key';
+  process.env.FILEBASE_ACCESS_KEY_ID = 'test-access-key';
+  process.env.FILEBASE_SECRET_ACCESS_KEY = 'test-secret-key';
   process.env.FILEBASE_BUCKET_NAME = 'test-bucket';
   try {
     const signedUrl = await b2.presignUploadPart({
