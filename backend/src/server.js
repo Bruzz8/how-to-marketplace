@@ -18,6 +18,7 @@ const { createCheckoutRouter } = require('./routes/checkout');
 const { createBuyerAccessRouter } = require('./routes/buyerAccess');
 const { createPaystackWebhookRouter } = require('./lib/paystackWebhook');
 const supportRoutes = require('./routes/support');
+const reviewRoutes = require('./routes/reviews');
 const studioRoutes = require('./routes/studio');
 
 const app = express();
@@ -50,6 +51,7 @@ app.use('/api/catalogue', catalogueRoutes);
 app.use('/api/checkout', createCheckoutRouter(pool));
 app.use('/api/access', createBuyerAccessRouter(pool));
 app.use('/api/support', supportRoutes);
+app.use('/api/reviews', reviewRoutes);
 app.use('/api/studio', studioRoutes);
 
 app.get('/api/health', (req, res) => {

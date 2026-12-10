@@ -13,6 +13,8 @@ const controlStyle = { width: '100%', minWidth: 0, padding: '11px 12px', borderR
 const money = product => product.is_free ? 'Free' : formatMinorAmount(product.price_minor, product.currency_code || 'USD');
 const versionName = version => version.version_label || `${version.major_version}.${version.minor_version}.${version.patch_version}`;
 
+async function reviewRequest(slug, options = {}) { const response = await fetch(`${API_BASE_URL}/api/reviews/${encodeURIComponent(slug)}`, { ...options, headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } }); const payload = await response.json().catch(() => ({})); if (!response.ok) throw new Error(payload.message || 'The review request failed.'); return payload; }
+
 async function publicRequest(path) {
   const response = await fetch(`${API_BASE_URL}/api/catalogue${path}`, { headers: { Accept: 'application/json' } });
   const payload = await response.json().catch(() => ({}));
@@ -125,12 +127,12 @@ function CataloguePage() {
           <div className="catalogue-product-card-body">
             <h3 className="catalogue-product-title">{product.title}</h3>
             <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
-            <div className="catalogue-product-price-row"><strong className="catalogue-price">{money(product)}</strong><Link className="catalogue-buy-link" to={`/products/${encodeURIComponent(product.slug)}`}>Buy <ArrowRight size={15}/></Link></div>
-            <div className="catalogue-rating" aria-label={ratingLabel} title={ratingLabel}>
+            <Link className="catalogue-buy-link catalogue-buy-combined" to={`/products/${encodeURIComponent(product.slug)}`} aria-label={`Buy ${product.title} for ${money(product)}`}><strong>{money(product)}</strong><span>Buy</span><ArrowRight size={15}/></Link>
+            <Link className="catalogue-rating" to={`/products/${encodeURIComponent(product.slug)}#reviews`} aria-label={`${ratingLabel}. View or write a review`} title="View or write a review">
               <span className="catalogue-rating-stars" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => <span key={index} className={index < Math.round(rating) ? 'is-filled' : ''}>★</span>)}</span>
               <span className="catalogue-rating-count">{reviewCount > 0 ? `(${reviewCount.toLocaleString()})` : '(0)'}</span>
               {reviewCount > 0 && <span className="catalogue-rating-average">{rating.toFixed(1)}</span>}
-            </div>
+            </Link>
             <div className="catalogue-publisher"><span>PUBLISHED BY</span><strong>{product.publisher_name || (product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></div>
           </div>
         </article>;
@@ -169,6 +171,45 @@ function ProductPresentation({ data }) {
   const [checkoutBusy, setCheckoutBusy] = useState(false);
   const [checkoutError, setCheckoutError] = useState('');
   const [checkoutKey, setCheckoutKey] = useState('');
+  const [reviews, setReviews] = useState([]);
+  const [reviewSummary, setReviewSummary] = useState({ averageRating: 0, reviewCount: 0 });
+  const [reviewEmail, setReviewEmail] = useState('');
+  const [reviewOrderReference, setReviewOrderReference] = useState('');
+  const [reviewRating, setReviewRating] = useState(5);
+  const [reviewTitle, setReviewTitle] = useState('');
+  const [reviewText, setReviewText] = useState('');
+  const [reviewStatus, setReviewStatus] = useState('loading');
+  const [reviewMessage, setReviewMessage] = useState('');
+  const [reviewBusy, setReviewBusy] = useState(false);
+  useEffect(() => {
+    let active = true;
+    reviewRequest(data.product.slug).then(result => {
+      if (!active) return;
+      setReviews(result.reviews || []);
+      setReviewSummary(result.summary || { averageRating: 0, reviewCount: 0 });
+      setReviewStatus('ready');
+    }).catch(error => {
+      if (active) { setReviewMessage(error.message); setReviewStatus('error'); }
+    });
+    return () => { active = false; };
+  }, [data.product.slug]);
+  async function submitReview(event) {
+    event.preventDefault();
+    setReviewBusy(true); setReviewMessage('');
+    try {
+      const result = await reviewRequest(data.product.slug, { method: 'POST', body: JSON.stringify({
+        email: reviewEmail.trim().toLowerCase(),
+        orderReference: reviewOrderReference.trim().toUpperCase(),
+        rating: reviewRating, title: reviewTitle.trim(), reviewText: reviewText.trim(),
+      }) });
+      setReviewMessage(result.message || 'Your verified review has been published.');
+      setReviewOrderReference(''); setReviewTitle(''); setReviewText('');
+      const refreshed = await reviewRequest(data.product.slug);
+      setReviews(refreshed.reviews || []);
+      setReviewSummary(refreshed.summary || { averageRating: 0, reviewCount: 0 });
+    } catch (error) { setReviewMessage(error.message || 'Your review could not be submitted.'); }
+    finally { setReviewBusy(false); }
+  }
   const selectedVersion = versions.find(version => version.id === selectedVersionId) || versions[0];
   const lessons = selectedVersion.lessons || [];
   const canUsePaystack = data.product.owner_type === 'company' && !selectedVersion.is_free;
@@ -221,6 +262,22 @@ function ProductPresentation({ data }) {
       </div>
       <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p>
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
+    </section>
+    <section id="reviews" className="product-reviews-section">
+      <div className="product-reviews-heading"><div><span className="product-reviews-eyebrow">CUSTOMER FEEDBACK</span><h2>Ratings &amp; reviews</h2></div><div className="product-reviews-score"><strong>{reviewSummary.reviewCount ? Number(reviewSummary.averageRating).toFixed(1) : '—'}</strong><span className="catalogue-rating-stars">{Array.from({length:5},(_,i)=><span key={i} className={i < Math.round(Number(reviewSummary.averageRating || 0)) ? 'is-filled' : ''}>★</span>)}</span><small>{reviewSummary.reviewCount} verified review{reviewSummary.reviewCount === 1 ? '' : 's'}</small></div></div>
+      {reviewStatus === 'loading' && <p className="product-review-muted">Loading customer reviews…</p>}
+      {reviewStatus === 'error' && <p className="product-review-error" role="alert">{reviewMessage}</p>}
+      {reviewStatus === 'ready' && (reviews.length ? <div className="product-review-list">{reviews.map(review=><article className="product-review-item" key={review.id}><div className="product-review-item-top"><strong>{review.reviewerLabel || 'Verified buyer'}</strong><span className="catalogue-rating-stars">{Array.from({length:5},(_,i)=><span key={i} className={i < review.rating ? 'is-filled' : ''}>★</span>)}</span></div>{review.title && <h3>{review.title}</h3>}{review.reviewText && <p>{review.reviewText}</p>}<small>Verified purchase · {new Date(review.reviewedAt).toLocaleDateString()}</small></article>)}</div> : <p className="product-review-muted">No reviews yet. Be the first verified customer to share your experience.</p>)}
+      <details className="product-review-form-details"><summary>Write a review</summary><form className="product-review-form" onSubmit={submitReview}>
+        <p className="product-review-muted">Only customers with a completed purchase can review. Use the email and order reference from your receipt.</p>
+        <label>Email used at checkout<input type="email" autoComplete="email" maxLength={254} required value={reviewEmail} onChange={e=>setReviewEmail(e.target.value)} placeholder="you@example.com"/></label>
+        <label>Order reference<input required maxLength={80} value={reviewOrderReference} onChange={e=>setReviewOrderReference(e.target.value)} placeholder="HTO-…"/></label>
+        <fieldset><legend>Your rating</legend><div className="product-review-rating-picker">{[1,2,3,4,5].map(value=><button key={value} type="button" aria-label={`Rate ${value} out of 5`} aria-pressed={reviewRating===value} onClick={()=>setReviewRating(value)} className={value<=reviewRating?'selected':''}>★</button>)}</div></fieldset>
+        <label>Review title (optional)<input maxLength={180} value={reviewTitle} onChange={e=>setReviewTitle(e.target.value)} placeholder="Summarise your experience"/></label>
+        <label>Your review (optional)<textarea rows={4} maxLength={3000} value={reviewText} onChange={e=>setReviewText(e.target.value)} placeholder="What did you think of this product?"/></label>
+        {reviewMessage && <p role="status" className="product-review-feedback">{reviewMessage}</p>}
+        <button className="product-review-submit" type="submit" disabled={reviewBusy || !reviewEmail.trim() || !reviewOrderReference.trim()}>{reviewBusy?'Submitting…':'Submit verified review'}</button>
+      </form></details>
     </section>
     <section style={{ ...panelStyle, marginTop: 20 }}>
       <Link to={`/products/${encodeURIComponent(data.product.slug)}/lessons`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, color: '#10243e', textDecoration: 'none', fontWeight: 800 }}>
