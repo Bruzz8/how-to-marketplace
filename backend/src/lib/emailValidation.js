@@ -236,14 +236,14 @@ async function validateEmailAddress(value, options = {}) {
     return { valid: false, reason: 'Enter a valid email address, such as name@example.com.' };
   }
 
-  const suggestedDomain = findProviderDomainTypo(parsed.domain);
-  if (suggestedDomain) {
-    return { valid: false, reason: `Did you mean ${suggestedDomain}? Check the email domain and try again.`, suggestedDomain };
-  }
-
   const extraBlockedDomains = options.extraBlockedDomains ?? process.env.DISPOSABLE_EMAIL_DOMAINS ?? '';
   if (isDisposableDomain(parsed.domain, extraBlockedDomains)) {
     return { valid: false, reason: 'Temporary or disposable email addresses are not accepted. Use a permanent email address.' };
+  }
+
+  const suggestedDomain = findProviderDomainTypo(parsed.domain);
+  if (suggestedDomain) {
+    return { valid: false, reason: `Did you mean ${suggestedDomain}? Check the email domain and try again.`, suggestedDomain };
   }
 
   const resolver = options.resolver || workersDnsResolver;
