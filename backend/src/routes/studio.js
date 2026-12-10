@@ -559,7 +559,9 @@ router.post('/products/:productId/assets/:uploadId/cancel', async (req, res) => 
     );
     if (!found.rowCount) return res.json({ success: true, cancelled: false });
     await b2.abortMultipartUpload({ key: found.rows[0].b2_object_key, uploadId: found.rows[0].b2_multipart_upload_id }).catch(error => {
-      if (error.name !== 'NoSuchUpload') throw error;
+      // A completed multipart upload no longer has an active upload ID.
+      // Treat Filebase's NoSuchUpload response as an already-finished cleanup.
+      if (error.code !== 'NoSuchUpload' && error.status !== 404) throw error;
     });
     await pool.query("UPDATE studio_upload_sessions SET status='expired',updated_at=NOW() WHERE id=$1", [uploadId]);
     return res.json({ success: true, cancelled: true });
@@ -605,13 +607,14 @@ router.post('/products/:productId/assets/complete', async (req, res) => {
     }
     completionStage = 'FILEBASE_MULTIPART_FINALIZATION';
     await b2.completeMultipartUpload({ key: session.b2_object_key, uploadId: session.b2_multipart_upload_id, parts });
-    completionStage = 'FILEBASE_OBJECT_METADATA_CHECK';
-    const head = await b2.headObject(session.b2_object_key);
-    completionStage = 'FILEBASE_CONTENT_SIGNATURE_READ';
-    const prefix = await b2.readObjectPrefix(session.b2_object_key, 16);
+    completionStage = 'FILEBASE_OBJECT_RANGE_VERIFICATION';
+    // One authenticated ranged GET verifies the object and returns its true
+    // total size, content type, ETag and file signature in a single request.
+    // This avoids relying on a separate HEAD request after multipart completion.
+    const object = await b2.readObjectPrefix(session.b2_object_key, 16);
     completionStage = 'MEDIA_CONTENT_VALIDATION';
-    const detected = detectStudioMedia(prefix, session.detected_content_type);
-    if (!detected || Number(head.ContentLength) !== Number(session.expected_size) || String(head.ContentType || '').toLowerCase() !== String(session.detected_content_type).toLowerCase()) {
+    const detected = detectStudioMedia(object.buffer, session.detected_content_type);
+    if (!detected || Number(object.ContentLength) !== Number(session.expected_size) || String(object.ContentType || '').toLowerCase() !== String(session.detected_content_type).toLowerCase()) {
       await b2.deleteObject(session.b2_object_key).catch(() => {});
       await client.query("UPDATE studio_upload_sessions SET status='rejected',updated_at=NOW() WHERE id=$1", [uploadId]);
       await client.query('COMMIT');
@@ -620,7 +623,7 @@ router.post('/products/:productId/assets/complete', async (req, res) => {
     completionStage = 'DATABASE_ASSET_INSERT';
     const inserted = await client.query(
       "INSERT INTO studio_assets (product_id,product_version_id,lesson_id,uploaded_by,upload_session_id,asset_kind,storage_provider,storage_key,original_filename,detected_content_type,size_bytes,processing_status,is_source_original,metadata) VALUES ($1,$2,$3,$4,$5,$6,'filebase_s3',$7,$8,$9,$10,'ready',TRUE,$11::jsonb) RETURNING id,lesson_id,asset_kind,original_filename,detected_content_type,size_bytes,processing_status,created_at",
-      [productId,product.version_id,session.lesson_id,req.user.id,uploadId,session.resource_type,session.b2_object_key,session.original_filename,session.detected_content_type,session.expected_size,JSON.stringify({ provider:'filebase_s3', etag:head.ETag || null, versionId:head.VersionId || null })]
+      [productId,product.version_id,session.lesson_id,req.user.id,uploadId,session.resource_type,session.b2_object_key,session.original_filename,session.detected_content_type,session.expected_size,JSON.stringify({ provider:'filebase_s3', etag:object.ETag || null, versionId:object.VersionId || null })]
     );
     completionStage = 'DATABASE_SESSION_FINALIZATION';
     await client.query("UPDATE studio_upload_sessions SET status='completed',updated_at=NOW() WHERE id=$1", [uploadId]);
