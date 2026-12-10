@@ -127,7 +127,7 @@ function CataloguePage() {
           <div className="catalogue-product-card-body">
             <h3 className="catalogue-product-title">{product.title}</h3>
             <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
-            <Link className="catalogue-buy-link catalogue-buy-combined" to={`/products/${encodeURIComponent(product.slug)}`} aria-label={`Buy ${product.title} for ${money(product)}`}><strong>{money(product)}</strong><span>Buy</span><ArrowRight size={15}/></Link>
+            <Link className="catalogue-buy-link catalogue-buy-combined" to={`/products/${encodeURIComponent(product.slug)}`} aria-label={product.is_free ? `Get free access to ${product.title}` : `Buy ${product.title} for ${money(product)}`}><strong>{money(product)}</strong><span>{product.is_free ? 'Get free access' : 'Buy'}</span><ArrowRight size={15}/></Link>
             <Link className="catalogue-rating" to={`/products/${encodeURIComponent(product.slug)}#reviews`} aria-label={`${ratingLabel}. View or write a review`} title="View or write a review">
               <span className="catalogue-rating-stars" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => <span key={index} className={index < Math.round(rating) ? 'is-filled' : ''}>★</span>)}</span>
               <span className="catalogue-rating-count">{reviewCount > 0 ? `(${reviewCount.toLocaleString()})` : '(0)'}</span>
