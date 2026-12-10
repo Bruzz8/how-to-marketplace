@@ -2,25 +2,25 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const b2 = require('../src/lib/b2Storage');
 
-test('B2 object keys encode reserved characters without changing path separators', () => {
+test('Filebase object keys encode reserved characters without changing path separators', () => {
   assert.equal(b2.encodeKey('studio/a+b/file name?.pdf'), 'studio/a%2Bb/file%20name%3F.pdf');
 });
 
-test('B2 XML parser extracts and decodes values', () => {
+test('Filebase XML parser extracts and decodes values', () => {
   assert.equal(b2.xmlValue('<UploadId>part&amp;session</UploadId>', 'UploadId'), 'part&session');
   assert.equal(b2.xmlValue('<Error><Code>NoSuchUpload</Code></Error>', 'Code'), 'NoSuchUpload');
   assert.equal(b2.xmlValue('<Root></Root>', 'UploadId'), null);
 });
 
-test('B2 storage reports missing credentials clearly', () => {
+test('Filebase storage reports missing credentials clearly', () => {
   const previous = {
-    B2_APPLICATION_KEY_ID: process.env.B2_APPLICATION_KEY_ID,
-    B2_APPLICATION_KEY: process.env.B2_APPLICATION_KEY,
-    B2_BUCKET_NAME: process.env.B2_BUCKET_NAME,
+    FILEBASE_APPLICATION_KEY_ID: process.env.FILEBASE_APPLICATION_KEY_ID,
+    FILEBASE_APPLICATION_KEY: process.env.FILEBASE_APPLICATION_KEY,
+    FILEBASE_BUCKET_NAME: process.env.FILEBASE_BUCKET_NAME,
   };
-  delete process.env.B2_APPLICATION_KEY_ID;
-  delete process.env.B2_APPLICATION_KEY;
-  delete process.env.B2_BUCKET_NAME;
+  delete process.env.FILEBASE_APPLICATION_KEY_ID;
+  delete process.env.FILEBASE_APPLICATION_KEY;
+  delete process.env.FILEBASE_BUCKET_NAME;
   try {
     assert.throws(() => b2.configuration(), error => error.code === 'STORAGE_NOT_CONFIGURED');
   } finally {
@@ -31,22 +31,22 @@ test('B2 storage reports missing credentials clearly', () => {
   }
 });
 
-test('B2 part signing rejects invalid multipart part numbers', async () => {
+test('Filebase part signing rejects invalid multipart part numbers', async () => {
   await assert.rejects(
     b2.presignUploadPart({ key: 'studio/p/u/file.pdf', uploadId: 'upload', partNumber: 0 }),
     /Invalid multipart part number/
   );
 });
 
-test('B2 creates a signed multipart part URL without contacting the storage service', async () => {
+test('Filebase creates a signed multipart part URL without contacting the storage service', async () => {
   const previous = {
-    B2_APPLICATION_KEY_ID: process.env.B2_APPLICATION_KEY_ID,
-    B2_APPLICATION_KEY: process.env.B2_APPLICATION_KEY,
-    B2_BUCKET_NAME: process.env.B2_BUCKET_NAME,
+    FILEBASE_APPLICATION_KEY_ID: process.env.FILEBASE_APPLICATION_KEY_ID,
+    FILEBASE_APPLICATION_KEY: process.env.FILEBASE_APPLICATION_KEY,
+    FILEBASE_BUCKET_NAME: process.env.FILEBASE_BUCKET_NAME,
   };
-  process.env.B2_APPLICATION_KEY_ID = 'test-access-key';
-  process.env.B2_APPLICATION_KEY = 'test-secret-key';
-  process.env.B2_BUCKET_NAME = 'test-bucket';
+  process.env.FILEBASE_APPLICATION_KEY_ID = 'test-access-key';
+  process.env.FILEBASE_APPLICATION_KEY = 'test-secret-key';
+  process.env.FILEBASE_BUCKET_NAME = 'test-bucket';
   try {
     const signedUrl = await b2.presignUploadPart({
       key: 'studio/product/upload/lesson.pdf',
