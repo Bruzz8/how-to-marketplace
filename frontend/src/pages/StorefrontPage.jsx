@@ -173,14 +173,8 @@ function ProductPresentation({ data }) {
   const [checkoutKey, setCheckoutKey] = useState('');
   const [reviews, setReviews] = useState([]);
   const [reviewSummary, setReviewSummary] = useState({ averageRating: 0, reviewCount: 0 });
-  const [reviewEmail, setReviewEmail] = useState('');
-  const [reviewOrderReference, setReviewOrderReference] = useState('');
-  const [reviewRating, setReviewRating] = useState(5);
-  const [reviewTitle, setReviewTitle] = useState('');
-  const [reviewText, setReviewText] = useState('');
   const [reviewStatus, setReviewStatus] = useState('loading');
   const [reviewMessage, setReviewMessage] = useState('');
-  const [reviewBusy, setReviewBusy] = useState(false);
   useEffect(() => {
     let active = true;
     reviewRequest(data.product.slug).then(result => {
@@ -193,23 +187,6 @@ function ProductPresentation({ data }) {
     });
     return () => { active = false; };
   }, [data.product.slug]);
-  async function submitReview(event) {
-    event.preventDefault();
-    setReviewBusy(true); setReviewMessage('');
-    try {
-      const result = await reviewRequest(data.product.slug, { method: 'POST', body: JSON.stringify({
-        email: reviewEmail.trim().toLowerCase(),
-        orderReference: reviewOrderReference.trim().toUpperCase(),
-        rating: reviewRating, title: reviewTitle.trim(), reviewText: reviewText.trim(),
-      }) });
-      setReviewMessage(result.message || 'Your verified review has been published.');
-      setReviewOrderReference(''); setReviewTitle(''); setReviewText('');
-      const refreshed = await reviewRequest(data.product.slug);
-      setReviews(refreshed.reviews || []);
-      setReviewSummary(refreshed.summary || { averageRating: 0, reviewCount: 0 });
-    } catch (error) { setReviewMessage(error.message || 'Your review could not be submitted.'); }
-    finally { setReviewBusy(false); }
-  }
   const selectedVersion = versions.find(version => version.id === selectedVersionId) || versions[0];
   const lessons = selectedVersion.lessons || [];
   const canUsePaystack = data.product.owner_type === 'company' && !selectedVersion.is_free;
@@ -268,16 +245,7 @@ function ProductPresentation({ data }) {
       {reviewStatus === 'loading' && <p className="product-review-muted">Loading customer reviews…</p>}
       {reviewStatus === 'error' && <p className="product-review-error" role="alert">{reviewMessage}</p>}
       {reviewStatus === 'ready' && (reviews.length ? <div className="product-review-list">{reviews.map(review=><article className="product-review-item" key={review.id}><div className="product-review-item-top"><strong>{review.reviewerLabel || 'Verified buyer'}</strong><span className="catalogue-rating-stars">{Array.from({length:5},(_,i)=><span key={i} className={i < review.rating ? 'is-filled' : ''}>★</span>)}</span></div>{review.title && <h3>{review.title}</h3>}{review.reviewText && <p>{review.reviewText}</p>}<small>Verified purchase · {new Date(review.reviewedAt).toLocaleDateString()}</small></article>)}</div> : <p className="product-review-muted">No reviews yet. Be the first verified customer to share your experience.</p>)}
-      <details className="product-review-form-details"><summary>Write a review</summary><form className="product-review-form" onSubmit={submitReview}>
-        <p className="product-review-muted">Only customers with a completed purchase can review. Use the email and order reference from your receipt.</p>
-        <label>Email used at checkout<input type="email" autoComplete="email" maxLength={254} required value={reviewEmail} onChange={e=>setReviewEmail(e.target.value)} placeholder="you@example.com"/></label>
-        <label>Order reference<input required maxLength={80} value={reviewOrderReference} onChange={e=>setReviewOrderReference(e.target.value)} placeholder="HTO-…"/></label>
-        <fieldset><legend>Your rating</legend><div className="product-review-rating-picker">{[1,2,3,4,5].map(value=><button key={value} type="button" aria-label={`Rate ${value} out of 5`} aria-pressed={reviewRating===value} onClick={()=>setReviewRating(value)} className={value<=reviewRating?'selected':''}>★</button>)}</div></fieldset>
-        <label>Review title (optional)<input maxLength={180} value={reviewTitle} onChange={e=>setReviewTitle(e.target.value)} placeholder="Summarise your experience"/></label>
-        <label>Your review (optional)<textarea rows={4} maxLength={3000} value={reviewText} onChange={e=>setReviewText(e.target.value)} placeholder="What did you think of this product?"/></label>
-        {reviewMessage && <p role="status" className="product-review-feedback">{reviewMessage}</p>}
-        <button className="product-review-submit" type="submit" disabled={reviewBusy || !reviewEmail.trim() || !reviewOrderReference.trim()}>{reviewBusy?'Submitting…':'Submit verified review'}</button>
-      </form></details>
+      <p className="product-review-muted">Verified customers can leave a rating and review from their purchase access page after buying this product.</p>
     </section>
     <section style={{ ...panelStyle, marginTop: 20 }}>
       <Link to={`/products/${encodeURIComponent(data.product.slug)}/lessons`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, color: '#10243e', textDecoration: 'none', fontWeight: 800 }}>
