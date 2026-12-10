@@ -38,6 +38,8 @@ export default function StudioPage() {
   const navigate = useNavigate();
   const [identity, setIdentity] = useState(null);
   const [products, setProducts] = useState([]);
+  const productsRef = useRef(products);
+  productsRef.current = products;
   const [versionHistory, setVersionHistory] = useState([]);
   const [selectedId, setSelectedId] = useState(params.get('product') || '');
   const [project, setProject] = useState(null);
@@ -48,6 +50,8 @@ export default function StudioPage() {
   const [currency, setCurrency] = useState('KES');
   const [language, setLanguage] = useState('en');
   const [categories, setCategories] = useState([]);
+  const categoriesRef = useRef(categories);
+  categoriesRef.current = categories;
   const [categoryId, setCategoryId] = useState('');
   const [categorySearch, setCategorySearch] = useState('');
   const [lessonEditorOpen, setLessonEditorOpen] = useState(false);
@@ -113,7 +117,7 @@ export default function StudioPage() {
     try {
       const result = await apiRequest('/api/studio/products/' + id);
       const p = result.product || {};
-      const item = products.find(entry => entry.id === id) || {};
+      const item = productsRef.current.find(entry => entry.id === id) || {};
       setProject(p);
       setVersionHistory(result.versions || []);
       setTitle(p.title || '');
@@ -124,7 +128,7 @@ export default function StudioPage() {
       setPrice(item.is_free ? '0' : item.price_minor != null ? String(Number(item.price_minor) / 100) : '');
       setIsFree(Boolean(item.is_free));
       setCategoryId(p.categoryId || item.category_id || '');
-      setCategorySearch(categories.find(category => category.id === (p.categoryId || item.category_id))?.name || '');
+      setCategorySearch(categoriesRef.current.find(category => category.id === (p.categoryId || item.category_id))?.name || '');
       setLanguage(p.languageCode || item.language_code || 'en');
       const lesson = result.lessons?.[0];
       setLessonList(result.lessons || []);
@@ -139,7 +143,7 @@ export default function StudioPage() {
       navigate('/studio?product=' + id, { replace: true });
     } catch (err) { setError(err.message || 'This product could not be loaded.'); }
     finally { setBusy(false); }
-  }, [navigate, products, categories]);
+  }, [navigate]);
 
   useEffect(() => { if (selectedId && identity) openProject(selectedId); }, [selectedId, identity, openProject]);
 
@@ -295,13 +299,16 @@ export default function StudioPage() {
     if (!IMAGE_TYPES.includes(file.type) || file.size > 5 * 1024 * 1024) {
       setError('Choose a JPEG, PNG or WebP cover image smaller than 5 MB.'); return;
     }
-    setCoverBusy(true); setError('');
+    const replacingCover = Boolean(coverUrl);
+    setCoverBusy(true); setError(''); setNotice('');
     try {
       const route = companyAdmin ? '/api/admin/company-products/' : '/api/creators/tutorials/';
       const result = await apiRequest(route + selectedId + '/cover-image', { method: 'POST', headers: { 'Content-Type': file.type }, body: file });
       setCoverUrl(result.coverImage.url);
-      setNotice('Cover photo uploaded.');
-      await refreshProducts(companyAdmin);
+      setNotice(replacingCover ? 'Cover photo updated successfully.' : 'Cover photo added successfully.');
+      // Refreshing the catalogue is secondary: a refresh failure must not turn
+      // a successful image upload into a misleading upload error.
+      refreshProducts(companyAdmin).catch(err => console.warn('Product list refresh after cover upload failed:', err));
     } catch (err) { setError(err.message || 'Cover photo upload failed.'); }
     finally { setCoverBusy(false); }
   }
@@ -461,10 +468,16 @@ export default function StudioPage() {
         method: 'POST',
         body: JSON.stringify({}),
       });
+      // A published version is no longer an editable draft. Leave the editor
+      // before refreshing the list so it does not reload the closed draft route.
+      setSelectedId('');
+      setProject(null);
+      navigate('/studio', { replace: true });
       await refreshProducts(true);
+      setError('');
       setNotice(result.alreadyPublished
-        ? 'This YB TECH COMPANY product is already published in the public catalogue.'
-        : 'Published successfully. Your YB TECH COMPANY product is now eligible to appear in the public catalogue. Paid checkout remains protected until purchase-authorized delivery and watermark rendering are enabled.');
+        ? 'This product is already published successfully.'
+        : 'Product published successfully and is now in the public catalogue.');
     } catch (err) {
       setError(err.message || 'The company product could not be published.');
     } finally {
@@ -480,6 +493,7 @@ export default function StudioPage() {
     <main className="studio-library">
       <div className="studio-library-intro"><div><span className="studio-eyebrow">SIMPLE PRODUCT STUDIO</span><h1>Upload your finished work</h1><p>Prepare your eBook or tutorial outside HOW TO?. Add its sales details and upload the finished file here.</p></div></div>
       {error && <div className="studio-feedback error" role="alert">{error}</div>}
+      {notice && <div className="studio-feedback success" role="status">{notice}</div>}
       <form className="studio-new-card" onSubmit={createProject}>
         <h2>Product information</h2>
         <label>Product title<input value={title} onChange={e=>setTitle(e.target.value)} minLength={4} maxLength={220} required placeholder="e.g. The complete photography guide"/></label>
