@@ -89,7 +89,7 @@ function CataloguePage() {
 
   async function claimFreeProduct(event) {
     event.preventDefault();
-    if (!freeProduct || !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(freeEmail.trim())) {
+    if (!freeProduct || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(freeEmail.trim())) {
       setFreeError('Enter a valid email address for your purchase access.');
       return;
     }
