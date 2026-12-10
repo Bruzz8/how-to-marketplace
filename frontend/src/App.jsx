@@ -104,8 +104,7 @@ function AuthProvider({ children }) {
 function Brand({ light = false }) {
   return (
     <Link className={`brand ${light ? 'brand-light' : ''}`} to="/" aria-label="HOW TO? home">
-      <span className="brand-mark">H</span>
-      <span className="brand-word">HOW TO<span>?</span></span>
+      <img className="brand-logo" src={light ? '/logo-light.svg' : '/logo.svg'} alt="HOW TO? — Learn, Create, Earn" />
     </Link>
   );
 }

@@ -66,7 +66,7 @@ export default function AdminSettingsPage() {
 
   return <div className="workspace-shell">
     <aside className="workspace-sidebar">
-      <Link className="workspace-brand" to="/">HOW TO<span>?</span></Link>
+      <Link className="workspace-brand" to="/" aria-label="HOW TO? home"><img src="/logo-light.svg" alt="HOW TO? — Learn, Create, Earn" /></Link>
       <span className="workspace-kicker">ADMINISTRATION</span>
       <nav><Link to="/admin"><ArrowLeft size={17}/> Admin overview</Link><a className="active" href="#social-settings">Social media</a></nav>
     </aside>
