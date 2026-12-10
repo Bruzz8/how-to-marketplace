@@ -35,7 +35,7 @@ function CataloguePage() {
   const [ownerType, setOwnerType] = useState('');
   const [priceType, setPriceType] = useState('');
   const [currency, setCurrency] = useState('');
-  const [sort, setSort] = useState('recommended');
+  const [sort, setSort] = useState('newest');
   const [page, setPage] = useState(1);
   const [refresh, setRefresh] = useState(0);
   const [pagination, setPagination] = useState({ pages: 1, total: 0 });
@@ -90,7 +90,7 @@ function CataloguePage() {
     setOwnerType('');
     setPriceType('');
     setCurrency('');
-    setSort('recommended');
+    setSort('newest');
     setPage(1);
   };
 
@@ -105,7 +105,7 @@ function CataloguePage() {
         <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Publisher<select aria-label="Filter by publisher" value={ownerType} onChange={e => { setOwnerType(e.target.value); setPage(1); }} style={controlStyle}><option value="">All publishers</option><option value="company">HOW TO? originals</option><option value="creator">Independent creators</option></select></label>
         <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Price<select aria-label="Filter by price" value={priceType} onChange={e => { setPriceType(e.target.value); setPage(1); }} style={controlStyle}><option value="">All prices</option><option value="free">Free</option><option value="paid">Paid</option></select></label>
         <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Currency<select aria-label="Filter by currency" value={currency} onChange={e => { setCurrency(e.target.value); setPage(1); }} style={controlStyle}><option value="">All currencies</option>{facets.currencies.map(code => <option key={code} value={code}>{code}</option>)}</select></label>
-        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Sort by<select aria-label="Sort catalogue" value={sort} onChange={e => { setSort(e.target.value); setPage(1); }} style={controlStyle}><option value="recommended">Recommended · paid purchases</option><option value="newest">Newest first</option><option value="oldest">Oldest first</option><option value="title_asc">Title · A to Z</option><option value="price_low" disabled={!currency}>Price · low to high</option><option value="price_high" disabled={!currency}>Price · high to low</option></select></label>
+        <label style={{ display: 'grid', gap: 6, color: '#65748b', fontSize: 13 }}>Sort by<select aria-label="Sort catalogue" value={sort} onChange={e => { setSort(e.target.value); setPage(1); }} style={controlStyle}><option value="newest">Newest first</option><option value="recommended">Recommended · paid purchases</option><option value="oldest">Oldest first</option><option value="title_asc">Title · A to Z</option><option value="price_low" disabled={!currency}>Price · low to high</option><option value="price_high" disabled={!currency}>Price · high to low</option></select></label>
       </div>
       {(sort === 'price_low' || sort === 'price_high') && <p role="status" style={{ ...mutedStyle, fontSize: 12, marginBottom: 0 }}>Prices are compared only within {currency}; products in different currencies are never mixed in a price ranking.</p>}
     </section>
@@ -113,15 +113,28 @@ function CataloguePage() {
     {status === 'loading' && <p role="status" style={mutedStyle}>Loading the catalogue…</p>}
     {status === 'error' && <div role="alert" style={{ ...panelStyle, color: '#9b2525' }}>{error} <button style={{ ...buttonStyle, marginLeft: 12 }} onClick={() => setRefresh(value => value + 1)}>Try again</button></div>}
     {status === 'ready' && products.length === 0 && <div style={panelStyle}><BookOpen size={26}/><h3>No matching products found</h3><p style={mutedStyle}>Try changing or clearing one or more filters. New tutorials and guides will appear here when they are published.</p><button type="button" onClick={clearFilters} style={buttonStyle}>Clear filters</button></div>}
-    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,260px),1fr))', gap: 18 }}>
-      {products.map(product => <article key={product.id} className="catalogue-product-card" style={{ ...panelStyle, display: 'flex', flexDirection: 'column', gap: 12 }}>
-        <h3 className="catalogue-product-title">{product.title}</h3>
-        {product.cover_image_url ? <img className="catalogue-product-cover" src={product.cover_image_url} alt={`Cover for ${product.title}`} loading="lazy" decoding="async"/> : <div className="catalogue-product-cover catalogue-cover-placeholder"><BookOpen size={34}/><span>HOW TO?</span></div>}
-        <div className="catalogue-product-tags">{(product.categories || []).map(item => <span key={item.id}>{item.name}</span>)}{Number(product.paid_sales) > 0 && <span className="catalogue-popular-tag">Popular with learners</span>}</div>
-        <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
-        <div className="catalogue-publisher"><span>PUBLISHED BY</span><strong>{product.publisher_name || (product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></div>
-        <div className="catalogue-buy-row"><strong className="catalogue-price">{money(product)}</strong><Link className="catalogue-buy-link" to={`/products/${encodeURIComponent(product.slug)}`}>Buy <ArrowRight size={16}/></Link></div>
-      </article>)}
+    <div className="catalogue-product-grid">
+      {products.map(product => {
+        const rating = Number(product.average_rating || 0);
+        const reviewCount = Number(product.review_count || 0);
+        const ratingLabel = reviewCount > 0 ? `${rating.toFixed(1)} out of 5 from ${reviewCount} verified review${reviewCount === 1 ? '' : 's'}` : 'No customer ratings yet';
+        return <article key={product.id} className="catalogue-product-card">
+          <Link className="catalogue-product-image-link" to={`/products/${encodeURIComponent(product.slug)}`} aria-label={`View ${product.title}`}>
+            {product.cover_image_url ? <img className="catalogue-product-cover" src={product.cover_image_url} alt={`Cover for ${product.title}`} loading="lazy" decoding="async"/> : <div className="catalogue-product-cover catalogue-cover-placeholder"><BookOpen size={34}/><span>HOW TO?</span></div>}
+          </Link>
+          <div className="catalogue-product-card-body">
+            <h3 className="catalogue-product-title">{product.title}</h3>
+            <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
+            <div className="catalogue-product-price-row"><strong className="catalogue-price">{money(product)}</strong><Link className="catalogue-buy-link" to={`/products/${encodeURIComponent(product.slug)}`}>Buy <ArrowRight size={15}/></Link></div>
+            <div className="catalogue-rating" aria-label={ratingLabel} title={ratingLabel}>
+              <span className="catalogue-rating-stars" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => <span key={index} className={index < Math.round(rating) ? 'is-filled' : ''}>★</span>)}</span>
+              <span className="catalogue-rating-count">{reviewCount > 0 ? `(${reviewCount.toLocaleString()})` : '(0)'}</span>
+              {reviewCount > 0 && <span className="catalogue-rating-average">{rating.toFixed(1)}</span>}
+            </div>
+            <div className="catalogue-publisher"><span>PUBLISHED BY</span><strong>{product.publisher_name || (product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></div>
+          </div>
+        </article>;
+      })}
     </div>
     {pagination.pages > 1 && <nav aria-label="Catalogue pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 28 }}><button style={{ ...buttonStyle, opacity: page <= 1 ? .5 : 1 }} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span aria-live="polite">Page {page} of {pagination.pages}</span><button style={buttonStyle} disabled={page >= pagination.pages} onClick={() => setPage(value => value + 1)}>Next</button></nav>}
   </main><SupportRequestWidget/></>;
