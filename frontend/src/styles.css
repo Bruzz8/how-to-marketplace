@@ -305,3 +305,7 @@
 /* Studio headers use the same approved HOW TO? brand lockup */
 .studio-wordmark{display:inline-flex;align-items:center;gap:10px;line-height:1}.studio-wordmark img{display:block;width:174px;height:auto;max-height:48px;object-fit:contain}.studio-wordmark small{flex:none}
 @media(max-width:600px){.studio-wordmark img{width:132px;max-height:40px}.studio-wordmark{gap:6px}}
+
+
+/* Accessible Google sign-in and ensure dynamically displayed feedback is not hidden under sticky navigation. */
+.google-signin-button{margin-top:12px;gap:11px;background:#fff;border-color:#dfe5ed;color:#24344b}.google-signin-button:hover{background:#f8faff;border-color:#cbd6e5}.google-g{font:700 18px Arial,sans-serif;color:#4285f4}.form-notice,[role="alert"],[role="status"]{scroll-margin-top:100px}
