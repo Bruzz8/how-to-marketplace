@@ -3,7 +3,7 @@
 const express = require('express');
 const { pool } = require('../config/database');
 const b2 = require('../lib/b2Storage');
-const { readBearerToken, findActivePurchase, issuePurchaseTokens } = require('../lib/buyerAccess');
+const { readBearerToken, findActivePurchase, issuePurchaseTokens } = require('../lib/buyerAccess');\nconst { validateEmailAddress } = require('../lib/emailValidation');
 
 const MAX_DOWNLOAD_BYTES = 500 * 1024 * 1024;
 
@@ -28,12 +28,13 @@ function createBuyerAccessRouter(database = pool, storage = b2) {
     res.set('Cache-Control', 'no-store, private');
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const orderReference = typeof req.body?.orderReference === 'string' ? req.body.orderReference.trim().toUpperCase() : '';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email) || email.length > 254
-        || !/^HTO-[A-F0-9]{32}$/.test(orderReference)) {
+    if (!/^HTO-[A-F0-9]{32}$/.test(orderReference)) {
       return res.status(400).json({ success: false, message: 'Enter the purchase email and order reference exactly as shown on your receipt.' });
     }
     try {
-      const credentials = await issuePurchaseTokens(database, orderReference, email);
+      const validation = await validateEmailAddress(email);
+      if (!validation.valid) return res.status(422).json({ success: false, message: validation.reason });
+      const credentials = await issuePurchaseTokens(database, orderReference, validation.email);
       if (!credentials.length) return res.status(404).json({ success: false, message: 'We could not match an active paid purchase to those details.' });
       return res.json({ success: true, buyerAccess: credentials });
     } catch (error) {
