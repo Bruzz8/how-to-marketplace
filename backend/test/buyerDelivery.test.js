@@ -86,7 +86,7 @@ test('buyer can preview a purchased PDF inline but unsafe HTML files are not ren
   const pdf = Buffer.from('%PDF-1.4 preview');
   let contentType = 'application/pdf';
   const database = {
-    async query(sql, params = []) {
+    async query(sql) {
       if (sql.includes('FROM access_tokens at')) return { rowCount: 1, rows: [{
         purchase_id: 'purchase-preview', customer_email: 'buyer@example.com', product_id: 'product-1',
         product_version_id: 'version-2', version_label: '2.0.0', product_title: 'Guide',
@@ -107,15 +107,23 @@ test('buyer can preview a purchased PDF inline but unsafe HTML files are not ren
   const upstreamMock = mock.method(global, 'fetch', async () => new Response(pdf, { status: 200 }));
   try {
     await withServer(database, storage, async base => {
-      const url = `${base}/api/access/products/11111111-1111-4111-8111-111111111111/preview`;
-      const response = await fetch(url, { headers: { Authorization: `Bearer ${credential.token}` } });
+      const request = () => new Promise((resolve, reject) => {
+        http.get(`${base}/api/access/products/11111111-1111-4111-8111-111111111111/preview`, {
+          headers: { Authorization: `Bearer ${credential.token}` },
+        }, incoming => {
+          const chunks = [];
+          incoming.on('data', chunk => chunks.push(chunk));
+          incoming.on('end', () => resolve({ status: incoming.statusCode, headers: incoming.headers, body: Buffer.concat(chunks) }));
+        }).on('error', reject);
+      });
+      const response = await request();
       assert.equal(response.status, 200);
-      assert.equal(response.headers.get('content-type'), 'application/pdf');
-      assert.equal(response.headers.get('content-disposition'), 'inline');
-      assert.equal(await response.text(), pdf.toString());
+      assert.equal(response.headers['content-type'], 'application/pdf');
+      assert.equal(response.headers['content-disposition'], 'inline');
+      assert.deepEqual(response.body, pdf);
 
       contentType = 'text/html';
-      const unsafe = await fetch(url, { headers: { Authorization: `Bearer ${credential.token}` } });
+      const unsafe = await request();
       assert.equal(unsafe.status, 415);
     });
   } finally {
