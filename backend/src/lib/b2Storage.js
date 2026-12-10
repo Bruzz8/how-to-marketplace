@@ -1,14 +1,4 @@
-const {
-  S3Client,
-  CreateMultipartUploadCommand,
-  UploadPartCommand,
-  CompleteMultipartUploadCommand,
-  AbortMultipartUploadCommand,
-  HeadObjectCommand,
-  GetObjectCommand,
-  DeleteObjectCommand,
-} = require('@aws-sdk/client-s3');
-const { getSignedUrl } = require('@aws-sdk/s3-request-presigner');
+const { AwsClient } = require('aws4fetch');
 
 const ENDPOINT = 'https://s3.us-east-005.backblazeb2.com';
 const REGION = 'us-east-005';
@@ -29,12 +19,59 @@ function configuration() {
 
 function client() {
   const { accessKeyId, secretAccessKey } = configuration();
-  return new S3Client({
+  return new AwsClient({
+    accessKeyId,
+    secretAccessKey,
+    service: 's3',
     region: REGION,
-    endpoint: ENDPOINT,
-    forcePathStyle: true,
-    credentials: { accessKeyId, secretAccessKey },
+    retries: 2,
   });
+}
+
+function encodeKey(key) {
+  return String(key).split('/').map(segment => encodeURIComponent(segment)).join('/');
+}
+
+function objectUrl(bucket, key) {
+  return `${ENDPOINT}/${encodeURIComponent(bucket)}/${encodeKey(key)}`;
+}
+
+function xmlEscape(value) {
+  return String(value).replace(/[&<>"']/g, character => ({
+    '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;',
+  })[character]);
+}
+
+function xmlDecode(value) {
+  return String(value)
+    .replace(/&lt;/g, '<')
+    .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&apos;/g, "'")
+    .replace(/&amp;/g, '&');
+}
+
+function xmlValue(xml, tag) {
+  const match = String(xml).match(new RegExp(`<(?:[\\w.-]+:)?${tag}\\b[^>]*>([\\s\\S]*?)</(?:[\\w.-]+:)?${tag}>`, 'i'));
+  return match ? xmlDecode(match[1].trim()) : null;
+}
+
+async function request(key, options = {}) {
+  const { bucket } = configuration();
+  const url = objectUrl(bucket, key);
+  const response = await client().fetch(url, options);
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    const code = xmlValue(body, 'Code');
+    const message = xmlValue(body, 'Message');
+    const error = new Error(
+      `Backblaze B2 request failed (${response.status})${code ? ` ${code}` : ''}${message ? `: ${message}` : ''}`
+    );
+    error.status = response.status;
+    error.code = code || 'B2_REQUEST_FAILED';
+    throw error;
+  }
+  return response;
 }
 
 function createObjectKey(productId, uploadId, fileName) {
@@ -43,16 +80,30 @@ function createObjectKey(productId, uploadId, fileName) {
 }
 
 async function beginMultipartUpload({ key, contentType, metadata = {} }) {
+  const headers = {
+    'content-type': contentType,
+    'x-amz-server-side-encryption': 'AES256',
+  };
+  for (const [name, value] of Object.entries(metadata)) {
+    const safeName = String(name).toLowerCase().replace(/[^a-z0-9-]/g, '-');
+    headers[`x-amz-meta-${safeName}`] = String(value);
+  }
   const { bucket } = configuration();
-  const result = await client().send(new CreateMultipartUploadCommand({
-    Bucket: bucket,
-    Key: key,
-    ContentType: contentType,
-    Metadata: metadata,
-    ServerSideEncryption: 'AES256',
-  }));
-  if (!result.UploadId) throw new Error('B2 did not return a multipart upload ID.');
-  return result.UploadId;
+  const response = await client().fetch(`${objectUrl(bucket, key)}?uploads`, {
+    method: 'POST',
+    headers,
+  });
+  const body = await response.text();
+  if (!response.ok) {
+    const error = new Error(
+      `Backblaze B2 multipart initiation failed (${response.status})${xmlValue(body, 'Code') ? ` ${xmlValue(body, 'Code')}` : ''}`
+    );
+    error.code = xmlValue(body, 'Code') || 'B2_REQUEST_FAILED';
+    throw error;
+  }
+  const uploadId = xmlValue(body, 'UploadId');
+  if (!uploadId) throw new Error('B2 did not return a multipart upload ID.');
+  return uploadId;
 }
 
 async function presignUploadPart({ key, uploadId, partNumber, expiresIn = 900 }) {
@@ -60,17 +111,22 @@ async function presignUploadPart({ key, uploadId, partNumber, expiresIn = 900 })
     throw new Error('Invalid multipart part number.');
   }
   const { bucket } = configuration();
-  return getSignedUrl(client(), new UploadPartCommand({
-    Bucket: bucket, Key: key, UploadId: uploadId, PartNumber: partNumber,
-  }), { expiresIn });
+  // aws4fetch reads X-Amz-Expires from the URL when creating a presigned request.
+  const signingUrl = new URL(objectUrl(bucket, key));
+  signingUrl.searchParams.set('partNumber', String(partNumber));
+  signingUrl.searchParams.set('uploadId', uploadId);
+  signingUrl.searchParams.set('X-Amz-Expires', String(Math.min(Math.max(Number(expiresIn) || 900, 60), 900)));
+  const expiring = await client().sign(new Request(signingUrl, { method: 'PUT' }), {
+    aws: { signQuery: true },
+  });
+  return expiring.url.toString();
 }
 
 async function completeMultipartUpload({ key, uploadId, parts }) {
-  const { bucket } = configuration();
   if (!Array.isArray(parts) || parts.length < 1 || parts.length > MAX_PARTS) {
     throw new Error('Invalid multipart completion list.');
   }
-  const normalized = parts.map((part) => {
+  const normalized = parts.map(part => {
     if (!Number.isInteger(Number(part.PartNumber)) || Number(part.PartNumber) < 1
         || typeof part.ETag !== 'string' || !part.ETag) {
       throw new Error('Invalid uploaded part receipt.');
@@ -80,45 +136,69 @@ async function completeMultipartUpload({ key, uploadId, parts }) {
   if (normalized.some((part, index) => part.PartNumber !== index + 1)) {
     throw new Error('Multipart parts must be contiguous and ordered.');
   }
-  return client().send(new CompleteMultipartUploadCommand({
-    Bucket: bucket, Key: key, UploadId: uploadId, MultipartUpload: { Parts: normalized },
-  }));
+  const { bucket } = configuration();
+  const xml = '<CompleteMultipartUpload>'
+    + normalized.map(part => `<Part><PartNumber>${part.PartNumber}</PartNumber><ETag>${xmlEscape(part.ETag)}</ETag></Part>`).join('')
+    + '</CompleteMultipartUpload>';
+  const url = `${objectUrl(bucket, key)}?uploadId=${encodeURIComponent(uploadId)}`;
+  const response = await client().fetch(url, {
+    method: 'POST',
+    headers: { 'content-type': 'application/xml' },
+    body: xml,
+  });
+  const body = await response.text();
+  if (!response.ok || /<(?:[\\w.-]+:)?Error\\b/i.test(body)) {
+    const error = new Error(
+      `Backblaze B2 multipart completion failed (${response.status})${xmlValue(body, 'Code') ? ` ${xmlValue(body, 'Code')}` : ''}`
+    );
+    error.code = xmlValue(body, 'Code') || 'B2_REQUEST_FAILED';
+    throw error;
+  }
+  return { ETag: xmlValue(body, 'ETag') };
 }
 
 async function abortMultipartUpload({ key, uploadId }) {
   const { bucket } = configuration();
-  return client().send(new AbortMultipartUploadCommand({ Bucket: bucket, Key: key, UploadId: uploadId }));
+  const url = `${objectUrl(bucket, key)}?uploadId=${encodeURIComponent(uploadId)}`;
+  const response = await client().fetch(url, { method: 'DELETE' });
+  if (!response.ok) {
+    const body = await response.text().catch(() => '');
+    const error = new Error(`Backblaze B2 multipart cancellation failed (${response.status})`);
+    error.code = xmlValue(body, 'Code') || 'B2_REQUEST_FAILED';
+    throw error;
+  }
+  return { aborted: true };
 }
 
 async function headObject(key) {
-  const { bucket } = configuration();
-  return client().send(new HeadObjectCommand({ Bucket: bucket, Key: key }));
+  const response = await request(key, { method: 'HEAD' });
+  return {
+    ContentLength: Number(response.headers.get('content-length') || 0),
+    ContentType: response.headers.get('content-type') || undefined,
+    ETag: response.headers.get('etag') || undefined,
+    VersionId: response.headers.get('x-amz-version-id') || undefined,
+  };
 }
 
 async function readObjectPrefix(key, bytes = 16) {
-  const { bucket } = configuration();
-  const result = await client().send(new GetObjectCommand({
-    Bucket: bucket, Key: key, Range: 'bytes=0-' + (Math.max(12, Math.min(Number(bytes) || 16, 64)) - 1),
-  }));
-  if (!result.Body) throw new Error('B2 returned an empty object body.');
-  if (typeof result.Body.transformToByteArray === 'function') {
-    return Buffer.from(await result.Body.transformToByteArray());
-  }
-  const chunks = [];
-  for await (const chunk of result.Body) chunks.push(Buffer.from(chunk));
-  return Buffer.concat(chunks);
+  const end = Math.max(12, Math.min(Number(bytes) || 16, 64)) - 1;
+  const response = await request(key, { headers: { Range: `bytes=0-${end}` } });
+  return Buffer.from(await response.arrayBuffer());
 }
 
 async function createPrivateReadUrl(key, expiresIn = 300) {
   const { bucket } = configuration();
-  return getSignedUrl(client(), new GetObjectCommand({ Bucket: bucket, Key: key }), {
-    expiresIn: Math.min(Math.max(Number(expiresIn) || 300, 60), 600),
+  const url = new URL(objectUrl(bucket, key));
+  url.searchParams.set('X-Amz-Expires', String(Math.min(Math.max(Number(expiresIn) || 300, 60), 600)));
+  const signed = await client().sign(new Request(url, { method: 'GET' }), {
+    aws: { signQuery: true },
   });
+  return signed.url.toString();
 }
 
 async function deleteObject(key) {
-  const { bucket } = configuration();
-  return client().send(new DeleteObjectCommand({ Bucket: bucket, Key: key }));
+  await request(key, { method: 'DELETE' });
+  return { deleted: true };
 }
 
 module.exports = {
@@ -131,6 +211,9 @@ module.exports = {
   completeMultipartUpload,
   abortMultipartUpload,
   headObject,
+  readObjectPrefix,
   createPrivateReadUrl,
   deleteObject,
+  encodeKey,
+  xmlValue,
 };
