@@ -255,6 +255,7 @@ function NotificationScrollManager() {
       if (!notice) return;
       const message = notice.textContent.trim();
       if (!message || handled.get(notice) === message) return;
+      if (notice.getAttribute('role') === 'status' && /^(loading|opening|checking|preparing|prices are compared)/i.test(message)) return;
       handled.set(notice, message);
       window.requestAnimationFrame(() => notice.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     };
