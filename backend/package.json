@@ -7,14 +7,15 @@
     "test": "npm run check && npm run db:migrate:check && node --test",
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
-    "check": "node --check src/server.js && node --check src/lib/emailValidation.js && node --check src/config/database.js && node --check src/middleware/authenticate.js && node --check src/routes/auth.js && node --check src/routes/creators.js && node --check src/routes/creatorTutorials.js && node --check src/routes/admin.js && node --check src/routes/companyProducts.js && node --check src/lib/purchaseEmail.js && node --check src/lib/purchaseEmailOutbox.js && node --check src/routes/catalogue.js && node --check src/routes/checkout.js && node --check src/routes/support.js && node --check src/lib/paystack.js && node --check src/lib/paystackWebhook.js && node --check src/lib/cloudinary.js && node --check src/routes/studio.js && node --check src/lib/b2Storage.js",
+    "check": "node --check src/server.js && node --check src/lib/emailValidation.js && node --check src/config/database.js && node --check src/middleware/authenticate.js && node --check src/routes/auth.js && node --check src/routes/creators.js && node --check src/routes/creatorTutorials.js && node --check src/routes/admin.js && node --check src/routes/companyProducts.js && node --check src/lib/purchaseEmail.js && node --check src/lib/purchaseEmailOutbox.js && node --check src/routes/catalogue.js && node --check src/routes/checkout.js && node --check src/routes/support.js && node --check src/lib/paystack.js && node --check src/lib/paystackWebhook.js && node --check src/lib/cloudinary.js && node --check src/routes/studio.js && node --check src/lib/b2Storage.js && node --check src/lib/buyerAccess.js && node --check src/routes/buyerAccess.js",
     "db:migrate": "node scripts/migrate.js",
     "db:migrate:check": "node scripts/migrate.js --check",
     "cf:dev": "wrangler dev",
     "cf:dry-run": "wrangler deploy --dry-run",
     "cf:deploy": "wrangler deploy",
     "test:release": "npm run check && npm run db:migrate:check && node --test $(find test -name '*.test.js' ! -name 'creatorPayouts.test.js' ! -name 'creatorPaystackPayouts.test.js' ! -name 'paystackTransferWebhookProcessor.test.js' ! -name 'weeklyPayouts.test.js' ! -name 'creatorAnalytics.test.js' ! -name 'platformSettings.test.js' -print)",
-    "test:filebase": "node --check src/lib/b2Storage.js && node --test test/b2Storage.test.js"
+    "test:filebase": "node --check src/lib/b2Storage.js && node --test test/b2Storage.test.js",
+    "test:buyer-access": "node --test test/buyerAccess.test.js"
   },
   "keywords": [],
   "author": "",
@@ -27,7 +28,8 @@
     "express": "^5.3.0",
     "helmet": "^8.3.0",
     "jose": "^6.1.0",
-    "pg": "^8.23.1"
+    "pg": "^8.23.1",
+    "pdf-lib": "1.17.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.14",
