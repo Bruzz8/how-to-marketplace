@@ -58,27 +58,27 @@ export default function BuyerAccessPage() {
     return () => { active = false; };
   }, [token]);
 
-  async function downloadEbook(ebook) {
-    setDownloading(ebook.id);
+  async function downloadProduct(product) {
+    setDownloading(product.id);
     setError('');
     try {
-      const response = await fetch(`${API_BASE_URL}${ebook.downloadEndpoint}`, {
+      const response = await fetch(`${API_BASE_URL}${product.downloadEndpoint}`, {
         headers: { Authorization: `Bearer ${token}` },
         cache: 'no-store',
       });
       if (!response.ok) {
         const payload = await response.json().catch(() => ({}));
-        throw new Error(payload.message || 'The watermarked ebook could not be downloaded.');
+        throw new Error(payload.message || 'The purchased product could not be downloaded.');
       }
       const blob = await response.blob();
       const url = URL.createObjectURL(blob);
       const anchor = document.createElement('a');
       anchor.href = url;
-      anchor.download = ebook.title || 'HOW-TO-ebook.pdf';
+      anchor.download = product.title || 'HOW-TO-product';
       document.body.appendChild(anchor);
       anchor.click();
       anchor.remove();
-      URL.revokeObjectURL(url);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch (err) {
       setError(err.message || 'Download failed. Please try again.');
     } finally {
@@ -93,24 +93,24 @@ export default function BuyerAccessPage() {
         <div style={{ color: '#246bfd', fontSize: 12, fontWeight: 900, letterSpacing: 1.2 }}>HOW TO? · YOUR PURCHASE</div>
         <h1 style={{ marginBottom: 8 }}>Your learning library</h1>
         {content?.purchase && <p>{content.purchase.productTitle} · Version {content.purchase.versionLabel || 'purchased'}</p>}
-        <p style={{ color: '#65748b', lineHeight: 1.6 }}>Lifetime access to the exact version you purchased. Ebook files are individually watermarked; videos play through protected, time-limited links.</p>
+        <p style={{ color: '#65748b', lineHeight: 1.6 }}>Your purchase gives you lifetime access to the exact product version you bought. Download your product to keep it for future use, or watch tutorial videos online.</p>
       </header>
       {busy && <p role="status">Opening your purchased content…</p>}
       {error && <div role="alert" style={{ padding: 14, border: '1px solid #e7b4b4', borderRadius: 10, color: '#8a2525' }}>{error}<p><Link to="/purchase-recovery">Recover access with your order reference</Link></p></div>}
       {content && <>
-        {content.ebooks?.length > 0 && <section style={{ marginBottom: 28 }}>
-          <h2>Ebooks</h2>
-          {content.ebooks.map(ebook => <article key={ebook.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: 16, border: '1px solid #e6ebf2', borderRadius: 12, marginBottom: 10 }}>
-            <div><strong>{ebook.title}</strong><p style={{ margin: '5px 0 0', color: '#65748b' }}>A buyer-watermarked PDF copy</p></div>
-            <button type="button" disabled={Boolean(downloading)} onClick={() => downloadEbook(ebook)} style={{ padding: '11px 15px', border: 0, borderRadius: 8, background: '#246bfd', color: '#fff', fontWeight: 800 }}>{downloading === ebook.id ? 'Preparing…' : 'Download PDF'}</button>
+        {content.products?.length > 0 && <section style={{ marginBottom: 28 }}>
+          <h2>Your purchased product files</h2>
+          {content.products.map(product => <article key={product.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: 16, border: '1px solid #e6ebf2', borderRadius: 12, marginBottom: 10, flexWrap: 'wrap' }}>
+            <div><strong>{product.title}</strong><p style={{ margin: '5px 0 0', color: '#65748b' }}>{product.kind === 'video' ? 'Tutorial video · Download or watch online below' : 'Included in your lifetime purchase'}</p></div>
+            <button type="button" disabled={Boolean(downloading)} onClick={() => downloadProduct(product)} style={{ padding: '11px 15px', border: 0, borderRadius: 8, background: '#246bfd', color: '#fff', fontWeight: 800 }}>{downloading === product.id ? 'Preparing download…' : 'Download Product'}</button>
           </article>)}
         </section>}
         {content.videos?.length > 0 && <section style={{ marginBottom: 28 }}>
-          <h2>Video lessons</h2>
+          <h2>Watch tutorials online</h2>
           {content.videos.map(video => <article key={video.id} style={{ padding: 16, border: '1px solid #e6ebf2', borderRadius: 12, marginBottom: 12 }}>
             <h3>{video.title}</h3>
             <video controls playsInline preload="metadata" src={video.playbackUrl} style={{ width: '100%', maxHeight: 520, background: '#101827', borderRadius: 8 }} />
-            <p style={{ color: '#65748b', fontSize: 13 }}>Playback link expires after five minutes. Reload this page to receive a fresh link.</p>
+            <p style={{ color: '#65748b', fontSize: 13 }}>Online playback is available alongside your download. Reload this page to refresh its secure playback link.</p>
           </article>)}
         </section>}
         {content.lessons?.length > 0 && <section>
@@ -121,7 +121,7 @@ export default function BuyerAccessPage() {
             {lesson.content_document && <DocumentNode node={lesson.content_document} />}
           </article>)}
         </section>}
-        {!content.ebooks?.length && !content.videos?.length && !content.lessons?.length && <p>This purchased version does not contain published lesson content yet. Please contact support.</p>}
+        {!content.products?.length && !content.videos?.length && !content.lessons?.length && <p>This purchased version does not contain published product content yet. Please contact support.</p>}
       </>}
     </main>
   );
