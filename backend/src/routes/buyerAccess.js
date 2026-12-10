@@ -149,7 +149,7 @@ function createBuyerAccessRouter(database = pool, storage = b2) {
         'Content-Disposition': 'inline',
         'Content-Length': String(output.byteLength),
         'X-Content-Type-Options': 'nosniff',
-        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; img-src data: blob:",
       });
       return res.status(200).send(output);
     } catch (error) {
