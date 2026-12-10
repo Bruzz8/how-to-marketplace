@@ -225,7 +225,6 @@ function AuthNotice({ type = 'error', children }) {
 }
 
 function GoogleSignInButton({ setError, setBusy }) {
-  const navigate = useNavigate();
   async function signInWithGoogle() {
     setError('');
     setBusy(true);
@@ -250,9 +249,9 @@ function NotificationScrollManager() {
     const handled = new WeakSet();
     const scrollToNotice = node => {
       if (!(node instanceof Element)) return;
-      const notice = node.matches('[role="alert"], .notice-success, .workspace-feedback.success, .workspace-settings-success, .studio-feedback.success, .request-chat-success')
+      const notice = node.matches('[role="alert"], [role="status"]')
         ? node
-        : node.closest('[role="alert"], .notice-success, .workspace-feedback.success, .workspace-settings-success, .studio-feedback.success, .request-chat-success');
+        : node.closest('[role="alert"], [role="status"]');
       if (!notice || handled.has(notice)) return;
       handled.add(notice);
       window.requestAnimationFrame(() => notice.scrollIntoView({ behavior: 'smooth', block: 'start' }));
@@ -264,7 +263,7 @@ function NotificationScrollManager() {
       }
     });
     observer.observe(document.body, { subtree: true, childList: true, characterData: true });
-    document.querySelectorAll('[role="alert"], .notice-success, .workspace-feedback.success, .workspace-settings-success, .studio-feedback.success, .request-chat-success').forEach(scrollToNotice);
+    document.querySelectorAll('[role="alert"], [role="status"]').forEach(scrollToNotice);
     return () => observer.disconnect();
   }, []);
   return null;
