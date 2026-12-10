@@ -8,7 +8,26 @@ const COMMON_PROVIDER_DOMAINS = [
 ];
 
 const DEFAULT_DISPOSABLE_DOMAINS = new Set([
-  '10minutemail.com',\n  '10minutemail.de',\n  'emailnator.com',\n  'tempmailaddress.com',\n  'tempmailo.net',\n  'temp-mail.io',\n  'mailinator.net',\n  'mailinator.org',\n  'guerrillamail.net',\n  'guerrillamail.org',\n  'getnada.email',\n  'disposable.com',\n  'spamgourmet.com',\n  'spam4.me',\n  'mohmal.in',\n  'burnermail.net',\n  'fake-mail.net',\n  'fakemail.net',\n  'inboxbear.com',\n  'tempmail.us.com',
+  '10minutemail.com',
+  '10minutemail.de',
+  'emailnator.com',
+  'tempmailaddress.com',
+  'tempmailo.net',
+  'temp-mail.io',
+  'mailinator.net',
+  'mailinator.org',
+  'guerrillamail.net',
+  'guerrillamail.org',
+  'getnada.email',
+  'disposable.com',
+  'spamgourmet.com',
+  'spam4.me',
+  'mohmal.in',
+  'burnermail.net',
+  'fake-mail.net',
+  'fakemail.net',
+  'inboxbear.com',
+  'tempmail.us.com',
   '10minutemail.net',
   '1secmail.com',
   '1secmail.net',
@@ -118,6 +137,7 @@ function damerauLevenshtein(left, right) {
 
 function findProviderDomainTypo(domain) {
   const normalized = String(domain || '').toLowerCase();
+  if (COMMON_PROVIDER_DOMAINS.includes(normalized)) return null;
   for (const expected of COMMON_PROVIDER_DOMAINS) {
     const distance = damerauLevenshtein(normalized, expected);
     const threshold = 2;
