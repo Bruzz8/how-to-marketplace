@@ -42,7 +42,7 @@ function createBuyerAccessRouter(database = pool, storage = b2) {
                   detected_content_type, size_bytes, processing_status
            FROM studio_assets
            WHERE product_version_id = $1
-             AND storage_provider = 'backblaze_b2'
+             AND storage_provider = 'filebase_s3'
              AND processing_status = 'ready'
              AND asset_kind IN ('document','video')
            ORDER BY created_at`,
@@ -53,7 +53,7 @@ function createBuyerAccessRouter(database = pool, storage = b2) {
       for (const asset of assets.rows.filter(item => item.asset_kind === 'video')) {
         const stored = await database.query(
           `SELECT storage_key FROM studio_assets
-           WHERE id = $1 AND product_version_id = $2 AND storage_provider = 'backblaze_b2'
+           WHERE id = $1 AND product_version_id = $2 AND storage_provider = 'filebase_s3'
              AND processing_status = 'ready'`,
           [asset.id, req.purchase.product_version_id]
         );
@@ -101,7 +101,7 @@ function createBuyerAccessRouter(database = pool, storage = b2) {
         `SELECT storage_key, original_filename, detected_content_type, size_bytes
          FROM studio_assets
          WHERE id = $1 AND product_version_id = $2
-           AND storage_provider = 'backblaze_b2'
+           AND storage_provider = 'filebase_s3'
            AND asset_kind = 'document'
            AND processing_status = 'ready'
            AND LOWER(detected_content_type) = 'application/pdf'
