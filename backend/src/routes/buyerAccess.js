@@ -111,6 +111,53 @@ function createBuyerAccessRouter(database = pool, storage = b2) {
     }
   });
 
+  router.get('/products/:assetId/preview', requirePurchase, async (req, res) => {
+    if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.assetId)) {
+      return res.status(400).json({ success: false, message: 'A valid product file reference is required.' });
+    }
+    res.set('Cache-Control', 'no-store, private');
+    try {
+      const result = await database.query(
+        `SELECT storage_key, original_filename, detected_content_type, size_bytes, asset_kind
+         FROM studio_assets
+         WHERE id = $1 AND product_version_id = $2
+           AND storage_provider = 'filebase_s3'
+           AND asset_kind IN ('document','video')
+           AND processing_status = 'ready'
+         LIMIT 1`,
+        [req.params.assetId, req.purchase.product_version_id]
+      );
+      if (!result.rowCount) return res.status(404).json({ success: false, message: 'This file is not part of the purchased product version.' });
+      const asset = result.rows[0];
+      const allowedTypes = new Set(['application/pdf', 'image/jpeg', 'image/png', 'image/webp', 'text/plain']);
+      const contentType = String(asset.detected_content_type || '').toLowerCase().split(';')[0].trim();
+      if (!allowedTypes.has(contentType)) {
+        return res.status(415).json({ success: false, message: 'This file type cannot be previewed in the browser. Please download it instead.' });
+      }
+      if (Number(asset.size_bytes) > MAX_DOWNLOAD_BYTES) {
+        return res.status(413).json({ success: false, message: 'This product file exceeds the safe preview limit.' });
+      }
+      const signedUrl = await storage.createPrivateReadUrl(asset.storage_key, 120);
+      const upstream = await fetch(signedUrl);
+      if (!upstream.ok) throw new Error('Private product file could not be retrieved.');
+      const output = Buffer.from(await upstream.arrayBuffer());
+      if (!output.length || output.length > MAX_DOWNLOAD_BYTES) {
+        return res.status(413).json({ success: false, message: 'This product file exceeds the safe preview limit.' });
+      }
+      res.set({
+        'Content-Type': contentType,
+        'Content-Disposition': 'inline',
+        'Content-Length': String(output.byteLength),
+        'X-Content-Type-Options': 'nosniff',
+        'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+      });
+      return res.status(200).send(output);
+    } catch (error) {
+      console.error('Buyer product preview failed:', error.message);
+      return res.status(503).json({ success: false, message: 'The purchased product could not be previewed. Please try again.' });
+    }
+  });
+
   router.get('/products/:assetId/download', requirePurchase, async (req, res) => {
     if (!/^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(req.params.assetId)) {
       return res.status(400).json({ success: false, message: 'A valid product file reference is required.' });

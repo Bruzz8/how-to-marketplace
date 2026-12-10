@@ -81,6 +81,48 @@ test('buyer content requires a valid purchase token and returns only that purcha
   });
 });
 
+test('buyer can preview a purchased PDF inline but unsafe HTML files are not rendered', async () => {
+  const credential = createBuyerToken();
+  const pdf = Buffer.from('%PDF-1.4 preview');
+  let contentType = 'application/pdf';
+  const database = {
+    async query(sql, params = []) {
+      if (sql.includes('FROM access_tokens at')) return { rowCount: 1, rows: [{
+        purchase_id: 'purchase-preview', customer_email: 'buyer@example.com', product_id: 'product-1',
+        product_version_id: 'version-2', version_label: '2.0.0', product_title: 'Guide',
+      }] };
+      if (sql.includes('UPDATE access_tokens')) return { rowCount: 1, rows: [] };
+      if (sql.includes('LIMIT 1')) return { rowCount: 1, rows: [{
+        storage_key: 'private/guide', original_filename: 'guide.pdf', detected_content_type: contentType,
+        size_bytes: pdf.length, asset_kind: 'document',
+      }] };
+      throw new Error(`Unexpected database query: ${sql}`);
+    },
+  };
+  const storage = { async createPrivateReadUrl(key, seconds) {
+    assert.equal(key, 'private/guide');
+    assert.equal(seconds, 120);
+    return 'https://private.example/preview';
+  } };
+  const upstreamMock = mock.method(global, 'fetch', async () => new Response(pdf, { status: 200 }));
+  try {
+    await withServer(database, storage, async base => {
+      const url = `${base}/api/access/products/11111111-1111-4111-8111-111111111111/preview`;
+      const response = await fetch(url, { headers: { Authorization: `Bearer ${credential.token}` } });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers.get('content-type'), 'application/pdf');
+      assert.equal(response.headers.get('content-disposition'), 'inline');
+      assert.equal(await response.text(), pdf.toString());
+
+      contentType = 'text/html';
+      const unsafe = await fetch(url, { headers: { Authorization: `Bearer ${credential.token}` } });
+      assert.equal(unsafe.status, 415);
+    });
+  } finally {
+    upstreamMock.mock.restore();
+  }
+});
+
 test('purchase recovery requires matching email and order reference and issues a bearer token', async () => {
   const calls = [];
   const database = {
