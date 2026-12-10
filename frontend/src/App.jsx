@@ -5,7 +5,8 @@ import {
   GraduationCap, Library, LockKeyhole, LogOut, Menu, ShieldCheck,
   Sparkles, X
 } from 'lucide-react';
-import { apiRequest, preflightEmail } from './lib/api';
+import { apiRequest, preflightEmail, publicApiRequest } from './lib/api';
+import AdminSettingsPage from './pages/AdminSettingsPage';
 import { authClient, authConfigured } from './lib/auth';
 import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
@@ -35,11 +36,28 @@ function trustedSocialUrl(value, allowedHosts) {
   }
 }
 
-const socialContacts = [
-  { label: 'Telegram', url: trustedSocialUrl(import.meta.env.VITE_TELEGRAM_URL, ['t.me', 'telegram.me']) },
-  { label: 'Instagram', url: trustedSocialUrl(import.meta.env.VITE_INSTAGRAM_URL, ['instagram.com', 'www.instagram.com']) },
-  { label: 'Facebook', url: trustedSocialUrl(import.meta.env.VITE_FACEBOOK_URL, ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.me']) },
-].filter(contact => contact.url);
+const socialChannels = [
+  { label: 'Telegram', key: 'social_telegram_url', hosts: ['t.me', 'telegram.me'] },
+  { label: 'WhatsApp', key: 'social_whatsapp_url', hosts: ['wa.me', 'whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com'] },
+  { label: 'Instagram', key: 'social_instagram_url', hosts: ['instagram.com', 'www.instagram.com'] },
+  { label: 'Facebook', key: 'social_facebook_url', hosts: ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.me'] },
+  { label: 'TikTok', key: 'social_tiktok_url', hosts: ['tiktok.com', 'www.tiktok.com'] },
+  { label: 'YouTube', key: 'social_youtube_url', hosts: ['youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com'] },
+];
+
+function SocialIcon({ label }) {
+  const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
+  return (
+    <svg viewBox="0 0 24 24" width="21" height="21" aria-hidden="true" focusable="false" {...common}>
+      {label === 'Telegram' && <path d="M21 3 3.8 10.1c-.9.4-.8 1.7.2 2l4.4 1.4 1.5 4.7c.3.9 1.4 1.1 2 .4L21 3Zm-12.6 10.5L17 7.2l-7.1 7.1m0 0 .2 4.1 3-3" />}
+      {label === 'WhatsApp' && <><path d="M20.2 11.7a8.2 8.2 0 0 1-12.1 7.2L3 20l1.2-4.8a8.2 8.2 0 1 1 16-3.5Z"/><path d="M8.4 8.1c.2-.5.5-.5.8-.5h.5c.2 0 .4.1.5.4l.8 1.8c.1.2.1.4-.1.6l-.6.7c-.2.2-.2.4-.1.6.6 1 1.4 1.8 2.4 2.3.2.1.4.1.6-.1l.8-.9c.2-.2.4-.2.6-.1l1.7.8c.3.1.4.3.4.5 0 .4-.2 1.2-.7 1.6-.5.5-1.2.7-2 .6-1-.1-2.2-.6-3.5-1.7-1.6-1.3-2.7-3-3-4.1-.3-1 .1-2 .9-2.5Z"/></>}
+      {label === 'Instagram' && <><rect x="3" y="3" width="18" height="18" rx="5"/><circle cx="12" cy="12" r="4"/><circle cx="17.5" cy="6.8" r=".8" fill="currentColor" stroke="none"/></>}
+      {label === 'Facebook' && <path d="M14 21v-8h2.8l.4-3H14V8.1c0-.9.3-1.5 1.6-1.5h1.7V4a22 22 0 0 0-2.5-.1c-2.5 0-4.2 1.5-4.2 4.3V10H8v3h2.6v8"/>}
+      {label === 'TikTok' && <path d="M14 3v11.2a4 4 0 1 1-3-3.9M14 3c.5 2.8 2.2 4.5 5 5"/>}
+      {label === 'YouTube' && <><rect x="2.5" y="5" width="19" height="14" rx="4"/><path d="m10 9 5 3-5 3z" fill="currentColor" stroke="none"/></>}
+    </svg>
+  );
+}
 
 
 function AuthProvider({ children }) {
@@ -123,12 +141,26 @@ function Header() {
 }
 
 function Footer() {
+  const [socialSettings, setSocialSettings] = useState({});
+  useEffect(() => {
+    let active = true;
+    publicApiRequest('/api/platform/config')
+      .then(result => { if (active) setSocialSettings(result.social || {}); })
+      .catch(() => { if (active) setSocialSettings({}); });
+    return () => { active = false; };
+  }, []);
+
   return (
     <footer className="site-footer">
       <div className="footer-main">
         <div><Brand light /><p>Practical knowledge. Clear guidance.<br />Skills that move you forward.</p></div>
         <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Apply as a creator</Link><Link to="/sign-in">Sign in</Link></div>
-        <div className="footer-links footer-contact"><span>Talk to our team</span>{validSupportEmail && <a href={`mailto:${validSupportEmail}`}>Email support</a>}{socialContacts.map(contact => <a key={contact.label} href={contact.url} target="_blank" rel="noopener noreferrer">{contact.label}</a>)}<a href="/#how-it-works">How it works</a>{!validSupportEmail && socialContacts.length === 0 && <small>Our contact channels will appear here soon.</small>}</div>
+        <div className="footer-links footer-contact"><span>Talk to our team</span>{validSupportEmail && <a href={`mailto:${validSupportEmail}`}>Email support</a>}<div className="footer-socials" aria-label="Our social media channels">{socialChannels.map(channel => {
+          const url = trustedSocialUrl(socialSettings[channel.key], channel.hosts);
+          return url
+            ? <a className="footer-social-link" key={channel.label} href={url} target="_blank" rel="noopener noreferrer" aria-label={channel.label} title={channel.label}><SocialIcon label={channel.label}/><span>{channel.label}</span></a>
+            : <span className="footer-social-link footer-social-link-disabled" key={channel.label} aria-label={`${channel.label} link not configured`} title={`${channel.label} link not configured`}><SocialIcon label={channel.label}/><span>{channel.label}</span></span>;
+        })}</div><a href="/#how-it-works">How it works</a></div>
       </div>
       <div className="footer-bottom"><span>© {new Date().getFullYear()} YB TECH COMPANY. All rights reserved.</span><span>Built for curious minds, everywhere.</span></div>
     </footer>
@@ -546,6 +578,7 @@ export default function App() {
     <Route path="/creator/tutorials" element={<CreatorTutorials />} />
     <Route path="/studio" element={<StudioPage />} />
     <Route path="/admin" element={<AdminDashboard />} />
+    <Route path="/admin/settings" element={<AdminSettingsPage />} />
     <Route path="*" element={<NotFound />} />
   </Routes></AuthProvider>;
 }

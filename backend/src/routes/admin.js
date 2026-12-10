@@ -230,6 +230,98 @@ router.patch('/products/:productId/review', requirePermission('products.moderate
   }
 });
 
+const SOCIAL_SETTING_HOSTS = {
+  social_telegram_url: ['t.me', 'telegram.me'],
+  social_whatsapp_url: ['whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com', 'wa.me'],
+  social_instagram_url: ['instagram.com', 'www.instagram.com'],
+  social_facebook_url: ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.me'],
+  social_tiktok_url: ['tiktok.com', 'www.tiktok.com'],
+  social_youtube_url: ['youtube.com', 'www.youtube.com', 'm.youtube.com', 'youtu.be'],
+};
+
+router.get('/settings/social', requirePermission('platform.settings.manage'), async (req, res) => {
+  try {
+    const result = await pool.query(
+      `SELECT setting_key, setting_value
+       FROM platform_settings
+       WHERE setting_key = ANY($1::varchar[])
+       ORDER BY setting_key`,
+      [Object.keys(SOCIAL_SETTING_HOSTS)]
+    );
+    const settings = Object.fromEntries(result.rows.map(row => [
+      row.setting_key,
+      row.setting_value,
+    ]));
+    return res.json({ success: true, settings });
+  } catch (error) {
+    console.error('Social media settings could not be loaded:', error.message);
+    return res.status(503).json({ success: false, message: 'Social media settings are temporarily unavailable.' });
+  }
+});
+
+router.patch('/settings/social/:settingKey', requirePermission('platform.settings.manage'), async (req, res) => {
+  const { settingKey } = req.params;
+  const allowedHosts = SOCIAL_SETTING_HOSTS[settingKey];
+  const rawValue = req.body?.value;
+  const value = rawValue === null || rawValue === '' ? null : (typeof rawValue === 'string' ? rawValue.trim() : undefined);
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+
+  if (!allowedHosts) {
+    return res.status(404).json({ success: false, message: 'Social channel setting not found.' });
+  }
+  if (value === undefined || (value !== null && value.length > 2048)) {
+    return res.status(400).json({ success: false, message: 'Enter a valid HTTPS channel URL or leave it empty.' });
+  }
+  if (value !== null) {
+    try {
+      const url = new URL(value);
+      if (url.protocol !== 'https:' || !allowedHosts.includes(url.hostname.toLowerCase()) || url.username || url.password) {
+        throw new Error('Invalid social URL');
+      }
+    } catch {
+      return res.status(400).json({ success: false, message: 'Use a valid HTTPS URL from the selected social platform.' });
+    }
+  }
+  if (reason.length < 5 || reason.length > 1000) {
+    return res.status(400).json({ success: false, message: 'Provide a reason between 5 and 1,000 characters for this change.' });
+  }
+
+  let client;
+  try {
+    client = await pool.connect();
+    await client.query('BEGIN');
+    const updated = await client.query(
+      `UPDATE platform_settings
+       SET setting_value = $2::jsonb, updated_by = $3, updated_at = NOW()
+       WHERE setting_key = $1
+       RETURNING setting_key, setting_value`,
+      [settingKey, JSON.stringify(value), req.user.id]
+    );
+    if (!updated.rowCount) {
+      await client.query('ROLLBACK');
+      return res.status(409).json({ success: false, message: 'Social channel setting is not initialized. Apply the social settings migration first.' });
+    }
+    await client.query(
+      `INSERT INTO audit_logs
+         (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
+       VALUES ($1, 'user', 'platform.setting_updated', 'platform_setting', NULL, $2, $3::jsonb)`,
+      [req.user.id, reason, JSON.stringify({ settingKey, value })]
+    );
+    await client.query('COMMIT');
+    return res.json({ success: true, setting: { key: updated.rows[0].setting_key, value } });
+  } catch (error) {
+    if (client) {
+      try { await client.query('ROLLBACK'); } catch (rollbackError) {
+        console.error('Social settings rollback failed:', rollbackError.message);
+      }
+    }
+    console.error('Social media setting update failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The social media setting could not be saved.' });
+  } finally {
+    if (client) client.release();
+  }
+});
+
 router.get('/overview', async (req, res) => {
   try {
     const permissions = req.user.permissions;
