@@ -137,7 +137,7 @@ export default function CreatorTutorials() {
 
   return <div className="workspace-shell">
     <aside className="workspace-sidebar">
-      <Link className="workspace-brand" to="/">HOW TO<span>?</span></Link>
+      <Link className="workspace-brand" to="/"><img src="/brand/how-to-logo.webp" alt="" aria-hidden="true" /><span>HOW TO<span>?</span></span></Link>
       <span className="workspace-kicker">CREATOR STUDIO</span>
       <nav><Link to="/creator/dashboard"><ArrowLeft size={17}/> Overview</Link><a className="active" href="#tutorials"><BookOpen size={17}/> My tutorials</a></nav>
     </aside>

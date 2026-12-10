@@ -103,8 +103,8 @@ function AuthProvider({ children }) {
 
 function Brand({ light = false }) {
   return (
-    <Link className={`brand ${light ? 'brand-light' : ''}`} to="/" aria-label="HOW TO? home">
-      <span className="brand-mark">H</span>
+    <Link className={`brand ${light ? 'brand-light' : ''}`} to="/" aria-label="HOW TO? — Learn, Create, Earn">
+      <img className="brand-logo" src="/brand/how-to-logo.webp" alt="" aria-hidden="true" />
       <span className="brand-word">HOW TO<span>?</span></span>
     </Link>
   );
