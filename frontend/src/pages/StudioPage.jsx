@@ -24,6 +24,15 @@ function getCurrencyOptions() {
 
 const CURRENCY_OPTIONS = getCurrencyOptions();
 
+// Keep catalogue copy consistently capitalized as creators type.
+function capitalizeWords(value) {
+  return value.replace(/\\b\\p{L}/gu, letter => letter.toLocaleUpperCase());
+}
+
+function capitalizeFirstLetter(value) {
+  return value.replace(/^(\\s*)(\\p{L})/u, (_, whitespace, letter) => whitespace + letter.toLocaleUpperCase());
+}
+
 export default function StudioPage() {
   const [params] = useSearchParams();
   const navigate = useNavigate();
@@ -108,8 +117,8 @@ export default function StudioPage() {
       setProject(p);
       setVersionHistory(result.versions || []);
       setTitle(p.title || '');
-      setShortDescription(p.shortDescription || '');
-      setDescription(p.description || '');
+      setShortDescription(capitalizeWords(p.shortDescription || ''));
+      setDescription(capitalizeFirstLetter(p.description || ''));
       setCoverUrl(p.coverImageUrl || item.cover_image_url || '');
       setCurrency(item.currency_code || 'KES');
       setPrice(item.is_free ? '0' : item.price_minor != null ? String(Number(item.price_minor) / 100) : '');
@@ -181,7 +190,7 @@ export default function StudioPage() {
     setBusy(true); setError('');
     try {
       const payload = companyAdmin
-        ? { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), currencyCode: currency, isFree, priceMinor: isFree ? 0 : Math.round(amount * 100), categoryId: categoryId || null, languageCode: language.trim().toLowerCase() }
+        ? { title: title.trim(), shortDescription: capitalizeWords(shortDescription.trim()), description: capitalizeFirstLetter(description.trim()), currencyCode: currency, isFree, priceMinor: isFree ? 0 : Math.round(amount * 100), categoryId: categoryId || null, languageCode: language.trim().toLowerCase() }
         : { title: title.trim(), shortDescription: shortDescription.trim(), description: description.trim(), categoryId: categoryId || null, languageCode: language.trim().toLowerCase() };
       const created = await apiRequest(companyAdmin ? '/api/admin/company-products' : '/api/creators/tutorials', {
         method: 'POST', body: JSON.stringify(payload),
@@ -474,8 +483,8 @@ export default function StudioPage() {
       <form className="studio-new-card" onSubmit={createProject}>
         <h2>Product information</h2>
         <label>Product title<input value={title} onChange={e=>setTitle(e.target.value)} minLength={4} maxLength={220} required placeholder="e.g. The complete photography guide"/></label>
-        <label>Short catalogue description<input value={shortDescription} onChange={e=>setShortDescription(e.target.value)} maxLength={500} required placeholder="A short summary customers see in the catalogue"/></label>
-        <label>Product description<textarea value={description} onChange={e=>setDescription(e.target.value)} maxLength={20000} rows={4} required placeholder="Briefly explain what the buyer receives."/></label>
+        <label>Short catalogue description<input value={shortDescription} onChange={e=>setShortDescription(capitalizeWords(e.target.value))} maxLength={500} required placeholder="A short summary customers see in the catalogue"/></label>
+        <label>Product description<textarea value={description} onChange={e=>setDescription(capitalizeFirstLetter(e.target.value))} maxLength={20000} rows={4} required placeholder="Briefly explain what the buyer receives."/></label>
         <label>Product category<input list="studio-product-categories" value={categorySearch} onChange={e=>{const value=e.target.value;setCategorySearch(value);const match=categories.find(category=>category.name.toLowerCase()===value.trim().toLowerCase());setCategoryId(match?.id || '');}} placeholder="Search categories, e.g. Web development" autoComplete="off"/><datalist id="studio-product-categories">{categories.map(category=><option key={category.id} value={category.name}/>)}</datalist>{!categories.length && <small className="studio-helper">Categories are loading or not yet seeded. Refresh after migrations 021 and 022 are applied.</small>}</label>
         {companyAdmin && <label>Content language (ISO language code)<input value={language} onChange={e=>setLanguage(e.target.value.toLowerCase())} minLength={2} maxLength={12} required/></label>}
         <label>Lesson / section title<input value={lessonTitle} onChange={e=>setLessonTitle(e.target.value)} maxLength={220} placeholder="Main eBook or tutorial"/></label>
