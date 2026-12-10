@@ -64,10 +64,10 @@ function createPurchaseRecoveryRouter(database = pool) {
           `SELECT 1 FROM orders o
            JOIN order_items oi ON oi.order_id = o.id
            JOIN purchases pu ON pu.order_item_id = oi.id
-           JOIN payments p ON p.order_id = o.id
+           LEFT JOIN payments p ON p.order_id = o.id
            WHERE o.order_reference = $1 AND LOWER(o.customer_email) = $2
-             AND o.status = 'paid' AND p.status = 'successful'
-             AND p.verified_at IS NOT NULL AND pu.entitlement_status = 'active'
+             AND o.status = 'paid' AND pu.entitlement_status = 'active'
+             AND (o.total_minor = 0 OR (p.status = 'successful' AND p.verified_at IS NOT NULL))
            LIMIT 1`,
           [orderReference, email]
         );
