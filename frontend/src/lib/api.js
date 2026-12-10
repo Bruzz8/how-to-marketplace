@@ -2,6 +2,19 @@ import { getAccessToken } from './auth';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || (import.meta.env.PROD ? 'https://how-to-marketplace.ybhowto.workers.dev' : '');
 
+export async function validateEmail(email) {
+  const response = await fetch(`${API_BASE_URL}/api/auth/validate-email`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
+    body: JSON.stringify({ email }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok || payload.valid !== true) {
+    throw new Error(payload.message || 'Enter a valid, permanent email address.');
+  }
+  return payload.email;
+}
+
 export async function preflightEmail(email) {
   const response = await fetch(`${API_BASE_URL}/api/auth/email-preflight`, {
     method: 'POST',
