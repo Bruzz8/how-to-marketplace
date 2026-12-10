@@ -56,6 +56,13 @@ function createFakeDatabase(options = {}) {
             state.createdOrder = order;
             state.idempotencyKey = values[1];
             state.email = values[2];
+            state.existing = {
+              ...order,
+              customer_email: values[2],
+              provider_reference: null,
+              product_id: PRODUCT_ID,
+              product_version_id: VERSION_ID,
+            };
             return { rowCount: 1, rows: [order] };
           }
           if (sql.includes('INSERT INTO order_items')) {
