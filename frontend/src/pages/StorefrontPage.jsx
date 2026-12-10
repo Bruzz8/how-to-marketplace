@@ -215,7 +215,7 @@ function ProductPresentation({ data }) {
   }
   return <>
     <section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}>
-      {data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}
+      {data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxWidth: '100%', height: 'auto', maxHeight: 'none', aspectRatio: 'auto', objectFit: 'contain', objectPosition: 'center', borderRadius: 14, marginBottom: 20, background: '#fff' }}/>}
       <div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'YB TECH COMPANY ORIGINAL' : 'INDEPENDENT CREATOR'}</div><p className="catalogue-detail-publisher">Published by <strong>{data.product.publisher_name || (data.product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></p>
       <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1>
       <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p>
