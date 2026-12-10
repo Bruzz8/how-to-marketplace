@@ -138,7 +138,7 @@ test('ebook delivery produces a buyer-watermarked PDF from a private Filebase ob
       if (sql.includes('FROM access_tokens at')) return { rowCount: 1, rows: [purchase] };
       if (sql.includes('UPDATE access_tokens')) return { rowCount: 1, rows: [] };
       if (sql.includes('LOWER(detected_content_type)')) {
-        assert.equal(params[0], 'ebook-1');
+        assert.equal(params[0], '11111111-1111-4111-8111-111111111111');
         assert.equal(params[1], 'version-2');
         return { rowCount: 1, rows: [{ storage_key: 'private/ebook.pdf', original_filename: 'guide.pdf', detected_content_type: 'application/pdf', size_bytes: sourceBytes.length }] };
       }
@@ -160,7 +160,7 @@ test('ebook delivery produces a buyer-watermarked PDF from a private Filebase ob
   try {
     await withServer(database, storage, async base => {
       const response = await new Promise((resolve, reject) => {
-        http.get(`${base}/api/access/ebooks/ebook-1`, {
+        http.get(`${base}/api/access/ebooks/11111111-1111-4111-8111-111111111111`, {
           headers: { Authorization: `Bearer ${credential.token}` },
         }, incoming => {
           const chunks = [];
