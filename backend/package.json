@@ -13,7 +13,8 @@
     "cf:dev": "wrangler dev",
     "cf:dry-run": "wrangler deploy --dry-run",
     "cf:deploy": "wrangler deploy",
-    "test:release": "npm run check && npm run db:migrate:check && node --test $(find test -name '*.test.js' ! -name 'creatorPayouts.test.js' ! -name 'creatorPaystackPayouts.test.js' ! -name 'paystackTransferWebhookProcessor.test.js' ! -name 'weeklyPayouts.test.js' ! -name 'creatorAnalytics.test.js' ! -name 'platformSettings.test.js' -print)"
+    "test:release": "npm run check && npm run db:migrate:check && node --test $(find test -name '*.test.js' ! -name 'creatorPayouts.test.js' ! -name 'creatorPaystackPayouts.test.js' ! -name 'paystackTransferWebhookProcessor.test.js' ! -name 'weeklyPayouts.test.js' ! -name 'creatorAnalytics.test.js' ! -name 'platformSettings.test.js' -print)",
+    "test:b2": "node --test test/b2Storage.test.js"
   },
   "keywords": [],
   "author": "",
