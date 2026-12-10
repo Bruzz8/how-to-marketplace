@@ -83,7 +83,7 @@ function createCheckoutRouter(database = pool) {
                 o.subtotal_minor, o.processing_fee_minor, o.total_minor, o.status,
                 p.provider_reference, oi.product_id, oi.product_version_id
          FROM orders o
-         JOIN order_items oi ON oi.order_id = o.id AND oi.owner_type_snapshot = 'company' AND oi.creator_id_snapshot IS NULL
+         JOIN order_items oi ON oi.order_id = o.id
          LEFT JOIN payments p ON p.order_id = o.id AND p.provider = 'paystack'
          WHERE o.checkout_idempotency_key = $1
          FOR UPDATE OF o`,
@@ -137,8 +137,6 @@ function createCheckoutRouter(database = pool) {
          WHERE p.id = $1
            AND pv.id = $2
            AND p.moderation_status = 'approved'
-           AND p.owner_type = 'company'
-           AND p.creator_id IS NULL
            AND p.publication_status = 'published'
            AND pv.status = 'published'
          FOR SHARE OF p, pv`,
@@ -152,12 +150,6 @@ function createCheckoutRouter(database = pool) {
       }
 
       const product = productResult.rows[0];
-      // Only YB TECH COMPANY-owned products may enter the company Paystack checkout.
-      if (product.owner_type !== 'company' || product.creator_id !== null) {
-        await client.query('ROLLBACK');
-        transactionOpen = false;
-        return res.status(403).json({ success: false, message: 'Creator product sales are not enabled yet. Creator monetization and payouts are coming soon.' });
-      }
       const priceMinor = BigInt(product.price_minor);
       if (product.is_free || priceMinor <= 0n) {
         const reference = `HTO-${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
@@ -177,10 +169,11 @@ function createCheckoutRouter(database = pool) {
               version_label_snapshot, owner_type_snapshot, creator_id_snapshot,
               unit_price_minor, quantity, line_total_minor, creator_share_minor,
               platform_share_minor, currency_code)
-           VALUES ($1, $2, $3, $4, $5, 'company', NULL, 0, 1, 0, 0, 0, $6)
+           VALUES ($1, $2, $3, $4, $5, $6, $7, 0, 1, 0, 0, 0, $8)
            RETURNING id`,
           [order.id, product.product_id, product.product_version_id,
-            product.title, product.version_label, product.currency_code]
+            product.title, product.version_label, product.owner_type,
+            product.creator_id, product.currency_code]
         );
         await client.query(
           `INSERT INTO purchases
@@ -200,6 +193,11 @@ function createCheckoutRouter(database = pool) {
           paymentReference: null,
           buyerAccess,
         });
+      }
+      if (product.owner_type !== 'company' || product.creator_id !== null) {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(403).json({ success: false, message: 'Paid creator sales are not enabled yet. Free creator products can be accessed immediately.' });
       }
       // Free products are fulfilled above without invoking any payment provider.
       const paystackSandbox = /^sk_test_/.test(process.env.PAYSTACK_SECRET_KEY || '');
