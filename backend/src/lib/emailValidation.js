@@ -1,10 +1,10 @@
 const { domainToASCII } = require('node:url');
 
 const COMMON_PROVIDER_DOMAINS = [
-  'gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com',
-  'yahoo.com', 'yahoo.co.uk', 'ymail.com', 'icloud.com', 'me.com', 'mac.com',
+  'gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'mail.com', 'email.com',
+  'yahoo.com', 'yahoo.co.uk', 'yahoo.fr', 'ymail.com', 'icloud.com', 'icloud.co.uk', 'me.com', 'mac.com',
   'aol.com', 'proton.me', 'protonmail.com', 'zoho.com', 'yandex.com',
-  'gmx.com', 'fastmail.com', 'hey.com',
+  'gmx.com', 'gmx.de', 'fastmail.com', 'hey.com', 'outlook.co.uk', 'hotmail.co.uk',
 ];
 
 const DEFAULT_DISPOSABLE_DOMAINS = new Set([
