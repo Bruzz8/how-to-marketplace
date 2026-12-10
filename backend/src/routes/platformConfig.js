@@ -23,7 +23,7 @@ router.get('/config', async (req, res) => {
       row.setting_key,
       row.setting_value,
     ]));
-    return res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300')
+    return res.set('Cache-Control', 'no-store')
       .json({ success: true, social });
   } catch (error) {
     console.error('Public platform configuration could not be loaded:', error.message);
