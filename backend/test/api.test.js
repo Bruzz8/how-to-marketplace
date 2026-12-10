@@ -138,6 +138,31 @@ test('email preflight rejects malformed addresses before Neon Auth signup', asyn
   assert.equal(body.valid, false);
 });
 
+test('shared email validation rejects common provider typos and suggests the correct domain', async () => {
+  const response = await fetch(`${baseUrl}/api/auth/validate-email`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'person@gmial.com' }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 422);
+  assert.equal(body.valid, false);
+  assert.equal(body.suggestedDomain, 'gmail.com');
+  assert.match(body.message, /gmail\.com/i);
+});
+
+test('shared email validation rejects disposable addresses', async () => {
+  const response = await fetch(`${baseUrl}/api/auth/validate-email`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ email: 'person@emailnator.com' }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 422);
+  assert.equal(body.valid, false);
+  assert.match(body.message, /disposable/i);
+});
+
 test('email preflight rejects known disposable email providers', async () => {
   const response = await fetch(`${baseUrl}/api/auth/email-preflight`, {
     method: 'POST',
