@@ -317,52 +317,115 @@ export default function StudioPage() {
     const contentType = isPdf ? 'application/pdf' : file.type;
     const max = isVideo ? 500 * 1024 * 1024 : isPdf ? 100 * 1024 * 1024 : 15 * 1024 * 1024;
     if ((!isImage && !isVideo && !isPdf) || file.size < 12 || file.size > max) {
-      setError('Accepted: PDF up to 100 MB, MP4/WebM up to 500 MB, or JPEG/PNG/WebP up to 15 MB.');
+      setError('FILE_VALIDATION_FAILED: Accepted formats are PDF up to 100 MB, MP4/WebM up to 500 MB, or JPEG/PNG/WebP up to 15 MB.');
       return;
     }
+
     setUploadBusy(true); setUploadProgress(0); setError('');
     const controller = new AbortController(); abortRef.current = controller;
     let uploadId = null;
+    let stage = 'LESSON_SETUP';
+    let partNumber = 0;
+    const describeError = (error) => {
+      const message = String(error?.message || error || 'Unknown error').replace(/https?:\/\/[^\s]+/gi, '[URL hidden]').slice(0, 700);
+      return message;
+    };
+
     try {
+      stage = 'LESSON_SETUP';
       const activeLessonId = await ensureLesson();
-      const auth = await apiRequest('/api/studio/products/' + selectedId + '/assets/authorize', {
-        method: 'POST', body: JSON.stringify({ fileName: file.name, contentType, size: file.size, lessonId: activeLessonId }),
-      });
+
+      stage = 'UPLOAD_AUTHORIZATION';
+      let auth;
+      try {
+        auth = await apiRequest('/api/studio/products/' + selectedId + '/assets/authorize', {
+          method: 'POST', body: JSON.stringify({ fileName: file.name, contentType, size: file.size, lessonId: activeLessonId }),
+        });
+      } catch (error) {
+        throw new Error('UPLOAD_AUTHORIZATION_FAILED: The HOW TO? server could not create a private upload session. ' + describeError(error));
+      }
       uploadId = auth.uploadId;
-      const chunkSize = auth.chunkSize || 8 * 1024 * 1024;
+      if (!uploadId) throw new Error('UPLOAD_AUTHORIZATION_INVALID_RESPONSE: The server did not return an upload session ID.');
+
+      const chunkSize = Number(auth.chunkSize) || 8 * 1024 * 1024;
       const partCount = Math.ceil(file.size / chunkSize);
       const parts = [];
+
       for (let index = 0; index < partCount; index += 1) {
-        if (controller.signal.aborted) throw new Error('Upload cancelled.');
-        const partNumber = index + 1;
+        if (controller.signal.aborted) throw new Error('UPLOAD_CANCELLED: You cancelled the upload.');
+        partNumber = index + 1;
         const start = index * chunkSize;
         const end = Math.min(start + chunkSize, file.size);
         let etag = '';
-        for (let attempt = 0; attempt < 3; attempt += 1) {
+        let uploaded = false;
+
+        for (let attempt = 0; attempt < 3 && !uploaded; attempt += 1) {
+          stage = 'PART_URL_SIGNING';
+          let signed;
           try {
-            const signed = await apiRequest('/api/studio/products/' + selectedId + '/assets/' + uploadId + '/parts/' + partNumber + '/sign', { method: 'POST' });
-            const response = await fetch(signed.url, { method: 'PUT', body: file.slice(start, end), signal: controller.signal });
-            if (!response.ok) throw new Error('Storage rejected upload part ' + partNumber + ' (' + response.status + ').');
-            etag = response.headers.get('ETag') || response.headers.get('etag') || '';
-            if (!etag) throw new Error('Storage did not return an ETag. Check the private bucket CORS settings.');
-            break;
-          } catch (err) {
-            if (controller.signal.aborted || attempt === 2) throw err;
-            await new Promise(resolve => setTimeout(resolve, 600 * (attempt + 1)));
+            signed = await apiRequest('/api/studio/products/' + selectedId + '/assets/' + uploadId + '/parts/' + partNumber + '/sign', { method: 'POST' });
+          } catch (error) {
+            throw new Error('UPLOAD_PART_SIGNING_FAILED: HOW TO? could not create a secure URL for file part ' + partNumber + '. ' + describeError(error));
           }
+          if (!signed?.url) throw new Error('UPLOAD_PART_SIGNING_INVALID_RESPONSE: The server returned no signed URL for file part ' + partNumber + '.');
+
+          stage = 'FILEBASE_TRANSFER';
+          let response;
+          try {
+            response = await fetch(signed.url, {
+              method: 'PUT',
+              body: file.slice(start, end),
+              signal: controller.signal,
+            });
+          } catch (error) {
+            if (controller.signal.aborted) throw new Error('UPLOAD_CANCELLED: You cancelled the upload.');
+            const networkMessage = error?.name === 'TypeError'
+              ? 'The browser could not read a response from Filebase. This commonly indicates a Filebase CORS/preflight rejection, a blocked network request, or a storage endpoint connection failure.'
+              : describeError(error);
+            throw new Error('FILEBASE_TRANSFER_NETWORK_FAILED: Filebase did not return an HTTP response for part ' + partNumber + '. ' + networkMessage + ' Check the bucket CORS response and browser Network details.');
+          }
+
+          if (!response.ok) {
+            let storageMessage = '';
+            try { storageMessage = (await response.text()).replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 350); } catch {}
+            throw new Error('FILEBASE_TRANSFER_REJECTED: Filebase returned HTTP ' + response.status + ' ' + response.statusText + ' for part ' + partNumber + '.' + (storageMessage ? ' Storage response: ' + storageMessage : ''));
+          }
+
+          stage = 'ETAG_READ';
+          etag = response.headers.get('ETag') || response.headers.get('etag') || '';
+          if (!etag) {
+            throw new Error('FILEBASE_ETAG_MISSING: Filebase accepted part ' + partNumber + ' but the browser could not read its ETag response header. The bucket CORS ExposeHeaders setting must expose ETag.');
+          }
+          uploaded = true;
         }
+
         parts.push({ PartNumber: partNumber, ETag: etag });
         setUploadProgress(Math.round(end / file.size * 100));
       }
-      const completed = await apiRequest('/api/studio/products/' + selectedId + '/assets/complete', {
-        method: 'POST', body: JSON.stringify({ uploadId, parts }),
-      });
-      setAssets(current => [...current, completed.asset || { original_filename: file.name, asset_kind: isPdf ? 'document' : isVideo ? 'video' : 'image' }]);
-      setNotice('File uploaded to private storage. Buyer delivery must be enabled and tested before this item can be sold.');
+
+      stage = 'UPLOAD_COMPLETION';
+      try {
+        const completed = await apiRequest('/api/studio/products/' + selectedId + '/assets/complete', {
+          method: 'POST', body: JSON.stringify({ uploadId, parts }),
+        });
+        setAssets(current => [...current, completed.asset || { original_filename: file.name, asset_kind: isPdf ? 'document' : isVideo ? 'video' : 'image' }]);
+        setNotice('File uploaded to private storage. Buyer delivery must be enabled and tested before this item can be sold.');
+      } catch (error) {
+        throw new Error('UPLOAD_COMPLETION_FAILED: Filebase parts may have uploaded, but HOW TO? could not finalize and register the file. ' + describeError(error));
+      }
     } catch (err) {
-      if (uploadId) await apiRequest('/api/studio/products/' + selectedId + '/assets/' + uploadId + '/cancel', { method: 'POST' }).catch(() => {});
-      setError(err.message || 'The file upload failed.');
-    } finally { setUploadBusy(false); abortRef.current = null; }
+      if (uploadId) {
+        stage = 'UPLOAD_CLEANUP';
+        await apiRequest('/api/studio/products/' + selectedId + '/assets/' + uploadId + '/cancel', { method: 'POST' }).catch(() => {});
+      }
+      const message = err?.message || 'Unknown upload error';
+      if (message.startsWith('UPLOAD_CANCELLED:')) setError(message);
+      else if (/^(UPLOAD_AUTHORIZATION_FAILED|UPLOAD_AUTHORIZATION_INVALID_RESPONSE|UPLOAD_PART_SIGNING_FAILED|UPLOAD_PART_SIGNING_INVALID_RESPONSE|FILEBASE_TRANSFER_NETWORK_FAILED|FILEBASE_TRANSFER_REJECTED|FILEBASE_ETAG_MISSING|UPLOAD_COMPLETION_FAILED|FILE_VALIDATION_FAILED):/.test(message)) setError(message);
+      else setError('UPLOAD_FAILED_AT_' + stage + (partNumber ? '_PART_' + partNumber : '') + ': ' + describeError(err));
+    } finally {
+      setUploadBusy(false);
+      abortRef.current = null;
+    }
   }
 
   async function saveWatermark() {
