@@ -443,7 +443,24 @@ export default function StudioPage() {
   }
 
   async function publish() {
-    setError('Publishing is intentionally locked until purchase-authorized delivery and watermark rendering are implemented and tested. Your product remains saved privately as a draft.');
+    if (!companyAdmin || !selectedId || busy) return;
+    setBusy(true);
+    setError('');
+    setNotice('');
+    try {
+      const result = await apiRequest('/api/admin/company-products/' + selectedId + '/publish', {
+        method: 'POST',
+        body: JSON.stringify({}),
+      });
+      await refreshProducts(true);
+      setNotice(result.alreadyPublished
+        ? 'This YB TECH COMPANY product is already published in the public catalogue.'
+        : 'Published successfully. Your YB TECH COMPANY product is now eligible to appear in the public catalogue. Paid checkout remains protected until purchase-authorized delivery and watermark rendering are enabled.');
+    } catch (err) {
+      setError(err.message || 'The company product could not be published.');
+    } finally {
+      setBusy(false);
+    }
   }
 
   if (loading) return <div className="studio-loading"><LoaderCircle className="spin"/> Preparing your Studio…</div>;
@@ -565,8 +582,8 @@ export default function StudioPage() {
         </div>
       </section>
       <div className="studio-publish-row">
-        <p>{companyAdmin ? 'Publish the selected company product when its cover, descriptions and lesson content are complete.' : 'Creator publishing remains unavailable until creator payouts are operational.'}</p>
-        <button type="button" className="studio-primary" onClick={publish} disabled={busy || !companyAdmin || !selectedId}><Check size={17}/> Publish to public catalogue (delivery pending)</button>
+        <p>{companyAdmin ? 'Publish your YB TECH COMPANY product to the public catalogue. Paid checkout remains separately protected until secure buyer delivery is ready.' : 'Creator publishing remains unavailable until creator payouts are operational.'}</p>
+        <button type="button" className="studio-primary" onClick={publish} disabled={busy || !companyAdmin || !selectedId}><Check size={17}/> Publish to public catalogue</button>
       </div>
     </main>
   </div>;
