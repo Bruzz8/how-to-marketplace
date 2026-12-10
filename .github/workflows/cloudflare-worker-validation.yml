@@ -43,7 +43,7 @@ jobs:
 
       - name: Run backend unit tests
         working-directory: backend
-        run: npm test
+        run: npm run test:release
 
       - name: Build Worker bundle without deploying
         working-directory: backend
