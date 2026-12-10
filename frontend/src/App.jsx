@@ -246,14 +246,16 @@ function GoogleSignInButton({ setError, setBusy }) {
 
 function NotificationScrollManager() {
   useEffect(() => {
-    const handled = new WeakSet();
+    const handled = new WeakMap();
     const scrollToNotice = node => {
       if (!(node instanceof Element)) return;
       const notice = node.matches('[role="alert"], [role="status"]')
         ? node
         : node.closest('[role="alert"], [role="status"]');
-      if (!notice || handled.has(notice)) return;
-      handled.add(notice);
+      if (!notice) return;
+      const message = notice.textContent.trim();
+      if (!message || handled.get(notice) === message) return;
+      handled.set(notice, message);
       window.requestAnimationFrame(() => notice.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     };
     const observer = new MutationObserver(records => {
