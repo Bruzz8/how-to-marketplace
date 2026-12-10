@@ -20,6 +20,7 @@ const { createPaystackWebhookRouter } = require('./lib/paystackWebhook');
 const supportRoutes = require('./routes/support');
 const reviewRoutes = require('./routes/reviews');
 const studioRoutes = require('./routes/studio');
+const platformConfigRoutes = require('./routes/platformConfig');
 
 const app = express();
 const PORT = Number(process.env.PORT) || 5000;
@@ -53,6 +54,7 @@ app.use('/api/access', createBuyerAccessRouter(pool));
 app.use('/api/support', supportRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/studio', studioRoutes);
+app.use('/api/platform', platformConfigRoutes);
 
 app.get('/api/health', (req, res) => {
   res.status(200).json({
