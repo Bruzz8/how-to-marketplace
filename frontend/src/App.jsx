@@ -290,7 +290,8 @@ function SignInPage() {
     if (!EMAIL_FORMAT_RE.test(email.trim())) { setError('Enter a valid email address.'); return; }
     setBusy(true);
     try {
-      const checkedEmail = await validateEmail(email);\n      const result = await authClient.signIn.email({ email: checkedEmail, password });
+      const checkedEmail = await validateEmail(email);
+      const result = await authClient.signIn.email({ email: checkedEmail, password });
       if (result?.error) throw new Error(result.error.message || 'We could not sign you in.');
       await refreshSession();
       if (result?.data?.redirect) return;
@@ -372,7 +373,8 @@ function ForgotPasswordPage() {
   async function handleSubmit(event) {
     event.preventDefault(); setError(''); setSuccess(''); setBusy(true);
     try {
-      const checkedEmail = await validateEmail(email);\n      const result = await authClient.requestPasswordReset({ email: checkedEmail, redirectTo: `${window.location.origin}/reset-password` });
+      const checkedEmail = await validateEmail(email);
+      const result = await authClient.requestPasswordReset({ email: checkedEmail, redirectTo: `${window.location.origin}/reset-password` });
       if (result?.error) throw new Error(result.error.message || 'We could not send a reset email.');
       setSuccess('If an account exists for this email, password reset instructions will be sent.');
     } catch (err) { setError(err.message || 'We could not process that request.'); }
