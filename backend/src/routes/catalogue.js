@@ -28,7 +28,7 @@ function buildCatalogueFilters(query) {
   const priceType = optionalQueryString(query, 'price_type', 10);
   const currencyValue = optionalQueryString(query, 'currency', 3);
   const currency = currencyValue === null ? null : currencyValue.toUpperCase();
-  const sort = optionalQueryString(query, 'sort', 30) || 'recommended';
+  const sort = optionalQueryString(query, 'sort', 30) || 'newest';
 
   if ([search, category, language, ownerType, priceType, currency, sort].some(value => value === null)) {
     return { error: 'Each catalogue filter must be a single text value.' };
@@ -115,6 +115,11 @@ router.get('/', async (req, res) => {
       JOIN orders o ON o.id = oi.order_id AND o.status = 'paid'
       WHERE oi.product_id = p.id
     ) sales ON TRUE
+    LEFT JOIN LATERAL (
+      SELECT ROUND(AVG(rating)::numeric, 1) AS average_rating, COUNT(*)::int AS review_count
+      FROM product_reviews
+      WHERE product_id = p.id AND status = 'published'
+    ) ratings ON TRUE
   `;
   const whereSql = `WHERE ${built.filters.join(' AND ')}`;
 
@@ -127,6 +132,8 @@ router.get('/', async (req, res) => {
               pv.id AS version_id, pv.version_label, pv.price_minor,
               pv.currency_code, pv.is_free,
               COALESCE(sales.paid_sales, 0) AS paid_sales,
+              COALESCE(ratings.average_rating, 0) AS average_rating,
+              COALESCE(ratings.review_count, 0) AS review_count,
               COALESCE(
                 (
                   SELECT json_agg(jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug) ORDER BY c.display_order, c.name)
