@@ -38,6 +38,8 @@ export default function StudioPage() {
   const navigate = useNavigate();
   const [identity, setIdentity] = useState(null);
   const [products, setProducts] = useState([]);
+  const productsRef = useRef(products);
+  productsRef.current = products;
   const [versionHistory, setVersionHistory] = useState([]);
   const [selectedId, setSelectedId] = useState(params.get('product') || '');
   const [project, setProject] = useState(null);
@@ -48,6 +50,8 @@ export default function StudioPage() {
   const [currency, setCurrency] = useState('KES');
   const [language, setLanguage] = useState('en');
   const [categories, setCategories] = useState([]);
+  const categoriesRef = useRef(categories);
+  categoriesRef.current = categories;
   const [categoryId, setCategoryId] = useState('');
   const [categorySearch, setCategorySearch] = useState('');
   const [lessonEditorOpen, setLessonEditorOpen] = useState(false);
@@ -113,7 +117,7 @@ export default function StudioPage() {
     try {
       const result = await apiRequest('/api/studio/products/' + id);
       const p = result.product || {};
-      const item = products.find(entry => entry.id === id) || {};
+      const item = productsRef.current.find(entry => entry.id === id) || {};
       setProject(p);
       setVersionHistory(result.versions || []);
       setTitle(p.title || '');
@@ -124,7 +128,7 @@ export default function StudioPage() {
       setPrice(item.is_free ? '0' : item.price_minor != null ? String(Number(item.price_minor) / 100) : '');
       setIsFree(Boolean(item.is_free));
       setCategoryId(p.categoryId || item.category_id || '');
-      setCategorySearch(categories.find(category => category.id === (p.categoryId || item.category_id))?.name || '');
+      setCategorySearch(categoriesRef.current.find(category => category.id === (p.categoryId || item.category_id))?.name || '');
       setLanguage(p.languageCode || item.language_code || 'en');
       const lesson = result.lessons?.[0];
       setLessonList(result.lessons || []);
@@ -139,7 +143,7 @@ export default function StudioPage() {
       navigate('/studio?product=' + id, { replace: true });
     } catch (err) { setError(err.message || 'This product could not be loaded.'); }
     finally { setBusy(false); }
-  }, [navigate, products, categories]);
+  }, [navigate]);
 
   useEffect(() => { if (selectedId && identity) openProject(selectedId); }, [selectedId, identity, openProject]);
 
@@ -461,6 +465,11 @@ export default function StudioPage() {
         method: 'POST',
         body: JSON.stringify({}),
       });
+      // A published version is no longer an editable draft. Leave the editor
+      // before refreshing the list so it does not reload the closed draft route.
+      setSelectedId('');
+      setProject(null);
+      navigate('/studio', { replace: true });
       await refreshProducts(true);
       setNotice(result.alreadyPublished
         ? 'This YB TECH COMPANY product is already published in the public catalogue.'
