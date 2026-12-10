@@ -35,6 +35,15 @@ async function issuePurchaseTokens(database, orderReference, email = null) {
          AND ($2::text IS NULL OR LOWER(o.customer_email) = LOWER($2))
          AND o.status = 'paid'
          AND pu.entitlement_status = 'active'
+         AND (
+           o.total_minor = 0
+           OR EXISTS (
+             SELECT 1 FROM payments verified_payment
+             WHERE verified_payment.order_id = o.id
+               AND verified_payment.status = 'successful'
+               AND verified_payment.verified_at IS NOT NULL
+           )
+         )
        FOR UPDATE OF pu`,
       [orderReference, email || null]
     );

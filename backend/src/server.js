@@ -16,6 +16,7 @@ const companyProductRoutes = require('./routes/companyProducts');
 const catalogueRoutes = require('./routes/catalogue');
 const { createCheckoutRouter } = require('./routes/checkout');
 const { createBuyerAccessRouter } = require('./routes/buyerAccess');
+const { createPurchaseRecoveryRouter } = require('./routes/purchaseRecovery');
 const { createPaystackWebhookRouter } = require('./lib/paystackWebhook');
 const supportRoutes = require('./routes/support');
 const reviewRoutes = require('./routes/reviews');
@@ -53,6 +54,8 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/admin/company-products', companyProductRoutes);
 app.use('/api/catalogue', catalogueRoutes);
 app.use('/api/checkout', createCheckoutRouter(pool));
+// Mount the verified recovery endpoints first so the legacy direct-token recovery handler cannot be reached.
+app.use('/api/access', createPurchaseRecoveryRouter(pool));
 app.use('/api/access', createBuyerAccessRouter(pool));
 app.use('/api/support', supportRoutes);
 app.use('/api/reviews', reviewRoutes);

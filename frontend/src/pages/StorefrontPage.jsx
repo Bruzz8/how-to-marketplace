@@ -249,6 +249,7 @@ function ProductPresentation({ data }) {
           {data.product.owner_type === 'creator' && <small style={mutedStyle}>Creator publishing and sales will be enabled after HOW TO? monetization and creator payment systems are ready.</small>}
         </div>}
       </div>
+      <p style={{ ...mutedStyle, marginTop: 14, marginBottom: 0, fontSize: 14 }}>Already purchased this product? <Link to="/purchase-recovery" style={{ color: '#2458ae', fontWeight: 800 }}>Retrieve your access</Link> using your order reference and purchase email.</p>
       <p role="note" style={{ ...mutedStyle, marginTop: 18, padding: 14, borderRadius: 10, background: '#fff8e8', border: '1px solid #f0dfb5' }}>{data.purchasePolicy?.notice || 'All purchases are final. Please review the product description and version carefully before paying. No refunds are offered after purchase.'}</p>
       <p style={{ ...mutedStyle, fontSize: 13, marginBottom: 0 }}>Your purchase will grant lifetime access to the exact version selected. Later major versions are separate purchases.</p>
     </section>
