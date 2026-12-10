@@ -48,9 +48,10 @@ function createCheckoutRouter(database = pool) {
   });
 
   router.post('/orders', async (req, res) => {
-    // Never accept payment until purchased content can be delivered through
-    // the authenticated, purchase-authorized and watermarked delivery flow.
-    if (process.env.PURCHASE_DELIVERY_ENABLED !== 'true') {
+    // Permit Paystack sandbox transactions for integration testing only.
+    // Live-money checkout remains blocked until secure buyer delivery is enabled.
+    const paystackSandbox = /^sk_test_/.test(process.env.PAYSTACK_SECRET_KEY || '');
+    if (!paystackSandbox && process.env.PURCHASE_DELIVERY_ENABLED !== 'true') {
       return res.status(503).json({ success: false, message: 'Paid checkout is temporarily unavailable while secure buyer delivery is being finalized. No payment has been taken.' });
     }
     if (process.env.PAYMENTS_ENABLED !== 'true') {
