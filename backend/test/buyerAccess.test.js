@@ -77,6 +77,6 @@ test('active purchase lookup includes the saved full product description', async
   };
   const purchase = await findActivePurchase(database, token);
   assert.equal(lookup.params[0], hashBuyerToken(token));
-  assert.match(lookup.sql, /p\\.description AS product_description/);
+  assert.ok(lookup.sql.includes('p.description AS product_description'));
   assert.equal(purchase.product_description, 'Everything included in this guide.');
 });
