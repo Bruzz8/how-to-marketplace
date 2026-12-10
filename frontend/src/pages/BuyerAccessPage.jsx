@@ -164,6 +164,10 @@ export default function BuyerAccessPage() {
         <div style={{ color: '#246bfd', fontSize: 12, fontWeight: 900, letterSpacing: 1.2 }}>HOW TO? · YOUR PURCHASE</div>
         <h1 style={{ marginBottom: 8 }}>Your learning library</h1>
         {content?.purchase && <p>{content.purchase.productTitle} · Version {content.purchase.versionLabel || 'purchased'}</p>}
+        {content?.purchase?.productDescription && <section aria-labelledby="purchased-product-description-heading" style={{ marginTop: 16, padding: '18px 20px', border: '1px solid #dce6f2', borderRadius: 14, background: '#f8fbff' }}>
+          <h2 id="purchased-product-description-heading" style={{ margin: '0 0 8px', color: '#10243e', fontSize: 20 }}>Product description</h2>
+          <p style={{ margin: 0, color: '#52627a', lineHeight: 1.75, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{content.purchase.productDescription}</p>
+        </section>}
         <p style={{ color: '#65748b', lineHeight: 1.6 }}>Your purchase gives you lifetime access to the exact product version you bought. Download your product to keep it for future use, or watch tutorial videos online.</p>
       </header>
       {busy && <p role="status">Opening your purchased content…</p>}
