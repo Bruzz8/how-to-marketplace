@@ -258,6 +258,7 @@ async function validateEmailAddress(value, options = {}) {
 module.exports = {
   parseEmailAddress,
   isDisposableDomain,
+  findProviderDomainTypo,
   hasMailRoute,
   validateEmailAddress,
 };
