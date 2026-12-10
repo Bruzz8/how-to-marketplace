@@ -150,4 +150,4 @@ function createPurchaseRecoveryRouter(database = pool) {
   return router;
 }
 
-module.exports = { createPurchaseRecoveryRouter };
+module.exports = { createPurchaseRecoveryRouter, codeDigest };
