@@ -57,6 +57,7 @@ export default function CheckoutReturnPage() {
       <p role="status" aria-live="polite" style={{ color: '#65748b', lineHeight: 1.7 }}>{message}</p>
       {orderReference && <p><strong>Order reference:</strong> {orderReference}</p>}
       {accessReady && <Link to="/purchase-access" style={{ display: 'inline-block', marginTop: 12, padding: '13px 18px', borderRadius: 9, background: '#246bfd', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>Access your purchase</Link>}
+      {status === 'paid' && <p><Link to="/purchase-recovery" style={{ color: '#2458ae', fontWeight: 700 }}>Need to recover access later? Save your order reference and use purchase recovery.</Link></p>}
       {status === 'pending' && <button type="button" onClick={() => window.location.reload()} style={{ padding: '11px 16px', border: 0, borderRadius: 9, background: '#246bfd', color: '#fff', fontWeight: 700 }}>Check again</button>}
       {status === 'error' && <button type="button" onClick={() => window.location.reload()} style={{ padding: '11px 16px', border: 0, borderRadius: 9, background: '#246bfd', color: '#fff', fontWeight: 700 }}>Retry verification</button>}
       <p style={{ marginTop: 24 }}><Link to="/catalogue" style={{ color: '#2458ae', fontWeight: 700 }}>Return to the catalogue</Link></p>
