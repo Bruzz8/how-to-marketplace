@@ -57,3 +57,26 @@ test('purchase access recovery scopes credentials to the order reference and pur
   assert.equal(insert.params[1], hashBuyerToken(issued[0].token));
   assert.ok(calls.some(call => call.sql === 'COMMIT'));
 });
+
+test('active purchase lookup includes the saved full product description', async () => {
+  const { findActivePurchase } = require('../src/lib/buyerAccess');
+  const { token } = createBuyerToken();
+  let lookup;
+  const database = {
+    async query(sql, params = []) {
+      if (sql.includes('SELECT pu.id AS purchase_id')) {
+        lookup = { sql, params };
+        return { rowCount: 1, rows: [{
+          purchase_id: 'purchase-1',
+          product_title: 'A practical guide',
+          product_description: 'Everything included in this guide.',
+        }] };
+      }
+      return { rowCount: 1, rows: [] };
+    },
+  };
+  const purchase = await findActivePurchase(database, token);
+  assert.equal(lookup.params[0], hashBuyerToken(token));
+  assert.match(lookup.sql, /p\\.description AS product_description/);
+  assert.equal(purchase.product_description, 'Everything included in this guide.');
+});
