@@ -36,7 +36,7 @@ export default function BuyerAccessPage() {
     let active = true;
     async function load() {
       if (!token) {
-        setError('This browser session does not contain your purchase access link. Return to the payment confirmation page on the same device, or contact support for purchase recovery.');
+        setError('This browser session does not contain your purchase access link. Use your order reference and purchase email to recover access.');
         setBusy(false);
         return;
       }
@@ -96,7 +96,7 @@ export default function BuyerAccessPage() {
         <p style={{ color: '#65748b', lineHeight: 1.6 }}>Lifetime access to the exact version you purchased. Ebook files are individually watermarked; videos play through protected, time-limited links.</p>
       </header>
       {busy && <p role="status">Opening your purchased content…</p>}
-      {error && <p role="alert" style={{ padding: 14, border: '1px solid #e7b4b4', borderRadius: 10, color: '#8a2525' }}>{error}</p>}
+      {error && <div role="alert" style={{ padding: 14, border: '1px solid #e7b4b4', borderRadius: 10, color: '#8a2525' }}>{error}<p><Link to="/purchase-recovery">Recover access with your order reference</Link></p></div>}
       {content && <>
         {content.ebooks?.length > 0 && <section style={{ marginBottom: 28 }}>
           <h2>Ebooks</h2>
