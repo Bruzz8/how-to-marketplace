@@ -11,8 +11,9 @@ workers_dev = true
 binding = "HYPERDRIVE"
 id = "26f701caa1ef40c7a6ef634ed6cd5d2a"
 
-# Backblaze B2 credentials are configured as encrypted Worker secrets.
-# S3-compatible endpoint and region are defined in backend/src/lib/b2Storage.js.
+# Filebase S3 credentials are configured as encrypted Worker secrets.
+# Set FILEBASE_ENDPOINT=https://s3.filebase.io, FILEBASE_REGION=auto,
+# FILEBASE_BUCKET_NAME=yb-howto-private-assets, FILEBASE_ACCESS_KEY_ID and FILEBASE_SECRET_ACCESS_KEY.
 
 # Public configuration (not secret). Keep in sync with Cloudflare Worker settings.
 [vars]

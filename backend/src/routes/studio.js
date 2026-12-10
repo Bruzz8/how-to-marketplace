@@ -511,13 +511,13 @@ router.post('/products/:productId/assets/authorize', async (req, res) => {
         [uploadId, productId, product.version_id, lessonId, req.user.id, uploadId, kind, contentType, fileName || 'studio-upload', size, Math.floor(Date.now()/1000), multipartId, key]
       );
       const chunkSize = Math.max(b2.PART_SIZE, Math.ceil(size / b2.MAX_PARTS));
-      return res.status(201).json({ success: true, uploadId: session.rows[0].id, chunkSize, expectedSize: size, provider: 'backblaze_b2' });
+      return res.status(201).json({ success: true, uploadId: session.rows[0].id, chunkSize, expectedSize: size, provider: 'filebase_s3' });
     } catch (dbError) {
       await b2.abortMultipartUpload({ key, uploadId: multipartId }).catch(() => {});
       throw dbError;
     }
   } catch (error) {
-    console.error('Studio B2 multipart authorization failed:', error.message);
+    console.error('Studio Filebase multipart authorization failed:', error.message);
     return res.status(503).json({ success: false, message: error.code === 'STORAGE_NOT_CONFIGURED' ? 'Private media storage is not configured.' : 'A secure upload could not be authorized.' });
   }
 });
@@ -542,7 +542,7 @@ router.post('/products/:productId/assets/:uploadId/parts/:partNumber/sign', asyn
     const url = await b2.presignUploadPart({ key: found.rows[0].b2_object_key, uploadId: found.rows[0].b2_multipart_upload_id, partNumber });
     return res.json({ success: true, url, partNumber, expiresIn: 900 });
   } catch (error) {
-    console.error('Studio B2 part signing failed:', error.message);
+    console.error('Studio Filebase part signing failed:', error.message);
     return res.status(503).json({ success: false, message: 'A secure upload part URL could not be created.' });
   }
 });
@@ -564,7 +564,7 @@ router.post('/products/:productId/assets/:uploadId/cancel', async (req, res) => 
     await pool.query("UPDATE studio_upload_sessions SET status='expired',updated_at=NOW() WHERE id=$1", [uploadId]);
     return res.json({ success: true, cancelled: true });
   } catch (error) {
-    console.error('Studio B2 upload cancellation failed:', error.message);
+    console.error('Studio Filebase upload cancellation failed:', error.message);
     return res.status(503).json({ success: false, message: 'The upload session could not be cancelled.' });
   }
 });
@@ -573,7 +573,7 @@ router.post('/products/:productId/assets/complete', async (req, res) => {
   const productId = req.params.productId;
   const { uploadId, parts } = req.body || {};
   if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(uploadId || '') || !Array.isArray(parts) || !parts.length) {
-    return res.status(400).json({ success: false, message: 'A valid B2 multipart completion receipt is required.' });
+    return res.status(400).json({ success: false, message: 'A valid Filebase multipart completion receipt is required.' });
   }
   let client;
   try {
@@ -611,15 +611,15 @@ router.post('/products/:productId/assets/complete', async (req, res) => {
       return res.status(400).json({ success: false, message: 'The stored file size or media type did not match the authorized upload.' });
     }
     const inserted = await client.query(
-      "INSERT INTO studio_assets (product_id,product_version_id,lesson_id,uploaded_by,upload_session_id,asset_kind,storage_provider,storage_key,original_filename,detected_content_type,size_bytes,processing_status,is_source_original,metadata) VALUES ($1,$2,$3,$4,$5,$6,'backblaze_b2',$7,$8,$9,$10,'ready',TRUE,$11::jsonb) RETURNING id,lesson_id,asset_kind,original_filename,detected_content_type,size_bytes,processing_status,created_at",
-      [productId,product.version_id,session.lesson_id,req.user.id,uploadId,session.resource_type,session.b2_object_key,session.original_filename,session.detected_content_type,session.expected_size,JSON.stringify({ provider:'backblaze_b2', etag:head.ETag || null, versionId:head.VersionId || null })]
+      "INSERT INTO studio_assets (product_id,product_version_id,lesson_id,uploaded_by,upload_session_id,asset_kind,storage_provider,storage_key,original_filename,detected_content_type,size_bytes,processing_status,is_source_original,metadata) VALUES ($1,$2,$3,$4,$5,$6,'filebase_s3',$7,$8,$9,$10,'ready',TRUE,$11::jsonb) RETURNING id,lesson_id,asset_kind,original_filename,detected_content_type,size_bytes,processing_status,created_at",
+      [productId,product.version_id,session.lesson_id,req.user.id,uploadId,session.resource_type,session.b2_object_key,session.original_filename,session.detected_content_type,session.expected_size,JSON.stringify({ provider:'filebase_s3', etag:head.ETag || null, versionId:head.VersionId || null })]
     );
     await client.query("UPDATE studio_upload_sessions SET status='completed',updated_at=NOW() WHERE id=$1", [uploadId]);
     await client.query('COMMIT');
-    return res.status(201).json({ success: true, asset: inserted.rows[0], delivery: 'protected_delivery_pending', message: 'Media stored in the private B2 bucket. Buyer delivery remains disabled until purchase-authorized reader delivery is completed.' });
+    return res.status(201).json({ success: true, asset: inserted.rows[0], delivery: 'protected_delivery_pending', message: 'Media stored in the private Filebase bucket. Buyer delivery remains disabled until purchase-authorized reader delivery is completed.' });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
-    console.error('Studio B2 multipart completion failed:', error.message);
+    console.error('Studio Filebase multipart completion failed:', error.message);
     return res.status(503).json({ success: false, message: 'The uploaded media could not be registered safely.' });
   } finally { if (client) client.release(); }
 });
