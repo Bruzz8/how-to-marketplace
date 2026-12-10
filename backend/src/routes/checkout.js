@@ -53,15 +53,6 @@ function createCheckoutRouter(database = pool) {
   });
 
   router.post('/orders', async (req, res) => {
-    // Permit Paystack sandbox transactions for integration testing only.
-    // Live-money checkout remains blocked until secure buyer delivery is enabled.
-    const paystackSandbox = /^sk_test_/.test(process.env.PAYSTACK_SECRET_KEY || '');
-    if (!paystackSandbox && process.env.PURCHASE_DELIVERY_ENABLED !== 'true') {
-      return res.status(503).json({ success: false, message: 'Paid checkout is temporarily unavailable while secure buyer delivery is being finalized. No payment has been taken.' });
-    }
-    if (process.env.PAYMENTS_ENABLED !== 'true') {
-      return res.status(503).json({ success: false, message: 'Online payments are not enabled yet. Please try again later.' });
-    }
     const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const productId = typeof req.body?.productId === 'string' ? req.body.productId : '';
     const productVersionId = typeof req.body?.productVersionId === 'string' ? req.body.productVersionId : '';
@@ -93,7 +84,7 @@ function createCheckoutRouter(database = pool) {
                 p.provider_reference, oi.product_id, oi.product_version_id
          FROM orders o
          JOIN order_items oi ON oi.order_id = o.id AND oi.owner_type_snapshot = 'company' AND oi.creator_id_snapshot IS NULL
-         JOIN payments p ON p.order_id = o.id AND p.provider = 'paystack'
+         LEFT JOIN payments p ON p.order_id = o.id AND p.provider = 'paystack'
          WHERE o.checkout_idempotency_key = $1
          FOR UPDATE OF o`,
         [idempotencyKey]
@@ -111,7 +102,14 @@ function createCheckoutRouter(database = pool) {
           return res.status(409).json({ success: false, message: 'This checkout key was already used for different purchase details. Start a new checkout.' });
         }
         if (order.status === 'paid') {
-          return res.status(200).json({ success: true, reused: true, paid: true, order: { id: order.id, reference: order.order_reference, status: order.status }, paymentReference: order.provider_reference });
+          const buyerAccess = await issuePurchaseTokens(database, order.order_reference, email);
+          return res.status(200).json({
+            success: true, reused: true, paid: Boolean(order.provider_reference),
+            free: !order.provider_reference,
+            order: { id: order.id, reference: order.order_reference, status: order.status },
+            paymentReference: order.provider_reference || null,
+            buyerAccess,
+          });
         }
         const checkout = await initializeTransaction({
           email,
@@ -162,9 +160,58 @@ function createCheckoutRouter(database = pool) {
       }
       const priceMinor = BigInt(product.price_minor);
       if (product.is_free || priceMinor <= 0n) {
+        const reference = `HTO-${crypto.randomBytes(16).toString('hex').toUpperCase()}`;
+        const orderResult = await client.query(
+          `INSERT INTO orders
+             (order_reference, checkout_idempotency_key, customer_email,
+              currency_code, subtotal_minor, processing_fee_minor, total_minor, status)
+           VALUES ($1, $2, $3, $4, 0, 0, 0, 'paid')
+           RETURNING id, order_reference, status, currency_code,
+                     subtotal_minor, processing_fee_minor, total_minor`,
+          [reference, idempotencyKey, email, product.currency_code]
+        );
+        const order = orderResult.rows[0];
+        const itemResult = await client.query(
+          `INSERT INTO order_items
+             (order_id, product_id, product_version_id, product_title_snapshot,
+              version_label_snapshot, owner_type_snapshot, creator_id_snapshot,
+              unit_price_minor, quantity, line_total_minor, creator_share_minor,
+              platform_share_minor, currency_code)
+           VALUES ($1, $2, $3, $4, $5, 'company', NULL, 0, 1, 0, 0, 0, $6)
+           RETURNING id`,
+          [order.id, product.product_id, product.product_version_id,
+            product.title, product.version_label, product.currency_code]
+        );
+        await client.query(
+          `INSERT INTO purchases
+             (order_item_id, customer_email, product_id, product_version_id, entitlement_status)
+           VALUES ($1, $2, $3, $4, 'active')
+           ON CONFLICT (order_item_id) DO NOTHING`,
+          [itemResult.rows[0].id, email, product.product_id, product.product_version_id]
+        );
+        await client.query('COMMIT');
+        transactionOpen = false;
+        const buyerAccess = await issuePurchaseTokens(database, order.order_reference, email);
+        return res.status(201).json({
+          success: true, reused: false, paid: false, free: true,
+          order: { id: order.id, reference: order.order_reference, status: order.status,
+            currencyCode: order.currency_code, subtotalMinor: '0',
+            processingFeeMinor: '0', totalMinor: '0' },
+          paymentReference: null,
+          buyerAccess,
+        });
+      }
+      // Free products are fulfilled above without invoking any payment provider.
+      const paystackSandbox = /^sk_test_/.test(process.env.PAYSTACK_SECRET_KEY || '');
+      if (!paystackSandbox && process.env.PURCHASE_DELIVERY_ENABLED !== 'true') {
         await client.query('ROLLBACK');
         transactionOpen = false;
-        return res.status(400).json({ success: false, message: 'This product is free and does not require paid checkout.' });
+        return res.status(503).json({ success: false, message: 'Paid checkout is temporarily unavailable while secure buyer delivery is being finalized. No payment has been taken.' });
+      }
+      if (process.env.PAYMENTS_ENABLED !== 'true') {
+        await client.query('ROLLBACK');
+        transactionOpen = false;
+        return res.status(503).json({ success: false, message: 'Online payments are not enabled yet. Please try again later.' });
       }
       if (priceMinor > BigInt(Number.MAX_SAFE_INTEGER)) {
         await client.query('ROLLBACK');
