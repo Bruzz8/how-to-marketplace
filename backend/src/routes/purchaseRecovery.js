@@ -51,7 +51,8 @@ function createPurchaseRecoveryRouter(database = pool) {
       try {
         await client.query('BEGIN');
         // Serialize rate-limit checks for this email/IP pair to prevent concurrent request bursts.
-        await client.query('SELECT pg_advisory_xact_lock(hashtext($1), hashtext(COALESCE($2, \'\')))', [email, ip]);
+        await client.query(\`SELECT pg_advisory_xact_lock(hashtext('purchase-recovery-email:' || $1)::bigint)\`, [email]);
+        await client.query(\`SELECT pg_advisory_xact_lock(hashtext('purchase-recovery-ip:' || COALESCE($1, ''))::bigint)\`, [ip]);
         const rate = await client.query(
           `SELECT COUNT(*)::int AS total FROM purchase_recovery_codes
            WHERE created_at > NOW() - INTERVAL '1 hour'
