@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {
   parseEmailAddress,
   isDisposableDomain,
+  findProviderDomainTypo,
   hasMailRoute,
   validateEmailAddress,
 } = require('../src/lib/emailValidation');
