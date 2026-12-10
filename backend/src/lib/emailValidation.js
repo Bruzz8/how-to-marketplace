@@ -120,7 +120,7 @@ function findProviderDomainTypo(domain) {
   const normalized = String(domain || '').toLowerCase();
   for (const expected of COMMON_PROVIDER_DOMAINS) {
     const distance = damerauLevenshtein(normalized, expected);
-    const threshold = expected.length >= 10 ? 2 : 1;
+    const threshold = 2;
     if (normalized !== expected && distance <= threshold) return expected;
   }
   return null;
@@ -216,7 +216,12 @@ async function validateEmailAddress(value, options = {}) {
     return { valid: false, reason: 'Enter a valid email address, such as name@example.com.' };
   }
 
-  const suggestedDomain = findProviderDomainTypo(parsed.domain);\n  if (suggestedDomain) {\n    return { valid: false, reason: `Did you mean ${suggestedDomain}? Check the email domain and try again.`, suggestedDomain };\n  }\n\n  const extraBlockedDomains = options.extraBlockedDomains ?? process.env.DISPOSABLE_EMAIL_DOMAINS ?? '';
+  const suggestedDomain = findProviderDomainTypo(parsed.domain);
+  if (suggestedDomain) {
+    return { valid: false, reason: `Did you mean ${suggestedDomain}? Check the email domain and try again.`, suggestedDomain };
+  }
+
+  const extraBlockedDomains = options.extraBlockedDomains ?? process.env.DISPOSABLE_EMAIL_DOMAINS ?? '';
   if (isDisposableDomain(parsed.domain, extraBlockedDomains)) {
     return { valid: false, reason: 'Temporary or disposable email addresses are not accepted. Use a permanent email address.' };
   }
