@@ -76,7 +76,7 @@ export default function BuyerAccessPage() {
       const url = URL.createObjectURL(blob);
       setPreview(current => {
         if (current?.url) URL.revokeObjectURL(current.url);
-        return { url, title: product.title };
+        return { url, title: product.title, contentType: blob.type || product.contentType || '' };
       });
     } catch (err) {
       setError(err.message || 'Preview could not be opened. Please try downloading the file.');
@@ -136,7 +136,21 @@ export default function BuyerAccessPage() {
           <strong>{preview.title}</strong>
           <button type="button" onClick={closePreview} style={{ padding: '9px 14px', border: 0, borderRadius: 8, background: '#fff', color: '#10243e', fontWeight: 800 }}>Close preview ✕</button>
         </div>
-        <iframe title={`Preview of ${preview.title}`} src={preview.url} style={{ width: '100%', flex: 1, minHeight: 0, border: 0, borderRadius: 10, background: '#fff' }} />
+        {preview.contentType.toLowerCase().includes('pdf') ? (
+          <div style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'grid', placeItems: 'center', gap: 16, padding: 24, borderRadius: 10, background: '#fff', textAlign: 'center' }}>
+            <div>
+              <h2 style={{ color: '#10243e' }}>Your document is ready</h2>
+              <p style={{ color: '#52627a', lineHeight: 1.6 }}>For reliable viewing on Android and other mobile browsers, open the PDF in the browser's document viewer.</p>
+              <a href={preview.url} target="_blank" rel="noopener noreferrer" style={{ display: 'inline-block', padding: '13px 20px', borderRadius: 9, background: '#246bfd', color: '#fff', fontWeight: 800, textDecoration: 'none' }}>Open document</a>
+            </div>
+          </div>
+        ) : preview.contentType.toLowerCase().startsWith('image/') ? (
+          <div style={{ flex: 1, minHeight: 0, overflow: 'auto', display: 'grid', placeItems: 'center', borderRadius: 10, background: '#fff' }}>
+            <img src={preview.url} alt={preview.title} style={{ display: 'block', maxWidth: '100%', maxHeight: '100%', objectFit: 'contain' }} />
+          </div>
+        ) : (
+          <iframe title={`Preview of ${preview.title}`} src={preview.url} style={{ width: '100%', flex: 1, minHeight: 0, border: 0, borderRadius: 10, background: '#fff' }} />
+        )}
       </div>}
       {content && <>
         {content.products?.length > 0 && <section style={{ marginBottom: 28 }}>
