@@ -43,6 +43,10 @@ function CataloguePage() {
   const [pagination, setPagination] = useState({ pages: 1, total: 0 });
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
+  const [freeProduct, setFreeProduct] = useState(null);
+  const [freeEmail, setFreeEmail] = useState('');
+  const [freeBusy, setFreeBusy] = useState(false);
+  const [freeError, setFreeError] = useState('');
 
   useEffect(() => {
     const timer = setTimeout(() => { setSearch(searchInput.trim()); setPage(1); }, 220);
@@ -82,6 +86,32 @@ function CataloguePage() {
       .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
     return () => { active = false; };
   }, [page, search, category, language, ownerType, priceType, currency, sort, refresh]);
+
+  async function claimFreeProduct(event) {
+    event.preventDefault();
+    if (!freeProduct || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(freeEmail.trim())) {
+      setFreeError('Enter a valid email address for your purchase access.');
+      return;
+    }
+    setFreeBusy(true);
+    setFreeError('');
+    try {
+      const response = await fetch(API_BASE_URL + '/api/checkout/orders', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json', 'Idempotency-Key': crypto.randomUUID(), Accept: 'application/json' },
+        body: JSON.stringify({ email: freeEmail.trim().toLowerCase(), productId: freeProduct.id, productVersionId: freeProduct.version_id }),
+      });
+      const payload = await response.json().catch(() => ({}));
+      if (!response.ok) throw new Error(payload.message || 'Free access could not be prepared.');
+      const access = Array.isArray(payload.buyerAccess) ? payload.buyerAccess[0] : null;
+      if (payload.free !== true || !access?.token) throw new Error('The free order was created, but its secure access link was not returned. Please use purchase recovery with your email and order reference.');
+      window.sessionStorage.setItem('hto_buyer_access', access.token);
+      window.location.assign('/purchase-access');
+    } catch (err) {
+      setFreeError(err.message || 'Free access could not be prepared. Please try again.');
+      setFreeBusy(false);
+    }
+  }
 
   const activeFilterCount = [search.trim(), category, language, ownerType, priceType, currency].filter(Boolean).length;
   const clearFilters = () => {
@@ -127,7 +157,7 @@ function CataloguePage() {
           <div className="catalogue-product-card-body">
             <h3 className="catalogue-product-title">{product.title}</h3>
             <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
-            <Link className="catalogue-buy-link catalogue-buy-combined" to={`/products/${encodeURIComponent(product.slug)}`} aria-label={product.is_free ? `Get free access to ${product.title}` : `Buy ${product.title} for ${money(product)}`}><strong>{money(product)}</strong><span>{product.is_free ? 'Get free access' : 'Buy'}</span><ArrowRight size={15}/></Link>
+            {product.is_free ? <button type="button" className="catalogue-buy-link catalogue-buy-combined" onClick={() => { setFreeProduct(product); setFreeEmail(''); setFreeError(''); }} aria-label={`Get free access to ${product.title}`}><strong>Free</strong><span>Get free access</span><ArrowRight size={15}/></button> : <Link className="catalogue-buy-link catalogue-buy-combined" to={`/products/${encodeURIComponent(product.slug)}`} aria-label={`Buy ${product.title} for ${money(product)}`}><strong>{money(product)}</strong><span>Buy</span><ArrowRight size={15}/></Link>}
             <Link className="catalogue-rating" to={`/products/${encodeURIComponent(product.slug)}#reviews`} aria-label={`${ratingLabel}. View or write a review`} title="View or write a review">
               <span className="catalogue-rating-stars" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => <span key={index} className={index < Math.round(rating) ? 'is-filled' : ''}>★</span>)}</span>
               <span className="catalogue-rating-count">{reviewCount > 0 ? `(${reviewCount.toLocaleString()})` : '(0)'}</span>
@@ -138,6 +168,21 @@ function CataloguePage() {
         </article>;
       })}
     </div>
+    {freeProduct && <div role="presentation" onClick={event => { if (event.target === event.currentTarget && !freeBusy) setFreeProduct(null); }} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(8,20,38,.62)', display: 'grid', placeItems: 'center', padding: 18 }}>
+      <section role="dialog" aria-modal="true" aria-labelledby="free-access-title" style={{ width: 'min(100%,460px)', background: '#fff', borderRadius: 18, padding: 24, boxShadow: '0 24px 70px rgba(0,0,0,.25)' }}>
+        <button type="button" onClick={() => setFreeProduct(null)} disabled={freeBusy} aria-label="Close" style={{ float: 'right', border: 0, background: 'transparent', fontSize: 22, cursor: 'pointer' }}>×</button>
+        <div style={{ color: '#16845b', fontWeight: 800, fontSize: 12, letterSpacing: 1 }}>FREE PRODUCT</div>
+        <h2 id="free-access-title" style={{ color: '#10243e', margin: '8px 0' }}>Get instant access</h2>
+        <p style={mutedStyle}>{freeProduct.title} is free. Enter your email so we can attach the access record to you and help you recover it later.</p>
+        <form onSubmit={claimFreeProduct} style={{ display: 'grid', gap: 12 }}>
+          <label htmlFor="free-access-email" style={{ color: '#65748b', fontSize: 13, fontWeight: 700 }}>Email address</label>
+          <input id="free-access-email" type="email" autoComplete="email" required maxLength={254} value={freeEmail} onChange={event => setFreeEmail(event.target.value)} placeholder="you@example.com" style={controlStyle}/>
+          {freeError && <p role="alert" style={{ color: '#a12626', fontSize: 13, margin: 0 }}>{freeError}</p>}
+          <button type="submit" disabled={freeBusy || !freeEmail.trim()} style={buttonStyle}>{freeBusy ? 'Preparing your access…' : 'Continue to free access'}</button>
+          <small style={mutedStyle}>No payment or Paystack checkout. You will go straight to your purchase access page.</small>
+        </form>
+      </section>
+    </div>}
     {pagination.pages > 1 && <nav aria-label="Catalogue pages" style={{ display: 'flex', justifyContent: 'center', alignItems: 'center', gap: 16, marginTop: 28 }}><button style={{ ...buttonStyle, opacity: page <= 1 ? .5 : 1 }} disabled={page <= 1} onClick={() => setPage(value => value - 1)}>Previous</button><span aria-live="polite">Page {page} of {pagination.pages}</span><button style={buttonStyle} disabled={page >= pagination.pages} onClick={() => setPage(value => value + 1)}>Next</button></nav>}
   </main><SupportRequestWidget/></>;
 }
