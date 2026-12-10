@@ -48,6 +48,11 @@ function createCheckoutRouter(database = pool) {
   });
 
   router.post('/orders', async (req, res) => {
+    // Never accept payment until purchased content can be delivered through
+    // the authenticated, purchase-authorized and watermarked delivery flow.
+    if (process.env.PURCHASE_DELIVERY_ENABLED !== 'true') {
+      return res.status(503).json({ success: false, message: 'Paid checkout is temporarily unavailable while secure buyer delivery is being finalized. No payment has been taken.' });
+    }
     if (process.env.PAYMENTS_ENABLED !== 'true') {
       return res.status(503).json({ success: false, message: 'Online payments are not enabled yet. Please try again later.' });
     }
