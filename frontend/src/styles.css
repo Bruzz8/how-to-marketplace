@@ -272,3 +272,7 @@
 .product-review-error{background:#fff0ef;color:#a12d26}
 .product-review-submit{min-height:44px;padding:0 16px;border:0;border-radius:9px;background:#16834a;color:#fff;font:inherit;font-size:13px;font-weight:800;cursor:pointer}
 .product-review-submit:disabled{opacity:.55;cursor:not-allowed}
+
+/* Final cover-image rule: preserve every edge of creator-uploaded artwork. */
+.catalogue-product-image-link{display:flex;align-items:center;justify-content:center;width:100%;min-width:0;overflow:hidden;background:#fff;line-height:normal}
+.catalogue-product-cover{display:block;width:100%;max-width:100%;height:auto!important;max-height:none!important;aspect-ratio:auto!important;object-fit:contain!important;object-position:center center!important;background:#fff;border:0;border-radius:0;margin:0;padding:0}
