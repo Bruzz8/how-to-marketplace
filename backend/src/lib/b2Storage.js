@@ -80,7 +80,10 @@ function createObjectKey(productId, uploadId, fileName) {
 }
 
 async function beginMultipartUpload({ key, contentType, metadata = {} }) {
-  const headers = { 'content-type': contentType };
+  const headers = {
+    'content-type': contentType,
+    'x-amz-server-side-encryption': 'AES256',
+  };
   for (const [name, value] of Object.entries(metadata)) {
     const safeName = String(name).toLowerCase().replace(/[^a-z0-9-]/g, '-');
     headers[`x-amz-meta-${safeName}`] = String(value);
@@ -111,11 +114,7 @@ async function presignUploadPart({ key, uploadId, partNumber, expiresIn = 900 })
   const url = new URL(objectUrl(bucket, key));
   url.searchParams.set('partNumber', String(partNumber));
   url.searchParams.set('uploadId', uploadId);
-  const signed = await client().sign(new Request(url, { method: 'PUT' }), {
-    aws: { signQuery: true, datetime: undefined },
-  });
-  // aws4fetch reads X-Amz-Expires from the URL for presigned requests.
-  // Re-sign with the requested expiry rather than exposing credentials.
+  // aws4fetch reads X-Amz-Expires from the URL when creating a presigned request.
   const signingUrl = new URL(objectUrl(bucket, key));
   signingUrl.searchParams.set('partNumber', String(partNumber));
   signingUrl.searchParams.set('uploadId', uploadId);
