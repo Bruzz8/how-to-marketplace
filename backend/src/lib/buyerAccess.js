@@ -63,9 +63,12 @@ async function findActivePurchase(database, token) {
   const result = await database.query(
     `SELECT pu.id AS purchase_id, pu.customer_email, pu.product_id,
             pu.product_version_id, pu.entitlement_status,
-            pv.version_label, p.title AS product_title
+            pv.version_label, p.title AS product_title, p.slug AS product_slug,
+            o.order_reference
      FROM access_tokens at
      JOIN purchases pu ON pu.id = at.purchase_id
+     JOIN order_items oi ON oi.id = pu.order_item_id
+     JOIN orders o ON o.id = oi.order_id
      JOIN product_versions pv ON pv.id = pu.product_version_id
      JOIN products p ON p.id = pu.product_id
      WHERE at.token_hash = $1
