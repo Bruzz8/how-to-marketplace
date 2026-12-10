@@ -54,7 +54,8 @@ app.use('/api/admin', adminRoutes);
 app.use('/api/admin/company-products', companyProductRoutes);
 app.use('/api/catalogue', catalogueRoutes);
 app.use('/api/checkout', createCheckoutRouter(pool));
-// Mount the verified recovery endpoints first so the legacy direct-token recovery handler cannot be reached.\napp.use('/api/access', createPurchaseRecoveryRouter(pool));\napp.use('/api/access', createBuyerAccessRouter(pool));
+// Mount the verified recovery endpoints first so the legacy direct-token recovery handler cannot be reached.
+app.use('/api/access', createPurchaseRecoveryRouter(pool));\napp.use('/api/access', createBuyerAccessRouter(pool));
 app.use('/api/support', supportRoutes);
 app.use('/api/reviews', reviewRoutes);
 app.use('/api/studio', studioRoutes);
