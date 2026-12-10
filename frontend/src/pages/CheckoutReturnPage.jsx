@@ -1,9 +1,10 @@
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
 export default function CheckoutReturnPage() {
+  const navigate = useNavigate();
   const [params] = useSearchParams();
   const reference = params.get('reference') || params.get('trxref') || '';
   const [status, setStatus] = useState('checking');
@@ -34,6 +35,7 @@ export default function CheckoutReturnPage() {
           if (credential && window.sessionStorage) {
             window.sessionStorage.setItem('hto_buyer_access', credential);
             setAccessReady(true);
+            navigate('/purchase-access', { replace: true });
           }
           setStatus('paid');
           setMessage(credential ? 'Your payment is confirmed. Your secure purchase access is ready.' : 'Your payment is confirmed. Your purchase is recorded, but access is still being prepared. Please contact support if this message remains.');
@@ -48,7 +50,7 @@ export default function CheckoutReturnPage() {
         setMessage(error.message || 'We could not confirm your payment yet.');
       });
     return () => { active = false; };
-  }, [reference]);
+  }, [reference, navigate]);
 
   return <main style={{ maxWidth: 680, margin: '8vh auto', padding: 24, fontFamily: 'inherit', color: '#10243e' }}>
     <div style={{ border: '1px solid #e6ebf2', borderRadius: 18, padding: 28, background: '#fff', boxShadow: '0 8px 28px rgba(16,36,62,.05)' }}>
