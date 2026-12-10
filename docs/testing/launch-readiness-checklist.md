@@ -17,7 +17,13 @@ The following items have been reported as completed in the development environme
 - [x] Creator tutorial draft, lesson authoring, submission and admin moderation workflow are implemented.
 - [x] Currency-aware admin financial matrix and permission-scoped analytics are implemented.
 - [x] Creator/admin dashboards show data refresh controls and last-updated timestamps.
-- [x] Public footer supports configurable official Telegram, Instagram, Facebook and support email links.
+- [COMPLETE — AWAITING TESTING] Six accessible social icons are always rendered in the public footer; unconfigured channels remain visible but inactive.
+- [COMPLETE — AWAITING TESTING] Added database-backed admin management at Admin → Social media settings for Telegram, WhatsApp, Instagram, Facebook, TikTok and YouTube; administrators can add, edit or clear each URL without rebuilding the frontend.
+- [COMPLETE — AWAITING TESTING] Social URL updates require HTTPS, platform-specific host validation, a change reason and an immutable audit record; only public URL values are exposed through the public configuration endpoint.
+- [COMPLETE — AWAITING TESTING] Migration 054 seeds the four owner-provided channel URLs; TikTok and YouTube remain blank until configured in Admin.
+- [INCOMPLETE] Apply migration 054 to the production Neon database, deploy the backend and frontend, then confirm all configured footer links open the intended official destinations.
+- [INCOMPLETE] Confirm empty or invalid social URL settings leave icons visible but inactive, and confirm the admin page rejects invalid domains and users without the settings permission.
+- [INCOMPLETE] Confirm the social settings page and footer are usable on small mobile screens and with keyboard navigation.
 - [x] Re-run the backend test suite and frontend build after the latest code changes.
 - [x] Confirm the latest code verification workflow passed.
 - [ ] Synchronize `backend/package-lock.json` with `backend/package.json`: a clean `npm ci` currently fails because the lockfile omits `jose`; CI temporarily uses `npm install`.
