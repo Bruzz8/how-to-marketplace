@@ -74,19 +74,17 @@ function createPurchaseRecoveryRouter(database = pool) {
           [orderReference, email]
         );
         eligible = match.rowCount > 0;
-        if (eligible) {
-          const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
-          await client.query(
-            `INSERT INTO purchase_recovery_codes
-             (order_reference, customer_email, code_hash, request_ip, expires_at)
-             VALUES ($1, $2, $3, $4::inet, NOW() + ($5 * INTERVAL '1 minute'))`,
-            [orderReference, email, codeDigest(code), ip, CODE_TTL_MINUTES]
-          );
-          await client.query('COMMIT');
-          await sendRecoveryCode(email, code, orderReference);
-        } else {
-          await client.query('COMMIT');
-        }
+        // Record every syntactically valid attempt, including non-matching details,
+        // so the hourly limit cannot be bypassed by guessing nonexistent order references.
+        const code = String(crypto.randomInt(0, 1000000)).padStart(6, '0');
+        await client.query(
+          `INSERT INTO purchase_recovery_codes
+           (order_reference, customer_email, code_hash, request_ip, expires_at)
+           VALUES ($1, $2, $3, $4::inet, NOW() + ($5 * INTERVAL '1 minute'))`,
+          [orderReference, email, codeDigest(code), ip, CODE_TTL_MINUTES]
+        );
+        await client.query('COMMIT');
+        if (eligible) await sendRecoveryCode(email, code, orderReference);
       } catch (error) {
         await client.query('ROLLBACK').catch(() => {});
         throw error;
