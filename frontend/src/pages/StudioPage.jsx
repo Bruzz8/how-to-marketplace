@@ -26,11 +26,11 @@ const CURRENCY_OPTIONS = getCurrencyOptions();
 
 // Keep catalogue copy consistently capitalized as creators type.
 function capitalizeWords(value) {
-  return value.replace(/\\b\\p{L}/gu, letter => letter.toLocaleUpperCase());
+  return value.replace(/\b\p{L}/gu, letter => letter.toLocaleUpperCase());
 }
 
 function capitalizeFirstLetter(value) {
-  return value.replace(/^(\\s*)(\\p{L})/u, (_, whitespace, letter) => whitespace + letter.toLocaleUpperCase());
+  return value.replace(/^(\s*)(\p{L})/u, (_, whitespace, letter) => whitespace + letter.toLocaleUpperCase());
 }
 
 export default function StudioPage() {
