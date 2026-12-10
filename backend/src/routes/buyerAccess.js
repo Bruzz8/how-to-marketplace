@@ -3,7 +3,8 @@
 const express = require('express');
 const { pool } = require('../config/database');
 const b2 = require('../lib/b2Storage');
-const { readBearerToken, findActivePurchase, issuePurchaseTokens } = require('../lib/buyerAccess');\nconst { validateEmailAddress } = require('../lib/emailValidation');
+const { readBearerToken, findActivePurchase, issuePurchaseTokens } = require('../lib/buyerAccess');
+const { validateEmailAddress } = require('../lib/emailValidation');
 
 const MAX_DOWNLOAD_BYTES = 500 * 1024 * 1024;
 
