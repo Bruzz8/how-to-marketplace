@@ -576,11 +576,14 @@ router.post('/products/:productId/assets/complete', async (req, res) => {
     return res.status(400).json({ success: false, message: 'A valid Filebase multipart completion receipt is required.' });
   }
   let client;
+  let completionStage = 'DRAFT_ACCESS_CHECK';
   try {
     const product = await accessibleDraft(productId, req.user);
     if (!product) return res.status(404).json({ success: false, message: 'The editable product draft was not found.' });
+    completionStage = 'DATABASE_TRANSACTION_START';
     client = await pool.connect();
     await client.query('BEGIN');
+    completionStage = 'UPLOAD_SESSION_LOOKUP';
     const found = await client.query("SELECT * FROM studio_upload_sessions WHERE id=$1 AND product_id=$2 AND product_version_id=$3 AND uploaded_by=$4 FOR UPDATE", [uploadId, productId, product.version_id, req.user.id]);
     const session = found.rows[0];
     if (!session) { await client.query('ROLLBACK'); return res.status(404).json({ success: false, message: 'This upload session is unavailable.' }); }
@@ -600,9 +603,13 @@ router.post('/products/:productId/assets/complete', async (req, res) => {
       await client.query('ROLLBACK');
       return res.status(400).json({ success: false, message: 'The uploaded parts are incomplete or have invalid ETags.' });
     }
+    completionStage = 'FILEBASE_MULTIPART_FINALIZATION';
     await b2.completeMultipartUpload({ key: session.b2_object_key, uploadId: session.b2_multipart_upload_id, parts });
+    completionStage = 'FILEBASE_OBJECT_METADATA_CHECK';
     const head = await b2.headObject(session.b2_object_key);
+    completionStage = 'FILEBASE_CONTENT_SIGNATURE_READ';
     const prefix = await b2.readObjectPrefix(session.b2_object_key, 16);
+    completionStage = 'MEDIA_CONTENT_VALIDATION';
     const detected = detectStudioMedia(prefix, session.detected_content_type);
     if (!detected || Number(head.ContentLength) !== Number(session.expected_size) || String(head.ContentType || '').toLowerCase() !== String(session.detected_content_type).toLowerCase()) {
       await b2.deleteObject(session.b2_object_key).catch(() => {});
@@ -610,17 +617,33 @@ router.post('/products/:productId/assets/complete', async (req, res) => {
       await client.query('COMMIT');
       return res.status(400).json({ success: false, message: 'The stored file size or media type did not match the authorized upload.' });
     }
+    completionStage = 'DATABASE_ASSET_INSERT';
     const inserted = await client.query(
       "INSERT INTO studio_assets (product_id,product_version_id,lesson_id,uploaded_by,upload_session_id,asset_kind,storage_provider,storage_key,original_filename,detected_content_type,size_bytes,processing_status,is_source_original,metadata) VALUES ($1,$2,$3,$4,$5,$6,'filebase_s3',$7,$8,$9,$10,'ready',TRUE,$11::jsonb) RETURNING id,lesson_id,asset_kind,original_filename,detected_content_type,size_bytes,processing_status,created_at",
       [productId,product.version_id,session.lesson_id,req.user.id,uploadId,session.resource_type,session.b2_object_key,session.original_filename,session.detected_content_type,session.expected_size,JSON.stringify({ provider:'filebase_s3', etag:head.ETag || null, versionId:head.VersionId || null })]
     );
+    completionStage = 'DATABASE_SESSION_FINALIZATION';
     await client.query("UPDATE studio_upload_sessions SET status='completed',updated_at=NOW() WHERE id=$1", [uploadId]);
+    completionStage = 'DATABASE_COMMIT';
     await client.query('COMMIT');
     return res.status(201).json({ success: true, asset: inserted.rows[0], delivery: 'protected_delivery_pending', message: 'Media stored in the private Filebase bucket. Buyer delivery remains disabled until purchase-authorized reader delivery is completed.' });
   } catch (error) {
     if (client) await client.query('ROLLBACK').catch(() => {});
-    console.error('Studio Filebase multipart completion failed:', error.message);
-    return res.status(503).json({ success: false, message: 'The uploaded media could not be registered safely.' });
+    const diagnosticCode = String(error.code || error.name || 'UNKNOWN_ERROR').replace(/[^a-zA-Z0-9_.-]/g, '').slice(0, 80) || 'UNKNOWN_ERROR';
+    const diagnosticStatus = Number.isInteger(error.status) ? error.status : null;
+    console.error('Studio Filebase multipart completion failed:', JSON.stringify({
+      stage: completionStage,
+      code: diagnosticCode,
+      status: diagnosticStatus,
+      message: String(error.message || 'Unknown error').slice(0, 500),
+    }));
+    return res.status(503).json({
+      success: false,
+      code: 'MEDIA_REGISTRATION_FAILED',
+      stage: completionStage,
+      diagnostic: diagnosticCode,
+      message: `Media registration failed at ${completionStage} (${diagnosticCode}). Retry once; if it persists, share this diagnostic with support.`,
+    });
   } finally { if (client) client.release(); }
 });
 router.post('/products/:productId/assets', async (req, res) => {
