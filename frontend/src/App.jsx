@@ -36,10 +36,10 @@ function trustedSocialUrl(value, allowedHosts) {
 }
 
 const socialContacts = [
-  { label: 'Telegram', url: trustedSocialUrl(import.meta.env.VITE_TELEGRAM_URL, ['t.me', 'telegram.me']) },
-  { label: 'WhatsApp', url: trustedSocialUrl(import.meta.env.VITE_WHATSAPP_URL, ['wa.me', 'www.whatsapp.com', 'api.whatsapp.com']) },
-  { label: 'Instagram', url: trustedSocialUrl(import.meta.env.VITE_INSTAGRAM_URL, ['instagram.com', 'www.instagram.com']) },
-  { label: 'Facebook', url: trustedSocialUrl(import.meta.env.VITE_FACEBOOK_URL, ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.me']) },
+  { label: 'Telegram', url: trustedSocialUrl(import.meta.env.VITE_TELEGRAM_URL || 'https://t.me/ybhowto', ['t.me', 'telegram.me']) },
+  { label: 'WhatsApp', url: trustedSocialUrl(import.meta.env.VITE_WHATSAPP_URL || 'https://whatsapp.com/channel/0029VbEjMQBKWEKjwwGjsZ1x', ['wa.me', 'whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com']) },
+  { label: 'Instagram', url: trustedSocialUrl(import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/aff_kilimall?knvt=cHBjcWlnZ3BqbWNw', ['instagram.com', 'www.instagram.com']) },
+  { label: 'Facebook', url: trustedSocialUrl(import.meta.env.VITE_FACEBOOK_URL || 'https://www.facebook.com/AffKilimall?mibextid=ZbWKwL', ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.me']) },
   { label: 'TikTok', url: trustedSocialUrl(import.meta.env.VITE_TIKTOK_URL, ['tiktok.com', 'www.tiktok.com']) },
   { label: 'YouTube', url: trustedSocialUrl(import.meta.env.VITE_YOUTUBE_URL, ['youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com']) },
 ].filter(contact => contact.url);
