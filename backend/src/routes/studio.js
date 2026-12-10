@@ -481,9 +481,9 @@ router.post('/products/:productId/assets/authorize', async (req, res) => {
   const lessonId = body.lessonId || null;
   const kind = contentType === 'application/pdf' ? 'document' : contentType.startsWith('video/') ? 'video' : contentType.startsWith('image/') ? 'image' : null;
   const allowed = kind === 'video' ? ['video/mp4','video/webm'] : kind === 'document' ? ['application/pdf'] : ['image/jpeg','image/png','image/webp'];
-  const maximum = kind === 'video' ? 500 * 1024 * 1024 : kind === 'document' ? 100 * 1024 * 1024 : 15 * 1024 * 1024;
+  const maximum = kind === 'video' ? 500 * 1024 * 1024 : kind === 'document' ? 40 * 1024 * 1024 : 15 * 1024 * 1024;
   if (!UUID_PATTERN.test(productId) || !kind || !allowed.includes(contentType) || !Number.isSafeInteger(size) || size < 12 || size > maximum || (lessonId && !UUID_PATTERN.test(lessonId))) {
-    return res.status(400).json({ success: false, message: 'Choose a JPEG/PNG/WebP image up to 15 MB, MP4/WebM video up to 500 MB, or PDF eBook up to 100 MB.' });
+    return res.status(400).json({ success: false, message: 'Choose a JPEG/PNG/WebP image up to 15 MB, MP4/WebM video up to 500 MB, or PDF eBook up to 40 MB.' });
   }
   try {
     const product = await accessibleDraft(productId, req.user);
