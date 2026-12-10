@@ -189,7 +189,7 @@ function ProductPresentation({ data }) {
   }, [data.product.slug]);
   const selectedVersion = versions.find(version => version.id === selectedVersionId) || versions[0];
   const lessons = selectedVersion.lessons || [];
-  const canCheckoutCompanyProduct = data.product.owner_type === 'company';
+  const canCheckoutProduct = data.product.owner_type === 'company' || selectedVersion.is_free === true;
   async function beginCheckout(event) {
     event.preventDefault();
     setCheckoutError('');
@@ -233,7 +233,7 @@ function ProductPresentation({ data }) {
           </select>
         </label>
         <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Selected version price</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Version {versionName(selectedVersion)}</span></div>
-        {canCheckoutCompanyProduct ? <form onSubmit={beginCheckout} style={{ display: 'grid', gap: 8 }}>
+        {canCheckoutProduct ? <form onSubmit={beginCheckout} style={{ display: 'grid', gap: 8 }}>
           <label htmlFor="checkout-customer-email" style={{ color: '#65748b', fontSize: 12, fontWeight: 700 }}>Email for your purchase</label>
           <input id="checkout-customer-email" type="email" autoComplete="email" required maxLength={254} value={customerEmail} onChange={event => setCustomerEmail(event.target.value)} placeholder="you@example.com" style={controlStyle}/>
           <button type="submit" disabled={checkoutBusy || !customerEmail.trim()} style={{ ...buttonStyle, opacity: checkoutBusy ? .7 : 1 }}><ShoppingBag size={17}/>{checkoutBusy ? (selectedVersion.is_free ? 'Preparing free access…' : 'Connecting to Paystack…') : (selectedVersion.is_free ? 'Get free access' : 'Continue to secure payment')}</button>
