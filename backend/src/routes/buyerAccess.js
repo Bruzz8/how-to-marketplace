@@ -94,12 +94,23 @@ function createBuyerAccessRouter(database = pool, storage = b2) {
         });
       }
 
+      const existingReview = await database.query(
+        `SELECT id, rating, title, review_text AS "reviewText", reviewed_at AS "reviewedAt"
+         FROM product_reviews WHERE purchase_id = $1 LIMIT 1`,
+        [req.purchase.purchase_id]
+      );
       return res.json({
         success: true,
         purchase: {
+          id: req.purchase.purchase_id,
+          productId: req.purchase.product_id,
+          productSlug: req.purchase.product_slug,
           productTitle: req.purchase.product_title,
           versionLabel: req.purchase.version_label,
+          customerEmail: req.purchase.customer_email,
+          orderReference: req.purchase.order_reference,
           purchasedVersionOnly: true,
+          review: existingReview.rows[0] || null,
         },
         lessons: lessons.rows,
         products,
@@ -108,6 +119,33 @@ function createBuyerAccessRouter(database = pool, storage = b2) {
     } catch (error) {
       console.error('Buyer content load failed:', error.message);
       return res.status(503).json({ success: false, message: 'Purchased content could not be loaded.' });
+    }
+  });
+
+  router.post('/review', requirePurchase, async (req, res) => {
+    res.set('Cache-Control', 'no-store, private');
+    const rating = Number(req.body?.rating);
+    const title = typeof req.body?.title === 'string' ? req.body.title.trim().slice(0, 180) : '';
+    const reviewText = typeof req.body?.reviewText === 'string' ? req.body.reviewText.trim().slice(0, 3000) : '';
+    if (!Number.isInteger(rating) || rating < 1 || rating > 5 || (!title && !reviewText)) {
+      return res.status(400).json({ success: false, message: 'Choose a 1–5 star rating and add a short review.' });
+    }
+    try {
+      const inserted = await database.query(
+        `INSERT INTO product_reviews
+           (purchase_id, product_id, product_version_id, rating, title, review_text, status)
+         VALUES ($1, $2, $3, $4, NULLIF($5, ''), NULLIF($6, ''), 'published')
+         ON CONFLICT (purchase_id) DO NOTHING
+         RETURNING id, rating, title, review_text AS "reviewText", reviewed_at AS "reviewedAt"`,
+        [req.purchase.purchase_id, req.purchase.product_id, req.purchase.product_version_id, rating, title, reviewText]
+      );
+      if (!inserted.rowCount) {
+        return res.status(409).json({ success: false, message: 'A review has already been submitted for this purchase.' });
+      }
+      return res.status(201).json({ success: true, message: 'Thank you. Your verified review has been published.', review: inserted.rows[0] });
+    } catch (error) {
+      console.error('Buyer verified review submission failed:', error.message);
+      return res.status(503).json({ success: false, message: 'Your review could not be saved right now. Please try again.' });
     }
   });
 
