@@ -80,12 +80,13 @@ function createFakeDatabase(options = {}) {
   };
 }
 
-async function withCheckout(database, callback) {
+async function withCheckout(database, callback, secretKey = 'sk_test_checkout_unit_test') {
   const originalFetch = global.fetch;
   const originalPaymentsEnabled = process.env.PAYMENTS_ENABLED;
   const originalPaystackKey = process.env.PAYSTACK_SECRET_KEY;
+  const originalDeliveryEnabled = process.env.PURCHASE_DELIVERY_ENABLED;
   process.env.PAYMENTS_ENABLED = 'true';
-  process.env.PAYSTACK_SECRET_KEY = 'sk_test_checkout_unit_test';
+  process.env.PAYSTACK_SECRET_KEY = secretKey;
   global.fetch = async (url, options) => {
     if (!String(url).startsWith('https://api.paystack.co/')) return originalFetch(url, options);
     const body = JSON.parse(options.body);
@@ -108,6 +109,8 @@ async function withCheckout(database, callback) {
     else process.env.PAYSTACK_SECRET_KEY = originalPaystackKey;
     if (originalPaymentsEnabled === undefined) delete process.env.PAYMENTS_ENABLED;
     else process.env.PAYMENTS_ENABLED = originalPaymentsEnabled;
+    if (originalDeliveryEnabled === undefined) delete process.env.PURCHASE_DELIVERY_ENABLED;
+    else process.env.PURCHASE_DELIVERY_ENABLED = originalDeliveryEnabled;
   }
 }
 
@@ -208,5 +211,16 @@ test('checkout does not send free products through paid checkout', async () => {
     assert.equal(response.status, 400);
     assert.match((await response.json()).message, /free/i);
   });
+  assert.equal(database.state.orderInsertCount, 0);
+});
+
+
+test('live Paystack checkout remains blocked until secure delivery is enabled', async () => {
+  const database = createFakeDatabase();
+  await withCheckout(database, async baseUrl => {
+    const response = await checkoutRequest(baseUrl);
+    assert.equal(response.status, 503);
+    assert.match((await response.json()).message, /secure buyer delivery/i);
+  }, 'sk_live_checkout_unit_test');
   assert.equal(database.state.orderInsertCount, 0);
 });
