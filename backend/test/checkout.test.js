@@ -157,7 +157,7 @@ test('checkout rejects invalid email, product identifiers and missing idempotenc
   const database = createFakeDatabase();
   await withCheckout(database, async baseUrl => {
     const invalidEmail = await checkoutRequest(baseUrl, { email: 'bad-email' });
-    assert.equal(invalidEmail.status, 400);
+    assert.equal(invalidEmail.status, 422);
     assert.match((await invalidEmail.json()).message, /email/i);
 
     const invalidProduct = await checkoutRequest(baseUrl, { productId: 'not-a-uuid' });
