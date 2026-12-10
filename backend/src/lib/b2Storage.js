@@ -111,9 +111,6 @@ async function presignUploadPart({ key, uploadId, partNumber, expiresIn = 900 })
     throw new Error('Invalid multipart part number.');
   }
   const { bucket } = configuration();
-  const url = new URL(objectUrl(bucket, key));
-  url.searchParams.set('partNumber', String(partNumber));
-  url.searchParams.set('uploadId', uploadId);
   // aws4fetch reads X-Amz-Expires from the URL when creating a presigned request.
   const signingUrl = new URL(objectUrl(bucket, key));
   signingUrl.searchParams.set('partNumber', String(partNumber));
