@@ -2,6 +2,7 @@ const express = require('express');
 const crypto = require('node:crypto');
 const { pool } = require('../config/database');
 const { authenticate, requireRole, requirePermission } = require('../middleware/authenticate');
+const { validateEmailAddress } = require('../lib/emailValidation');
 
 const router = express.Router();
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -26,6 +27,16 @@ router.post('/requests', async (req, res) => {
   }
   if (message.length > 5000) return res.status(400).json({ success: false, message: 'Your request is too long. Please keep it under 5,000 characters.' });
 
+  let validatedEmail;
+  try {
+    const validation = await validateEmailAddress(email);
+    if (!validation.valid) return res.status(422).json({ success: false, message: validation.reason });
+    validatedEmail = validation.email;
+  } catch (error) {
+    console.warn('Product request email validation unavailable:', error.code || error.message);
+    return res.status(503).json({ success: false, message: 'We cannot verify this email domain right now. Please try again shortly.' });
+  }
+
   let client;
   try {
     client = await pool.connect();
@@ -36,7 +47,7 @@ router.post('/requests', async (req, res) => {
        WHERE LOWER(customer_email) = $1
          AND category = 'tutorial_content'
          AND created_at > NOW() - INTERVAL '15 minutes'`,
-      [email]
+      [validatedEmail]
     );
     if (recent.rows[0].count >= 3) {
       await client.query('ROLLBACK');
@@ -49,12 +60,12 @@ router.post('/requests', async (req, res) => {
          (ticket_reference, customer_email, customer_name, subject, category, priority, status)
        VALUES ($1, $2, $3, $4, 'tutorial_content', 'normal', 'open')
        RETURNING id, ticket_reference, subject, status, created_at`,
-      [reference, email, name, subject]
+      [reference, validatedEmail, name, subject]
     );
     await client.query(
       `INSERT INTO support_messages (ticket_id, sender_email, sender_type, message)
        VALUES ($1, $2, 'customer', $3)`,
-      [ticket.rows[0].id, email, message]
+      [ticket.rows[0].id, validatedEmail, message]
     );
     // Create durable in-app alerts for platform administrators/support staff.
     // These stay inside the admin environment; creator accounts are excluded.
