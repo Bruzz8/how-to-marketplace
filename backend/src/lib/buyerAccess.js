@@ -64,7 +64,7 @@ async function findActivePurchase(database, token) {
     `SELECT pu.id AS purchase_id, pu.customer_email, pu.product_id,
             pu.product_version_id, pu.entitlement_status,
             pv.version_label, p.title AS product_title, p.slug AS product_slug,
-            o.order_reference
+            p.description AS product_description, o.order_reference
      FROM access_tokens at
      JOIN purchases pu ON pu.id = at.purchase_id
      JOIN order_items oi ON oi.id = pu.order_item_id

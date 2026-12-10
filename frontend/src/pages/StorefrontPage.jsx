@@ -127,7 +127,7 @@ function CataloguePage() {
           </Link>
           <div className="catalogue-product-card-body">
             <h3 className="catalogue-product-title">{product.title}</h3>
-            <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
+            <p className="catalogue-product-description">{product.short_description || 'A practical learning resource.'}</p>
             <Link className="catalogue-buy-link catalogue-buy-combined" to={`/products/${encodeURIComponent(product.slug)}`} aria-label={product.is_free ? `Get free access to ${product.title}` : `Buy ${product.title} for ${money(product)}`}><strong>{money(product)}</strong><span>{product.is_free ? 'Get free access' : 'Buy'}</span><ArrowRight size={15}/></Link>
             <Link className="catalogue-rating" to={`/products/${encodeURIComponent(product.slug)}#reviews`} aria-label={`${ratingLabel}. View or write a review`} title="View or write a review">
               <span className="catalogue-rating-stars" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => <span key={index} className={index < Math.round(rating) ? 'is-filled' : ''}>★</span>)}</span>
@@ -226,7 +226,11 @@ function ProductPresentation({ data }) {
       {data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}
       <div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'YB TECH COMPANY ORIGINAL' : 'INDEPENDENT CREATOR'}</div><p className="catalogue-detail-publisher">Published by <strong>{data.product.publisher_name || (data.product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></p>
       <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1>
-      <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description || data.product.description}</p>
+      {data.product.short_description && <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description}</p>}
+      {data.product.description && <section aria-labelledby="product-full-description-heading" style={{ marginTop: 22, padding: '20px 22px', border: '1px solid #dce6f2', borderRadius: 14, background: '#f8fbff' }}>
+        <h2 id="product-full-description-heading" style={{ color: '#10243e', fontSize: 22, margin: '0 0 10px' }}>Full product description</h2>
+        <div style={{ ...mutedStyle, color: '#35445a', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{data.product.description}</div>
+      </section>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 14, marginTop: 24, alignItems: 'end' }}>
         <label style={{ display: 'grid', gap: 7, color: '#65748b', fontSize: 13, fontWeight: 700 }} htmlFor="product-version-select">Choose a published version
           <select id="product-version-select" value={selectedVersion.id} onChange={event => { setSelectedVersionId(event.target.value); setCheckoutKey(''); setCheckoutError(''); }} style={controlStyle}>
