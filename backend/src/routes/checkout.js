@@ -53,18 +53,17 @@ function createCheckoutRouter(database = pool) {
   });
 
   router.post('/orders', async (req, res) => {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    let email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const productId = typeof req.body?.productId === 'string' ? req.body.productId : '';
     const productVersionId = typeof req.body?.productVersionId === 'string' ? req.body.productVersionId : '';
     const idempotencyKey = req.get('idempotency-key') || '';
 
-    let checkedEmail;
     try {
       const validation = await validateEmailAddress(email);
       if (!validation.valid) {
         return res.status(422).json({ success: false, message: validation.reason });
       }
-      checkedEmail = validation.email;
+      email = validation.email;
     } catch (error) {
       console.warn('Checkout email validation unavailable:', error.code || error.message);
       return res.status(503).json({ success: false, message: 'We cannot verify this email domain right now. Please try again shortly.' });
