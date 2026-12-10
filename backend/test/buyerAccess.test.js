@@ -49,6 +49,9 @@ test('purchase access recovery scopes credentials to the order reference and pur
   };
   const issued = await issuePurchaseTokens(database, 'HTO-0123456789ABCDEF0123456789ABCDEF', 'buyer@example.com');
   assert.equal(issued.length, 1);
+  assert.match(calls[1].sql, /o\.total_minor = 0/);
+  assert.match(calls[1].sql, /verified_payment\.status = 'successful'/);
+  assert.match(calls[1].sql, /verified_payment\.verified_at IS NOT NULL/);
   assert.equal(calls[1].params[0], 'HTO-0123456789ABCDEF0123456789ABCDEF');
   assert.equal(calls[1].params[1], 'buyer@example.com');
   const insert = calls.find(call => call.sql.includes('INSERT INTO access_tokens'));
