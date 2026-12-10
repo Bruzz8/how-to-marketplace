@@ -120,11 +120,9 @@ test('purchase recovery requires matching email and order reference and issues a
 });
 
 
-test('ebook delivery produces a buyer-watermarked PDF from a private Filebase object', async () => {
+test('buyer can download the original purchased product file without buyer-specific watermarking', async () => {
   const credential = createBuyerToken();
-  const sourcePdf = await PDFDocument.create();
-  sourcePdf.addPage([595, 842]);
-  const sourceBytes = Buffer.from(await sourcePdf.save());
+  const sourceFile = Buffer.from('%PDF-1.4 original company-prepared product');
   const purchase = {
     purchase_id: 'purchase-2',
     customer_email: 'buyer@example.com',
@@ -137,30 +135,30 @@ test('ebook delivery produces a buyer-watermarked PDF from a private Filebase ob
     async query(sql, params = []) {
       if (sql.includes('FROM access_tokens at')) return { rowCount: 1, rows: [purchase] };
       if (sql.includes('UPDATE access_tokens')) return { rowCount: 1, rows: [] };
-      if (sql.includes('LOWER(detected_content_type)')) {
+      if (sql.includes('FROM studio_assets') && sql.includes('LIMIT 1')) {
         assert.equal(params[0], '11111111-1111-4111-8111-111111111111');
         assert.equal(params[1], 'version-2');
-        return { rowCount: 1, rows: [{ storage_key: 'private/ebook.pdf', original_filename: 'guide.pdf', detected_content_type: 'application/pdf', size_bytes: sourceBytes.length }] };
+        return { rowCount: 1, rows: [{ storage_key: 'private/product.pdf', original_filename: 'guide.pdf', detected_content_type: 'application/pdf', size_bytes: sourceFile.length, asset_kind: 'document' }] };
       }
       throw new Error(`Unexpected database query: ${sql}`);
     },
   };
   const storage = {
     async createPrivateReadUrl(key, seconds) {
-      assert.equal(key, 'private/ebook.pdf');
+      assert.equal(key, 'private/product.pdf');
       assert.equal(seconds, 120);
-      return 'https://private.example/signed-ebook';
+      return 'https://private.example/signed-product';
     },
   };
   const upstreamMock = mock.method(global, 'fetch', async url => {
-    assert.equal(String(url), 'https://private.example/signed-ebook');
-    return new Response(sourceBytes, { status: 200, headers: { 'Content-Type': 'application/pdf' } });
+    assert.equal(String(url), 'https://private.example/signed-product');
+    return new Response(sourceFile, { status: 200, headers: { 'Content-Type': 'application/pdf' } });
   });
 
   try {
     await withServer(database, storage, async base => {
       const response = await new Promise((resolve, reject) => {
-        http.get(`${base}/api/access/ebooks/11111111-1111-4111-8111-111111111111`, {
+        http.get(`${base}/api/access/products/11111111-1111-4111-8111-111111111111/download`, {
           headers: { Authorization: `Bearer ${credential.token}` },
         }, incoming => {
           const chunks = [];
@@ -171,10 +169,7 @@ test('ebook delivery produces a buyer-watermarked PDF from a private Filebase ob
       assert.equal(response.status, 200);
       assert.equal(response.headers['content-type'], 'application/pdf');
       assert.match(response.headers['content-disposition'], /attachment/);
-      assert.equal(response.body.subarray(0, 5).toString('ascii'), '%PDF-');
-      const deliveredPdf = await PDFDocument.load(response.body);
-      assert.equal(deliveredPdf.getPageCount(), 1);
-      assert.ok(response.body.length > sourceBytes.length);
+      assert.deepEqual(response.body, sourceFile);
     });
   } finally {
     upstreamMock.mock.restore();
