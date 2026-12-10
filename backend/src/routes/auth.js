@@ -22,6 +22,22 @@ function emailPreflightRateLimited(req) {
   return current.count > RATE_LIMIT;
 }
 
+router.post('/validate-email', async (req, res) => {
+  if (emailPreflightRateLimited(req)) {
+    return res.status(429).json({ success: false, valid: false, message: 'Too many email checks. Please wait a minute and try again.' });
+  }
+  try {
+    const result = await validateEmailAddress(req.body?.email);
+    if (!result.valid) {
+      return res.status(422).json({ success: false, valid: false, message: result.reason, suggestedDomain: result.suggestedDomain || null });
+    }
+    return res.status(200).json({ success: true, valid: true, email: result.email });
+  } catch (error) {
+    console.warn('Email validation temporarily unavailable:', error.code || error.message);
+    return res.status(503).json({ success: false, valid: false, message: 'We cannot verify this email domain right now. Please try again shortly.' });
+  }
+});
+
 router.post('/email-preflight', async (req, res) => {
   if (emailPreflightRateLimited(req)) {
     return res.status(429).json({

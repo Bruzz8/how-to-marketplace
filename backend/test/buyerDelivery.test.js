@@ -11,6 +11,15 @@ const { createBuyerAccessRouter } = require('../src/routes/buyerAccess');
 const { createBuyerToken } = require('../src/lib/buyerAccess');
 
 async function withServer(database, storage, run) {
+  const originalFetch = global.fetch;
+  global.fetch = async (url, options) => {
+    if (String(url).startsWith('https://cloudflare-dns.com/dns-query')) {
+      return new Response(JSON.stringify({ Status: 0, Answer: [{ type: 15, data: '10 mx.example.com.' }] }), {
+        status: 200, headers: { 'content-type': 'application/dns-json' },
+      });
+    }
+    return originalFetch(url, options);
+  };
   const app = express();
   app.use(express.json());
   app.use('/api/access', createBuyerAccessRouter(database, storage));
@@ -21,6 +30,7 @@ async function withServer(database, storage, run) {
     await run(`http://127.0.0.1:${address.port}`);
   } finally {
     await new Promise(resolve => server.close(resolve));
+    global.fetch = originalFetch;
   }
 }
 

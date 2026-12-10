@@ -3,6 +3,7 @@ import { Link, useLocation, useParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { formatMinorAmount } from '../lib/money';
 import SupportRequestWidget from '../components/SupportRequestWidget';
+import { validateEmail } from '../lib/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 const pageStyle = { maxWidth: 1180, margin: '0 auto', padding: '36px 22px 80px' };
@@ -194,15 +195,15 @@ function ProductPresentation({ data }) {
     event.preventDefault();
     setCheckoutError('');
     const email = customerEmail.trim().toLowerCase();
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) { setCheckoutError('Enter a valid email address.'); return; }
     setCheckoutBusy(true);
     const key = checkoutKey || crypto.randomUUID();
     setCheckoutKey(key);
     try {
+      const checkedEmail = await validateEmail(email);
       const response = await fetch(API_BASE_URL + '/api/checkout/orders', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', 'Idempotency-Key': key, Accept: 'application/json' },
-        body: JSON.stringify({ email, productId: data.product.id, productVersionId: selectedVersion.id }),
+        body: JSON.stringify({ email: checkedEmail, productId: data.product.id, productVersionId: selectedVersion.id }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'We could not start your payment.');

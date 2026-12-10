@@ -108,6 +108,9 @@ async function withCheckout(database, callback, secretKey = 'sk_test_checkout_un
   process.env.PAYMENTS_ENABLED = 'true';
   process.env.PAYSTACK_SECRET_KEY = secretKey;
   global.fetch = async (url, options) => {
+    if (String(url).startsWith('https://cloudflare-dns.com/dns-query')) {
+      return { ok: true, async json() { return { Status: 0, Answer: [{ type: 15, data: '10 mx.example.com.' }] }; } };
+    }
     if (!String(url).startsWith('https://api.paystack.co/')) return originalFetch(url, options);
     const body = JSON.parse(options.body);
     return { ok: true, async json() { return { status: true, data: {
@@ -154,7 +157,7 @@ test('checkout rejects invalid email, product identifiers and missing idempotenc
   const database = createFakeDatabase();
   await withCheckout(database, async baseUrl => {
     const invalidEmail = await checkoutRequest(baseUrl, { email: 'bad-email' });
-    assert.equal(invalidEmail.status, 400);
+    assert.equal(invalidEmail.status, 422);
     assert.match((await invalidEmail.json()).message, /email/i);
 
     const invalidProduct = await checkoutRequest(baseUrl, { productId: 'not-a-uuid' });
@@ -162,6 +165,16 @@ test('checkout rejects invalid email, product identifiers and missing idempotenc
 
     const missingKey = await checkoutRequest(baseUrl, {}, '');
     assert.equal(missingKey.status, 400);
+  });
+  assert.equal(database.state.orderInsertCount, 0);
+});
+
+test('checkout rejects misspelled email provider domains before creating an order', async () => {
+  const database = createFakeDatabase();
+  await withCheckout(database, async baseUrl => {
+    const response = await checkoutRequest(baseUrl, { email: 'learner@gmial.com' });
+    assert.equal(response.status, 422);
+    assert.match((await response.json()).message, /gmail\.com/i);
   });
   assert.equal(database.state.orderInsertCount, 0);
 });

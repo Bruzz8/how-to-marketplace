@@ -4,9 +4,9 @@ const { pool } = require('../config/database');
 const { initializeTransaction, verifyTransaction } = require('../lib/paystack');
 const { processPaystackWebhook } = require('../lib/paystackWebhook');
 const { issuePurchaseTokens } = require('../lib/buyerAccess');
+const { validateEmailAddress } = require('../lib/emailValidation');
 
 const UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
 function createCheckoutRouter(database = pool) {
   const router = express.Router();
@@ -53,13 +53,20 @@ function createCheckoutRouter(database = pool) {
   });
 
   router.post('/orders', async (req, res) => {
-    const email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
+    let email = typeof req.body?.email === 'string' ? req.body.email.trim().toLowerCase() : '';
     const productId = typeof req.body?.productId === 'string' ? req.body.productId : '';
     const productVersionId = typeof req.body?.productVersionId === 'string' ? req.body.productVersionId : '';
     const idempotencyKey = req.get('idempotency-key') || '';
 
-    if (!EMAIL_PATTERN.test(email) || email.length > 254) {
-      return res.status(400).json({ success: false, message: 'Enter a valid email address for purchase access.' });
+    try {
+      const validation = await validateEmailAddress(email);
+      if (!validation.valid) {
+        return res.status(422).json({ success: false, message: validation.reason });
+      }
+      email = validation.email;
+    } catch (error) {
+      console.warn('Checkout email validation unavailable:', error.code || error.message);
+      return res.status(503).json({ success: false, message: 'We cannot verify this email domain right now. Please try again shortly.' });
     }
     if (!UUID_PATTERN.test(productId) || !UUID_PATTERN.test(productVersionId)) {
       return res.status(400).json({ success: false, message: 'Choose a valid published product version.' });

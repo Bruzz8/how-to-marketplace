@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { MessageCircle, Send, X, CheckCircle2 } from 'lucide-react';
+import { validateEmail } from '../lib/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -19,10 +20,11 @@ export default function SupportRequestWidget() {
     setError('');
     setBusy(true);
     try {
+      const checkedEmail = await validateEmail(form.email);
       const response = await fetch(`${API_BASE_URL}/api/support/requests`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify(form),
+        body: JSON.stringify({ ...form, email: checkedEmail }),
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok || !payload.success) throw new Error(payload.message || 'Your request could not be sent.');

@@ -3,6 +3,7 @@ const assert = require('node:assert/strict');
 const {
   parseEmailAddress,
   isDisposableDomain,
+  findProviderDomainTypo,
   hasMailRoute,
   validateEmailAddress,
 } = require('../src/lib/emailValidation');
@@ -37,6 +38,36 @@ test('blocks common disposable domains and their subdomains', () => {
   assert.equal(isDisposableDomain('sub.yopmail.com'), true);
   assert.equal(isDisposableDomain('company.com'), false);
   assert.equal(isDisposableDomain('custom-temp.example', 'custom-temp.example'), true);
+});
+
+test('rejects common misspellings of major email providers with a correction', async () => {
+  for (const [domain, expected] of [
+    ['gmial.com', 'gmail.com'],
+    ['gmai.com', 'gmail.com'],
+    ['gmail.co', 'gmail.com'],
+    ['outlok.com', 'outlook.com'],
+    ['yaho.com', 'yahoo.com'],
+    ['hotmial.com', 'hotmail.com'],
+  ]) {
+    assert.equal(findProviderDomainTypo(domain), expected, domain);
+    const result = await validateEmailAddress(`person@${domain}`);
+    assert.equal(result.valid, false, domain);
+    assert.equal(result.suggestedDomain, expected, domain);
+  }
+});
+
+test('does not reject valid custom domains or other legitimate providers as provider typos', () => {
+  for (const domain of ['mail.com', 'email.com', 'company.example', 'gmail.com', 'outlook.com']) {
+    assert.equal(findProviderDomainTypo(domain), null, domain);
+  }
+});
+
+test('blocks expanded disposable domains before attempting DNS checks', async () => {
+  for (const domain of ['mailinator.com', 'yopmail.com', 'tempmail.com', '10minutemail.de', 'emailnator.com']) {
+    const result = await validateEmailAddress(`person@${domain}`);
+    assert.equal(result.valid, false, domain);
+    assert.match(result.reason, /disposable/i);
+  }
 });
 
 test('accepts domains with MX records', async () => {

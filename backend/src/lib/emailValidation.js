@@ -1,7 +1,33 @@
 const { domainToASCII } = require('node:url');
 
+const COMMON_PROVIDER_DOMAINS = [
+  'gmail.com', 'googlemail.com', 'outlook.com', 'hotmail.com', 'live.com', 'mail.com', 'email.com',
+  'yahoo.com', 'yahoo.co.uk', 'yahoo.fr', 'ymail.com', 'icloud.com', 'icloud.co.uk', 'me.com', 'mac.com',
+  'aol.com', 'proton.me', 'protonmail.com', 'zoho.com', 'yandex.com',
+  'gmx.com', 'gmx.de', 'fastmail.com', 'hey.com', 'outlook.co.uk', 'hotmail.co.uk',
+];
+
 const DEFAULT_DISPOSABLE_DOMAINS = new Set([
   '10minutemail.com',
+  '10minutemail.de',
+  'emailnator.com',
+  'tempmailaddress.com',
+  'tempmailo.net',
+  'temp-mail.io',
+  'mailinator.net',
+  'mailinator.org',
+  'guerrillamail.net',
+  'guerrillamail.org',
+  'getnada.email',
+  'disposable.com',
+  'spamgourmet.com',
+  'spam4.me',
+  'mohmal.in',
+  'burnermail.net',
+  'fake-mail.net',
+  'fakemail.net',
+  'inboxbear.com',
+  'tempmail.us.com',
   '10minutemail.net',
   '1secmail.com',
   '1secmail.net',
@@ -85,6 +111,39 @@ function parseEmailAddress(value) {
   )) return null;
 
   return { email, domain };
+}
+
+function damerauLevenshtein(left, right) {
+  const rows = left.length + 1;
+  const columns = right.length + 1;
+  const matrix = Array.from({ length: rows }, () => Array(columns).fill(0));
+  for (let i = 0; i < rows; i += 1) matrix[i][0] = i;
+  for (let j = 0; j < columns; j += 1) matrix[0][j] = j;
+  for (let i = 1; i < rows; i += 1) {
+    for (let j = 1; j < columns; j += 1) {
+      const cost = left[i - 1] === right[j - 1] ? 0 : 1;
+      matrix[i][j] = Math.min(
+        matrix[i - 1][j] + 1,
+        matrix[i][j - 1] + 1,
+        matrix[i - 1][j - 1] + cost
+      );
+      if (i > 1 && j > 1 && left[i - 1] === right[j - 2] && left[i - 2] === right[j - 1]) {
+        matrix[i][j] = Math.min(matrix[i][j], matrix[i - 2][j - 2] + 1);
+      }
+    }
+  }
+  return matrix[left.length][right.length];
+}
+
+function findProviderDomainTypo(domain) {
+  const normalized = String(domain || '').toLowerCase();
+  if (COMMON_PROVIDER_DOMAINS.includes(normalized)) return null;
+  for (const expected of COMMON_PROVIDER_DOMAINS) {
+    const distance = damerauLevenshtein(normalized, expected);
+    const threshold = 2;
+    if (normalized !== expected && distance <= threshold) return expected;
+  }
+  return null;
 }
 
 function isDisposableDomain(domain, extraDomains = '') {
@@ -182,6 +241,11 @@ async function validateEmailAddress(value, options = {}) {
     return { valid: false, reason: 'Temporary or disposable email addresses are not accepted. Use a permanent email address.' };
   }
 
+  const suggestedDomain = findProviderDomainTypo(parsed.domain);
+  if (suggestedDomain) {
+    return { valid: false, reason: `Did you mean ${suggestedDomain}? Check the email domain and try again.`, suggestedDomain };
+  }
+
   const resolver = options.resolver || workersDnsResolver;
   const hasRoute = await hasMailRoute(parsed.domain, resolver);
   if (!hasRoute) {
@@ -194,6 +258,7 @@ async function validateEmailAddress(value, options = {}) {
 module.exports = {
   parseEmailAddress,
   isDisposableDomain,
+  findProviderDomainTypo,
   hasMailRoute,
   validateEmailAddress,
 };
