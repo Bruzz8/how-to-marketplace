@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
+import { validateEmail } from '../lib/api';
 
 const API_BASE_URL = import.meta.env.VITE_API_BASE_URL || '';
 
@@ -15,10 +16,11 @@ export default function PurchaseRecoveryPage() {
     setBusy(true);
     setError('');
     try {
+      const checkedEmail = await validateEmail(email);
       const response = await fetch(`${API_BASE_URL}/api/access/recover`, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json', Accept: 'application/json' },
-        body: JSON.stringify({ email: email.trim(), orderReference: orderReference.trim() }),
+        body: JSON.stringify({ email: checkedEmail, orderReference: orderReference.trim() }),
         cache: 'no-store',
       });
       const payload = await response.json().catch(() => ({}));
