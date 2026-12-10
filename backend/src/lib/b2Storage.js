@@ -140,7 +140,22 @@ async function headObject(key) {
 async function readObjectPrefix(key, bytes = 16) {
   const end = Math.max(12, Math.min(Number(bytes) || 16, 64)) - 1;
   const response = await request(key, { headers: { Range: `bytes=0-${end}` } });
-  return Buffer.from(await response.arrayBuffer());
+  const contentRange = response.headers.get('content-range') || '';
+  const rangeMatch = contentRange.match(/^bytes\s+(\d+)-(\d+)\/(\d+)$/i);
+  if (response.status !== 206 || !rangeMatch || Number(rangeMatch[1]) !== 0) {
+    await response.body?.cancel().catch(() => {});
+    const error = new Error('Filebase did not return a valid partial-content response for object verification.');
+    error.code = 'FILEBASE_RANGE_METADATA_INVALID';
+    error.status = response.status;
+    throw error;
+  }
+  return {
+    buffer: Buffer.from(await response.arrayBuffer()),
+    ContentLength: Number(rangeMatch[3]),
+    ContentType: response.headers.get('content-type') || undefined,
+    ETag: response.headers.get('etag') || undefined,
+    VersionId: response.headers.get('x-amz-version-id') || undefined,
+  };
 }
 
 async function createPrivateReadUrl(key, expiresIn = 300) {
