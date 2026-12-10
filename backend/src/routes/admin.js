@@ -250,7 +250,7 @@ router.get('/settings/social', requirePermission('platform.settings.manage'), as
     );
     const settings = Object.fromEntries(result.rows.map(row => [
       row.setting_key,
-      typeof row.setting_value === 'string' ? JSON.parse(row.setting_value) : row.setting_value,
+      row.setting_value,
     ]));
     return res.json({ success: true, settings });
   } catch (error) {
