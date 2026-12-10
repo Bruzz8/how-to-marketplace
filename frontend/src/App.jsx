@@ -5,7 +5,8 @@ import {
   GraduationCap, Library, LockKeyhole, LogOut, Menu, ShieldCheck,
   Sparkles, X
 } from 'lucide-react';
-import { apiRequest, preflightEmail } from './lib/api';
+import { apiRequest, preflightEmail, publicApiRequest } from './lib/api';
+import AdminSettingsPage from './pages/AdminSettingsPage';
 import { authClient, authConfigured } from './lib/auth';
 import AdminDashboard from './pages/AdminDashboard';
 import CreatorDashboard from './pages/CreatorDashboard';
@@ -35,14 +36,14 @@ function trustedSocialUrl(value, allowedHosts) {
   }
 }
 
-const socialContacts = [
-  { label: 'Telegram', url: trustedSocialUrl(import.meta.env.VITE_TELEGRAM_URL || 'https://t.me/ybhowto', ['t.me', 'telegram.me']) },
-  { label: 'WhatsApp', url: trustedSocialUrl(import.meta.env.VITE_WHATSAPP_URL || 'https://whatsapp.com/channel/0029VbEjMQBKWEKjwwGjsZ1x', ['wa.me', 'whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com']) },
-  { label: 'Instagram', url: trustedSocialUrl(import.meta.env.VITE_INSTAGRAM_URL || 'https://www.instagram.com/aff_kilimall?knvt=cHBjcWlnZ3BqbWNw', ['instagram.com', 'www.instagram.com']) },
-  { label: 'Facebook', url: trustedSocialUrl(import.meta.env.VITE_FACEBOOK_URL || 'https://www.facebook.com/AffKilimall?mibextid=ZbWKwL', ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.me']) },
-  { label: 'TikTok', url: trustedSocialUrl(import.meta.env.VITE_TIKTOK_URL, ['tiktok.com', 'www.tiktok.com']) },
-  { label: 'YouTube', url: trustedSocialUrl(import.meta.env.VITE_YOUTUBE_URL, ['youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com']) },
-].filter(contact => contact.url);
+const socialChannels = [
+  { label: 'Telegram', key: 'social_telegram_url', hosts: ['t.me', 'telegram.me'] },
+  { label: 'WhatsApp', key: 'social_whatsapp_url', hosts: ['wa.me', 'whatsapp.com', 'www.whatsapp.com', 'api.whatsapp.com'] },
+  { label: 'Instagram', key: 'social_instagram_url', hosts: ['instagram.com', 'www.instagram.com'] },
+  { label: 'Facebook', key: 'social_facebook_url', hosts: ['facebook.com', 'www.facebook.com', 'm.facebook.com', 'fb.me'] },
+  { label: 'TikTok', key: 'social_tiktok_url', hosts: ['tiktok.com', 'www.tiktok.com'] },
+  { label: 'YouTube', key: 'social_youtube_url', hosts: ['youtube.com', 'www.youtube.com', 'youtu.be', 'm.youtube.com'] },
+];
 
 function SocialIcon({ label }) {
   const common = { fill: 'none', stroke: 'currentColor', strokeWidth: 1.8, strokeLinecap: 'round', strokeLinejoin: 'round' };
@@ -140,12 +141,26 @@ function Header() {
 }
 
 function Footer() {
+  const [socialSettings, setSocialSettings] = useState({});
+  useEffect(() => {
+    let active = true;
+    publicApiRequest('/api/platform/config')
+      .then(result => { if (active) setSocialSettings(result.social || {}); })
+      .catch(() => { if (active) setSocialSettings({}); });
+    return () => { active = false; };
+  }, []);
+
   return (
     <footer className="site-footer">
       <div className="footer-main">
         <div><Brand light /><p>Practical knowledge. Clear guidance.<br />Skills that move you forward.</p></div>
         <div className="footer-links"><span>Explore</span><a href="/#discover">Discover learning</a><Link to="/sign-up">Apply as a creator</Link><Link to="/sign-in">Sign in</Link></div>
-        <div className="footer-links footer-contact"><span>Talk to our team</span>{validSupportEmail && <a href={`mailto:${validSupportEmail}`}>Email support</a>}{socialContacts.length > 0 && <div className="footer-socials" aria-label="Our social media channels">{socialContacts.map(contact => <a className="footer-social-link" key={contact.label} href={contact.url} target="_blank" rel="noopener noreferrer" aria-label={contact.label} title={contact.label}><SocialIcon label={contact.label}/><span>{contact.label}</span></a>)}</div>}<a href="/#how-it-works">How it works</a>{!validSupportEmail && socialContacts.length === 0 && <small>Our contact channels will appear here soon.</small>}</div>
+        <div className="footer-links footer-contact"><span>Talk to our team</span>{validSupportEmail && <a href={`mailto:${validSupportEmail}`}>Email support</a>}<div className="footer-socials" aria-label="Our social media channels">{socialChannels.map(channel => {
+          const url = trustedSocialUrl(socialSettings[channel.key], channel.hosts);
+          return url
+            ? <a className="footer-social-link" key={channel.label} href={url} target="_blank" rel="noopener noreferrer" aria-label={channel.label} title={channel.label}><SocialIcon label={channel.label}/><span>{channel.label}</span></a>
+            : <span className="footer-social-link footer-social-link-disabled" key={channel.label} aria-label={`${channel.label} link not configured`} title={`${channel.label} link not configured`}><SocialIcon label={channel.label}/><span>{channel.label}</span></span>;
+        })}</div><a href="/#how-it-works">How it works</a></div>
       </div>
       <div className="footer-bottom"><span>© {new Date().getFullYear()} YB TECH COMPANY. All rights reserved.</span><span>Built for curious minds, everywhere.</span></div>
     </footer>
@@ -563,6 +578,7 @@ export default function App() {
     <Route path="/creator/tutorials" element={<CreatorTutorials />} />
     <Route path="/studio" element={<StudioPage />} />
     <Route path="/admin" element={<AdminDashboard />} />
+    <Route path="/admin/settings" element={<AdminSettingsPage />} />
     <Route path="*" element={<NotFound />} />
   </Routes></AuthProvider>;
 }
