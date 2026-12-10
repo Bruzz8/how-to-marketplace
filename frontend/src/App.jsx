@@ -224,6 +224,52 @@ function AuthNotice({ type = 'error', children }) {
   return <div className={`form-notice notice-${type}`} role={type === 'error' ? 'alert' : 'status'}>{type === 'success' && <CheckCircle2 size={17} />}{children}</div>;
 }
 
+function GoogleSignInButton({ setError, setBusy }) {
+  const navigate = useNavigate();
+  async function signInWithGoogle() {
+    setError('');
+    setBusy(true);
+    try {
+      const result = await authClient.signIn.social({
+        provider: 'google',
+        callbackURL: `${window.location.origin}/account`,
+      });
+      if (result?.error) throw new Error(result.error.message || 'Google sign-in could not be started.');
+    } catch (error) {
+      setError(error.message || 'Google sign-in could not be started. Please try again.');
+      setBusy(false);
+    }
+  }
+  return <button className="button button-secondary button-full google-signin-button" type="button" onClick={signInWithGoogle}>
+    <span className="google-g" aria-hidden="true">G</span> Continue with Google
+  </button>;
+}
+
+function NotificationScrollManager() {
+  useEffect(() => {
+    const handled = new WeakSet();
+    const scrollToNotice = node => {
+      if (!(node instanceof Element)) return;
+      const notice = node.matches('[role="alert"], .notice-success, .workspace-feedback.success, .workspace-settings-success, .studio-feedback.success, .request-chat-success')
+        ? node
+        : node.closest('[role="alert"], .notice-success, .workspace-feedback.success, .workspace-settings-success, .studio-feedback.success, .request-chat-success');
+      if (!notice || handled.has(notice)) return;
+      handled.add(notice);
+      window.requestAnimationFrame(() => notice.scrollIntoView({ behavior: 'smooth', block: 'start' }));
+    };
+    const observer = new MutationObserver(records => {
+      for (const record of records) {
+        if (record.type === 'childList') record.addedNodes.forEach(scrollToNotice);
+        else if (record.type === 'characterData') scrollToNotice(record.target.parentElement);
+      }
+    });
+    observer.observe(document.body, { subtree: true, childList: true, characterData: true });
+    document.querySelectorAll('[role="alert"], .notice-success, .workspace-feedback.success, .workspace-settings-success, .studio-feedback.success, .request-chat-success').forEach(scrollToNotice);
+    return () => observer.disconnect();
+  }, []);
+  return null;
+}
+
 function SignInPage() {
   const navigate = useNavigate();
   const location = useLocation();
@@ -260,6 +306,7 @@ function SignInPage() {
       <div className="password-field"><input id="signin-password" type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} placeholder="Enter your password" required /><button type="button" className="password-toggle" aria-label={showPassword ? "Hide password" : "Show password"} aria-pressed={showPassword} onClick={() => setShowPassword(!showPassword)}>{showPassword ? 'Hide' : 'Show'}</button></div>
       <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Signing you in…' : 'Sign in'} <ArrowRight size={17} /></button>
     </form>
+    <GoogleSignInButton setError={setError} setBusy={setBusy} />
     <div className="secure-caption"><LockKeyhole size={14} /> Your credentials are handled securely by Neon Auth.</div>
   </AuthLayout>;
 }
@@ -309,6 +356,7 @@ function SignUpPage() {
       <button className="button button-primary button-full" type="submit" disabled={busy}>{busy ? 'Creating your account…' : 'Create account'} <ArrowRight size={17} /></button>
       <p className="form-hint">Use at least 8 characters. Never reuse a password from another service.</p>
     </form>
+    <GoogleSignInButton setError={setError} setBusy={setBusy} />
     <div className="secure-caption"><ShieldCheck size={14} /> Your account is protected by Neon Auth.</div>
   </AuthLayout>;
 }
@@ -558,7 +606,7 @@ function NotFound() {
 }
 
 export default function App() {
-  return <AuthProvider><Routes>
+  return <AuthProvider><NotificationScrollManager /><Routes>
     <Route path="/" element={<HomePage />} />
     <Route path="/catalogue" element={<StorefrontPage />} />
     <Route path="/checkout/return" element={<CheckoutReturnPage />} />
