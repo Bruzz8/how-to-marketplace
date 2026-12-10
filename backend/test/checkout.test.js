@@ -13,6 +13,8 @@ function createFakeDatabase(options = {}) {
     existing: null,
     orderInsertCount: 0,
     paymentInsertCount: 0,
+    purchaseInsertCount: 0,
+    accessTokenInsertCount: 0,
     queries: [],
   };
   const product = options.product === undefined ? {
@@ -54,10 +56,28 @@ function createFakeDatabase(options = {}) {
             state.createdOrder = order;
             state.idempotencyKey = values[1];
             state.email = values[2];
+            state.existing = {
+              ...order,
+              customer_email: values[2],
+              provider_reference: null,
+              product_id: PRODUCT_ID,
+              product_version_id: VERSION_ID,
+            };
             return { rowCount: 1, rows: [order] };
           }
           if (sql.includes('INSERT INTO order_items')) {
             state.orderItemValues = values;
+            return { rowCount: 1, rows: [{ id: '66666666-6666-4666-8666-666666666666' }] };
+          }
+          if (sql.includes('INSERT INTO purchases')) {
+            state.purchaseInsertCount += 1;
+            return { rowCount: 1, rows: [] };
+          }
+          if (sql.includes('SELECT pu.id AS purchase_id')) {
+            return { rowCount: 1, rows: [{ purchase_id: '77777777-7777-4777-8777-777777777777' }] };
+          }
+          if (sql.includes('INSERT INTO access_tokens')) {
+            state.accessTokenInsertCount += 1;
             return { rowCount: 1, rows: [] };
           }
           if (sql.includes('INSERT INTO payments')) {
@@ -194,7 +214,7 @@ test('checkout refuses unpublished or unavailable products and does not create a
   assert.equal(database.state.orderInsertCount, 0);
 });
 
-test('checkout does not send free products through paid checkout', async () => {
+test('free company products create an active purchase and access token without Paystack', async () => {
   const database = createFakeDatabase({ product: {
     product_id: PRODUCT_ID,
     title: 'Free Guide',
@@ -208,10 +228,21 @@ test('checkout does not send free products through paid checkout', async () => {
   } });
   await withCheckout(database, async baseUrl => {
     const response = await checkoutRequest(baseUrl);
-    assert.equal(response.status, 400);
-    assert.match((await response.json()).message, /free/i);
+    const body = await response.json();
+    assert.equal(response.status, 201);
+    assert.equal(body.success, true);
+    assert.equal(body.free, true);
+    assert.equal(body.paid, false);
+    assert.equal(body.authorizationUrl, undefined);
+    assert.equal(body.paymentReference, null);
+    assert.equal(body.order.totalMinor, '0');
+    assert.equal(body.buyerAccess.length, 1);
+    assert.equal(typeof body.buyerAccess[0].token, 'string');
   });
-  assert.equal(database.state.orderInsertCount, 0);
+  assert.equal(database.state.orderInsertCount, 1);
+  assert.equal(database.state.paymentInsertCount, 0);
+  assert.equal(database.state.purchaseInsertCount, 1);
+  assert.equal(database.state.accessTokenInsertCount, 1);
 });
 
 

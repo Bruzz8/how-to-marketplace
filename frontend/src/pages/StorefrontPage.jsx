@@ -127,7 +127,7 @@ function CataloguePage() {
           <div className="catalogue-product-card-body">
             <h3 className="catalogue-product-title">{product.title}</h3>
             <p className="catalogue-product-description">{product.short_description || product.description || 'A practical learning resource.'}</p>
-            <Link className="catalogue-buy-link catalogue-buy-combined" to={`/products/${encodeURIComponent(product.slug)}`} aria-label={`Buy ${product.title} for ${money(product)}`}><strong>{money(product)}</strong><span>Buy</span><ArrowRight size={15}/></Link>
+            <Link className="catalogue-buy-link catalogue-buy-combined" to={`/products/${encodeURIComponent(product.slug)}`} aria-label={product.is_free ? `Get free access to ${product.title}` : `Buy ${product.title} for ${money(product)}`}><strong>{money(product)}</strong><span>{product.is_free ? 'Get free access' : 'Buy'}</span><ArrowRight size={15}/></Link>
             <Link className="catalogue-rating" to={`/products/${encodeURIComponent(product.slug)}#reviews`} aria-label={`${ratingLabel}. View or write a review`} title="View or write a review">
               <span className="catalogue-rating-stars" aria-hidden="true">{Array.from({ length: 5 }, (_, index) => <span key={index} className={index < Math.round(rating) ? 'is-filled' : ''}>★</span>)}</span>
               <span className="catalogue-rating-count">{reviewCount > 0 ? `(${reviewCount.toLocaleString()})` : '(0)'}</span>
@@ -189,7 +189,7 @@ function ProductPresentation({ data }) {
   }, [data.product.slug]);
   const selectedVersion = versions.find(version => version.id === selectedVersionId) || versions[0];
   const lessons = selectedVersion.lessons || [];
-  const canUsePaystack = data.product.owner_type === 'company' && !selectedVersion.is_free;
+  const canCheckoutProduct = data.product.owner_type === 'company' || selectedVersion.is_free === true;
   async function beginCheckout(event) {
     event.preventDefault();
     setCheckoutError('');
@@ -206,6 +206,13 @@ function ProductPresentation({ data }) {
       });
       const payload = await response.json().catch(() => ({}));
       if (!response.ok) throw new Error(payload.message || 'We could not start your payment.');
+      if (payload.free === true) {
+        const access = Array.isArray(payload.buyerAccess) ? payload.buyerAccess[0] : null;
+        if (!access?.token) throw new Error('Your free order was created, but we could not prepare its secure access link. Please use purchase recovery with your email and order reference.');
+        window.sessionStorage.setItem('hto_buyer_access', access.token);
+        window.location.assign('/purchase-access');
+        return;
+      }
       if (!payload.authorizationUrl || !payload.authorizationUrl.startsWith('https://checkout.paystack.com/')) throw new Error('Paystack did not return a valid secure checkout link.');
       window.location.assign(payload.authorizationUrl);
     } catch (error) {
@@ -226,12 +233,12 @@ function ProductPresentation({ data }) {
           </select>
         </label>
         <div aria-live="polite"><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Selected version price</span><strong style={{ fontSize: 26, color: '#10243e' }}>{money(selectedVersion)}</strong><span style={{ display: 'block', color: '#65748b', fontSize: 12 }}>Version {versionName(selectedVersion)}</span></div>
-        {canUsePaystack ? <form onSubmit={beginCheckout} style={{ display: 'grid', gap: 8 }}>
+        {canCheckoutProduct ? <form onSubmit={beginCheckout} style={{ display: 'grid', gap: 8 }}>
           <label htmlFor="checkout-customer-email" style={{ color: '#65748b', fontSize: 12, fontWeight: 700 }}>Email for your purchase</label>
           <input id="checkout-customer-email" type="email" autoComplete="email" required maxLength={254} value={customerEmail} onChange={event => setCustomerEmail(event.target.value)} placeholder="you@example.com" style={controlStyle}/>
-          <button type="submit" disabled={checkoutBusy || !customerEmail.trim()} style={{ ...buttonStyle, opacity: checkoutBusy ? .7 : 1 }}><ShoppingBag size={17}/>{checkoutBusy ? 'Connecting to Paystack…' : 'Continue to secure payment'}</button>
+          <button type="submit" disabled={checkoutBusy || !customerEmail.trim()} style={{ ...buttonStyle, opacity: checkoutBusy ? .7 : 1 }}><ShoppingBag size={17}/>{checkoutBusy ? (selectedVersion.is_free ? 'Preparing free access…' : 'Connecting to Paystack…') : (selectedVersion.is_free ? 'Get free access' : 'Continue to secure payment')}</button>
           {checkoutError && <p role="alert" style={{ color: '#a12626', fontSize: 13, margin: 0 }}>{checkoutError}</p>}
-          <small style={mutedStyle}>Secure payment powered by Paystack. Lifetime access is granted after payment verification.</small>
+          <small style={mutedStyle}>{selectedVersion.is_free ? 'No payment required. Your purchase access opens immediately.' : 'Secure payment powered by Paystack. Lifetime access is granted after payment verification.'}</small>
         </form> : <div style={{ display: 'grid', gap: 8 }}>
           <button type="button" disabled className="catalogue-checkout-disabled"><ShoppingBag size={17}/>{data.product.owner_type === 'creator' ? 'Creator sales opening later' : 'Free access opening soon'}</button>
           {data.product.owner_type === 'creator' && <small style={mutedStyle}>Creator publishing and sales will be enabled after HOW TO? monetization and creator payment systems are ready.</small>}
