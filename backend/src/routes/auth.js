@@ -39,6 +39,7 @@ router.post('/email-preflight', async (req, res) => {
     });
   }
 
+  let validatedEmail;
   try {
     const result = await validateEmailAddress(parsed.email);
 
@@ -49,6 +50,7 @@ router.post('/email-preflight', async (req, res) => {
         message: result.reason,
       });
     }
+    validatedEmail = result.email;
   } catch (error) {
     console.warn('Email domain validation temporarily unavailable:', error.code || error.message);
     return res.status(503).json({
@@ -69,7 +71,7 @@ router.post('/email-preflight', async (req, res) => {
     // Compare case-insensitively so casing cannot create a duplicate identity.
     const existing = await pool.query(
       'SELECT 1 FROM neon_auth."user" WHERE lower(email) = lower($1) LIMIT 1',
-      [result.email]
+      [validatedEmail]
     );
 
     if (existing.rowCount > 0) {
@@ -84,7 +86,7 @@ router.post('/email-preflight', async (req, res) => {
     return res.status(200).json({
       success: true,
       valid: true,
-      email: result.email,
+      email: validatedEmail,
     });
   } catch (error) {
     console.error('Could not check existing Neon Auth account:', error.message);
