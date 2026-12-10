@@ -29,6 +29,8 @@ export default function BuyerAccessPage() {
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(true);
   const [downloading, setDownloading] = useState('');
+  const [previewing, setPreviewing] = useState('');
+  const [preview, setPreview] = useState(null);
 
   const token = window.sessionStorage?.getItem('hto_buyer_access') || '';
 
@@ -57,6 +59,38 @@ export default function BuyerAccessPage() {
     load();
     return () => { active = false; };
   }, [token]);
+
+  async function viewProduct(product) {
+    setPreviewing(product.id);
+    setError('');
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/access/products/${product.id}/preview`, {
+        headers: { Authorization: `Bearer ${token}` },
+        cache: 'no-store',
+      });
+      if (!response.ok) {
+        const payload = await response.json().catch(() => ({}));
+        throw new Error(payload.message || 'This file cannot be previewed in the browser. You can still download it.');
+      }
+      const blob = await response.blob();
+      const url = URL.createObjectURL(blob);
+      setPreview(current => {
+        if (current?.url) URL.revokeObjectURL(current.url);
+        return { url, title: product.title };
+      });
+    } catch (err) {
+      setError(err.message || 'Preview could not be opened. Please try downloading the file.');
+    } finally {
+      setPreviewing('');
+    }
+  }
+
+  function closePreview() {
+    setPreview(current => {
+      if (current?.url) URL.revokeObjectURL(current.url);
+      return null;
+    });
+  }
 
   async function downloadProduct(product) {
     setDownloading(product.id);
@@ -97,12 +131,25 @@ export default function BuyerAccessPage() {
       </header>
       {busy && <p role="status">Opening your purchased content…</p>}
       {error && <div role="alert" style={{ padding: 14, border: '1px solid #e7b4b4', borderRadius: 10, color: '#8a2525' }}>{error}<p><Link to="/purchase-recovery">Recover access with your order reference</Link></p></div>}
+      {preview && <div role="dialog" aria-modal="true" aria-label={`Preview: ${preview.title}`} style={{ position: 'fixed', inset: 0, zIndex: 1000, background: 'rgba(8,18,34,.78)', display: 'flex', flexDirection: 'column', padding: 16 }}>
+        <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, color: '#fff', padding: '4px 0 12px' }}>
+          <strong>{preview.title}</strong>
+          <button type="button" onClick={closePreview} style={{ padding: '9px 14px', border: 0, borderRadius: 8, background: '#fff', color: '#10243e', fontWeight: 800 }}>Close preview ✕</button>
+        </div>
+        <iframe title={`Preview of ${preview.title}`} src={preview.url} style={{ width: '100%', flex: 1, minHeight: 0, border: 0, borderRadius: 10, background: '#fff' }} />
+      </div>}
       {content && <>
         {content.products?.length > 0 && <section style={{ marginBottom: 28 }}>
           <h2>Your purchased product files</h2>
           {content.products.map(product => <article key={product.id} style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', gap: 16, padding: 16, border: '1px solid #e6ebf2', borderRadius: 12, marginBottom: 10, flexWrap: 'wrap' }}>
             <div><strong>{product.title}</strong><p style={{ margin: '5px 0 0', color: '#65748b' }}>{product.kind === 'video' ? 'Tutorial video · Download or watch online below' : 'Included in your lifetime purchase'}</p></div>
-            <button type="button" disabled={Boolean(downloading)} onClick={() => downloadProduct(product)} style={{ padding: '11px 15px', border: 0, borderRadius: 8, background: '#246bfd', color: '#fff', fontWeight: 800 }}>{downloading === product.id ? 'Preparing download…' : 'Download Product'}</button>
+            <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap' }}>
+              {product.kind !== 'video' && <button type="button" disabled={Boolean(previewing)} onClick={() => viewProduct(product)} aria-label={`View ${product.title} online`} title="View online" style={{ display: 'inline-flex', alignItems: 'center', gap: 7, padding: '11px 15px', border: '1px solid #cbd7e8', borderRadius: 8, background: '#fff', color: '#2458ae', fontWeight: 800 }}>
+                <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
+                {previewing === product.id ? 'Opening…' : 'View online'}
+              </button>}
+              <button type="button" disabled={Boolean(downloading)} onClick={() => downloadProduct(product)} style={{ padding: '11px 15px', border: 0, borderRadius: 8, background: '#246bfd', color: '#fff', fontWeight: 800 }}>{downloading === product.id ? 'Preparing download…' : 'Download Product'}</button>
+            </div>
           </article>)}
         </section>}
         {content.videos?.length > 0 && <section style={{ marginBottom: 28 }}>
