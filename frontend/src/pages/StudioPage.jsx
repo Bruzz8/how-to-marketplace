@@ -476,7 +476,7 @@ export default function StudioPage() {
   if (!creator && !companyAdmin) return <main className="studio-access-error"><ShieldCheck size={34}/><h1>Studio access required</h1><p>{error || 'Your account does not have the required permissions.'}</p><Link to="/">Return home</Link></main>;
 
   if (!selectedId || !project) return <div className="studio-app">
-    <header className="studio-header"><Link className="studio-back" to={companyAdmin ? '/admin' : '/creator/dashboard'}><ArrowLeft size={17}/> Dashboard</Link><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><span className="studio-role">{companyAdmin ? 'YB TECH COMPANY' : 'CREATOR WORKSPACE'}</span></header>
+    <header className="studio-header"><Link className="studio-back" to={companyAdmin ? '/admin' : '/creator/dashboard'}><ArrowLeft size={17}/> Dashboard</Link><Link className="studio-wordmark" to="/" aria-label="HOW TO? home"><img src="/logo-light.svg" alt="HOW TO? — Learn, Create, Earn" /><small>STUDIO</small></Link><span className="studio-role">{companyAdmin ? 'YB TECH COMPANY' : 'CREATOR WORKSPACE'}</span></header>
     <main className="studio-library">
       <div className="studio-library-intro"><div><span className="studio-eyebrow">SIMPLE PRODUCT STUDIO</span><h1>Upload your finished work</h1><p>Prepare your eBook or tutorial outside HOW TO?. Add its sales details and upload the finished file here.</p></div></div>
       {error && <div className="studio-feedback error" role="alert">{error}</div>}
@@ -499,7 +499,7 @@ export default function StudioPage() {
   </div>;
 
   if (lessonEditorOpen) return <div className="studio-app studio-lesson-editor-app">
-    <header className="studio-header"><button type="button" className="studio-back" onClick={()=>setLessonEditorOpen(false)}><ArrowLeft size={17}/> Back to product</button><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>LESSON EDITOR</small></Link><span className="studio-role">FREE PREVIEW CONTENT</span></header>
+    <header className="studio-header"><button type="button" className="studio-back" onClick={()=>setLessonEditorOpen(false)}><ArrowLeft size={17}/> Back to product</button><Link className="studio-wordmark" to="/" aria-label="HOW TO? home"><img src="/logo-light.svg" alt="HOW TO? — Learn, Create, Earn" /><small>LESSON EDITOR</small></Link><span className="studio-role">FREE PREVIEW CONTENT</span></header>
     <main className="studio-library studio-lesson-editor">
       <div className="studio-library-intro"><div><span className="studio-eyebrow">LESSON CONTENT EDITOR</span><h1>{lessonTitle || 'Untitled lesson'}</h1><p>Write and format the lesson preview. These pages remain free for everyone to read.</p></div></div>
       {error && <div className="studio-feedback error" role="alert">{error}</div>}
@@ -539,7 +539,7 @@ export default function StudioPage() {
   </div>;
 
   return <div className="studio-app studio-editor-app">
-    <header className="studio-header"><button type="button" className="studio-back" onClick={()=>{setSelectedId('');setProject(null);setError('');navigate('/studio');}}><ArrowLeft size={17}/> All products</button><Link className="studio-wordmark" to="/">HOW TO<span>?</span> <small>STUDIO</small></Link><span className="studio-role">SIMPLE UPLOAD WORKSPACE</span></header>
+    <header className="studio-header"><button type="button" className="studio-back" onClick={()=>{setSelectedId('');setProject(null);setError('');navigate('/studio');}}><ArrowLeft size={17}/> All products</button><Link className="studio-wordmark" to="/" aria-label="HOW TO? home"><img src="/logo-light.svg" alt="HOW TO? — Learn, Create, Earn" /><small>STUDIO</small></Link><span className="studio-role">SIMPLE UPLOAD WORKSPACE</span></header>
     <main className="studio-library studio-simple-editor">
       <div className="studio-library-intro"><div><span className="studio-eyebrow">{companyAdmin ? 'COMPANY PRODUCT' : 'CREATOR PRODUCT'} · VERSION {project.versionLabel || '1.0.0'} · DRAFT</span><h1>{title || project.title}</h1><p>Upload the finished work. You do not need to write or edit the tutorial here.</p></div></div>
       {error && <div className="studio-feedback error" role="alert">{error}</div>}
