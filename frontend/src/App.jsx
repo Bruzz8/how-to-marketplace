@@ -13,6 +13,7 @@ import CreatorTutorials from './pages/CreatorTutorials';
 import StudioPage from './pages/StudioPage';
 import StorefrontPage from './pages/StorefrontPage';
 import CheckoutReturnPage from './pages/CheckoutReturnPage';
+import BuyerAccessPage from './pages/BuyerAccessPage';
 
 const AuthContext = createContext({ session: null, isPending: true, refreshSession: async () => null });
 
@@ -529,6 +530,7 @@ export default function App() {
     <Route path="/" element={<HomePage />} />
     <Route path="/catalogue" element={<StorefrontPage />} />
     <Route path="/checkout/return" element={<CheckoutReturnPage />} />
+    <Route path="/purchase-access" element={<BuyerAccessPage />} />
     <Route path="/products/:slug" element={<StorefrontPage />} />
     <Route path="/products/:slug/lessons" element={<StorefrontPage />} />
     <Route path="/sign-in" element={<SignInPage />} />
