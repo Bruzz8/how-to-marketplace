@@ -3,6 +3,9 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const express = require('express');
+const http = require('node:http');
+const { mock } = require('node:test');
+const { PDFDocument } = require('pdf-lib');
 const { once } = require('node:events');
 const { createBuyerAccessRouter } = require('../src/routes/buyerAccess');
 const { createBuyerToken } = require('../src/lib/buyerAccess');
@@ -114,4 +117,66 @@ test('purchase recovery requires matching email and order reference and issues a
     assert.equal(select.params[0], 'HTO-0123456789ABCDEF0123456789ABCDEF');
     assert.equal(select.params[1], 'buyer@example.com');
   });
+});
+
+
+test('ebook delivery produces a buyer-watermarked PDF from a private Filebase object', async () => {
+  const credential = createBuyerToken();
+  const sourcePdf = await PDFDocument.create();
+  sourcePdf.addPage([595, 842]);
+  const sourceBytes = Buffer.from(await sourcePdf.save());
+  const purchase = {
+    purchase_id: 'purchase-2',
+    customer_email: 'buyer@example.com',
+    product_id: 'product-1',
+    product_version_id: 'version-2',
+    version_label: '2.0.0',
+    product_title: 'Practical Guide',
+  };
+  const database = {
+    async query(sql, params = []) {
+      if (sql.includes('FROM access_tokens at')) return { rowCount: 1, rows: [purchase] };
+      if (sql.includes('UPDATE access_tokens')) return { rowCount: 1, rows: [] };
+      if (sql.includes('LOWER(detected_content_type)')) {
+        assert.equal(params[0], 'ebook-1');
+        assert.equal(params[1], 'version-2');
+        return { rowCount: 1, rows: [{ storage_key: 'private/ebook.pdf', original_filename: 'guide.pdf', detected_content_type: 'application/pdf', size_bytes: sourceBytes.length }] };
+      }
+      throw new Error(`Unexpected database query: ${sql}`);
+    },
+  };
+  const storage = {
+    async createPrivateReadUrl(key, seconds) {
+      assert.equal(key, 'private/ebook.pdf');
+      assert.equal(seconds, 120);
+      return 'https://private.example/signed-ebook';
+    },
+  };
+  const upstreamMock = mock.method(global, 'fetch', async url => {
+    assert.equal(String(url), 'https://private.example/signed-ebook');
+    return new Response(sourceBytes, { status: 200, headers: { 'Content-Type': 'application/pdf' } });
+  });
+
+  try {
+    await withServer(database, storage, async base => {
+      const response = await new Promise((resolve, reject) => {
+        http.get(`${base}/api/access/ebooks/ebook-1`, {
+          headers: { Authorization: `Bearer ${credential.token}` },
+        }, incoming => {
+          const chunks = [];
+          incoming.on('data', chunk => chunks.push(chunk));
+          incoming.on('end', () => resolve({ status: incoming.statusCode, headers: incoming.headers, body: Buffer.concat(chunks) }));
+        }).on('error', reject);
+      });
+      assert.equal(response.status, 200);
+      assert.equal(response.headers['content-type'], 'application/pdf');
+      assert.match(response.headers['content-disposition'], /attachment/);
+      assert.equal(response.body.subarray(0, 5).toString('ascii'), '%PDF-');
+      const deliveredPdf = await PDFDocument.load(response.body);
+      assert.equal(deliveredPdf.getPageCount(), 1);
+      assert.ok(response.body.length > sourceBytes.length);
+    });
+  } finally {
+    upstreamMock.mock.restore();
+  }
 });
