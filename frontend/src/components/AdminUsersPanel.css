@@ -66,3 +66,15 @@
 @media(max-width:1000px){.admin-users-grid{grid-template-columns:1fr}.admin-users-summary{grid-template-columns:repeat(2,minmax(0,1fr))}}
 @media(max-width:600px){.admin-users-hero{flex-direction:column;align-items:stretch}.admin-users-refresh{align-self:flex-start}.admin-users-summary{gap:8px;padding:15px 0}.admin-users-stat{padding:11px 9px;gap:8px}.admin-users-stat-icon{width:32px;height:32px}.admin-users-stat strong{font-size:17px}.admin-users-stat small{font-size:9px}.admin-users-toolbar{align-items:stretch;padding:11px}.admin-users-search{flex-basis:100%}.admin-users-filter-label{align-self:center}.admin-users-filter{flex:1;min-width:0}.admin-users-search-button{width:100%}.admin-user-card-top{padding:14px 13px}.admin-user-details{padding:13px;gap:12px 10px}.admin-user-card-footer .admin-user-contact,.admin-user-controls{padding-left:13px;padding-right:13px}.admin-user-controls-heading{align-items:flex-start;flex-direction:column;gap:4px}.admin-users-directory-heading{align-items:flex-start}.admin-user-status{font-size:8px}}
 @media(prefers-reduced-motion:reduce){.admin-users-loader,.admin-users-spinning{animation:none}}
+
+
+
+/* Admin user directory — status-led cards and clear data hierarchy */
+.admin-users-panel{color:#18314f}
+.admin-users-panel .admin-users-toolbar,.admin-users-panel .admin-users-filters{background:linear-gradient(145deg,#f1f6ff,#fff);border:1px solid #dfe9f6;border-radius:15px}
+.admin-users-panel .admin-user-card,.admin-users-panel .admin-users-row{background:linear-gradient(145deg,#fff,#f8fbff);border:1px solid #e0e9f5;border-radius:15px;box-shadow:0 7px 20px rgba(16,36,62,.05);transition:transform .18s ease,box-shadow .18s ease}
+.admin-users-panel .admin-user-card:hover,.admin-users-panel .admin-users-row:hover{transform:translateY(-2px);box-shadow:0 13px 28px rgba(30,79,180,.1)}
+.admin-users-panel .admin-user-status{border-radius:999px;font-weight:700}
+.admin-users-panel input,.admin-users-panel select{background:#fff;border:1px solid #d7e3f1;border-radius:10px}
+@media(max-width:700px){.admin-users-panel .admin-user-card{border-radius:13px}}
+
