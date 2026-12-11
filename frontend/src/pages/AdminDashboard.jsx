@@ -3,6 +3,7 @@ import { Link } from 'react-router-dom';
 import { Activity, BookOpen, CreditCard, Headset, LayoutDashboard, LogOut, ShieldCheck, Users, Settings } from 'lucide-react';
 import { apiRequest } from '../lib/api';
 import SupportInbox from '../components/SupportInbox';
+import AdminUsersPanel from '../components/AdminUsersPanel';
 import { authClient } from '../lib/auth';
 import { formatMinorAmount } from '../lib/money';
 
@@ -215,7 +216,7 @@ export default function AdminDashboard() {
   const canSeeAudit = permissions.includes('audit.read');
 
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/" aria-label="HOW TO? home"><img src="/logo-light.svg" alt="HOW TO? — Learn, Create, Earn" /></Link><span className="workspace-kicker">ADMINISTRATION</span><nav><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canSeeSupport && <a href="#support-inbox"><Headset size={17}/> Product requests</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}{permissions.includes('platform.settings.manage') && <Link to="/admin/settings"><Settings size={17}/> Social media settings</Link>}<Link to="/studio"><BookOpen size={17}/> Creator Studio</Link></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/" aria-label="HOW TO? home"><img src="/logo-light.svg" alt="HOW TO? — Learn, Create, Earn" /></Link><span className="workspace-kicker">ADMINISTRATION</span><nav><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('users.read') && <a href="#user-management"><Users size={17}/> User accounts</a>}{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canSeeSupport && <a href="#support-inbox"><Headset size={17}/> Product requests</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}{permissions.includes('platform.settings.manage') && <Link to="/admin/settings"><Settings size={17}/> Social media settings</Link>}<Link to="/studio"><BookOpen size={17}/> Creator Studio</Link></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="overview">
       <header className="workspace-topbar"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions">{permissions.includes('company_products.manage') && <Link className="button button-primary" to="/studio">Open Studio</Link>}<span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
@@ -225,6 +226,7 @@ export default function AdminDashboard() {
         {canSeeSupport && <Metric icon={Headset} title="Support tickets" value={count(metrics.supportTickets)} detail="Across all ticket statuses"/>}
       </section>
       {canSeeFinance && <FinancialAnalytics financial={metrics.financial} payouts={metrics.payouts} />}
+      {permissions.includes('users.read') && <AdminUsersPanel canManage={permissions.includes('users.manage')} />}
       <section className="workspace-grid">
         {canSeeCreatorMetrics &&         <article className="workspace-panel" id="creators"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CREATOR OPERATIONS</span><h2>Creator applications</h2></div></div>{(metrics.creators || []).length ? metrics.creators.map(row => <div className="workspace-data-row" key={row.status}><span>{label(row.status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No creator records yet.</p>}</article>}
         {permissions.includes('creators.review') && <article className="workspace-panel" id="creator-review">
