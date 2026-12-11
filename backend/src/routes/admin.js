@@ -569,6 +569,41 @@ router.get('/overview', async (req, res) => {
         : Promise.resolve({ rows: [] }),
     ]);
 
+    const dailyFinancials = canReadFinance ? await pool.query(`
+      WITH days AS (
+        SELECT generate_series(CURRENT_DATE - INTERVAL '29 days', CURRENT_DATE, INTERVAL '1 day')::date AS day
+      ), currencies AS (
+        SELECT DISTINCT currency_code FROM orders
+        WHERE status IN ('paid','partially_refunded','refunded')
+          AND created_at >= CURRENT_DATE - INTERVAL '29 days'
+      ), sales AS (
+        SELECT created_at::date AS day, currency_code,
+               COALESCE(SUM(subtotal_minor),0)::text AS gross_sales_minor,
+               COALESCE(SUM(processing_fee_minor),0)::text AS processing_fees_minor
+        FROM orders
+        WHERE status IN ('paid','partially_refunded','refunded')
+          AND created_at >= CURRENT_DATE - INTERVAL '29 days'
+        GROUP BY created_at::date, currency_code
+      ), shares AS (
+        SELECT o.created_at::date AS day, oi.currency_code,
+               COALESCE(SUM(oi.creator_share_minor) FILTER (WHERE oi.owner_type_snapshot='creator'),0)::text AS creator_share_minor,
+               COALESCE(SUM(oi.platform_share_minor),0)::text AS platform_share_minor
+        FROM order_items oi JOIN orders o ON o.id=oi.order_id
+        WHERE o.status IN ('paid','partially_refunded','refunded')
+          AND o.created_at >= CURRENT_DATE - INTERVAL '29 days'
+        GROUP BY o.created_at::date, oi.currency_code
+      )
+      SELECT d.day, c.currency_code,
+             COALESCE(s.gross_sales_minor,'0') AS gross_sales_minor,
+             COALESCE(s.processing_fees_minor,'0') AS processing_fees_minor,
+             COALESCE(sh.creator_share_minor,'0') AS creator_share_minor,
+             COALESCE(sh.platform_share_minor,'0') AS platform_share_minor
+      FROM days d CROSS JOIN currencies c
+      LEFT JOIN sales s ON s.day=d.day AND s.currency_code=c.currency_code
+      LEFT JOIN shares sh ON sh.day=d.day AND sh.currency_code=c.currency_code
+      ORDER BY c.currency_code,d.day
+    `) : { rows: [] };
+
     res.json({
       success: true,
       generatedAt: new Date().toISOString(),
@@ -586,6 +621,7 @@ router.get('/overview', async (req, res) => {
           refunds: financialRefunds.rows,
           ledgerBalances: ledgerBalances.rows,
           dailyPaidOrders: dailyPaidOrders.rows,
+          dailyFinancials: dailyFinancials.rows,
         } : null,
       },
       recentAuditEvents: audit.rows,

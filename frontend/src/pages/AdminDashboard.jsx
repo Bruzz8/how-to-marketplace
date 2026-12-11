@@ -18,83 +18,89 @@ function FinancialAnalytics({ financial, payouts }) {
   const shares = financial?.revenueShares || [];
   const refunds = financial?.refunds || [];
   const balances = financial?.ledgerBalances || [];
+  const daily = financial?.dailyFinancials || [];
   const currencies = [...new Set([
     ...sales.map(row => row.currency_code),
     ...shares.map(row => row.currency_code),
     ...refunds.map(row => row.currency_code),
     ...balances.map(row => row.currency_code),
+    ...daily.map(row => row.currency_code),
   ])].sort();
-
+  const [chartCurrency, setChartCurrency] = useState(currencies[0] || '');
+  const activeCurrency = currencies.includes(chartCurrency) ? chartCurrency : (currencies[0] || '');
   const byCurrency = currency => ({
     sale: sales.find(row => row.currency_code === currency) || {},
     share: shares.find(row => row.currency_code === currency) || {},
     refund: refunds.find(row => row.currency_code === currency) || {},
     accounts: balances.filter(row => row.currency_code === currency),
   });
-
   const purposeLabels = {
-    creator_pending: 'Creator pending',
-    creator_available: 'Creator available',
-    creator_reserved: 'Creator reserved',
-    creator_paid: 'Creator paid',
-    platform_commission: 'Platform commission',
-    payment_clearing: 'Payment clearing',
-    platform_cash: 'Platform cash',
-    refunds: 'Refund liability',
-    payout_clearing: 'Payout clearing',
+    creator_pending: 'Creator pending', creator_available: 'Creator available',
+    creator_reserved: 'Creator reserved', creator_paid: 'Creator paid',
+    platform_commission: 'Platform commission', payment_clearing: 'Payment clearing',
+    platform_cash: 'Platform cash', refunds: 'Refund liability', payout_clearing: 'Payout clearing',
   };
-  const trend = financial?.dailyPaidOrders || [];
-  const peak = Math.max(1, ...trend.map(row => Number(row.paid_orders || 0)));
-
-  return <section className="workspace-panel workspace-finance" id="financials">
+  const active = byCurrency(activeCurrency);
+  const chartRows = daily.filter(row => row.currency_code === activeCurrency).sort((a,b) => String(a.day).localeCompare(String(b.day)));
+  const chartSeries = [
+    { key: 'gross_sales_minor', label: 'Gross sales', color: '#42a5ff' },
+    { key: 'creator_share_minor', label: 'Creator earnings · 80%', color: '#20d6c2' },
+    { key: 'platform_share_minor', label: 'Platform share · 20%', color: '#a78bfa' },
+  ];
+  const chartWidth = 920, chartHeight = 280, left = 18, right = 18, top = 22, bottom = 34;
+  const plotWidth = chartWidth - left - right, plotHeight = chartHeight - top - bottom;
+  const values = chartRows.flatMap(row => chartSeries.map(series => Number(row[series.key] || 0)));
+  const maxValue = Math.max(1, ...values);
+  const pointFor = (row, index, key) => ({
+    x: left + (chartRows.length <= 1 ? plotWidth / 2 : index * plotWidth / (chartRows.length - 1)),
+    y: top + plotHeight - (Number(row[key] || 0) / maxValue) * plotHeight,
+  });
+  const pathFor = key => chartRows.map((row,index) => {
+    const point = pointFor(row,index,key);
+    return (index ? 'L' : 'M') + point.x.toFixed(1) + ',' + point.y.toFixed(1);
+  }).join(' ');
+  const grossPath = pathFor('gross_sales_minor');
+  const firstPoint = chartRows.length ? pointFor(chartRows[0],0,'gross_sales_minor') : null;
+  const lastPoint = chartRows.length ? pointFor(chartRows[chartRows.length-1],chartRows.length-1,'gross_sales_minor') : null;
+  const grossArea = firstPoint && lastPoint ? grossPath + ' L' + lastPoint.x + ',' + (top+plotHeight) + ' L' + firstPoint.x + ',' + (top+plotHeight) + ' Z' : '';
+  const fmtAxis = value => {
+    const amount = Number(value || 0) / 100;
+    return amount >= 1000000 ? (amount/1000000).toFixed(1)+'m' : amount >= 1000 ? (amount/1000).toFixed(0)+'k' : amount.toFixed(0);
+  };
+  const formatDay = value => new Date(String(value).slice(0,10)+'T00:00:00').toLocaleDateString(undefined,{day:'numeric',month:'short'});
+  return <section className="workspace-panel workspace-finance finance-premium" id="financials">
     <div className="workspace-panel-heading">
-      <div><span className="workspace-kicker">FINANCE & RECONCILIATION</span><h2>Platform money overview</h2></div>
-      <span className="workspace-finance-period">Lifetime totals · grouped by currency</span>
+      <div><span className="workspace-kicker">FINANCE & RECONCILIATION</span><h2>Platform financial intelligence</h2><p className="finance-subtitle">A live view of collected revenue, creator earnings and platform share.</p></div>
+      <span className="workspace-finance-period">Lifetime ledger · currency-isolated</span>
     </div>
-    <p className="workspace-finance-intro">Amounts are shown in their original transaction currencies. Different currencies are never added together or converted using an assumed exchange rate.</p>
-    {currencies.length ? <div className="workspace-table-wrap">
-      <table className="workspace-finance-table">
-        <thead><tr><th>Currency</th><th>Orders paid (incl. refunded)</th><th>Sales subtotal</th><th>Customer paid</th><th>Gross creator share</th><th>Gross platform share</th><th>Processing fees</th><th>Refunded</th></tr></thead>
-        <tbody>{currencies.map(currency => {
-          const row = byCurrency(currency);
-          return <tr key={currency}>
-            <th scope="row">{currency}</th>
-            <td>{Number(row.sale.paid_order_count || 0).toLocaleString()}</td>
-            <td>{money(row.sale.gross_sales_minor, currency)}</td>
-            <td>{money(row.sale.customer_paid_minor, currency)}</td>
-            <td>{money(row.share.creator_share_minor, currency)}</td>
-            <td>{money(row.share.platform_share_minor, currency)}</td>
-            <td>{money(row.sale.processing_fees_minor, currency)}</td>
-            <td>{money(row.refund.refunded_minor, currency)}</td>
-          </tr>;
-        })}</tbody>
-      </table>
-    </div> : <p className="workspace-empty">No paid sales or financial activity have been recorded yet.</p>}
+    <p className="workspace-finance-intro">Each currency is reported independently. No misleading cross-currency totals or assumed exchange rates.</p>
+    {currencies.length ? <>
+      <div className="finance-kpi-grid">
+        <article className="finance-kpi finance-kpi-primary"><span>Customer payments</span><strong>{money(active.sale.customer_paid_minor,activeCurrency)}</strong><small>{Number(active.sale.paid_order_count||0).toLocaleString()} paid orders</small></article>
+        <article className="finance-kpi"><span>Gross sales</span><strong>{money(active.sale.gross_sales_minor,activeCurrency)}</strong><small>Before successful refunds</small></article>
+        <article className="finance-kpi"><span>Creator earnings · 80%</span><strong>{money(active.share.creator_share_minor,activeCurrency)}</strong><small>Creator share recorded on orders</small></article>
+        <article className="finance-kpi"><span>Platform share · 20%</span><strong>{money(active.share.platform_share_minor,activeCurrency)}</strong><small>Platform commission recorded</small></article>
+      </div>
+      <div className="finance-chart-panel">
+        <div className="finance-chart-heading"><div><span className="workspace-kicker">REVENUE PERFORMANCE</span><h3>Revenue & earnings trend</h3><p>Daily posted paid-order value over the last 30 days.</p></div><label className="finance-currency-select">Currency<select value={activeCurrency} onChange={event=>setChartCurrency(event.target.value)}>{currencies.map(currency=><option key={currency} value={currency}>{currency}</option>)}</select></label></div>
+        <div className="finance-chart-legend">{chartSeries.map(series=><span key={series.key}><i style={{background:series.color}}/>{series.label}</span>)}</div>
+        {chartRows.length ? <div className="finance-chart-scroll"><svg className="finance-line-chart" viewBox={'0 0 '+chartWidth+' '+chartHeight} role="img" aria-label={'Thirty day revenue trend in '+activeCurrency+' showing gross sales, creator earnings and platform share'}>
+          <defs><linearGradient id="financeGrossFill" x1="0" x2="0" y1="0" y2="1"><stop offset="0%" stopColor="#42a5ff" stopOpacity=".30"/><stop offset="100%" stopColor="#42a5ff" stopOpacity="0"/></linearGradient></defs>
+          {[0,1,2,3].map(tick=><g key={tick}><line x1={left} x2={chartWidth-right} y1={top+plotHeight*tick/3} y2={top+plotHeight*tick/3} className="finance-grid-line"/><text x={left} y={top+plotHeight*tick/3-6} className="finance-axis-label">{fmtAxis(maxValue*(1-tick/3))}</text></g>)}
+          <path d={grossArea} fill="url(#financeGrossFill)"/>
+          {chartSeries.map(series=><g key={series.key}><path d={pathFor(series.key)} fill="none" stroke={series.color} strokeWidth={series.key==='gross_sales_minor'?3.5:2.7} strokeLinecap="round" strokeLinejoin="round"/>{chartRows.map((row,index)=>{const point=pointFor(row,index,series.key);return <circle key={row.day+series.key} cx={point.x} cy={point.y} r="3.2" fill={series.color} stroke="#101c35" strokeWidth="1.5"><title>{formatDay(row.day)} · {series.label}: {money(row[series.key],activeCurrency)}</title></circle>})}</g>)}
+          {chartRows.filter((row,index)=>index===0||index===chartRows.length-1||index%5===0).map(row=>{const index=chartRows.indexOf(row);const point=pointFor(row,index,'gross_sales_minor');return <text key={row.day} x={point.x} y={chartHeight-9} textAnchor={index===0?'start':index===chartRows.length-1?'end':'middle'} className="finance-axis-label">{formatDay(row.day)}</text>})}
+        </svg></div> : <p className="workspace-empty">No paid revenue activity has been recorded in this 30-day period.</p>}
+        <div className="finance-chart-foot"><span><i/>Actual order and order-item snapshots</span><span>Hover a plotted point for exact values</span></div>
+      </div>
+    </> : <p className="workspace-empty">No paid sales or financial activity have been recorded yet.</p>}
     <div className="workspace-finance-lower">
-      <div>
-        <h3>Ledger balances</h3>
-        {balances.length ? balances.map(row => <div className="workspace-data-row" key={row.currency_code + row.account_purpose}>
-          <span>{purposeLabels[row.account_purpose] || label(row.account_purpose)}<small>{row.currency_code}</small></span>
-          <strong>{money(row.balance_minor, row.currency_code)}</strong>
-        </div>) : <p className="workspace-empty">No posted ledger balances are available.</p>}
-      </div>
-      <div>
-        <h3>Payout commitments</h3>
-        {(payouts || []).length ? payouts.map((row, index) => <div className="workspace-data-row" key={row.status + row.currency_code + index}>
-          <span>{label(row.status)}<small>{row.count} payout(s) · {row.currency_code}</small></span>
-          <strong>{money(row.amount_minor, row.currency_code)}</strong>
-        </div>) : <p className="workspace-empty">No payout records are available.</p>}
-      </div>
+      <div><h3>Ledger balances</h3>{balances.length ? balances.map(row=><div className="workspace-data-row" key={row.currency_code+row.account_purpose}><span>{purposeLabels[row.account_purpose]||label(row.account_purpose)}<small>{row.currency_code}</small></span><strong>{money(row.balance_minor,row.currency_code)}</strong></div>) : <p className="workspace-empty">No posted ledger balances are available.</p>}</div>
+      <div><h3>Payout commitments</h3>{(payouts||[]).length ? payouts.map((row,index)=><div className="workspace-data-row" key={row.status+row.currency_code+index}><span>{label(row.status)}<small>{row.count} payout(s) · {row.currency_code}</small></span><strong>{money(row.amount_minor,row.currency_code)}</strong></div>) : <p className="workspace-empty">No payout records are available.</p>}</div>
     </div>
-    <div className="workspace-finance-trend">
-      <div><h3>Paid orders · last 30 days</h3><p>Daily completed order count, independent of currency.</p></div>
-      {trend.length ? <div className="workspace-trend-bars" role="img" aria-label={trend.map(row => `${row.day}: ${row.paid_orders} paid orders`).join('; ')}>
-        {trend.map(row => <div className="workspace-trend-day" key={row.day} title={`${row.day}: ${row.paid_orders} paid orders`}>
-          <span style={{ height: `${Math.max(4, (Number(row.paid_orders || 0) / peak) * 100)}%` }} />
-        </div>)}
-      </div> : <p className="workspace-empty">No daily paid-order data is available.</p>}
-    </div>
-    <p className="workspace-finance-note">Gross sales include orders that were paid and later partially or fully refunded; successful refunds are shown separately. Creator/platform shares come from order-item snapshots; balances are derived from posted, active ledger accounts.</p>
+    <div className="finance-reconciliation-grid"><div><span>Processing fees</span><strong>{money(active.sale.processing_fees_minor,activeCurrency)}</strong></div><div><span>Successful refunds</span><strong>{money(active.refund.refunded_minor,activeCurrency)}</strong></div><div><span>Refund transactions</span><strong>{Number(active.refund.successful_refund_count||0).toLocaleString()}</strong></div></div>
+    <div className="workspace-table-wrap"><table className="workspace-finance-table"><thead><tr><th>Currency</th><th>Paid orders</th><th>Sales subtotal</th><th>Customer paid</th><th>Creator share</th><th>Platform share</th><th>Fees</th><th>Refunded</th></tr></thead><tbody>{currencies.map(currency=>{const row=byCurrency(currency);return <tr key={currency}><th scope="row">{currency}</th><td>{Number(row.sale.paid_order_count||0).toLocaleString()}</td><td>{money(row.sale.gross_sales_minor,currency)}</td><td>{money(row.sale.customer_paid_minor,currency)}</td><td>{money(row.share.creator_share_minor,currency)}</td><td>{money(row.share.platform_share_minor,currency)}</td><td>{money(row.sale.processing_fees_minor,currency)}</td><td>{money(row.refund.refunded_minor,currency)}</td></tr>})}</tbody></table></div>
+    <p className="workspace-finance-note">Gross sales include orders later partially or fully refunded; successful refunds are shown separately. Creator/platform shares come from immutable order-item snapshots. Ledger balances include posted transactions only.</p>
   </section>;
 }
 
