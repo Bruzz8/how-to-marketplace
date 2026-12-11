@@ -29,7 +29,7 @@ TEST QUEUE
    - Test table usability at mobile widths and confirm all actions show clear confirmation/result feedback.
    Evidence/CI/manual notes: PR #48 merged as b9100d767097d66febad90b9043c60ea365d6416. Backend/API quality checks passed on implementation commit f5011d6a76e968a1990ca7199b84bacbc246da1e (GitHub Actions run 48723446517); Cloudflare Worker validation passed on the same implementation commit (run 48723438774). Main-branch Worker validation run 48723561229 is pending. Live Neon Auth schema/session query, real email delivery, account lifecycle and mobile UI checks remain pending. No database migration was added.
 
-1. [NOT TESTED] Product cover image upload, processing and optimized delivery.
+2. [NOT TESTED] Product cover image upload, processing and optimized delivery.
    Required checks:
    - Valid supported image uploads succeed for an authorized product manager and an approved creator uploading to their own draft.
    - Unsupported formats, oversized files, corrupt files and spoofed MIME types
@@ -43,7 +43,7 @@ TEST QUEUE
    Evidence/CI/manual notes: GitHub Actions run 47573988479 passed backend syntax checks, migration preflight, all 45 backend tests, and the frontend production build. Database-backed result ordering/filter verification and manual responsive/keyboard checks remain pending.
 
 
-2. [IN PROGRESS] Advanced sorting, filters and recommendations.
+3. [IN PROGRESS] Advanced sorting, filters and recommendations.
    Required checks:
    - Search combines correctly with category, language, publisher, free/paid and currency filters.
    - Filter facets list only languages and currencies available on published public products.
@@ -57,7 +57,7 @@ TEST QUEUE
    Evidence/CI/manual notes: pending.
 
 
-3. [IN PROGRESS] Complete product-version and price presentation.
+4. [IN PROGRESS] Complete product-version and price presentation.
    Required checks:
    - Product detail returns only approved, published products and their published versions.
    - Every published version is listed in descending semantic-version order.
@@ -70,7 +70,7 @@ TEST QUEUE
    Evidence/CI/manual notes: currency unit tests added in backend/test/money.test.js. New commits are not yet associated with a GitHub Actions run; database-backed product detail verification and browser/manual checks remain pending.
 
 
-4. [IN PROGRESS] Paystack company-product checkout and settlement.
+5. [IN PROGRESS] Paystack company-product checkout and settlement.
    Required checks:
    - Checkout creates orders only for published YB TECH COMPANY-owned products; creator products are rejected server-side.
    - Server initializes Paystack using the stored order amount, currency, customer email and immutable payment reference.
