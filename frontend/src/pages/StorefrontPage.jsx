@@ -12,7 +12,7 @@ const buttonStyle = { display: 'inline-flex', alignItems: 'center', justifyConte
 const mutedStyle = { color: '#65748b', lineHeight: 1.65 };
 const controlStyle = { width: '100%', minWidth: 0, padding: '11px 12px', borderRadius: 10, border: '1px solid #dce3ed', background: '#fff', color: '#10243e', font: 'inherit' };
 const money = product => product.is_free ? 'Free' : formatMinorAmount(product.price_minor, product.currency_code || 'USD');
-const versionName = version => version.version_label || `${version.major_version}.${version.minor_version}.${version.patch_version}`;
+const versionName = version => String(version.major_version ?? (version.version_label || `${version.major_version}.${version.minor_version}.${version.patch_version}`));
 
 async function reviewRequest(slug, options = {}) { const response = await fetch(`${API_BASE_URL}/api/reviews/${encodeURIComponent(slug)}`, { ...options, headers: { Accept: 'application/json', ...(options.body ? { 'Content-Type': 'application/json' } : {}), ...(options.headers || {}) } }); const payload = await response.json().catch(() => ({})); if (!response.ok) throw new Error(payload.message || 'The review request failed.'); return payload; }
 
