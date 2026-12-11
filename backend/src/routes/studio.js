@@ -180,7 +180,7 @@ router.post('/products/:productId/versions', async (req, res) => {
     // It contains no material from the previous version.
     await client.query(
       `INSERT INTO lessons (product_version_id, title, introduction, lesson_type, content, display_order)
-       VALUES ($1, 'Main content', 'Add the content for this version.', 'text', NULL, 1)`,
+       VALUES ($1, 'Main content', NULL, 'text', NULL, 1)`,
       [nextVersion.id]
     );
     await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
