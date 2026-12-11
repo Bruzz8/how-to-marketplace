@@ -136,7 +136,7 @@ function createCheckoutRouter(database = pool) {
       }
 
       const productResult = await client.query(
-        `SELECT p.id AS product_id, p.title, p.owner_type, p.creator_id,
+        `SELECT p.id AS product_id, COALESCE(pv.product_snapshot->>'title',p.title) AS title, p.owner_type, p.creator_id,
                 pv.id AS product_version_id, pv.version_label,
                 pv.price_minor, pv.currency_code, pv.is_free
          FROM products p

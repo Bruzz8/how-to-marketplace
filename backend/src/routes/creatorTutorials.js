@@ -62,13 +62,15 @@ router.get('/', async (req, res) => {
     const creator = await getApprovedCreator(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
-      `SELECT p.id, p.title, p.slug, p.short_description, p.moderation_status,
-              p.moderation_notes, p.publication_status, p.cover_image_key, p.created_at, pv.id AS version_id,
+      `SELECT p.id, COALESCE(pv.product_snapshot->>'title',p.title) AS title, p.slug,
+              COALESCE(pv.product_snapshot->>'shortDescription',p.short_description) AS short_description,
+              p.moderation_status, p.moderation_notes, p.publication_status,
+              COALESCE(pv.product_snapshot->>'coverImageKey',p.cover_image_key) AS cover_image_key, p.created_at, pv.id AS version_id,
               pv.version_label, pv.major_version, pv.minor_version, pv.patch_version, pv.status AS version_status,
               (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
        FROM products p
        LEFT JOIN LATERAL (
-         SELECT id, major_version, minor_version, patch_version, status
+         SELECT id, major_version, minor_version, patch_version, status, product_snapshot
          FROM product_versions WHERE product_id = p.id
          ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
        ) pv ON TRUE
@@ -139,10 +141,12 @@ router.post('/', async (req, res) => {
     }
     const versionResult = await client.query(
       `INSERT INTO product_versions
-       (product_id, major_version, minor_version, patch_version, version_label, price_minor, currency_code, is_free, status, created_by)
-       VALUES ($1, 1, 0, 0, '1.0.0', $3, $4, $5, 'draft', $2)
+       (product_id, major_version, minor_version, patch_version, version_label, price_minor, currency_code, is_free, status, created_by, product_snapshot)
+       VALUES ($1, 1, 0, 0, '1.0.0', $3, $4, $5, 'draft', $2, $6::jsonb)
        RETURNING id, major_version, minor_version, patch_version, status, is_free, price_minor, currency_code`,
-      [product.id, req.user.id, priceMinor, currencyCode, isFree]
+      [product.id, req.user.id, priceMinor, currencyCode, isFree,
+       JSON.stringify({ title, shortDescription:shortDescription || null, description:description || null,
+         languageCode, coverImageKey:null, categories:categoryId ? (await client.query('SELECT id,name,slug FROM categories WHERE id=$1',[categoryId])).rows : [] })]
     );
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
@@ -185,7 +189,12 @@ router.post('/:productId/cover-image', async (req, res) => {
     const draft = await ownedDraftVersion(req.user.id, productId);
     if (!draft) return res.status(404).json({ success: false, message: 'An editable tutorial draft was not found.' });
     const uploaded = await uploadProductCover(buffer, contentType, productId);
-    await pool.query('UPDATE products SET cover_image_key = $2, updated_at = NOW() WHERE id = $1 AND owner_type = \'creator\'', [productId, uploaded.publicId]);
+    await pool.query(
+      `UPDATE product_versions SET product_snapshot=jsonb_set(COALESCE(product_snapshot,'{}'::jsonb),'{coverImageKey}',to_jsonb($2::text),TRUE),updated_at=NOW()
+       WHERE id=$1 AND status='draft'`,
+      [draft.version_id, uploaded.publicId]
+    );
+    await pool.query('UPDATE products SET updated_at=NOW() WHERE id=$1',[productId]);
     return res.json({ success: true, coverImage: { url: uploaded.url, width: uploaded.width, height: uploaded.height, format: uploaded.format } });
   } catch (error) {
     if (error.code === 'STORAGE_NOT_CONFIGURED') return res.status(503).json({ success: false, message: error.message });

@@ -225,7 +225,9 @@ test('catalogue filter builder parameterizes combined search and discovery filte
     'KES',
   ]);
   assert.ok(built.filters.some(filter => filter.includes('c.slug = $2')));
-  assert.ok(built.filters.includes('p.language_code = $3'));
+  assert.ok(built.filters.some(filter => filter.includes("COALESCE(pv.product_snapshot->>'languageCode',p.language_code) = $3")));
+  assert.ok(built.filters.some(filter => filter.includes("pv.product_snapshot->>'title'")));
+  assert.ok(built.filters.some(filter => filter.includes("jsonb_array_elements(COALESCE(pv.product_snapshot->'categories'")));
   assert.ok(built.filters.includes('p.owner_type = $4'));
   assert.ok(built.filters.includes('pv.is_free = FALSE'));
   assert.ok(built.filters.includes('pv.currency_code = $5'));

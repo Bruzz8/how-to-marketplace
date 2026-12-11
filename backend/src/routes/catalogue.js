@@ -55,24 +55,29 @@ function buildCatalogueFilters(query) {
   if (search) {
     values.push(`%${search}%`);
     const parameter = `$${values.length}`;
-    filters.push(`(p.title ILIKE ${parameter}
-      OR p.short_description ILIKE ${parameter}
-      OR p.description ILIKE ${parameter}
+    filters.push(`(COALESCE(pv.product_snapshot->>'title',p.title) ILIKE ${parameter}
+      OR COALESCE(pv.product_snapshot->>'shortDescription',p.short_description) ILIKE ${parameter}
+      OR COALESCE(pv.product_snapshot->>'description',p.description) ILIKE ${parameter}
       OR cp.public_name ILIKE ${parameter}
       OR EXISTS (
         SELECT 1 FROM product_categories search_pc
         JOIN categories search_c ON search_c.id = search_pc.category_id
         WHERE search_pc.product_id = p.id AND search_c.name ILIKE ${parameter}
-      ))`);
+      )
+      OR EXISTS (SELECT 1 FROM jsonb_array_elements(COALESCE(pv.product_snapshot->'categories','[]'::jsonb)) sc
+                 WHERE sc->>'name' ILIKE ${parameter}))`);
   }
   if (category) {
-    addFilter(`EXISTS (
-      SELECT 1 FROM product_categories pc
-      JOIN categories c ON c.id = pc.category_id
-      WHERE pc.product_id = p.id AND c.slug = ? AND c.is_active = TRUE
-    )`, category);
+    values.push(category);
+    const parameter = `$${values.length}`;
+    filters.push(`(EXISTS (
+      SELECT 1 FROM product_categories pc JOIN categories c ON c.id=pc.category_id
+      WHERE pc.product_id = p.id AND c.slug = ${parameter} AND c.is_active = TRUE
+    ) OR EXISTS (
+      SELECT 1 FROM jsonb_array_elements(COALESCE(pv.product_snapshot->'categories','[]'::jsonb)) sc
+      WHERE sc->>'slug'=${parameter}) )`);
   }
-  if (language) addFilter('p.language_code = ?', language);
+  if (language) addFilter("COALESCE(pv.product_snapshot->>'languageCode',p.language_code) = ?", language);
   if (ownerType) addFilter('p.owner_type = ?', ownerType);
   if (priceType === 'free') filters.push('pv.is_free = TRUE');
   if (priceType === 'paid') filters.push('pv.is_free = FALSE');
@@ -102,7 +107,7 @@ router.get('/', async (req, res) => {
   const fromSql = `
     FROM products p
     JOIN LATERAL (
-      SELECT id, version_label, price_minor, currency_code, is_free, status
+      SELECT id, version_label, price_minor, currency_code, is_free, status, product_snapshot
       FROM product_versions
       WHERE product_id = p.id AND status = 'published'
       ORDER BY major_version DESC, minor_version DESC, patch_version DESC
@@ -126,22 +131,22 @@ router.get('/', async (req, res) => {
   try {
     const resultValues = [...built.values, limit, offset];
     const result = await pool.query(
-      `SELECT p.id, p.title, p.slug, p.short_description, p.description,
-              p.owner_type, p.language_code, p.cover_image_key,
+      `SELECT p.id, COALESCE(pv.product_snapshot->>'title',p.title) AS title, p.slug,
+              COALESCE(pv.product_snapshot->>'shortDescription',p.short_description) AS short_description,
+              COALESCE(pv.product_snapshot->>'description',p.description) AS description,
+              p.owner_type, COALESCE(pv.product_snapshot->>'languageCode',p.language_code) AS language_code,
+              COALESCE(pv.product_snapshot->>'coverImageKey',p.cover_image_key) AS cover_image_key,
               CASE WHEN p.owner_type = 'company' THEN 'YB TECH COMPANY' ELSE COALESCE(cp.public_name, 'Independent creator') END AS publisher_name,
               pv.id AS version_id, pv.version_label, pv.price_minor,
               pv.currency_code, pv.is_free,
               COALESCE(sales.paid_sales, 0) AS paid_sales,
               COALESCE(ratings.average_rating, 0) AS average_rating,
               COALESCE(ratings.review_count, 0) AS review_count,
-              COALESCE(
-                (
-                  SELECT json_agg(jsonb_build_object('id', c.id, 'name', c.name, 'slug', c.slug) ORDER BY c.display_order, c.name)
-                  FROM product_categories pc
-                  JOIN categories c ON c.id = pc.category_id AND c.is_active = TRUE
-                  WHERE pc.product_id = p.id
-                ), '[]'::json
-              ) AS categories
+              COALESCE(pv.product_snapshot->'categories',
+                (SELECT COALESCE(jsonb_agg(jsonb_build_object('id',c.id,'name',c.name,'slug',c.slug)
+                  ORDER BY c.display_order,c.name),'[]'::jsonb)
+                 FROM product_categories pc JOIN categories c ON c.id=pc.category_id AND c.is_active=TRUE
+                 WHERE pc.product_id=p.id)) AS categories
        ${fromSql}
        ${whereSql}
        ORDER BY ${ORDER_BY[built.sort]}
@@ -257,7 +262,7 @@ router.get('/:slug', async (req, res) => {
     const product = productResult.rows[0];
     const versionsResult = await pool.query(
       `SELECT id, major_version, minor_version, patch_version, version_label,
-              price_minor, currency_code, is_free, published_at
+              price_minor, currency_code, is_free, published_at, product_snapshot
        FROM product_versions
        WHERE product_id = $1 AND status = 'published'
        ORDER BY major_version DESC, minor_version DESC, patch_version DESC, published_at DESC NULLS LAST`,
@@ -282,10 +287,19 @@ router.get('/:slug', async (req, res) => {
     const versions = versionsResult.rows.map(version => ({
       ...version,
       version_label: version.version_label || `${version.major_version}.${version.minor_version}.${version.patch_version}`,
+      product_snapshot: version.product_snapshot || {},
+      cover_image_url: version.product_snapshot?.coverImageKey ? deliveryUrl(version.product_snapshot.coverImageKey) : null,
       lessons: lessonsByVersion.get(version.id) || [],
     }));
     const currentVersion = versions[0];
+    const snapshot = currentVersion.product_snapshot;
     Object.assign(product, {
+      title: snapshot.title || product.title,
+      short_description: snapshot.shortDescription ?? product.short_description,
+      description: snapshot.description ?? product.description,
+      language_code: snapshot.languageCode || product.language_code,
+      categories: snapshot.categories || product.categories,
+      cover_image_key: snapshot.coverImageKey || product.cover_image_key,
       version_id: currentVersion.id,
       version_label: currentVersion.version_label,
       major_version: currentVersion.major_version,

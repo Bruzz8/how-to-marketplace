@@ -23,16 +23,21 @@ function isAdmin(user) {
 
 async function accessibleDraft(productId, user) {
   const result = await pool.query(
-    `SELECT p.id AS product_id, p.owner_type, p.creator_id, p.title,
-            p.short_description, p.description, p.cover_image_key, cp.public_name AS publisher_name,
-            (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id = p.id ORDER BY pc.assigned_at LIMIT 1) AS category_id,
+    `SELECT p.id AS product_id, p.owner_type, p.creator_id,
+            COALESCE(pv.product_snapshot->>'title', p.title) AS title,
+            COALESCE(pv.product_snapshot->>'shortDescription', p.short_description) AS short_description,
+            COALESCE(pv.product_snapshot->>'description', p.description) AS description,
+            COALESCE(pv.product_snapshot->>'coverImageKey', p.cover_image_key) AS cover_image_key,
+            cp.public_name AS publisher_name,
+            COALESCE((pv.product_snapshot->'categories'->0->>'id')::uuid,
+              (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id ORDER BY pc.assigned_at LIMIT 1)) AS category_id,
             pv.id AS version_id, pv.status AS version_status,
             pv.major_version, pv.minor_version, pv.patch_version, pv.version_label,
-            pv.studio_settings, pv.document_schema_version
+            pv.studio_settings, pv.document_schema_version, pv.product_snapshot
      FROM products p
      JOIN LATERAL (
        SELECT id, status, major_version, minor_version, patch_version, version_label,
-              studio_settings, document_schema_version
+              studio_settings, document_schema_version, product_snapshot
        FROM product_versions
        WHERE product_id = p.id AND status = 'draft'
        ORDER BY major_version DESC, minor_version DESC, patch_version DESC
@@ -110,11 +115,12 @@ async function accessibleProductForManagement(client, productId, user) {
     `SELECT p.id AS product_id, p.owner_type, p.creator_id, p.publication_status,
             pv.id AS version_id, pv.major_version, pv.minor_version, pv.patch_version,
             pv.version_label, pv.status AS version_status, pv.price_minor,
-            pv.currency_code, pv.is_free, pv.studio_settings, pv.document_schema_version
+            pv.currency_code, pv.is_free, pv.studio_settings, pv.document_schema_version,
+            pv.product_snapshot
      FROM products p
      JOIN LATERAL (
        SELECT id, major_version, minor_version, patch_version, version_label, status,
-              price_minor, currency_code, is_free, studio_settings, document_schema_version
+              price_minor, currency_code, is_free, studio_settings, document_schema_version, product_snapshot
        FROM product_versions WHERE product_id = p.id
        ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
      ) pv ON TRUE
@@ -150,12 +156,14 @@ router.post('/products/:productId/versions', async (req, res) => {
     const versionResult = await client.query(
       `INSERT INTO product_versions
          (product_id, major_version, minor_version, patch_version, version_label,
-          price_minor, currency_code, is_free, status, created_by, studio_settings, document_schema_version)
-       VALUES ($1,$2,0,0,$3,$4,$5,$6,'draft',$7,$8::jsonb,$9)
+          price_minor, currency_code, is_free, status, created_by, studio_settings, document_schema_version, product_snapshot)
+       VALUES ($1,$2,0,0,$3,$4,$5,$6,'draft',$7,$8::jsonb,$9,$10::jsonb)
        RETURNING id, version_label`,
       [productId, nextMajor, `${nextMajor}.0.0`, product.price_minor,
        product.currency_code, product.is_free, req.user.id,
-       JSON.stringify(product.studio_settings || {}), product.document_schema_version || 1]
+       JSON.stringify(product.studio_settings || {}), product.document_schema_version || 1,
+       JSON.stringify(product.product_snapshot || { title: product.title, shortDescription: product.short_description,
+         description: product.description, coverImageKey: product.cover_image_key, languageCode: 'en', categories: [] })]
     );
     const nextVersion = versionResult.rows[0];
     const lessons = await client.query(
@@ -258,7 +266,7 @@ router.get('/products/:productId', async (req, res) => {
     );
     const versionsResult = await pool.query(
       `SELECT id, major_version, minor_version, patch_version, version_label,
-              status, price_minor, currency_code, is_free, published_at, created_at
+              status, price_minor, currency_code, is_free, published_at, created_at, product_snapshot
        FROM product_versions WHERE product_id = $1
        ORDER BY major_version DESC, minor_version DESC, patch_version DESC, created_at DESC`,
       [productId]
@@ -276,6 +284,7 @@ router.get('/products/:productId', async (req, res) => {
       id: product.product_id, title: product.title, shortDescription: product.short_description,
       description: product.description, coverImageKey: product.cover_image_key,
       coverImageUrl, categoryId: product.category_id,
+      productSnapshot: product.product_snapshot || {}, languageCode: product.product_snapshot?.languageCode || 'en',
       ownerType: product.owner_type, publisherName: product.owner_type === 'company' ? 'YB TECH COMPANY' : product.publisher_name, versionId: product.version_id,
       versionLabel: product.version_label, majorVersion: product.major_version, minorVersion: product.minor_version, patchVersion: product.patch_version, versionStatus: product.version_status,
       studioSettings: product.studio_settings || {}, documentSchemaVersion: product.document_schema_version,
@@ -411,20 +420,20 @@ router.patch('/products/:productId/metadata', async (req, res) => {
       const category = await pool.query('SELECT id FROM categories WHERE id = $1 AND is_active = TRUE', [categoryId]);
       if (!category.rowCount) return res.status(400).json({ success: false, message: 'Choose an active product category.' });
     }
-    const result = await pool.query(
-      `UPDATE products SET title = $1, short_description = NULLIF($2, ''),
-         description = NULLIF($3, ''), language_code = $4, updated_at = NOW()
-       WHERE id = $5 AND publication_status <> 'archived'
-         AND EXISTS (SELECT 1 FROM product_versions pv WHERE pv.product_id = products.id AND pv.status = 'draft')
-       RETURNING id, title, short_description, description, language_code`,
-      [title, shortDescription, description, languageCode, productId]
+    const categories = hasCategoryUpdate
+      ? (categoryId ? (await pool.query('SELECT id,name,slug FROM categories WHERE id=$1 AND is_active=TRUE',[categoryId])).rows : [])
+      : (product.product_snapshot?.categories || []);
+    if (hasCategoryUpdate && categoryId && !categories.length) return res.status(400).json({ success:false,message:'Choose an active product category.' });
+    const snapshot = { ...(product.product_snapshot || {}), title, shortDescription:shortDescription || null,
+      description:description || null, languageCode, categories };
+    const saved = await pool.query(
+      `UPDATE product_versions SET product_snapshot=$1::jsonb, updated_at=NOW()
+       WHERE id=$2 AND product_id=$3 AND status='draft' RETURNING id`,
+      [JSON.stringify(snapshot), product.version_id, productId]
     );
-    if (!result.rowCount) return res.status(409).json({ success: false, message: 'This product is no longer an editable draft.' });
-    if (hasCategoryUpdate) {
-      await pool.query('DELETE FROM product_categories WHERE product_id = $1', [productId]);
-      if (categoryId) await pool.query('INSERT INTO product_categories (product_id, category_id) VALUES ($1, $2)', [productId, categoryId]);
-    }
-    return res.json({ success: true, product: { ...result.rows[0], category_id: hasCategoryUpdate ? categoryId : product.category_id } });
+    if (!saved.rowCount) return res.status(409).json({success:false,message:'This product version is no longer editable.'});
+    await pool.query('UPDATE products SET updated_at=NOW() WHERE id=$1',[productId]);
+    return res.json({success:true,product:{id:productId,title,short_description:shortDescription || null,description:description || null,language_code:languageCode,category_id:hasCategoryUpdate?categoryId:product.category_id}});
   } catch (error) {
     console.error('Studio product metadata save failed:', error.message);
     return res.status(503).json({ success: false, message: 'Product details could not be saved.' });
