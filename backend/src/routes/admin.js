@@ -322,6 +322,153 @@ router.patch('/settings/social/:settingKey', requirePermission('platform.setting
   }
 });
 
+
+const { sendTransactionalEmail } = require('../lib/purchaseEmail');
+const USER_UUID_PATTERN = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const PROTECTED_ADMIN_ROLES = ['super_admin', 'platform_admin', 'content_moderator', 'customer_support', 'finance_admin', 'analytics_viewer'];
+function escapeUserEmail(value) {
+  return String(value ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+}
+async function writeUserAudit(client, actorId, action, targetId, description, afterData = {}) {
+  await client.query(
+    'INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data) VALUES ($1, $2, $3, $4, $5, $6, $7::jsonb)',
+    [actorId, 'user', action, 'app_user', targetId, description, JSON.stringify(afterData)]
+  );
+}
+
+// Online recently = a valid Neon Auth session refreshed within the last five minutes.
+router.get('/users', requirePermission('users.read'), async (req, res) => {
+  const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 160) : '';
+  const status = typeof req.query.status === 'string' ? req.query.status : 'all';
+  if (!['all', 'active', 'suspended', 'closed', 'unlinked'].includes(status)) {
+    return res.status(400).json({ success: false, message: 'Choose a valid account status filter.' });
+  }
+  try {
+    const result = await pool.query(
+      'SELECT u.id, nu.id AS auth_user_id, COALESCE(u.email, nu.email) AS email, COALESCE(u.display_name, nu.name) AS display_name, ' +
+      'COALESCE(u.account_status, \'unlinked\') AS account_status, COALESCE(u.created_at, nu."createdAt") AS created_at, ' +
+      'COALESCE(roles.codes, ARRAY[]::varchar[]) AS roles, ' +
+      'COALESCE(sessions.active_sessions, 0)::int AS active_sessions, ' +
+      'COALESCE(sessions.recently_active, FALSE) AS recently_active, sessions.last_seen ' +
+      'FROM app_users u FULL OUTER JOIN neon_auth."user" nu ON nu.id = u.auth_subject ' +
+      'LEFT JOIN LATERAL (SELECT ARRAY_AGG(DISTINCT r.code ORDER BY r.code) AS codes FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id WHERE ura.user_id = u.id AND ura.revoked_at IS NULL) roles ON TRUE ' +
+      'LEFT JOIN LATERAL (SELECT COUNT(*) FILTER (WHERE s."expiresAt" > NOW())::int AS active_sessions, BOOL_OR(s."expiresAt" > NOW() AND s."updatedAt" >= NOW() - INTERVAL \'5 minutes\') AS recently_active, MAX(s."updatedAt") AS last_seen FROM neon_auth."session" s WHERE s."userId" = nu.id) sessions ON TRUE ' +
+      'WHERE ($1 = \'\' OR COALESCE(u.email, nu.email) ILIKE \'%\' || $1 || \'%\' OR COALESCE(u.display_name, nu.name, \'\') ILIKE \'%\' || $1 || \'%\') ' +
+      'AND ($2 = \'all\' OR ($2 = \'unlinked\' AND u.id IS NULL AND nu.id IS NOT NULL) OR COALESCE(u.account_status, \'unlinked\') = $2) ' +
+      'ORDER BY COALESCE(sessions.last_seen, u.created_at, nu."createdAt") DESC LIMIT 200',
+      [search, status]
+    );
+    return res.json({ success: true, users: result.rows, generatedAt: new Date().toISOString() });
+  } catch (error) {
+    console.error('Admin user directory failed:', error.message);
+    return res.status(503).json({ success: false, message: 'The user directory is temporarily unavailable. Verify the Neon Auth session schema.' });
+  }
+});
+
+router.patch('/users/:userId/suspend', requirePermission('users.manage'), async (req, res) => {
+  const userId = req.params.userId;
+  const reason = typeof req.body?.reason === 'string' ? req.body.reason.trim() : '';
+  if (!USER_UUID_PATTERN.test(userId)) return res.status(400).json({ success: false, message: 'A valid user ID is required.' });
+  if (reason.length < 10 || reason.length > 2000) return res.status(400).json({ success: false, message: 'Enter a clear suspension reason between 10 and 2,000 characters.' });
+  let client, target;
+  try {
+    client = await pool.connect(); await client.query('BEGIN');
+    const found = await client.query(
+      'SELECT id, auth_subject, email, display_name, account_status FROM app_users WHERE id=$1 FOR UPDATE',
+      [userId]
+    );
+    if (!found.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ success:false,message:'User not found.' }); }
+    target = found.rows[0];
+    const roleResult = await client.query(
+      'SELECT COALESCE(ARRAY_AGG(DISTINCT r.code), ARRAY[]::varchar[]) AS roles FROM user_role_assignments ura JOIN roles r ON r.id=ura.role_id WHERE ura.user_id=$1 AND ura.revoked_at IS NULL',
+      [userId]
+    );
+    target.roles = roleResult.rows[0].roles;
+    if (target.id === req.user.id || target.roles.some(role => PROTECTED_ADMIN_ROLES.includes(role))) {
+      await client.query('ROLLBACK'); return res.status(403).json({ success:false,message:'Your own account and administrator accounts are protected.' });
+    }
+    if (target.account_status !== 'active') { await client.query('ROLLBACK'); return res.status(409).json({ success:false,message:'This account is not active.' }); }
+    await client.query('UPDATE app_users SET account_status=\'suspended\', updated_at=NOW() WHERE id=$1', [userId]);
+    await client.query('DELETE FROM neon_auth."session" WHERE "userId"=$1', [target.auth_subject]);
+    await writeUserAudit(client, req.user.id, 'user.account_suspended', userId, 'Account suspended: ' + reason, { reason, email: target.email });
+    await client.query('COMMIT');
+  } catch (error) {
+    if (client) { try { await client.query('ROLLBACK'); } catch {} }
+    console.error('User suspension failed:', error.message);
+    return res.status(503).json({ success:false,message:'The account could not be suspended.' });
+  } finally { if (client) client.release(); }
+
+  let notificationSent = false;
+  try {
+    const greeting = escapeUserEmail(target.display_name || 'there');
+    const safeReason = escapeUserEmail(reason);
+    const html = '<!doctype html><html><body style="font-family:Arial,sans-serif;color:#172b4d;line-height:1.6"><h2>HOW TO? account suspended</h2><p>Hello ' + greeting + ',</p><p>Your HOW TO? account has been suspended by the platform administration team.</p><p><strong>Reason provided:</strong><br>' + safeReason + '</p><p>If you believe this decision was made in error, contact support and submit an appeal. Your account may be restored after review.</p><p>YB TECH COMPANY · HOW TO?</p></body></html>';
+    const text = 'HOW TO? account suspended\n\nHello ' + (target.display_name || 'there') + ',\n\nYour account has been suspended.\n\nReason: ' + reason + '\n\nIf you believe this decision was made in error, contact support and submit an appeal. Your account may be restored after review.';
+    await sendTransactionalEmail({ to:target.email, subject:'Important: your HOW TO? account has been suspended', html, text });
+    notificationSent = true;
+  } catch (error) { console.error('Suspension notification could not be delivered:', error.message); }
+  return res.json({ success:true, user:{id:target.id,accountStatus:'suspended'}, notificationSent, message:notificationSent?'Account suspended and notification email sent.':'Account suspended, but the notification email could not be sent. Check email service configuration.' });
+});
+
+router.patch('/users/:userId/restore', requirePermission('users.manage'), async (req, res) => {
+  const userId=req.params.userId;
+  if (!USER_UUID_PATTERN.test(userId)) return res.status(400).json({success:false,message:'A valid user ID is required.'});
+  let client;
+  try {
+    client=await pool.connect(); await client.query('BEGIN');
+    const found=await client.query('SELECT id,account_status,auth_subject FROM app_users WHERE id=$1 FOR UPDATE',[userId]);
+    if (!found.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({success:false,message:'User not found.'}); }
+    if (found.rows[0].account_status!=='suspended') { await client.query('ROLLBACK'); return res.status(409).json({success:false,message:'Only suspended accounts can be restored.'}); }
+    const identity=await client.query('SELECT id FROM neon_auth."user" WHERE id=$1',[found.rows[0].auth_subject]);
+    if (!identity.rowCount) { await client.query('ROLLBACK'); return res.status(409).json({success:false,message:'The Neon Auth identity no longer exists; this account cannot be restored.'}); }
+    await client.query('UPDATE app_users SET account_status=\'active\',updated_at=NOW() WHERE id=$1',[userId]);
+    await writeUserAudit(client,req.user.id,'user.account_restored',userId,'Suspended account restored after administrative review',{accountStatus:'active'});
+    await client.query('COMMIT');
+    return res.json({success:true,user:{id:userId,accountStatus:'active'},message:'Account restored. The user must sign in again.'});
+  } catch(error) {
+    if(client){try{await client.query('ROLLBACK');}catch{}}
+    console.error('User restoration failed:',error.message);
+    return res.status(503).json({success:false,message:'The account could not be restored.'});
+  } finally {if(client)client.release();}
+});
+
+router.delete('/users/:userId', requirePermission('users.manage'), async (req,res)=>{
+  const userId=req.params.userId;
+  const reason=typeof req.body?.reason==='string'?req.body.reason.trim():'';
+  if(!USER_UUID_PATTERN.test(userId)) return res.status(400).json({success:false,message:'A valid user ID is required.'});
+  if(reason.length<10||reason.length>2000) return res.status(400).json({success:false,message:'Enter a clear deletion reason between 10 and 2,000 characters.'});
+  let client;
+  try{
+    client=await pool.connect(); await client.query('BEGIN');
+    const found=await client.query(
+      'SELECT id,auth_subject,email,account_status FROM app_users WHERE id=$1 FOR UPDATE',
+      [userId]
+    );
+    if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({success:false,message:'User not found.'});}
+    const target=found.rows[0];
+    const roleResult=await client.query(
+      'SELECT COALESCE(ARRAY_AGG(DISTINCT r.code),ARRAY[]::varchar[]) AS roles FROM user_role_assignments ura JOIN roles r ON r.id=ura.role_id WHERE ura.user_id=$1 AND ura.revoked_at IS NULL',
+      [userId]
+    );
+    target.roles=roleResult.rows[0].roles;
+    if(target.id===req.user.id||target.roles.some(role=>PROTECTED_ADMIN_ROLES.includes(role))){await client.query('ROLLBACK');return res.status(403).json({success:false,message:'Your own account and administrator accounts cannot be permanently deleted here.'});}
+    await writeUserAudit(client,req.user.id,'user.account_permanently_deleted',userId,'Neon Auth identity deleted; retained application record anonymized: '+reason,{reason,previousEmail:target.email,previousStatus:target.account_status});
+    await client.query('DELETE FROM neon_auth."session" WHERE "userId"=$1',[target.auth_subject]);
+    const deleted=await client.query('DELETE FROM neon_auth."user" WHERE id=$1 RETURNING id',[target.auth_subject]);
+    if(!deleted.rowCount){await client.query('ROLLBACK');return res.status(409).json({success:false,message:'The Neon Auth identity was not found; no account data was changed.'});}
+    await client.query('UPDATE user_role_assignments SET revoked_at=COALESCE(revoked_at,NOW()) WHERE user_id=$1',[userId]);
+    await client.query('UPDATE creator_profiles SET public_name=\'Deleted creator\',legal_name=NULL,biography=NULL,status=\'suspended\',updated_at=NOW() WHERE user_id=$1',[userId]);
+    await client.query('UPDATE app_users SET auth_subject=\'deleted:\'||id::text,email=\'deleted+\'||id::text||\'@deleted.invalid\',display_name=\'Deleted account\',email_verified_at=NULL,account_status=\'closed\',updated_at=NOW() WHERE id=$1',[userId]);
+    await client.query('COMMIT');
+    return res.json({success:true,message:'Neon Auth identity and sessions permanently deleted. Retained platform records were anonymized for audit and commerce integrity.'});
+  }catch(error){
+    if(client){try{await client.query('ROLLBACK');}catch{}}
+    console.error('Permanent user deletion failed:',error.message);
+    return res.status(503).json({success:false,message:'The account could not be permanently deleted. No partial deletion was committed.'});
+  }finally{if(client)client.release();}
+});
+
+
 router.get('/overview', async (req, res) => {
   try {
     const permissions = req.user.permissions;

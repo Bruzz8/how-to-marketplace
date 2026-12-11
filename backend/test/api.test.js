@@ -251,3 +251,33 @@ test('catalogue rejects invalid publisher and price filter values', () => {
     /free or paid/i
   );
 });
+
+test('admin user directory requires authenticated administrator access', async () => {
+  const response = await fetch(baseUrl + '/api/admin/users');
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+  assert.equal(body.message, 'Authentication is required.');
+});
+
+test('admin account suspension rejects unauthenticated requests', async () => {
+  const response = await fetch(baseUrl + '/api/admin/users/00000000-0000-4000-8000-000000000001/suspend', {
+    method: 'PATCH',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ reason: 'Policy violation confirmed by review.' }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+});
+
+test('permanent account deletion rejects unauthenticated requests', async () => {
+  const response = await fetch(baseUrl + '/api/admin/users/00000000-0000-4000-8000-000000000001', {
+    method: 'DELETE',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify({ reason: 'Confirmed account deletion request.' }),
+  });
+  const body = await response.json();
+  assert.equal(response.status, 401);
+  assert.equal(body.success, false);
+});
