@@ -43,7 +43,7 @@ export default function AdminUsersPanel({ canManage }) {
     <p className="workspace-empty">Includes customer, creator and administrator accounts. “Online recently” means a valid Neon Auth session was refreshed within five minutes; it does not guarantee the browser tab is currently open. Up to 200 accounts are shown.</p>
     <div style={{display:'flex',flexWrap:'wrap',gap:10,margin:'16px 0'}}>
       <label style={{flex:'1 1 240px',display:'flex',alignItems:'center',gap:8}}><Search size={17}/><input aria-label="Search users" value={search} onChange={e=>setSearch(e.target.value)} onKeyDown={e=>{if(e.key==='Enter')loadUsers();}} placeholder="Search name or email" style={{width:'100%'}}/></label>
-      <select aria-label="Filter account status" value={filter} onChange={e=>setFilter(e.target.value)} style={{minWidth:150}}><option value="all">All account statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="closed">Closed / deleted</option></select>
+      <select aria-label="Filter account status" value={filter} onChange={e=>setFilter(e.target.value)} style={{minWidth:150}}><option value="all">All account statuses</option><option value="active">Active</option><option value="suspended">Suspended</option><option value="closed">Closed / deleted</option><option value="unlinked">Neon Auth only</option></select>
       <button className="button button-secondary" type="button" onClick={loadUsers} disabled={loading}>Search</button>
     </div>
     {error&&<p role="alert" className="workspace-empty" style={{color:'#b42318'}}>{error}</p>}
@@ -60,7 +60,7 @@ export default function AdminUsersPanel({ canManage }) {
             <td><strong>{user.recently_active?'Online recently':'Not recently active'}</strong><small style={{display:'block'}}>{Number(user.active_sessions||0)} valid session(s)</small><small style={{display:'block'}}>Last activity: {formatDate(user.last_seen)}</small></td>
             <td>{formatDate(user.created_at)}</td>
             <td style={{minWidth:220}}>
-              {canManage&&!protectedAccount&&user.account_status!=='closed'?<>
+              {canManage&&user.id&&!protectedAccount&&user.account_status!=='closed'?<>
                 <textarea rows="2" maxLength="2000" aria-label={'Administrative reason for '+user.email} placeholder="Reason (required for suspend/delete)" value={reasons[user.id]||''} onChange={e=>setReasons(v=>({...v,[user.id]:e.target.value}))} style={{width:'100%',marginBottom:8}}/>
                 <div style={{display:'flex',flexWrap:'wrap',gap:6}}>
                   {user.account_status==='active'?<button className="button button-secondary" type="button" disabled={Boolean(busy)} onClick={()=>suspend(user)}><UserX size={15}/>{busy===user.id?'Working…':'Suspend'}</button>:<button className="button button-primary" type="button" disabled={Boolean(busy)} onClick={()=>restore(user)}><UserCheck size={15}/>{busy===user.id?'Working…':'Restore'}</button>}

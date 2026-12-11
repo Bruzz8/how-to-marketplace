@@ -340,20 +340,22 @@ async function writeUserAudit(client, actorId, action, targetId, description, af
 router.get('/users', requirePermission('users.read'), async (req, res) => {
   const search = typeof req.query.search === 'string' ? req.query.search.trim().slice(0, 160) : '';
   const status = typeof req.query.status === 'string' ? req.query.status : 'all';
-  if (!['all', 'active', 'suspended', 'closed'].includes(status)) {
+  if (!['all', 'active', 'suspended', 'closed', 'unlinked'].includes(status)) {
     return res.status(400).json({ success: false, message: 'Choose a valid account status filter.' });
   }
   try {
     const result = await pool.query(
-      'SELECT u.id, u.email, u.display_name, u.account_status, u.created_at, ' +
+      'SELECT u.id, nu.id AS auth_user_id, nu.email, COALESCE(u.display_name, nu.name) AS display_name, ' +
+      'COALESCE(u.account_status, \'unlinked\') AS account_status, COALESCE(u.created_at, nu."createdAt") AS created_at, ' +
       'COALESCE(roles.codes, ARRAY[]::varchar[]) AS roles, ' +
       'COALESCE(sessions.active_sessions, 0)::int AS active_sessions, ' +
       'COALESCE(sessions.recently_active, FALSE) AS recently_active, sessions.last_seen ' +
-      'FROM app_users u JOIN neon_auth."user" nu ON nu.id = u.auth_subject ' +
+      'FROM neon_auth."user" nu LEFT JOIN app_users u ON u.auth_subject = nu.id ' +
       'LEFT JOIN LATERAL (SELECT ARRAY_AGG(DISTINCT r.code ORDER BY r.code) AS codes FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id WHERE ura.user_id = u.id AND ura.revoked_at IS NULL) roles ON TRUE ' +
       'LEFT JOIN LATERAL (SELECT COUNT(*) FILTER (WHERE s."expiresAt" > NOW())::int AS active_sessions, BOOL_OR(s."expiresAt" > NOW() AND s."updatedAt" >= NOW() - INTERVAL \'5 minutes\') AS recently_active, MAX(s."updatedAt") AS last_seen FROM neon_auth."session" s WHERE s."userId" = nu.id) sessions ON TRUE ' +
-      'WHERE ($1 = \'\' OR u.email ILIKE \'%\' || $1 || \'%\' OR COALESCE(u.display_name, \'\') ILIKE \'%\' || $1 || \'%\') AND ($2 = \'all\' OR u.account_status = $2) ' +
-      'ORDER BY COALESCE(sessions.last_seen, u.created_at) DESC, u.created_at DESC LIMIT 200',
+      'WHERE ($1 = \'\' OR nu.email ILIKE \'%\' || $1 || \'%\' OR COALESCE(u.display_name, nu.name, \'\') ILIKE \'%\' || $1 || \'%\') ' +
+      'AND ($2 = \'all\' OR ($2 = \'unlinked\' AND u.id IS NULL) OR COALESCE(u.account_status, \'unlinked\') = $2) ' +
+      'ORDER BY COALESCE(sessions.last_seen, u.created_at, nu."createdAt") DESC LIMIT 200',
       [search, status]
     );
     return res.json({ success: true, users: result.rows, generatedAt: new Date().toISOString() });
