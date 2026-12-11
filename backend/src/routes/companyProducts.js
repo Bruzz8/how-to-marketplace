@@ -218,7 +218,7 @@ router.post('/:productId/cover-image', async (req, res) => {
     const product = await pool.query(
       `SELECT id FROM products
        WHERE id = $1 AND owner_type = 'company' AND creator_id IS NULL
-         AND publication_status = 'draft'
+         AND publication_status <> 'archived'
        LIMIT 1`,
       [productId]
     );
