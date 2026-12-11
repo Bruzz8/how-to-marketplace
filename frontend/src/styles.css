@@ -443,3 +443,23 @@ button:focus-visible,a:focus-visible,input:focus-visible,select:focus-visible,te
 }
 @media(prefers-reduced-motion:reduce){*,*::before,*::after{scroll-behavior:auto!important;transition:none!important;animation-duration:.01ms!important;animation-iteration-count:1!important}}
 
+
+
+/* Public experience and customer account surfaces */
+.step-card{background:linear-gradient(150deg,#fff,#f4f8ff);border:1px solid #e0e9f5;box-shadow:0 9px 24px rgba(16,36,62,.055);transition:transform .2s ease,box-shadow .2s ease}
+.step-card:hover{transform:translateY(-4px);box-shadow:0 16px 32px rgba(30,79,180,.11)}
+.step-icon{background:linear-gradient(145deg,#e7f0ff,#dceaff);color:#245fbd;border:1px solid #d4e3f8}
+.creator-band{background:linear-gradient(115deg,#10243e,#17477c 62%,#2864dc);box-shadow:0 18px 40px rgba(16,36,62,.17)}
+.account-page{background:radial-gradient(ellipse at 90% 0%,rgba(52,116,222,.1),transparent 35%),#f4f7fc}
+.account-card{background:linear-gradient(150deg,#fff,#f5f9ff);border:1px solid #dfe8f4;box-shadow:0 12px 30px rgba(16,36,62,.07);border-radius:20px}
+.account-card-icon{background:linear-gradient(145deg,#e7f0ff,#dceaff);color:#245fbd;border:1px solid #d5e4f8;border-radius:14px}
+.account-meta{background:#f1f6ff;border:1px solid #e0eaf7;border-radius:12px}
+.empty-library{background:linear-gradient(145deg,#f2f7ff,#fff);border:1px dashed #cbdbee;border-radius:18px}
+.footer-main{background:linear-gradient(115deg,#10243e,#142f50)}
+.footer-bottom{background:#0c1c30}
+.footer-social-link{background:rgba(255,255,255,.09);border:1px solid rgba(255,255,255,.13);border-radius:10px}
+.auth-shell{background:radial-gradient(ellipse at 12% 10%,rgba(53,115,221,.13),transparent 34%),linear-gradient(145deg,#f3f7fd,#fff)}
+.auth-form-wrap{background:linear-gradient(150deg,#fff,#fbfdff);border:1px solid #e2eaf5;border-radius:22px;box-shadow:0 18px 48px rgba(16,36,62,.09)}
+.auth-aside{background:linear-gradient(145deg,#10243e,#17477c 68%,#2864dc)}
+@media(max-width:700px){.account-card{border-radius:16px}.auth-form-wrap{border-radius:17px}}
+
