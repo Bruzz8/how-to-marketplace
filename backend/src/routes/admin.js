@@ -14,6 +14,64 @@ const adminRoles = [
 
 router.use(authenticate, requireRole(...adminRoles));
 
+/**
+ * Exact order-reference lookup for customer support.
+ * Requires orders.read; returns only the matching order and its immutable item snapshots.
+ */
+router.get('/orders/lookup/:orderReference', requirePermission('orders.read'), async (req, res) => {
+  const orderReference = typeof req.params.orderReference === 'string'
+    ? req.params.orderReference.trim().toUpperCase()
+    : '';
+  if (!/^HTO-[A-F0-9]{32}$/.test(orderReference)) {
+    return res.status(400).json({ success: false, message: 'Enter the complete order number exactly as shown on the receipt.' });
+  }
+  try {
+    const orderResult = await pool.query(
+      `SELECT id, order_reference, customer_email, currency_code,
+              subtotal_minor, processing_fee_minor, total_minor, status, created_at
+       FROM orders
+       WHERE order_reference = $1
+       LIMIT 1`,
+      [orderReference]
+    );
+    if (!orderResult.rowCount) {
+      return res.status(404).json({ success: false, message: 'No order was found with that order number.' });
+    }
+    const order = orderResult.rows[0];
+    const [itemsResult, paymentsResult] = await Promise.all([
+      pool.query(
+        `SELECT oi.id, oi.product_title_snapshot, oi.version_label_snapshot,
+                oi.owner_type_snapshot, oi.quantity, oi.unit_price_minor,
+                oi.line_total_minor, oi.currency_code,
+                COALESCE(pu.entitlement_status, 'not_created') AS entitlement_status,
+                pu.created_at AS entitlement_created_at
+         FROM order_items oi
+         LEFT JOIN purchases pu ON pu.order_item_id = oi.id
+         WHERE oi.order_id = $1
+         ORDER BY oi.created_at ASC, oi.id ASC`,
+        [order.id]
+      ),
+      pool.query(
+        `SELECT provider, provider_reference, amount_minor, currency_code, status, created_at
+         FROM payments
+         WHERE order_id = $1
+         ORDER BY created_at DESC`,
+        [order.id]
+      ),
+    ]);
+    return res.json({
+      success: true,
+      order,
+      items: itemsResult.rows,
+      payments: paymentsResult.rows,
+    });
+  } catch (error) {
+    console.error('Admin order lookup failed:', error.message);
+    return res.status(503).json({ success: false, message: 'Order details are temporarily unavailable. Please try again.' });
+  }
+});
+
+
 // Creator application review is restricted to administrators with the
 // explicit creators.review permission. Every decision is recorded in audit_logs.
 router.get('/creators/applications', requirePermission('creators.review'), async (req, res) => {

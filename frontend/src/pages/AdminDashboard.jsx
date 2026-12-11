@@ -108,6 +108,68 @@ function Metric({ icon: Icon, title, value, detail }) {
   return <article className="workspace-metric"><span className="workspace-metric-icon"><Icon size={19}/></span><div><span>{title}</span><strong>{value}</strong><small>{detail}</small></div></article>;
 }
 
+function OrderLookup() {
+  const [reference, setReference] = useState('');
+  const [result, setResult] = useState(null);
+  const [message, setMessage] = useState('');
+  const [busy, setBusy] = useState(false);
+
+  async function searchOrder(event) {
+    event.preventDefault();
+    const exactReference = reference.trim().toUpperCase();
+    if (!exactReference) {
+      setMessage('Enter the customer’s complete order number.');
+      setResult(null);
+      return;
+    }
+    setBusy(true);
+    setMessage('');
+    setResult(null);
+    try {
+      const response = await apiRequest('/api/admin/orders/lookup/' + encodeURIComponent(exactReference));
+      setResult(response);
+    } catch (error) {
+      setMessage(error.message || 'The order could not be found.');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <article className="workspace-panel" id="order-lookup">
+    <div className="workspace-panel-heading"><div><span className="workspace-kicker">CUSTOMER SUPPORT</span><h2>Find a purchase by order number</h2><p>Enter the exact HTO order number supplied by the customer.</p></div></div>
+    <form className="workspace-order-lookup-form" onSubmit={searchOrder}>
+      <label className="workspace-kicker" htmlFor="admin-order-reference">Order number</label>
+      <div className="workspace-review-actions">
+        <input id="admin-order-reference" type="text" value={reference} onChange={event => setReference(event.target.value.toUpperCase())} placeholder="HTO-…" autoComplete="off" spellCheck="false" maxLength="36" required />
+        <button className="button button-primary" type="submit" disabled={busy}>{busy ? 'Searching…' : 'Find order'}</button>
+      </div>
+    </form>
+    {message && <p className="workspace-empty" role="alert">{message}</p>}
+    {result && <div className="workspace-order-lookup-result" aria-live="polite">
+      <div className="workspace-data-row"><span><strong>{result.order.order_reference}</strong><small>{new Date(result.order.created_at).toLocaleString()}</small></span><strong>{label(result.order.status)}</strong></div>
+      <div className="workspace-order-facts">
+        <div><span>Customer email</span><strong>{result.order.customer_email}</strong></div>
+        <div><span>Order total</span><strong>{money(result.order.total_minor, result.order.currency_code)}</strong></div>
+        <div><span>Subtotal</span><strong>{money(result.order.subtotal_minor, result.order.currency_code)}</strong></div>
+        <div><span>Processing fee</span><strong>{money(result.order.processing_fee_minor, result.order.currency_code)}</strong></div>
+      </div>
+      <h3>What the customer purchased</h3>
+      {result.items.length ? result.items.map(item => <div className="workspace-application" key={item.id}>
+        <div className="workspace-data-row"><span><strong>{item.product_title_snapshot || 'Product title unavailable'}</strong><small>Version {item.version_label_snapshot || 'Not recorded'} · {label(item.owner_type_snapshot)} product</small></span><strong>{money(item.line_total_minor, item.currency_code)}</strong></div>
+        <div className="workspace-order-facts">
+          <div><span>Quantity</span><strong>{item.quantity}</strong></div>
+          <div><span>Unit price</span><strong>{money(item.unit_price_minor, item.currency_code)}</strong></div>
+          <div><span>Access status</span><strong>{label(item.entitlement_status)}</strong></div>
+          {item.entitlement_created_at && <div><span>Access created</span><strong>{new Date(item.entitlement_created_at).toLocaleString()}</strong></div>}
+        </div>
+      </div>) : <p className="workspace-empty">No product items are attached to this order.</p>}
+      <h3>Payment record</h3>
+      {result.payments.length ? result.payments.map((payment,index) => <div className="workspace-data-row" key={payment.provider_reference || payment.provider + index}><span><strong>{label(payment.provider)} · {label(payment.status)}</strong><small>{payment.provider_reference || 'No provider reference'} · {new Date(payment.created_at).toLocaleString()}</small></span><strong>{money(payment.amount_minor, payment.currency_code)}</strong></div>) : <p className="workspace-empty">No payment record is attached to this order.</p>}
+      <p className="workspace-finance-note">This is a read-only support lookup. It identifies the exact purchased version and access record; it does not automatically refund, replace or revoke access.</p>
+    </div>}
+  </article>;
+}
+
 export default function AdminDashboard() {
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
@@ -222,7 +284,7 @@ export default function AdminDashboard() {
   const canSeeAudit = permissions.includes('audit.read');
 
   return <div className="workspace-shell">
-    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/" aria-label="HOW TO? home"><img src="/logo-light.svg" alt="HOW TO? — Learn, Create, Earn" /></Link><span className="workspace-kicker">ADMINISTRATION</span><nav><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('users.read') && <a href="#user-management"><Users size={17}/> User accounts</a>}{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canSeeSupport && <a href="#support-inbox"><Headset size={17}/> Product requests</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}{permissions.includes('platform.settings.manage') && <Link to="/admin/settings"><Settings size={17}/> Social media settings</Link>}<Link to="/studio"><BookOpen size={17}/> Creator Studio</Link></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
+    <aside className="workspace-sidebar"><Link className="workspace-brand" to="/" aria-label="HOW TO? home"><img src="/logo-light.svg" alt="HOW TO? — Learn, Create, Earn" /></Link><span className="workspace-kicker">ADMINISTRATION</span><nav><a className="active" href="#overview"><LayoutDashboard size={17}/> Overview</a>{permissions.includes('users.read') && <a href="#user-management"><Users size={17}/> User accounts</a>}{permissions.includes('creators.review') && <a href="#creator-review"><Users size={17}/> Creators</a>}{permissions.includes('products.moderate') && <a href="#product-review"><BookOpen size={17}/> Content review</a>}{permissions.includes('orders.read') && <a href="#orders"><CreditCard size={17}/> Orders</a>}{permissions.includes('orders.read') && <a href="#order-lookup"><Headset size={17}/> Order lookup</a>}{canSeeFinance && <a href="#financials"><CreditCard size={17}/> Finance</a>}{canSeeSupport && <a href="#support-inbox"><Headset size={17}/> Product requests</a>}{canSeeAudit && <a href="#audit"><Activity size={17}/> Audit trail</a>}{permissions.includes('platform.settings.manage') && <Link to="/admin/settings"><Settings size={17}/> Social media settings</Link>}<Link to="/studio"><BookOpen size={17}/> Creator Studio</Link></nav><button onClick={signOut} className="workspace-logout"><LogOut size={16}/> Sign out</button></aside>
     <main className="workspace-main" id="overview">
       <header className="workspace-topbar"><div><span className="workspace-kicker">PLATFORM OPERATIONS</span><h1>Admin overview</h1><p>Database-backed operational data from HOW TO?</p>{data.generatedAt && <small className="workspace-updated">Last updated {new Date(data.generatedAt).toLocaleString()}</small>}</div><div className="workspace-topbar-actions">{permissions.includes('company_products.manage') && <Link className="button button-primary" to="/studio">Open Studio</Link>}<span className="workspace-live">Database-backed</span><button className="workspace-refresh" type="button" onClick={() => setRefreshKey(value => value + 1)} disabled={refreshing}>{refreshing ? 'Refreshing…' : 'Refresh data'}</button></div></header>
       <section className="workspace-metrics">
@@ -270,6 +332,7 @@ export default function AdminDashboard() {
         {canSeeProductMetrics && <article className="workspace-panel" id="products"><div className="workspace-panel-heading"><div><span className="workspace-kicker">CATALOGUE HEALTH</span><h2>Content moderation</h2></div></div>{(metrics.products || []).length ? metrics.products.map((row,i) => <div className="workspace-data-row" key={row.moderation_status + row.publication_status + i}><span>{label(row.moderation_status)} · {label(row.publication_status)}</span><strong>{row.count}</strong></div>) : <p className="workspace-empty">No products have been submitted yet.</p>}</article>}
         {canSeePayments && <article className="workspace-panel"><div className="workspace-panel-heading"><div><span className="workspace-kicker">PAYMENT OPERATIONS</span><h2>Payment activity</h2></div></div>{(metrics.payments || []).length ? metrics.payments.map((row,i) => <div className="workspace-data-row" key={row.status + row.currency_code + i}><span>{label(row.status)} · {row.currency_code}</span><strong>{row.count} · {money(row.amount_minor, row.currency_code)}</strong></div>) : <p className="workspace-empty">No payment records yet.</p>}</article>}
         
+        {permissions.includes('orders.read') && <OrderLookup/>}
         {canSeeSupport && <SupportInbox/>}
         {permissions.includes('orders.read') && <article className="workspace-panel" id="orders"><div className="workspace-panel-heading"><div><span className="workspace-kicker">COMMERCE</span><h2>Recent orders</h2></div></div>{(data.recentOrders || []).length ? data.recentOrders.map(order => <div className="workspace-data-row" key={order.id}><span><strong>{order.order_reference}</strong><small>{order.customer_email} · {label(order.status)}</small></span><strong>{order.currency_code} {money(order.total_minor, order.currency_code)}</strong></div>) : <p className="workspace-empty">No orders have been placed yet.</p>}</article>}
         {canSeeAudit && <article className="workspace-panel" id="audit"><div className="workspace-panel-heading"><div><span className="workspace-kicker">GOVERNANCE</span><h2>Recent audit activity</h2></div></div>{(data.recentAuditEvents || []).length ? data.recentAuditEvents.map(event => <div className="workspace-data-row" key={event.id}><span><strong>{label(event.action)}</strong><small>{event.actor_name || 'System'} · {event.entity_type}</small></span><small>{new Date(event.created_at).toLocaleString()}</small></div>) : <p className="workspace-empty">No audit events recorded yet.</p>}</article>}
