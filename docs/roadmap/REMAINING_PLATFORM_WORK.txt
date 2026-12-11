@@ -144,7 +144,7 @@ H. ADMINISTRATION, ANALYTICS AND SUPPORT
 [INCOMPLETE] Real creator-scoped sales/performance analytics.
 [INCOMPLETE] Customer support tickets and conversation lifecycle.
 [INCOMPLETE] Background-job monitoring, retries and alerting.
-[INCOMPLETE] User/account/access administration and security review.
+[COMPLETE] User/account/access administration and security review.
 [INCOMPLETE] Admin settings and operational configuration screens.
 
 I. EMAIL, NOTIFICATIONS AND MARKETING
@@ -188,6 +188,7 @@ K. SECURITY, RELIABILITY AND LAUNCH READINESS
                   require a paid domain for ongoing development or testing.
 
 CURRENT IMPLEMENTATION NOTE
+- Admin user/account management is implemented and merged in PR #48. The admin directory is sourced from Neon Auth identities plus retained app_users records, displays valid session counts and recent session activity, and includes search/status filters. Authorized administrators can suspend accounts with a required reason (revoking sessions and attempting a reason-specific email notification), restore suspended accounts, or permanently delete the Neon Auth identity while anonymizing retained platform records. The acting administrator and administrator-role accounts are protected. No database migration is required. Live Neon Auth schema/session verification, external email delivery and owner UI testing remain in the separate implementation test tracker.
 - Catalogue discovery now supports server-validated category, language, publisher, free/paid and currency filters; newest, oldest, title and currency-scoped price sorting; and a transparent recommendation order based on actual paid purchases with recency as the tie-breaker. Available language/currency filter options are derived from published catalogue data. Testing is tracked separately and remains pending.
 - Product detail presentation now lists every published product version, allows customers to select a version, displays that version's own price and lesson outline, and clearly states exact-version lifetime access and separate later major-version purchases. Currency formatting uses ISO currency precision rather than assuming every currency has two decimal places. Automated currency-format tests have been added; verification is tracked separately.
 - Product cover upload is implemented for company-owned products and approved creators' own drafts. JPEG/PNG/WebP signature checks, 5 MB upload limit, minimum dimensions, signed Cloudinary upload, optimized responsive delivery, role/ownership checks and storefront rendering are in place. Testing is tracked separately and remains pending; Cloudinary credentials must be configured before live upload verification.

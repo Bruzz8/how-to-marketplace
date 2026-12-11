@@ -14,6 +14,21 @@ STATUS DEFINITIONS
          production credentials, external accounts, or live integrations are ready.
 
 TEST QUEUE
+1. [NOT TESTED] Admin user directory, session visibility and account lifecycle controls.
+   Required checks:
+   - Super administrator can view Neon Auth users, app users, customers, creators and administrator accounts in one directory.
+   - Search by name/email and filter active, suspended, closed/deleted and Neon-Auth-only identities.
+   - Valid session count, last activity and five-minute recently-active indicator match Neon Auth session records.
+   - Users without an application profile remain visible but cannot be managed until provisioned.
+   - Authorized admins can suspend an eligible non-admin account with a required reason; active sessions are revoked and all later API requests are blocked.
+   - Suspension notification email contains the actual reason and appeal instructions; delivery is confirmed by the configured transactional email provider.
+   - Authorized admins can restore a suspended account; the user can sign in again and the action is audited.
+   - Permanent deletion removes the Neon Auth identity and sessions, revokes roles, anonymizes retained app/creator records and preserves commerce/audit integrity.
+   - The acting admin and all administrator-role accounts cannot be suspended or permanently deleted through this interface.
+   - Unauthorized users cannot read the directory or invoke suspend, restore or delete endpoints.
+   - Test table usability at mobile widths and confirm all actions show clear confirmation/result feedback.
+   Evidence/CI/manual notes: PR #48 merged as b9100d767097d66febad90b9043c60ea365d6416. Backend/API quality checks passed on implementation commit f5011d6a76e968a1990ca7199b84bacbc246da1e (GitHub Actions run 48723446517); Cloudflare Worker validation passed on the same implementation commit (run 48723438774). Main-branch Worker validation run 48723561229 is pending. Live Neon Auth schema/session query, real email delivery, account lifecycle and mobile UI checks remain pending. No database migration was added.
+
 1. [NOT TESTED] Product cover image upload, processing and optimized delivery.
    Required checks:
    - Valid supported image uploads succeed for an authorized product manager and an approved creator uploading to their own draft.
