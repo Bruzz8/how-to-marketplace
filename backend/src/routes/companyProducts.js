@@ -30,9 +30,9 @@ router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
       `SELECT p.id, COALESCE(pv.product_snapshot->>'title',p.title) AS title, p.slug,
-              COALESCE(pv.product_snapshot->>'shortDescription',p.short_description) AS short_description,
-              COALESCE(pv.product_snapshot->>'description',p.description) AS description,
-              p.publication_status, COALESCE(pv.product_snapshot->>'coverImageKey',p.cover_image_key) AS cover_image_key, p.created_at,
+              CASE WHEN pv.product_snapshot ? 'shortDescription' THEN pv.product_snapshot->>'shortDescription' ELSE p.short_description END AS short_description,
+              CASE WHEN pv.product_snapshot ? 'description' THEN pv.product_snapshot->>'description' ELSE p.description END AS description,
+              p.publication_status, CASE WHEN pv.product_snapshot ? 'coverImageKey' THEN pv.product_snapshot->>'coverImageKey' ELSE p.cover_image_key END AS cover_image_key, p.created_at,
               pv.id AS version_id, pv.version_label, pv.price_minor,
               pv.currency_code, pv.is_free, pv.status AS version_status,
               (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count

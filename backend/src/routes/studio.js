@@ -25,9 +25,9 @@ async function accessibleDraft(productId, user) {
   const result = await pool.query(
     `SELECT p.id AS product_id, p.owner_type, p.creator_id,
             COALESCE(pv.product_snapshot->>'title', p.title) AS title,
-            COALESCE(pv.product_snapshot->>'shortDescription', p.short_description) AS short_description,
-            COALESCE(pv.product_snapshot->>'description', p.description) AS description,
-            COALESCE(pv.product_snapshot->>'coverImageKey', p.cover_image_key) AS cover_image_key,
+            CASE WHEN pv.product_snapshot ? 'shortDescription' THEN pv.product_snapshot->>'shortDescription' ELSE p.short_description END AS short_description,
+            CASE WHEN pv.product_snapshot ? 'description' THEN pv.product_snapshot->>'description' ELSE p.description END AS description,
+            CASE WHEN pv.product_snapshot ? 'coverImageKey' THEN pv.product_snapshot->>'coverImageKey' ELSE p.cover_image_key END AS cover_image_key,
             cp.public_name AS publisher_name,
             COALESCE((pv.product_snapshot->'categories'->0->>'id')::uuid,
               (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id ORDER BY pc.assigned_at LIMIT 1)) AS category_id,
@@ -113,6 +113,7 @@ function validateDocument(document) {
 async function accessibleProductForManagement(client, productId, user) {
   const result = await client.query(
     `SELECT p.id AS product_id, p.owner_type, p.creator_id, p.publication_status,
+            p.title AS base_title, p.language_code,
             pv.id AS version_id, pv.major_version, pv.minor_version, pv.patch_version,
             pv.version_label, pv.status AS version_status, pv.price_minor,
             pv.currency_code, pv.is_free, pv.studio_settings, pv.document_schema_version,
@@ -157,7 +158,7 @@ router.post('/products/:productId/versions', async (req, res) => {
     // a convenient starting point, but never copy descriptions, cover, lessons,
     // media assets, categories or Studio settings from an older release.
     const newSnapshot = {
-      title: product.title,
+      title: product.product_snapshot?.title || product.base_title,
       shortDescription: null,
       description: null,
       languageCode: product.language_code || 'en',

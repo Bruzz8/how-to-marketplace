@@ -152,7 +152,7 @@ export default function StudioPage() {
     try {
       if (item.version_status === 'published') {
         const next = await apiRequest('/api/studio/products/' + item.id + '/versions', { method: 'POST', body: JSON.stringify({}) });
-        setNotice(next.created ? 'Version ' + next.versionLabel + ' draft created. Your earlier published version remains unchanged, including its title, description, cover and lessons.' : 'Your existing draft is ready to edit.');
+        setNotice(next.created ? 'Version ' + next.versionLabel + ' created as a blank, independent release. Add its own description, cover and lessons; earlier versions remain unchanged.' : 'Your existing draft is ready to edit.');
         await refreshProducts(companyAdmin);
       }
       setProject(null);
@@ -558,7 +558,7 @@ export default function StudioPage() {
       <div className="studio-library-intro"><div><span className="studio-eyebrow">{companyAdmin ? 'COMPANY PRODUCT' : 'CREATOR PRODUCT'} · VERSION {project.versionLabel || '1.0.0'} · DRAFT</span><h1>{title || project.title}</h1><p>Upload the finished work. You do not need to write or edit the tutorial here.</p></div></div>
       {error && <div className="studio-feedback error" role="alert">{error}</div>}
       {notice && <div className="studio-feedback success" role="status">{notice}</div>}
-      {versionHistory.length > 0 && <section className="studio-version-history"><div className="studio-section-heading"><h2>Version history</h2><span>Purchased versions stay unchanged</span></div><ol>{versionHistory.map(version=><li key={version.id}><strong>Version {version.version_label || [version.major_version,version.minor_version,version.patch_version].join('.')}</strong><span className={'studio-version-status status-'+version.status}>{version.status}</span><small>{version.published_at ? 'Published ' + new Date(version.published_at).toLocaleDateString() : version.status === 'draft' ? 'Current editable draft' : 'Created ' + new Date(version.created_at).toLocaleDateString()}</small></li>)}</ol><p>Every published release is kept separately. New versions start as a copy of the previous release; editing the new draft never changes older versions or existing buyers’ lifetime access.</p></section>}
+      {versionHistory.length > 0 && <section className="studio-version-history"><div className="studio-section-heading"><h2>Version history</h2><span>Purchased versions stay unchanged</span></div><ol>{versionHistory.map(version=><li key={version.id}><strong>Version {version.version_label || [version.major_version,version.minor_version,version.patch_version].join('.')}</strong><span className={'studio-version-status status-'+version.status}>{version.status}</span><small>{version.published_at ? 'Published ' + new Date(version.published_at).toLocaleDateString() : version.status === 'draft' ? 'Current editable draft' : 'Created ' + new Date(version.created_at).toLocaleDateString()}</small></li>)}</ol><p>Every published release is kept separately. New versions are independent releases, not copies. Add new content to each release; older versions and existing buyers’ lifetime access remain unchanged.</p></section>}
       <section className="studio-simple-grid">
         <div className="studio-new-card">
           <h2>1. Cover photo</h2>
