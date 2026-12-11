@@ -27,7 +27,7 @@ TEST QUEUE
    - The acting admin and all administrator-role accounts cannot be suspended or permanently deleted through this interface.
    - Unauthorized users cannot read the directory or invoke suspend, restore or delete endpoints.
    - Test table usability at mobile widths and confirm all actions show clear confirmation/result feedback.
-   Evidence/CI/manual notes: PR #48 merged as b9100d767097d66febad90b9043c60ea365d6416. Backend/API quality checks passed on implementation commit f5011d6a76e968a1990ca7199b84bacbc246da1e (GitHub Actions run 48723446517); Cloudflare Worker validation passed on the same implementation commit (run 48723438774). Main-branch Worker validation run 48723561229 is pending. Live Neon Auth schema/session query, real email delivery, account lifecycle and mobile UI checks remain pending. No database migration was added.
+   Evidence/CI/manual notes: PR #48 merged as b9100d767097d66febad90b9043c60ea365d6416. Main-branch backend/API checks and frontend production build passed in GitHub Actions run 48723621762; Cloudflare Worker validation passed in run 48723561229. Live Neon Auth schema/session query, real email delivery, account lifecycle and mobile UI checks remain pending. No database migration was added.
 
 2. [NOT TESTED] Product cover image upload, processing and optimized delivery.
    Required checks:
