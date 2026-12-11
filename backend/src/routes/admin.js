@@ -372,11 +372,16 @@ router.patch('/users/:userId/suspend', requirePermission('users.manage'), async 
   try {
     client = await pool.connect(); await client.query('BEGIN');
     const found = await client.query(
-      'SELECT u.id, u.auth_subject, u.email, u.display_name, u.account_status, COALESCE(ARRAY_AGG(DISTINCT r.code) FILTER (WHERE r.code IS NOT NULL), ARRAY[]::varchar[]) AS roles FROM app_users u LEFT JOIN user_role_assignments ura ON ura.user_id=u.id AND ura.revoked_at IS NULL LEFT JOIN roles r ON r.id=ura.role_id WHERE u.id=$1 GROUP BY u.id FOR UPDATE OF u',
+      'SELECT id, auth_subject, email, display_name, account_status FROM app_users WHERE id=$1 FOR UPDATE',
       [userId]
     );
     if (!found.rowCount) { await client.query('ROLLBACK'); return res.status(404).json({ success:false,message:'User not found.' }); }
     target = found.rows[0];
+    const roleResult = await client.query(
+      'SELECT COALESCE(ARRAY_AGG(DISTINCT r.code), ARRAY[]::varchar[]) AS roles FROM user_role_assignments ura JOIN roles r ON r.id=ura.role_id WHERE ura.user_id=$1 AND ura.revoked_at IS NULL',
+      [userId]
+    );
+    target.roles = roleResult.rows[0].roles;
     if (target.id === req.user.id || target.roles.some(role => PROTECTED_ADMIN_ROLES.includes(role))) {
       await client.query('ROLLBACK'); return res.status(403).json({ success:false,message:'Your own account and administrator accounts are protected.' });
     }
@@ -434,11 +439,16 @@ router.delete('/users/:userId', requirePermission('users.manage'), async (req,re
   try{
     client=await pool.connect(); await client.query('BEGIN');
     const found=await client.query(
-      'SELECT u.id,u.auth_subject,u.email,u.account_status,COALESCE(ARRAY_AGG(DISTINCT r.code) FILTER (WHERE r.code IS NOT NULL),ARRAY[]::varchar[]) AS roles FROM app_users u LEFT JOIN user_role_assignments ura ON ura.user_id=u.id AND ura.revoked_at IS NULL LEFT JOIN roles r ON r.id=ura.role_id WHERE u.id=$1 GROUP BY u.id FOR UPDATE OF u',
+      'SELECT id,auth_subject,email,account_status FROM app_users WHERE id=$1 FOR UPDATE',
       [userId]
     );
     if(!found.rowCount){await client.query('ROLLBACK');return res.status(404).json({success:false,message:'User not found.'});}
     const target=found.rows[0];
+    const roleResult=await client.query(
+      'SELECT COALESCE(ARRAY_AGG(DISTINCT r.code),ARRAY[]::varchar[]) AS roles FROM user_role_assignments ura JOIN roles r ON r.id=ura.role_id WHERE ura.user_id=$1 AND ura.revoked_at IS NULL',
+      [userId]
+    );
+    target.roles=roleResult.rows[0].roles;
     if(target.id===req.user.id||target.roles.some(role=>PROTECTED_ADMIN_ROLES.includes(role))){await client.query('ROLLBACK');return res.status(403).json({success:false,message:'Your own account and administrator accounts cannot be permanently deleted here.'});}
     await writeUserAudit(client,req.user.id,'user.account_permanently_deleted',userId,'Neon Auth identity deleted; retained application record anonymized: '+reason,{reason,previousEmail:target.email,previousStatus:target.account_status});
     await client.query('DELETE FROM neon_auth."session" WHERE "userId"=$1',[target.auth_subject]);
