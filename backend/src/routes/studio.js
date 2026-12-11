@@ -153,65 +153,33 @@ router.post('/products/:productId/versions', async (req, res) => {
     if (product.version_status !== 'published') { await client.query('ROLLBACK'); return res.status(409).json({ success: false, message: 'Only a published version can be used to start the next version.' }); }
 
     const nextMajor = Number(product.major_version) + 1;
+    // Every major release is independently authored. Keep the series title as
+    // a convenient starting point, but never copy descriptions, cover, lessons,
+    // media assets, categories or Studio settings from an older release.
+    const newSnapshot = {
+      title: product.title,
+      shortDescription: null,
+      description: null,
+      languageCode: product.language_code || 'en',
+      coverImageKey: null,
+      categories: [],
+    };
     const versionResult = await client.query(
       `INSERT INTO product_versions
          (product_id, major_version, minor_version, patch_version, version_label,
           price_minor, currency_code, is_free, status, created_by, studio_settings, document_schema_version, product_snapshot)
-       VALUES ($1,$2,0,0,$3,$4,$5,$6,'draft',$7,$8::jsonb,$9,$10::jsonb)
+       VALUES ($1,$2,0,0,$3,$4,$5,$6,'draft',$7,'{}'::jsonb,$8,$9::jsonb)
        RETURNING id, version_label`,
       [productId, nextMajor, `${nextMajor}.0.0`, product.price_minor,
        product.currency_code, product.is_free, req.user.id,
-       JSON.stringify(product.studio_settings || {}), product.document_schema_version || 1,
-       JSON.stringify(product.product_snapshot || { title: product.title, shortDescription: product.short_description,
-         description: product.description, coverImageKey: product.cover_image_key, languageCode: 'en', categories: [] })]
+       product.document_schema_version || 1, JSON.stringify(newSnapshot)]
     );
     const nextVersion = versionResult.rows[0];
-    const lessons = await client.query(
-      `SELECT id, title, introduction, lesson_type, content, display_order, estimated_minutes,
-              is_preview, content_document, content_schema_version, content_format, source_file_key
-       FROM lessons WHERE product_version_id = $1 ORDER BY display_order, created_at`,
-      [product.version_id]
-    );
-    const lessonMap = new Map();
-    for (const lesson of lessons.rows) {
-      const copied = await client.query(
-        `INSERT INTO lessons
-           (product_version_id, title, introduction, lesson_type, content, display_order,
-            estimated_minutes, is_preview, content_document, content_schema_version,
-            content_format, source_file_key)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9::jsonb,$10,$11,$12) RETURNING id`,
-        [nextVersion.id, lesson.title, lesson.introduction, lesson.lesson_type, lesson.content,
-         lesson.display_order, lesson.estimated_minutes, lesson.is_preview,
-         JSON.stringify(lesson.content_document || EMPTY_DOCUMENT), lesson.content_schema_version || 1,
-         lesson.content_format || 'rich_text', lesson.source_file_key]
-      );
-      lessonMap.set(lesson.id, copied.rows[0].id);
-    }
-    const assets = await client.query(
-      `SELECT lesson_id, uploaded_by, asset_kind, storage_provider, storage_key, original_filename,
-              detected_content_type, size_bytes, checksum_sha256, processing_status,
-              is_source_original, metadata
-       FROM studio_assets WHERE product_version_id = $1 ORDER BY created_at`,
-      [product.version_id]
-    );
-    for (const asset of assets.rows) {
-      await client.query(
-        `INSERT INTO studio_assets
-           (product_id, product_version_id, lesson_id, uploaded_by, asset_kind, storage_provider,
-            storage_key, original_filename, detected_content_type, size_bytes, checksum_sha256,
-            processing_status, is_source_original, metadata)
-         VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14::jsonb)`,
-        [productId, nextVersion.id, asset.lesson_id ? lessonMap.get(asset.lesson_id) || null : null,
-         asset.uploaded_by, asset.asset_kind, asset.storage_provider, asset.storage_key,
-         asset.original_filename, asset.detected_content_type, asset.size_bytes, asset.checksum_sha256,
-         asset.processing_status, asset.is_source_original, JSON.stringify(asset.metadata || {})]
-      );
-    }
     await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
        VALUES ($1,'user','product.version_draft_created','product',$2,
-               'Publisher created a new editable major version from the latest published version',$3::jsonb)`,
+               'Publisher created a new independent major version without copying prior release content',$3::jsonb)`,
       [req.user.id, productId, JSON.stringify({ previousVersionId: product.version_id, versionId: nextVersion.id, versionLabel: nextVersion.version_label })]
     );
     await client.query('COMMIT');
