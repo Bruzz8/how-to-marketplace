@@ -350,7 +350,7 @@ router.get('/users', requirePermission('users.read'), async (req, res) => {
       'COALESCE(roles.codes, ARRAY[]::varchar[]) AS roles, ' +
       'COALESCE(sessions.active_sessions, 0)::int AS active_sessions, ' +
       'COALESCE(sessions.recently_active, FALSE) AS recently_active, sessions.last_seen ' +
-      'FROM app_users u FULL OUTER JOIN neon_auth."user" nu ON nu.id = u.auth_subject ' +
+      'FROM app_users u FULL OUTER JOIN neon_auth."user" nu ON nu.id::text = u.auth_subject ' +
       'LEFT JOIN LATERAL (SELECT ARRAY_AGG(DISTINCT r.code ORDER BY r.code) AS codes FROM user_role_assignments ura JOIN roles r ON r.id = ura.role_id WHERE ura.user_id = u.id AND ura.revoked_at IS NULL) roles ON TRUE ' +
       'LEFT JOIN LATERAL (SELECT COUNT(*) FILTER (WHERE s."expiresAt" > NOW())::int AS active_sessions, BOOL_OR(s."expiresAt" > NOW() AND s."updatedAt" >= NOW() - INTERVAL \'5 minutes\') AS recently_active, MAX(s."updatedAt") AS last_seen FROM neon_auth."session" s WHERE s."userId" = nu.id) sessions ON TRUE ' +
       'WHERE ($1 = \'\' OR COALESCE(u.email, nu.email) ILIKE \'%\' || $1 || \'%\' OR COALESCE(u.display_name, nu.name, \'\') ILIKE \'%\' || $1 || \'%\') ' +
