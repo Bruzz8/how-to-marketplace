@@ -29,8 +29,8 @@ async function accessibleDraft(productId, user) {
             CASE WHEN pv.product_snapshot ? 'description' THEN pv.product_snapshot->>'description' ELSE p.description END AS description,
             CASE WHEN pv.product_snapshot ? 'coverImageKey' THEN pv.product_snapshot->>'coverImageKey' ELSE p.cover_image_key END AS cover_image_key,
             cp.public_name AS publisher_name,
-            COALESCE((pv.product_snapshot->'categories'->0->>'id')::uuid,
-              (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id ORDER BY pc.assigned_at LIMIT 1)) AS category_id,
+            CASE WHEN pv.product_snapshot ? 'categories' THEN (pv.product_snapshot->'categories'->0->>'id')::uuid
+              ELSE (SELECT pc.category_id FROM product_categories pc WHERE pc.product_id=p.id ORDER BY pc.assigned_at LIMIT 1) END AS category_id,
             pv.id AS version_id, pv.status AS version_status,
             pv.major_version, pv.minor_version, pv.patch_version, pv.version_label,
             pv.studio_settings, pv.document_schema_version, pv.product_snapshot
@@ -176,6 +176,13 @@ router.post('/products/:productId/versions', async (req, res) => {
        product.document_schema_version || 1, JSON.stringify(newSnapshot)]
     );
     const nextVersion = versionResult.rows[0];
+    // Create an empty lesson shell so the editor has a target for this release.
+    // It contains no material from the previous version.
+    await client.query(
+      `INSERT INTO lessons (product_version_id, title, introduction, lesson_type, content, display_order)
+       VALUES ($1, 'Main content', 'Add the content for this version.', 'text', NULL, 1)`,
+      [nextVersion.id]
+    );
     await client.query('UPDATE products SET updated_at = NOW() WHERE id = $1', [productId]);
     await client.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
