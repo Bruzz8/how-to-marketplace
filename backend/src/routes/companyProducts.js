@@ -36,7 +36,7 @@ router.get('/', async (req, res) => {
               (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
        FROM products p
        LEFT JOIN LATERAL (
-         SELECT id, version_label, price_minor, currency_code, is_free, status
+         SELECT id, version_label, price_minor, currency_code, is_free, status, product_snapshot
          FROM product_versions
          WHERE product_id = p.id
          ORDER BY major_version DESC, minor_version DESC, patch_version DESC
@@ -104,10 +104,12 @@ router.post('/', async (req, res) => {
     const versionResult = await client.query(
       `INSERT INTO product_versions
        (product_id, major_version, minor_version, patch_version, version_label,
-        price_minor, currency_code, is_free, status, created_by)
-       VALUES ($1, 1, 0, 0, '1.0.0', $2, $3, $4, 'draft', $5)
+        price_minor, currency_code, is_free, status, created_by, product_snapshot)
+       VALUES ($1, 1, 0, 0, '1.0.0', $2, $3, $4, 'draft', $5, $6::jsonb)
        RETURNING id, version_label, price_minor, currency_code, is_free, status`,
-      [product.id, priceMinor, currencyCode, isFree, req.user.id]
+      [product.id, priceMinor, currencyCode, isFree, req.user.id,
+       JSON.stringify({ title, shortDescription:shortDescription || null, description:description || null,
+         languageCode, coverImageKey:null, categories: categoryId ? (await client.query('SELECT id,name,slug FROM categories WHERE id=$1',[categoryId])).rows : [] })]
     );
 
     await client.query(
@@ -221,12 +223,15 @@ router.post('/:productId/cover-image', async (req, res) => {
     if (!product.rowCount) {
       return res.status(404).json({ success: false, message: 'An editable company product draft was not found.' });
     }
+    const draft = await pool.query(`SELECT id FROM product_versions WHERE product_id=$1 AND status='draft' ORDER BY major_version DESC,minor_version DESC,patch_version DESC LIMIT 1`,[productId]);
+    if (!draft.rowCount) return res.status(409).json({success:false,message:'No editable product version exists.'});
     const uploaded = await uploadProductCover(buffer, contentType, productId);
     await pool.query(
-      `UPDATE products SET cover_image_key = $2, updated_at = NOW()
-       WHERE id = $1 AND owner_type = 'company' AND publication_status = 'draft'`,
-      [productId, uploaded.publicId]
+      `UPDATE product_versions SET product_snapshot=jsonb_set(COALESCE(product_snapshot,'{}'::jsonb),'{coverImageKey}',to_jsonb($2::text),TRUE),updated_at=NOW()
+       WHERE id=$1 AND status='draft'`,
+      [draft.rows[0].id, uploaded.publicId]
     );
+    await pool.query('UPDATE products SET updated_at=NOW() WHERE id=$1',[productId]);
     await pool.query(
       `INSERT INTO audit_logs (actor_user_id, actor_type, action, entity_type, entity_id, description, after_data)
        VALUES ($1, 'user', 'company.product_cover_uploaded', 'product', $2,
@@ -320,7 +325,10 @@ router.post('/:productId/publish', async (req, res) => {
     client = await pool.connect();
     await client.query('BEGIN');
     const result = await client.query(
-      `SELECT p.id, p.title, p.short_description, p.description, p.cover_image_key,
+      `SELECT p.id, COALESCE(pv.product_snapshot->>'title',p.title) AS title,
+              COALESCE(pv.product_snapshot->>'shortDescription',p.short_description) AS short_description,
+              COALESCE(pv.product_snapshot->>'description',p.description) AS description,
+              COALESCE(pv.product_snapshot->>'coverImageKey',p.cover_image_key) AS cover_image_key,
               p.moderation_status, p.publication_status,
               pv.id AS version_id, pv.status AS version_status, pv.is_free,
               pv.price_minor, pv.currency_code,
@@ -331,7 +339,7 @@ router.post('/:productId/publish', async (req, res) => {
                    OR NULLIF(BTRIM(COALESCE(l.introduction, '')), '') IS NOT NULL)) AS usable_lesson_count
        FROM products p
        JOIN LATERAL (
-         SELECT id, status, is_free, price_minor, currency_code
+         SELECT id, status, is_free, price_minor, currency_code, product_snapshot
          FROM product_versions
          WHERE product_id = p.id
          ORDER BY major_version DESC, minor_version DESC, patch_version DESC
