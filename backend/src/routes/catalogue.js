@@ -69,7 +69,7 @@ function buildCatalogueFilters(query) {
   }
   if (category) {
     values.push(category);
-    const parameter = `${values.length}`;
+    const parameter = `$${values.length}`;
     filters.push(`(EXISTS (
       SELECT 1 FROM product_categories pc JOIN categories c ON c.id=pc.category_id
       WHERE pc.product_id=p.id AND c.slug=${parameter} AND c.is_active=TRUE
