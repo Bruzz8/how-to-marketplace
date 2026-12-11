@@ -78,3 +78,22 @@
 .admin-users-panel input,.admin-users-panel select{background:#fff;border:1px solid #d7e3f1;border-radius:10px}
 @media(max-width:700px){.admin-users-panel .admin-user-card{border-radius:13px}}
 
+
+
+.admin-users-panel .admin-users-hero{background:linear-gradient(115deg,#102b4b,#1c5794 65%,#2864dc);color:#fff;border:1px solid rgba(255,255,255,.15);border-radius:20px;box-shadow:0 15px 34px rgba(16,52,98,.18)}
+.admin-users-panel .admin-users-hero h1,.admin-users-panel .admin-users-hero p{color:inherit}
+.admin-users-panel .admin-users-summary{display:grid;gap:12px}
+.admin-users-panel .admin-users-stat{background:linear-gradient(145deg,#eaf2ff,#fff);border:1px solid #d9e6f6;border-radius:15px;box-shadow:0 7px 18px rgba(16,36,62,.045)}
+.admin-users-panel .admin-users-stat:nth-child(3n+2){background:linear-gradient(145deg,#e8f8f5,#fff);border-color:#d4eee7}
+.admin-users-panel .admin-users-stat:nth-child(3n){background:linear-gradient(145deg,#f2edff,#fff);border-color:#e5ddf8}
+.admin-users-panel .admin-users-stat-icon{background:rgba(255,255,255,.75);border:1px solid rgba(255,255,255,.9);border-radius:11px}
+.admin-users-panel .admin-users-search,.admin-users-panel .admin-users-filter{background:#fff;border:1px solid #d7e3f1;border-radius:10px}
+.admin-users-panel .admin-users-directory-heading{color:#193b64}
+.admin-users-panel .admin-users-message.is-error{background:#fff0f1;border:1px solid #f5cfd4;color:#9c3342;border-radius:12px}
+.admin-users-panel .admin-users-message.is-success{background:#eaf8f1;border:1px solid #ccebd9;color:#176344;border-radius:12px}
+.admin-users-panel .admin-user-details{background:#f4f8fe;border:1px solid #e3ebf6;border-radius:12px}
+.admin-users-panel .admin-user-detail{background:#fff;border:1px solid #e7edf5;border-radius:9px}
+.admin-users-panel .admin-user-card-footer{border-top:1px solid #e5edf7}
+.admin-users-panel .admin-users-empty{background:linear-gradient(145deg,#f3f7ff,#fff);border:1px dashed #cbdbee;border-radius:16px}
+.admin-users-panel .admin-user-protected-note{background:#edf4ff;border:1px solid #d8e6f8;color:#365b87;border-radius:10px}
+
