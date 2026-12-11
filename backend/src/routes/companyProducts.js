@@ -328,9 +328,9 @@ router.post('/:productId/publish', async (req, res) => {
     await client.query('BEGIN');
     const result = await client.query(
       `SELECT p.id, COALESCE(pv.product_snapshot->>'title',p.title) AS title,
-              COALESCE(pv.product_snapshot->>'shortDescription',p.short_description) AS short_description,
-              COALESCE(pv.product_snapshot->>'description',p.description) AS description,
-              COALESCE(pv.product_snapshot->>'coverImageKey',p.cover_image_key) AS cover_image_key,
+              CASE WHEN pv.product_snapshot ? 'shortDescription' THEN pv.product_snapshot->>'shortDescription' ELSE p.short_description END AS short_description,
+              CASE WHEN pv.product_snapshot ? 'description' THEN pv.product_snapshot->>'description' ELSE p.description END AS description,
+              CASE WHEN pv.product_snapshot ? 'coverImageKey' THEN pv.product_snapshot->>'coverImageKey' ELSE p.cover_image_key END AS cover_image_key,
               p.moderation_status, p.publication_status,
               pv.id AS version_id, pv.status AS version_status, pv.is_free,
               pv.price_minor, pv.currency_code,
