@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Link, useLocation, useParams } from 'react-router-dom';
+import { Link, useLocation, useParams, useSearchParams } from 'react-router-dom';
 import { ArrowLeft, ArrowRight, BookOpen, Search, ShoppingBag, SlidersHorizontal, X } from 'lucide-react';
 import { formatMinorAmount } from '../lib/money';
 import SupportRequestWidget from '../components/SupportRequestWidget';
@@ -189,6 +189,11 @@ function ProductPresentation({ data }) {
     return () => { active = false; };
   }, [data.product.slug]);
   const selectedVersion = versions.find(version => version.id === selectedVersionId) || versions[0];
+  const selectedSnapshot = selectedVersion.product_snapshot || {};
+  const selectedTitle = selectedSnapshot.title || data.product.title;
+  const selectedShortDescription = selectedSnapshot.shortDescription ?? data.product.short_description;
+  const selectedDescription = selectedSnapshot.description ?? data.product.description;
+  const selectedCoverUrl = selectedVersion.cover_image_url || data.product.cover_image_url;
   const lessons = selectedVersion.lessons || [];
   const canCheckoutProduct = data.product.owner_type === 'company' || selectedVersion.is_free === true;
   async function beginCheckout(event) {
@@ -223,13 +228,13 @@ function ProductPresentation({ data }) {
   }
   return <>
     <section style={{ ...panelStyle, padding: 'clamp(22px,5vw,48px)' }}>
-      {data.product.cover_image_url && <img src={data.product.cover_image_url} alt={`Cover for ${data.product.title}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}
+      {selectedCoverUrl && <img src={selectedCoverUrl} alt={`Cover for ${selectedTitle}`} fetchPriority="high" decoding="async" style={{ display: 'block', width: '100%', maxHeight: 420, aspectRatio: '16 / 9', objectFit: 'cover', borderRadius: 14, marginBottom: 26 }}/>}
       <div style={{ color: '#246bfd', fontWeight: 800, letterSpacing: 1.2, fontSize: 12 }}>{data.product.owner_type === 'company' ? 'YB TECH COMPANY ORIGINAL' : 'INDEPENDENT CREATOR'}</div><p className="catalogue-detail-publisher">Published by <strong>{data.product.publisher_name || (data.product.owner_type === 'company' ? 'YB TECH COMPANY' : 'Independent creator')}</strong></p>
-      <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{data.product.title}</h1>
-      {data.product.short_description && <p style={{ ...mutedStyle, fontSize: 18 }}>{data.product.short_description}</p>}
-      {data.product.description && <section aria-labelledby="product-full-description-heading" style={{ marginTop: 22, padding: '20px 22px', border: '1px solid #dce6f2', borderRadius: 14, background: '#f8fbff' }}>
+      <h1 style={{ color: '#10243e', fontSize: 'clamp(32px,5vw,48px)', margin: '12px 0' }}>{selectedTitle}</h1>
+      {selectedShortDescription && <p style={{ ...mutedStyle, fontSize: 18 }}>{selectedShortDescription}</p>}
+      {selectedDescription && <section aria-labelledby="product-full-description-heading" style={{ marginTop: 22, padding: '20px 22px', border: '1px solid #dce6f2', borderRadius: 14, background: '#f8fbff' }}>
         <h2 id="product-full-description-heading" style={{ color: '#10243e', fontSize: 22, margin: '0 0 10px' }}>Full product description</h2>
-        <div style={{ ...mutedStyle, color: '#35445a', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }}>{data.product.description}</div>
+        <div style={{ ...mutedStyle, color: '#35445a', whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' }} >{selectedDescription}</div>
       </section>}
       <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit,minmax(min(100%,220px),1fr))', gap: 14, marginTop: 24, alignItems: 'end' }}>
         <label style={{ display: 'grid', gap: 7, color: '#65748b', fontSize: 13, fontWeight: 700 }} htmlFor="product-version-select">Choose a published version
@@ -261,7 +266,7 @@ function ProductPresentation({ data }) {
       <p className="product-review-muted">Verified customers can leave a rating and review from their purchase access page after buying this product.</p>
     </section>
     <section style={{ ...panelStyle, marginTop: 20 }}>
-      <Link to={`/products/${encodeURIComponent(data.product.slug)}/lessons`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, color: '#10243e', textDecoration: 'none', fontWeight: 800 }}>
+      <Link to={`/products/${encodeURIComponent(data.product.slug)}/lessons?version=${encodeURIComponent(selectedVersion.id)}`} style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: 12, color: '#10243e', textDecoration: 'none', fontWeight: 800 }}>
         <span>Lessons <small style={{ color: '#16845b', fontWeight: 700 }}>· Free access</small></span><span style={{ color: '#2458ae', display: 'inline-flex', alignItems: 'center', gap: 6 }}>View lessons <ArrowRight size={17}/></span>
       </Link>
       <p style={{ ...mutedStyle, marginBottom: 0 }}>Explore the lesson pages before buying. The lesson previews are free; payment is only for the finished product file.</p>
@@ -271,6 +276,7 @@ function ProductPresentation({ data }) {
 
 function ProductLessonsPage() {
   const { slug } = useParams();
+  const [searchParams] = useSearchParams();
   const [data, setData] = useState(null);
   const [status, setStatus] = useState('loading');
   const [error, setError] = useState('');
@@ -281,13 +287,15 @@ function ProductLessonsPage() {
       .catch(err => { if (active) { setError(err.message); setStatus('error'); } });
     return () => { active = false; };
   }, [slug]);
-  const lessons = data?.lessons || [];
+  const requestedVersionId = searchParams.get('version');
+  const selectedVersion = data?.versions?.find(version => version.id === requestedVersionId) || data?.versions?.[0];
+  const lessons = selectedVersion?.lessons || data?.lessons || [];
   return <><StoreHeader/><main style={pageStyle}>
     <Link to={`/products/${encodeURIComponent(slug)}`} style={{ display: 'inline-flex', alignItems: 'center', gap: 8, color: '#2458ae', marginBottom: 24 }}><ArrowLeft size={16}/> Back to product</Link>
     {status === 'loading' && <p role="status">Loading free lessons…</p>}
     {status === 'error' && <div role="alert" style={panelStyle}>{error}</div>}
     {status === 'ready' && data && <section style={panelStyle}>
-      <h1 style={{ color: '#10243e', marginTop: 0 }}>{data.product.title} · Lessons</h1>
+      <h1 style={{ color: '#10243e', marginTop: 0 }}>{selectedVersion?.product_snapshot?.title || data.product.title} · Version {selectedVersion ? versionName(selectedVersion) : ''} · Lessons</h1>
       <p style={mutedStyle}>These lesson pages are free for everyone to read. They show what the finished eBook or tutorial covers. Purchase is only required for the main product file.</p>
       {lessons.length ? <div style={{ display: 'grid', gap: 18 }}>{lessons.map((lesson,index) => {
         const preview = lessonPreviewText(lesson);

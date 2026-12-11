@@ -62,13 +62,15 @@ router.get('/', async (req, res) => {
     const creator = await getApprovedCreator(req.user.id);
     if (creator.error) return res.status(creator.status).json({ success: false, message: creator.error });
     const result = await pool.query(
-      `SELECT p.id, p.title, p.slug, p.short_description, p.moderation_status,
-              p.moderation_notes, p.publication_status, p.cover_image_key, p.created_at, pv.id AS version_id,
+      `SELECT p.id, COALESCE(pv.product_snapshot->>'title',p.title) AS title, p.slug,
+              COALESCE(pv.product_snapshot->>'shortDescription',p.short_description) AS short_description,
+              p.moderation_status, p.moderation_notes, p.publication_status,
+              COALESCE(pv.product_snapshot->>'coverImageKey',p.cover_image_key) AS cover_image_key, p.created_at, pv.id AS version_id,
               pv.version_label, pv.major_version, pv.minor_version, pv.patch_version, pv.status AS version_status,
               (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
        FROM products p
        LEFT JOIN LATERAL (
-         SELECT id, major_version, minor_version, patch_version, status
+         SELECT id, major_version, minor_version, patch_version, status, product_snapshot
          FROM product_versions WHERE product_id = p.id
          ORDER BY major_version DESC, minor_version DESC, patch_version DESC LIMIT 1
        ) pv ON TRUE

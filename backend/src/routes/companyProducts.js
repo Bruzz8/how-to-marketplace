@@ -29,8 +29,10 @@ router.get('/categories', async (req, res) => {
 router.get('/', async (req, res) => {
   try {
     const result = await pool.query(
-      `SELECT p.id, p.title, p.slug, p.short_description, p.description,
-              p.publication_status, p.cover_image_key, p.created_at,
+      `SELECT p.id, COALESCE(pv.product_snapshot->>'title',p.title) AS title, p.slug,
+              COALESCE(pv.product_snapshot->>'shortDescription',p.short_description) AS short_description,
+              COALESCE(pv.product_snapshot->>'description',p.description) AS description,
+              p.publication_status, COALESCE(pv.product_snapshot->>'coverImageKey',p.cover_image_key) AS cover_image_key, p.created_at,
               pv.id AS version_id, pv.version_label, pv.price_minor,
               pv.currency_code, pv.is_free, pv.status AS version_status,
               (SELECT COUNT(*)::int FROM lessons l WHERE l.product_version_id = pv.id) AS lesson_count
